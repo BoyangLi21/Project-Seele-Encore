@@ -840,9 +840,9 @@ public final class EvaHangarBuilder
     }
 
     /**
-     * Waterproof cage-side external-power socket. Its low mounting point keeps
-     * the rendered umbilical within the normal 32-block connection envelope
-     * while LCL rises around the restrained airframe.
+     * Waterproof cage-side external-power socket. A locked airframe in the cage
+     * charges from its rack instead (EvaUnit01Entity.isCarrierPowerConnected);
+     * since R66 this socket is one a free-standing Unit may plug into by hand.
      */
     public static BlockPos hangarPowerPylonPosition(BlockPos origin,
                                                      int variant)

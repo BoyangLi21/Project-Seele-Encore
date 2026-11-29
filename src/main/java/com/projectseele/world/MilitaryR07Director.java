@@ -276,7 +276,7 @@ public final class MilitaryR07Director
             else if(prototype.position().distanceTo(home)<4&&!prototype.isVehicle())
             {
                 prototype.setNervLogisticsLocked(true);prototype.setNoGravity(true);
-                if(prototype.isUmbilicalSevered()||prototype.isEntryPlugInserted()||prototype.getWeapon()!=com.projectseele.entity.EvaUnit01Entity.WEAPON_FISTS)
+                if(prototype.umbilicalStateR66()!=com.projectseele.entity.UmbilicalRulesR66.NONE||prototype.isEntryPlugInserted()||prototype.getWeapon()!=com.projectseele.entity.EvaUnit01Entity.WEAPON_FISTS)
                     prototype.enterHangarStandby();
             }
         }

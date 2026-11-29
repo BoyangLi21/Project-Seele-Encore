@@ -524,15 +524,18 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_POWERED_VISUAL_R46 =
             SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Boolean> DATA_POWER_CONNECTED =
-            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Boolean> DATA_UMBILICAL_SEVERED =
-            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Integer> DATA_POWER_ANCHOR_X =
+    // R66 umbilical (EvaUmbilicalR66): five fields in place of the five before them, so helpers' ids stay put.
+    static final EntityDataAccessor<Byte> DATA_UMBILICAL_STATE_R66 =
+            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.BYTE);
+    static final EntityDataAccessor<java.util.Optional<BlockPos>> DATA_UMBILICAL_SOCKET_R66 =
+            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
+    static final EntityDataAccessor<java.util.Optional<BlockPos>> DATA_UMBILICAL_HINT_R66 =
+            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
+    /** Cable paid out, in thousandths of its length. */
+    static final EntityDataAccessor<Integer> DATA_CABLE_USED_R66 =
             SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> DATA_POWER_ANCHOR_Y =
-            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> DATA_POWER_ANCHOR_Z =
+    /** Energy spent over the last {@link UmbilicalRulesR66#DRAIN_WINDOW} ticks. */
+    static final EntityDataAccessor<Integer> DATA_POWER_DRAIN_R66 =
             SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> DATA_PILOT_SYNCHRONIZATION =
             SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.FLOAT);
@@ -763,7 +766,6 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     private BlockPos sortieDestinationBed;
     @Nullable
     private BlockPos sortieParkingBed;
-    private int powerCheckCooldown;
     private int berserkRecoveryTicks;
     private int berserkAttackCooldown;
     private int berserkTargetSearchCooldown;
@@ -875,11 +877,11 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.entityData.define(DATA_POWER_TICKS, 0);
         this.entityData.define(DATA_POWERED_VISUAL_R46, false);
         this.entityData.define(DATA_CARRIER_POWER_CONNECTED_R53, false);
-        this.entityData.define(DATA_POWER_CONNECTED, false);
-        this.entityData.define(DATA_UMBILICAL_SEVERED, false);
-        this.entityData.define(DATA_POWER_ANCHOR_X, 0);
-        this.entityData.define(DATA_POWER_ANCHOR_Y, 0);
-        this.entityData.define(DATA_POWER_ANCHOR_Z, 0);
+        this.entityData.define(DATA_UMBILICAL_STATE_R66, UmbilicalRulesR66.NONE);
+        this.entityData.define(DATA_UMBILICAL_SOCKET_R66, java.util.Optional.empty());
+        this.entityData.define(DATA_UMBILICAL_HINT_R66, java.util.Optional.empty());
+        this.entityData.define(DATA_CABLE_USED_R66, 0);
+        this.entityData.define(DATA_POWER_DRAIN_R66, UmbilicalRulesR66.DRAIN_WINDOW);
         this.entityData.define(DATA_PILOT_SYNCHRONIZATION, 40.0F);
         this.entityData.define(STORY_BASE, 41.3F);
         this.entityData.define(BERSERK_ENTRY_RATIO, 41.3F);
@@ -939,9 +941,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         tag.putInt("SeelePowerTicks", this.getPowerTicks());
         tag.putBoolean("SeeleBatterySession",this.batterySessionArmed);
         tag.putFloat("SeeleCarrierRise",this.entityData.get(DATA_CARRIER_RISE_R26));
-        tag.putBoolean("SeeleUmbilicalSevered", this.isUmbilicalSevered());
-        if (this.getUmbilicalAnchor() != null)
-            tag.putLong("SeeleUmbilicalAnchor", this.getUmbilicalAnchor().asLong());
+        this.umbilicalR66.save(tag);
         tag.putFloat("SeelePilotSynchronization", this.getPilotSynchronization());
         tag.putBoolean("SeeleBerserk", this.isBerserk());
         EvaBerserkMotionR34.save(this,tag);
@@ -1050,8 +1050,6 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.entityData.set(DATA_POWER_TICKS, tag.contains("SeelePowerTicks")
                 ? Mth.clamp(tag.getInt("SeelePowerTicks"), 0, this.getPowerCapacityTicks())
                 : 0);
-        this.entityData.set(DATA_UMBILICAL_SEVERED,
-                tag.getBoolean("SeeleUmbilicalSevered"));
         this.entityData.set(DATA_PILOT_SYNCHRONIZATION,
                 tag.contains("SeelePilotSynchronization")
                         ? Mth.clamp(tag.getFloat("SeelePilotSynchronization"), 0.0F,
@@ -1076,10 +1074,12 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         entityData.set(SHOCK_END, now + Mth.clamp(tag.getInt("SyncShockLeft"), 0, 100));
         if (tag.contains("BerserkEntryRatio")) entityData.set(BERSERK_ENTRY_RATIO, tag.getFloat("BerserkEntryRatio"));
         if (level() instanceof ServerLevel server) updateStoryBase(server);
-        this.batterySessionArmed=tag.getBoolean("SeeleBatterySession");
+        // R66: the flag now means "the battery was set by a cage, a rack or the first boarding". Before R66 it fell
+        // with every exit, so an older save's charged battery counts as set and is not refilled on boarding.
+        this.batterySessionArmed=tag.getBoolean("SeeleBatterySession")
+                ||!tag.contains(UmbilicalRulesR66.TAG)&&this.getPowerTicks()>0;
         this.entityData.set(DATA_CARRIER_RISE_R26,tag.getFloat("SeeleCarrierRise"));
-        this.setUmbilicalAnchor(tag.contains("SeeleUmbilicalAnchor") && !this.isUmbilicalSevered()
-                ? BlockPos.of(tag.getLong("SeeleUmbilicalAnchor")) : null);
+        this.umbilicalR66.load(tag);
         ResourceLocation sortieLocation = tag.contains("SeeleSortieDimension")
                 ? ResourceLocation.tryParse(tag.getString("SeeleSortieDimension")) : null;
         this.sortieDestinationDimension = sortieLocation == null ? null
@@ -1299,7 +1299,22 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public boolean isUmbilicalConnected()
     {
         if (this.isExperimentalUnit()) return false;
-        return this.entityData.get(DATA_POWER_CONNECTED) || this.isCarrierPowerConnected();
+        return this.umbilicalStateR66() == UmbilicalRulesR66.CONNECTED || this.isCarrierPowerConnected();
+    }
+
+    private final EvaUmbilicalR66 umbilicalR66 = new EvaUmbilicalR66(this);
+
+    /** R66: the Unit's umbilical cable (plug, jettison, cuts, length, drain). */
+    public EvaUmbilicalR66 umbilicalR66() { return this.umbilicalR66; }
+
+    /** R66: none, connected, purged or cut ({@link UmbilicalRulesR66}); the rack's own lead is not counted. */
+    public byte umbilicalStateR66() { return this.entityData.get(DATA_UMBILICAL_STATE_R66); }
+
+    /** R66: seconds the battery lasts at the last three seconds' drain (at most the economy time). */
+    public float powerSecondsLeft()
+    {
+        return UmbilicalRulesR66.secondsLeft(this.getPowerTicks(),
+                this.entityData.get(DATA_POWER_DRAIN_R66) / (float) UmbilicalRulesR66.DRAIN_WINDOW);
     }
 
     public boolean isCarrierPowerConnected()
@@ -1333,9 +1348,10 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
     }
 
+    /** R66: the cable was cut. No longer lasting: any free socket takes it again. */
     public boolean isUmbilicalSevered()
     {
-        return this.entityData.get(DATA_UMBILICAL_SEVERED);
+        return this.umbilicalStateR66() == UmbilicalRulesR66.CUT;
     }
 
     /**
@@ -1383,9 +1399,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
         EvaShutdownR30.stored(this);
         com.projectseele.world.EquipmentVaultsR47.returnStoredR47(this);
-        this.setUmbilicalAnchor(null);
-        this.entityData.set(DATA_UMBILICAL_SEVERED, false);
+        this.umbilicalR66.release(UmbilicalRulesR66.NONE);
         this.entityData.set(DATA_POWER_TICKS, 0);
+        this.batterySessionArmed = false;
         this.entityData.set(DATA_ENTRY_PLUG_INSERTED, false);
         this.entityData.set(DATA_AT_ON, false);
         this.entityData.set(DATA_SPRINTING, false);
@@ -1403,16 +1419,12 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.setDeltaMovement(Vec3.ZERO);
     }
 
+    /** The socket the cable is in, or null (the rack's own lead has none). */
     @Nullable
     public BlockPos getUmbilicalAnchor()
     {
-        if (!this.entityData.get(DATA_POWER_CONNECTED))
-        {
-            return null;
-        }
-        return new BlockPos(this.entityData.get(DATA_POWER_ANCHOR_X),
-                this.entityData.get(DATA_POWER_ANCHOR_Y),
-                this.entityData.get(DATA_POWER_ANCHOR_Z));
+        return this.umbilicalStateR66() == UmbilicalRulesR66.CONNECTED
+                ? this.entityData.get(DATA_UMBILICAL_SOCKET_R66).orElse(null) : null;
     }
 
     public int getUnitVariant()
@@ -1882,8 +1894,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
         this.entityData.set(DATA_ARMAMENT_MASK, allWeapons);
         this.entityData.set(DATA_POWER_TICKS, 72_000);
-        this.entityData.set(DATA_POWER_CONNECTED, false);
-        this.entityData.set(DATA_UMBILICAL_SEVERED, false);
+        this.umbilicalR66.release(UmbilicalRulesR66.NONE);
         this.entityData.set(DATA_ENTRY_PLUG_INSERTED, true);
         this.entityData.set(DATA_ACTIVATION_TICKS, 0);
         this.entityData.set(DATA_PILOT_SYNCHRONIZATION,
@@ -2118,7 +2129,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             this.entityData.set(DATA_NERV_LOGISTICS_LOCKED, locked);
             if (locked)
             {
-                this.setUmbilicalAnchor(null);
+                this.umbilicalR66.release(UmbilicalRulesR66.NONE);
                 /*
                  * The logistics flag is also the pre-launch pose contract.
                  * A recovered pilot can leave crouch/prone/aim values in the
@@ -5506,9 +5517,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public void disconnectForAirliftR32()
     {
         if(level().isClientSide)return;
-        this.setUmbilicalAnchor(null);
-        // This is a deliberate unplug, not cable damage. Reconnection is allowed after handoff.
-        this.powerCheckCooldown=20;
+        // R66: pickup takes the cable out without a word; set down, the Unit is fresh for a mission station's socket.
+        this.umbilicalR66.release(UmbilicalRulesR66.NONE);
+        this.umbilicalR66.disarmLaunch();
     }
 
     private void tickPowerSystem()
@@ -5518,23 +5529,23 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             return;
         }
         // Transport owns the captured inert pose. It neither consumes the
-        // onboard reserve nor reconnects a cable while the load is restrained.
+        // onboard reserve nor plugs a cable in while the load is restrained.
         if(EvaAirTransportR31.active(this)&&(!EvaMechanicalFrameR52.active(this)||EvaMechanicalFrameR52.flightCustody(this)))
         {
-            this.setUmbilicalAnchor(null);
+            this.umbilicalR66.release(UmbilicalRulesR66.NONE);
+            this.umbilicalR66.disarmLaunch();
             return;
         }
         if (this.isExperimentalUnit())
         {
-            this.setUmbilicalAnchor(null);
+            this.umbilicalR66.release(UmbilicalRulesR66.NONE);
             this.entityData.set(DATA_POWER_TICKS, this.getPowerCapacityTicks());
-            this.entityData.set(DATA_UMBILICAL_SEVERED, false);
             this.batterySessionArmed = this.isEntryPlugInserted() && this.getPilotEntity() != null;
             return;
         }
         if (this.isBerserk())
         {
-            this.setUmbilicalAnchor(null);
+            if (this.umbilicalStateR66() == UmbilicalRulesR66.CONNECTED) this.umbilicalR66.release(UmbilicalRulesR66.CUT);
             this.entityData.set(DATA_POWER_TICKS, 0);
             this.entityData.set(DATA_AT_ON, false);
             return;
@@ -5544,19 +5555,27 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 && this.getPilotEntity() != null;
         if (!controlCircuitClosed)
         {
-            this.batterySessionArmed = false;
-            this.setUmbilicalAnchor(null);
+            // R66: an empty Unit keeps its cable and what is left in its battery; only its own cage takes both back.
             if (this.isInsideActiveAssignedHangar(server))
             {
+                this.umbilicalR66.release(UmbilicalRulesR66.NONE);
                 this.entityData.set(DATA_POWER_TICKS, 0);
-                this.entityData.set(DATA_UMBILICAL_SEVERED, false);
+                this.batterySessionArmed = false;
             }
+            else if (this.umbilicalR66.maintain(server))
+            {
+                this.chargeFromCableR66();
+            }
+            this.umbilicalR66.drain(false);
             return;
         }
 
+        // R66: a battery no cage, rack or earlier boarding has set starts full; boarding again in the field keeps
+        // what is left, and a Unit at 0 stays at 0 until a cable or rack charges it.
         if (!this.batterySessionArmed)
         {
-            this.entityData.set(DATA_POWER_TICKS, this.getPowerCapacityTicks());
+            this.entityData.set(DATA_POWER_TICKS, UmbilicalRulesR66.boardingBattery(
+                    this.getPowerTicks(), this.getPowerCapacityTicks(), false));
             this.batterySessionArmed = true;
         }
         if(this.isCarrierPowerConnected())
@@ -5564,92 +5583,51 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             // The travelling rack has its own collector and short rear lead.
             // It never masquerades as a fixed block pylon or drags a cable
             // through the full shaft during ascent.
-            this.setUmbilicalAnchor(null);
+            this.umbilicalR66.release(UmbilicalRulesR66.NONE);
+            this.umbilicalR66.armLaunch();
             this.entityData.set(DATA_POWER_TICKS,Math.min(this.getPowerCapacityTicks(),
-                    this.getPowerTicks()+Math.max(1,Mth.ceil(this.getPowerCapacityTicks()/100F))));
-            this.entityData.set(DATA_UMBILICAL_SEVERED,false);
-            this.powerCheckCooldown=0;return;
+                    this.getPowerTicks()+UmbilicalRulesR66.rechargePerTick(this.getPowerCapacityTicks(),EvaUmbilicalR66.rechargeSeconds())));
+            return;
         }
         // The pilot cannot use the airframe while its mechanical owner still
         // holds it. Start spending the onboard reserve after actual release.
         if (this.isNervLogisticsLocked() && EvaMechanicalFrameR52.active(this))
         {
-            this.setUmbilicalAnchor(null);
+            this.umbilicalR66.release(UmbilicalRulesR66.NONE);
+            this.umbilicalR66.armLaunch();
             return;
         }
-        boolean marinePower = com.projectseele.world.TvMarineDirectorR50.marinePowerAllowed(this);
-        java.util.function.Predicate<BlockPos> allowedSocket = socket ->
-                com.projectseele.world.NervAirTransportRuntimeR52.sameOperatingRegion(
-                        server,this.position(),Vec3.atCenterOf(socket))
-                || marinePower && socket.getY() >= 32;
-        boolean surfacePower = (com.projectseele.world.NervAirTransportRuntimeR52.sameOperatingRegion(server,this.position(),this.position())
-                || marinePower)
-                && this.getLaunchPhase() != LAUNCH_ASCENT && !this.isNervLogisticsLocked();
-        int range = SeeleConfig.COMMON_SPEC.isLoaded()
-                ? SeeleConfig.UMBILICAL_RANGE.get() : 768;
-        BlockPos anchor = this.getUmbilicalAnchor();
-        anchor = com.projectseele.world.TvYashimaDirectorR50.missionPowerAnchor(this,anchor,range);
-        anchor = com.projectseele.world.TvMarineDirectorR50.missionPowerAnchor(this,anchor,range);
-        if (!surfacePower || anchor != null && !allowedSocket.test(anchor)) anchor=null;
-        if (anchor != null && this.position().distanceToSqr(Vec3.atCenterOf(anchor)) <= (double) range * range)
-            com.projectseele.world.EvaPowerLinkR25.retain(server, anchor);
-        boolean anchorValid = anchor != null
-                && server.hasChunkAt(anchor)
-                && server.getBlockEntity(anchor) instanceof UmbilicalPylonBlockEntity
-                && this.position().distanceToSqr(Vec3.atCenterOf(anchor))
-                <= (double) range * range;
-        boolean wasConnected = this.isUmbilicalConnected();
-        if (!anchorValid)
+        if (this.isLaunchSequenceActive() || this.isNervLogisticsLocked())
         {
-            anchor = null;
+            // No cable in the shaft or while locked; the battery runs. The launch exit may plug the Unit in once released.
+            this.umbilicalR66.release(UmbilicalRulesR66.NONE);
+            this.umbilicalR66.armLaunch();
         }
-        if (surfacePower && wasConnected && anchor == null
-                && !this.isNervLogisticsLocked())
+        else
         {
-            // A cable that was pulled past its limit or lost its socket does
-            // not silently reconnect on the next one-second pylon scan.
-            this.entityData.set(DATA_UMBILICAL_SEVERED, true);
-        }
-        if (surfacePower && anchor == null && !this.isUmbilicalSevered() && --this.powerCheckCooldown <= 0)
-        {
-            anchor = UmbilicalPylonBlockEntity.findNearest(
-                    server, this.position(), range,Integer.MIN_VALUE,allowedSocket);
-            this.powerCheckCooldown = 20;
+            boolean connected = this.umbilicalR66.maintain(server);
+            if (!connected)
+            {
+                // Automatic plugging (the launch exit) is held to the surface's operating regions, as before R66.
+                boolean surface = com.projectseele.world.NervAirTransportRuntimeR52.sameOperatingRegion(server,this.position(),this.position())
+                        || com.projectseele.world.TvMarineDirectorR50.marinePowerAllowed(this);
+                this.umbilicalR66.unplugged(server, surface);
+                connected = this.umbilicalStateR66() == UmbilicalRulesR66.CONNECTED;
+            }
+            if (connected)
+            {
+                this.chargeFromCableR66();
+                // The activity average keeps running, so the countdown is right the moment the cable goes.
+                this.umbilicalR66.drain(true);
+                return;
+            }
         }
 
         int oldPower = this.getPowerTicks();
-        this.setUmbilicalAnchor(anchor);
-        if (anchor != null)
+        int cost = this.umbilicalR66.drain(true);
+        if (oldPower > 0 && cost > 0)
         {
-            int capacity = this.getPowerCapacityTicks();
-            int chargePerTick = Math.max(1, Mth.ceil(capacity / 100.0F));
-            this.entityData.set(DATA_POWER_TICKS,
-                    Math.min(capacity, oldPower + chargePerTick));
-            if (this.tickCount % 20 == 0 && this.getHealth() < this.getMaxHealth())
-            {
-                double repair = SeeleConfig.COMMON_SPEC.isLoaded()
-                        ? SeeleConfig.UMBILICAL_REPAIR_PER_SECOND.get() : 1.0D;
-                if (repair > 0.0D)
-                {
-                    this.heal((float) repair);
-                }
-            }
-            if (!wasConnected && this.getControllingPassenger() instanceof ServerPlayer pilot)
-            {
-                pilot.displayClientMessage(Component.translatable(
-                        "msg.projectseele.power_connected"), true);
-            }
-            return;
-        }
-
-        if (wasConnected && this.getControllingPassenger() instanceof ServerPlayer pilot)
-        {
-            pilot.displayClientMessage(Component.translatable(
-                    "msg.projectseele.power_disconnected"), true);
-        }
-        if (oldPower > 0)
-        {
-            int nextPower = oldPower - 1;
+            int nextPower = Math.max(0, oldPower - cost);
             this.entityData.set(DATA_POWER_TICKS, nextPower);
             if (nextPower == 0)
             {
@@ -5665,6 +5643,23 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                             "msg.projectseele.power_depleted"), true);
                 }
                 this.playSound(SoundEvents.REDSTONE_TORCH_BURNOUT, 2.5F, 0.55F);
+            }
+        }
+    }
+
+    /** On the cable: the battery charges (empty to full in the configured seconds) and the hull mends. */
+    private void chargeFromCableR66()
+    {
+        int capacity = this.getPowerCapacityTicks();
+        this.entityData.set(DATA_POWER_TICKS, Math.min(capacity, this.getPowerTicks()
+                + UmbilicalRulesR66.rechargePerTick(capacity, EvaUmbilicalR66.rechargeSeconds())));
+        if (this.tickCount % 20 == 0 && this.getHealth() < this.getMaxHealth())
+        {
+            double repair = SeeleConfig.COMMON_SPEC.isLoaded()
+                    ? SeeleConfig.UMBILICAL_REPAIR_PER_SECOND.get() : 1.0D;
+            if (repair > 0.0D)
+            {
+                this.heal((float) repair);
             }
         }
     }
@@ -5846,7 +5841,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         entityData.set(BERSERK_ENTRY_RATIO, getSynchronizationRatio(0));
         entityData.set(BERSERK_TRANSITION, level().getGameTime());
         this.interruptCombatR31();EvaShutdownR30.clear(this);CombatFeelR31.clear(this);
-        this.setHealth(50);this.setUmbilicalAnchor(null);this.entityData.set(DATA_POWER_TICKS,0);
+        this.setHealth(50);this.umbilicalR66.release(this.umbilicalStateR66()==UmbilicalRulesR66.CONNECTED?UmbilicalRulesR66.CUT:this.umbilicalStateR66());this.entityData.set(DATA_POWER_TICKS,0);
         this.entityData.set(DATA_BERSERK, true);
         this.entityData.set(DATA_BERSERK_TICKS, duration);
         this.entityData.set(DATA_AT_ON, false);
@@ -6002,18 +5997,6 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         ProjectSeele.LOGGER.warn(
                 "EVA Unit-01 berserk ended: eva={} recoveryTicks={}",
                 this.getStringUUID(), this.berserkRecoveryTicks);
-    }
-
-    private void setUmbilicalAnchor(@Nullable BlockPos anchor)
-    {
-        boolean connected = anchor != null;
-        this.entityData.set(DATA_POWER_CONNECTED, connected);
-        if (connected)
-        {
-            this.entityData.set(DATA_POWER_ANCHOR_X, anchor.getX());
-            this.entityData.set(DATA_POWER_ANCHOR_Y, anchor.getY());
-            this.entityData.set(DATA_POWER_ANCHOR_Z, anchor.getZ());
-        }
     }
 
     /** Equipment handoff locks driving input while its ordinary feet remain supported. */
@@ -7821,6 +7804,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public void remove(RemovalReason reason)
     {
         this.clearJumpRequestState();
+        // An unloaded Unit keeps its socket, as its cable physically does.
+        if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) this.umbilicalR66.removed();
         if (reason == RemovalReason.DISCARDED && this.isLaunchSequenceActive())
         {
             this.resetLaunchSequence();
@@ -7896,10 +7881,10 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             entityData.set(SHOCK_END, level().getGameTime() + 100);
         if(accepted&&canEnterBerserk())this.beginBerserk();
         float actualHullDamage = Math.max(0.0F, healthBefore - this.getHealth());
-        if (accepted && actualHullDamage > 0.0F && !this.isNervLogisticsLocked()
-                && this.isUmbilicalConnected())
+        // R66: only a heavy hit, or one near the plug from behind, cuts the cable (UmbilicalRulesR66.severs).
+        if (accepted && actualHullDamage > 0.0F && !this.isNervLogisticsLocked())
         {
-            this.severUmbilicalFromDamage();
+            this.umbilicalR66.hullHit(source, actualHullDamage);
         }
         // Hull damage affects the airframe. Synchronization no longer copies
         // that damage into the protected cockpit occupant's vanilla health.
@@ -7946,25 +7931,6 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         EvaShutdownR30.fail(this);
         ProjectSeele.LOGGER.info("Yashima exposed hull disabled: eva={}",getUUID());
         return true;
-    }
-
-    private void severUmbilicalFromDamage()
-    {
-        this.entityData.set(DATA_UMBILICAL_SEVERED, true);
-        this.setUmbilicalAnchor(null);
-        if (this.getControllingPassenger() instanceof ServerPlayer pilot)
-        {
-            pilot.displayClientMessage(Component.translatable(
-                    "msg.projectseele.power_cable_severed"), true);
-        }
-        this.playSound(SoundEvents.LIGHTNING_BOLT_IMPACT, 2.8F, 1.35F);
-        if (this.level() instanceof ServerLevel server)
-        {
-            Vec3 cableSocket = this.getUmbilicalSocketPosition();
-            server.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                    cableSocket.x, cableSocket.y, cableSocket.z, 28,
-                    1.2D, 1.4D, 1.2D, 0.16D);
-        }
     }
 
     private void rippleAt(DamageSource source)

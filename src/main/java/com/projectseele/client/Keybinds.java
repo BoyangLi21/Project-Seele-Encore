@@ -31,6 +31,9 @@ public final class Keybinds
     // a test aid: launches are released by the operation now.
     public static final KeyMapping EJECT_CANCEL = new KeyMapping(
             "key.projectseele.eject_cancel", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, CATEGORY);
+    /** R66: tap to plug the umbilical into the nearest free socket in reach, hold to jettison it. */
+    public static final KeyMapping UMBILICAL = new KeyMapping(
+            "key.projectseele.umbilical", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_U, CATEGORY);
     /** Toggle the synchronized Commander Ikari thinking pose while seated. */
     public static final KeyMapping COMMANDER_POSE = new KeyMapping(
             "key.projectseele.commander_pose", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);

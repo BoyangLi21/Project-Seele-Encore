@@ -169,6 +169,7 @@ public class ClientEvents
         event.register(Keybinds.TOGGLE_PRONE);
         event.register(Keybinds.CANCEL_LAUNCH);
         event.register(Keybinds.EJECT_CANCEL);
+        event.register(Keybinds.UMBILICAL);
         event.register(Keybinds.COMMANDER_POSE);
         event.register(Keybinds.UN_EYE_LASER);
         event.register(Keybinds.UN_FLIGHT);

@@ -231,7 +231,10 @@ public final class TvMarineDirectorR50
         if(state.cannonCharge[index]<CHARGE_TICKS)return Component.translatable("ops.projectseele.marine.calibrating", (CHARGE_TICKS-state.cannonCharge[index]+19)/20);
         return Component.translatable("ops.projectseele.marine.ready");
     }
-    /** This only relaxes the underwater eligibility; EVA still requires an actual pylon and cable range. */
+    /**
+     * Counts the energised marine site as an operating region for automatic plugging. Since R66 the pilot plugs into
+     * a reel by hand (anywhere in reach), and moving to another reel is a jettison and a new plug, not a hop.
+     */
     public static boolean marinePowerAllowed(EvaUnit01Entity eva)
     {
         if(!(eva.level() instanceof ServerLevel level)||eva.isExperimentalUnit()||eva.getUnitVariant()!=2)return false;
@@ -240,24 +243,6 @@ public final class TvMarineDirectorR50
         return site!=null&&state.bound(campaign)&&state.phase.equals("active")&&physicalPowerSwitchR50(level,site,state)&&state.powerCharge>=100
                 &&sortie!=null&&eva.getUUID().equals(sortie.eva)&&eva.getPilotEntity()!=null
                 &&eva.position().distanceTo(site.center())<=256&&MilitaryR07Director.state(level).power&&level.getBlockState(site.powerBlock()).is(Blocks.IRON_BLOCK);
-    }
-    /** Transfer the same unsevered lead between actual commissioned marine reels before it is overextended. */
-    public static BlockPos missionPowerAnchor(EvaUnit01Entity eva,BlockPos current,int range)
-    {
-        if(!(eva.level() instanceof ServerLevel level)||eva.isUmbilicalSevered()||!marinePowerAllowed(eva)||range<=0)return current;
-        var site=TvMarineSiteR50.site(level).orElse(null);if(site==null)return current;
-        if(current==null)return null; // The ordinary real-pylon connection code owns first attachment.
-        double currentDistance=eva.position().distanceTo(Vec3.atCenterOf(current));
-        if(!level.hasChunkAt(current)||!(level.getBlockEntity(current) instanceof UmbilicalPylonBlockEntity)||currentDistance>range)return current;
-        BlockPos nearest=null;double best=currentDistance;
-        for(BlockPos p:site.pylons())
-        {
-            if(!level.hasChunkAt(p)||!(level.getBlockEntity(p) instanceof UmbilicalPylonBlockEntity))continue;
-            double distance=eva.position().distanceTo(Vec3.atCenterOf(p));
-            if(distance<best&&distance<=range){best=distance;nearest=p;}
-        }
-        double margin=Math.max(8,Math.min(20,range*.12));
-        return nearest!=null&&currentDistance>=range-margin&&currentDistance-best>=6?nearest:current;
     }
     /** Same original NPC, physical travel and posed hands as the human route; no stand-in EVA is spawned. */
     public static boolean npcTacticR50(ServerLevel level,TvCampaignSavedData campaign,EvaUnit01Entity eva,com.projectseele.entity.TrainingPilotEntity pilot)

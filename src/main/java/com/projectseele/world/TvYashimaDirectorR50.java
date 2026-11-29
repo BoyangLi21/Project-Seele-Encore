@@ -216,19 +216,28 @@ public final class TvYashimaDirectorR50
         if(!state.reloadReady)return "原炮装填机构运行中，也可操作阵地装填按钮。";
         return "";
     }
-    /** The regular reel connects to an actual installed local socket on arrival. */
-    public static BlockPos missionPowerAnchor(EvaUnit01Entity eva,BlockPos current,int range)
+    /**
+     * R66: the installed sockets of the Unit's own station (socketsR65) while the operation holds it within 90 blocks
+     * of its role position; empty otherwise. From anywhere there the pilot's plug key reaches them, so a cut at the
+     * position is mended by plugging in again (before R66 it locked the cannon until recovery).
+     */
+    public static List<BlockPos> stationSocketsR66(EvaUnit01Entity eva)
     {
-        if(!(eva.level() instanceof ServerLevel level)||!TvMissionEquipmentR45.operational(eva))return current;
+        if(!(eva.level() instanceof ServerLevel level)||!TvMissionEquipmentR45.operational(eva))return List.of();
         var data=TvCampaignSavedData.get(level);var site=TvEncounterSitesR45.site(level,"ramiel").orElse(null);var plan=controls(level);
         var role=site==null?null:eva.getUnitVariant()==0?site.cover():TvYashimaStationR52.operatorPositionR52(level);
         if(site==null||plan==null||!data.active.equals("ramiel")||data.targetDeathConfirmedR45
-                ||!java.util.Set.of("approach","combat").contains(data.phase)||eva.isUmbilicalSevered()
-                ||role==null||eva.position().distanceTo(role)>90)return current;
-        return socketsR65(eva.getUnitVariant(),plan.pylons(),plan.coverPylons()).stream().filter(p->level.hasChunkAt(p)&&level.getBlockEntity(p) instanceof UmbilicalPylonBlockEntity
-                &&eva.position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(p))<=(double)range*range)
-                .min(Comparator.comparingDouble(p->eva.position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(p)))).orElse(current);
+                ||!java.util.Set.of("approach","combat").contains(data.phase)
+                ||role==null||eva.position().distanceTo(role)>90)return List.of();
+        return socketsR65(eva.getUnitVariant(),plan.pylons(),plan.coverPylons()).stream()
+                .filter(p->level.hasChunkAt(p)&&level.getBlockEntity(p) instanceof UmbilicalPylonBlockEntity).toList();
     }
+    /** R66: the station plugs in the gunner once it takes the gun, every other Unit at its role position. */
+    static boolean stationAutoPlugR66(int unitVariant,boolean operatingGun){return unitVariant!=1||operatingGun;}
+    public static boolean stationAutoPlugR66(EvaUnit01Entity eva){return stationAutoPlugR66(eva.getUnitVariant(),eva.fixedCannonOperatingR52());}
+    /** R66: of a station's sockets the nearest free one. Asked only while unplugged: a plugged Unit is never moved. */
+    public static <T> T stationChoiceR66(List<T> sockets,java.util.function.Predicate<T> free,java.util.function.ToDoubleFunction<T> distanceSqr)
+    {return sockets.stream().filter(free).min(Comparator.comparingDouble(distanceSqr)).orElse(null);}
     public static void cannonFired(EvaUnit01Entity eva)
     {
         if(!(eva.level() instanceof ServerLevel level))return;

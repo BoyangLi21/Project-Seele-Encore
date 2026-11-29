@@ -84,6 +84,8 @@ public final class ClientForgeEvents
     private static int damageFlashTicks;
     private static float lastEvaHealth = -1.0F;
     private static boolean wasPiloting;
+    /** R66: ticks the umbilical key has been held; a short press plugs in, a hold jettisons. */
+    private static int umbilicalHeldTicks;
     /** Forge may report the same use press once for each hand. */
     private static int lastEntryPlugRequestTick = Integer.MIN_VALUE;
     private static int lastLilithSpearRequestTick = Integer.MIN_VALUE;
@@ -277,6 +279,20 @@ public final class ClientForgeEvents
         }
         while (Keybinds.EJECT_CANCEL.consumeClick()) com.projectseele.client.cockpit.PlugEjectConfirmR64.cancelled();
         com.projectseele.client.cockpit.PlugEjectConfirmR64.tick(ejectSeat);
+        // R66 umbilical: a tap plugs into the nearest free socket in reach; held for 0.4 s it jettisons the cable,
+        // so a tap never drops it by accident.
+        while (Keybinds.UMBILICAL.consumeClick()) { }
+        if (eva != null && minecraft.screen == null && Keybinds.UMBILICAL.isDown())
+        {
+            if (++umbilicalHeldTicks == com.projectseele.entity.UmbilicalRulesR66.HOLD_TICKS)
+                SeeleNetwork.CHANNEL.sendToServer(new ServerboundEvaControlPacket(ServerboundEvaControlPacket.ACTION_UMBILICAL_R66, 1));
+        }
+        else
+        {
+            if (eva != null && umbilicalHeldTicks > 0 && umbilicalHeldTicks < com.projectseele.entity.UmbilicalRulesR66.HOLD_TICKS)
+                SeeleNetwork.CHANNEL.sendToServer(new ServerboundEvaControlPacket(ServerboundEvaControlPacket.ACTION_UMBILICAL_R66, 0));
+            umbilicalHeldTicks = 0;
+        }
         while (Keybinds.TOGGLE_PRONE.consumeClick())
         {
             if (eva != null)

@@ -91,7 +91,11 @@ public final class SeeleConfig
 
     // ----- common: EVA power -----
     public static final ForgeConfigSpec.IntValue EVA_POWER_CAPACITY_TICKS;
-    public static final ForgeConfigSpec.IntValue UMBILICAL_RANGE;
+    public static final ForgeConfigSpec.IntValue UMBILICAL_CABLE_LENGTH;
+    public static final ForgeConfigSpec.IntValue UMBILICAL_PLUG_REACH;
+    public static final ForgeConfigSpec.IntValue EVA_POWER_RECHARGE_SECONDS;
+    public static final ForgeConfigSpec.DoubleValue UMBILICAL_SEVER_HIT_FRACTION;
+    public static final ForgeConfigSpec.DoubleValue UMBILICAL_SEVER_REAR_HIT_FRACTION;
     public static final ForgeConfigSpec.DoubleValue UMBILICAL_REPAIR_PER_SECOND;
 
     // ----- common: EVA pilot synchronization -----
@@ -417,9 +421,22 @@ public final class SeeleConfig
         EVA_POWER_CAPACITY_TICKS = common
                 .comment("Internal EVA battery capacity after disconnecting from external power. 6000 ticks is five minutes.")
                 .defineInRange("capacityTicks", 6000, 200, 72000);
-        UMBILICAL_RANGE = common
-                .comment("Maximum block distance from an EVA to a loaded umbilical power pylon.")
-                .defineInRange("umbilicalRange", 768, 4, 2048);
+        // R66: umbilicalRange (a straight line to any loaded pylon) is retired for the cable below.
+        UMBILICAL_CABLE_LENGTH = common
+                .comment("Umbilical cable length in blocks, measured along the path the EVA walked from its socket. Past it the plug pulls out; a warning comes at 85%.")
+                .defineInRange("cableLength", 256, 64, 1024);
+        UMBILICAL_PLUG_REACH = common
+                .comment("Horizontal blocks from the EVA within which the pilot's plug key (U) takes a free socket it can see.")
+                .defineInRange("plugReach", 24, 4, 64);
+        EVA_POWER_RECHARGE_SECONDS = common
+                .comment("Seconds on the cable or the rack to charge the battery from empty to full.")
+                .defineInRange("rechargeSeconds", 5, 1, 120);
+        UMBILICAL_SEVER_HIT_FRACTION = common
+                .comment("One hull hit of this share of the EVA's maximum health cuts the cable.")
+                .defineInRange("severHitFraction", 0.25D, 0.01D, 1.0D);
+        UMBILICAL_SEVER_REAR_HIT_FRACTION = common
+                .comment("A hull hit of this share of maximum health cuts the cable when it lands within 8 blocks of the plug from behind (120 degrees).")
+                .defineInRange("severRearHitFraction", 0.08D, 0.01D, 1.0D);
         UMBILICAL_REPAIR_PER_SECOND = common
                 .comment("Hull health restored each second while connected to an umbilical pylon.")
                 .defineInRange("repairPerSecond", 1.0D, 0.0D, 20.0D);

@@ -137,7 +137,7 @@ public final class UNAnnexR20
             else if(unit.position().distanceTo(UNRecoveryR22.home(l,1))<4&&!unit.isVehicle())
             {
                 unit.setNervLogisticsLocked(true);unit.setNoGravity(true);
-                if(unit.isUmbilicalSevered()||unit.isEntryPlugInserted()||unit.getWeapon()!=com.projectseele.entity.EvaUnit01Entity.WEAPON_FISTS)unit.enterHangarStandby();
+                if(unit.umbilicalStateR66()!=com.projectseele.entity.UmbilicalRulesR66.NONE||unit.isEntryPlugInserted()||unit.getWeapon()!=com.projectseele.entity.EvaUnit01Entity.WEAPON_FISTS)unit.enterHangarStandby();
             }
         }
         // Before an approved model is installed, retain the empty bay's hoist.

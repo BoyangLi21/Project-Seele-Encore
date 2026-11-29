@@ -1,0 +1,497 @@
+package com.projectseele.entity;
+
+import static com.projectseele.entity.UmbilicalRulesR66.*;
+
+import java.util.List;
+import java.util.Optional;
+
+import com.projectseele.config.SeeleConfig;
+import com.projectseele.world.UmbilicalPylonBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * R66 umbilical cable of one Unit (audit UMBILICAL_AUDIT_R66, phase A). One cable a socket. The pilot plugs into
+ * the nearest free socket in reach and sight with a tap of the plug key and jettisons it by holding the key; the
+ * launch exit and mission stations plug an arriving Unit in by themselves; an NPC pilot plugs in as a player would.
+ * The cable lies along the path the Unit walked ({@link UmbilicalTrailR66}) and pulls out past its length. It is cut
+ * by one heavy hit, a hit near the plug from behind, an Angel attack across its path or the loss of its socket, and
+ * after a cut or a jettison any free socket takes it again. No chunk is kept loaded for it: a socket in an unloaded
+ * chunk counts as there, as the cable physically is.
+ */
+public final class EvaUmbilicalR66
+{
+    private static final int HINT_RANGE = 512, HINT_PERIOD = 40;
+
+    private final EvaUnit01Entity eva;
+    private final UmbilicalTrailR66 trail = new UmbilicalTrailR66();
+    private final byte[] ring = new byte[DRAIN_WINDOW];
+    private int ringAt, ringSum = DRAIN_WINDOW;
+    private byte kind = KIND_SOCKET;
+    private String dimension = "";
+    private boolean warnArmed = true, migratedCheck, launchArmed;
+    private int launchWindow, hintCooldown, pilotCooldown;
+
+    EvaUmbilicalR66(EvaUnit01Entity eva)
+    {
+        this.eva = eva;
+        java.util.Arrays.fill(ring, (byte) 1);
+    }
+
+    // ----- configuration -----
+
+    static int cableLength() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.UMBILICAL_CABLE_LENGTH.get() : CABLE_LENGTH; }
+    static int plugReach() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.UMBILICAL_PLUG_REACH.get() : PLUG_REACH; }
+    static int rechargeSeconds() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.EVA_POWER_RECHARGE_SECONDS.get() : RECHARGE_SECONDS; }
+    private static double severHit() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.UMBILICAL_SEVER_HIT_FRACTION.get() : SEVER_HIT; }
+    private static double severRearHit() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.UMBILICAL_SEVER_REAR_HIT_FRACTION.get() : SEVER_REAR_HIT; }
+
+    // ----- synchronized readings -----
+
+    public byte state() { return eva.getEntityData().get(EvaUnit01Entity.DATA_UMBILICAL_STATE_R66); }
+
+    /** The socket the cable is in, or null. */
+    @Nullable
+    public BlockPos socket()
+    {
+        return state() == CONNECTED ? eva.getEntityData().get(EvaUnit01Entity.DATA_UMBILICAL_SOCKET_R66).orElse(null) : null;
+    }
+
+    /** While unplugged and piloted: the nearest free socket the server knows, for the cockpit's arrow. */
+    @Nullable
+    public BlockPos nearestSocketHint() { return eva.getEntityData().get(EvaUnit01Entity.DATA_UMBILICAL_HINT_R66).orElse(null); }
+
+    /** The cable paid out, as a share of its length (1 = the plug pulls out). */
+    public float cableUsed() { return eva.getEntityData().get(EvaUnit01Entity.DATA_CABLE_USED_R66) / 1000F; }
+
+    /** Energy a tick, averaged over the last three seconds. */
+    public float drainPerTick() { return eva.getEntityData().get(EvaUnit01Entity.DATA_POWER_DRAIN_R66) / (float) DRAIN_WINDOW; }
+
+    private void set(byte state, @Nullable BlockPos socket)
+    {
+        eva.getEntityData().set(EvaUnit01Entity.DATA_UMBILICAL_STATE_R66, state);
+        eva.getEntityData().set(EvaUnit01Entity.DATA_UMBILICAL_SOCKET_R66, Optional.ofNullable(socket == null ? null : socket.immutable()));
+        if (state != CONNECTED) eva.getEntityData().set(EvaUnit01Entity.DATA_CABLE_USED_R66, 0);
+    }
+
+    // ----- plugging in and out -----
+
+    private static Vec3 socketGround(BlockPos socket) { return new Vec3(socket.getX() + .5, socket.getY(), socket.getZ() + .5); }
+
+    /** The ground under the plug on the Unit's back: where the cable reaches the ground. */
+    private Vec3 plugGround(ServerLevel level)
+    {
+        Vec3 rear = eva.getRearDirection().scale(eva.powerSocketRearOffset());
+        double x = eva.getX() + rear.x, z = eva.getZ() + rear.z;
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));
+        return new Vec3(x, Math.min(eva.getY(), top), z);
+    }
+
+    private static UmbilicalTrailR66.Ground ground(ServerLevel level)
+    {
+        return (x, z) -> level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+    }
+
+    private boolean plug(ServerLevel level, BlockPos socket, byte kind, boolean announce)
+    {
+        if (!UmbilicalPylonBlockEntity.claim(level, socket, eva.getUUID())) return false;
+        boolean wasInternal = state() != NONE || eva.getPowerTicks() < eva.getPowerCapacityTicks() * 9 / 10;
+        this.kind = kind;
+        this.dimension = level.dimension().location().toString();
+        Vec3 start = socketGround(socket);
+        trail.reset(start.x, start.y, start.z);
+        warnArmed = true;
+        migratedCheck = false;
+        launchWindow = 0;
+        set(CONNECTED, socket);
+        eva.getEntityData().set(EvaUnit01Entity.DATA_UMBILICAL_HINT_R66, Optional.empty());
+        measure(level);
+        eva.playSound(SoundEvents.PISTON_EXTEND, 2.2F, .62F);
+        if (announce) tell("msg.projectseele.power_connected");
+        onPlugged(wasInternal);
+        return true;
+    }
+
+    private void unplug(ServerLevel level, byte next)
+    {
+        UmbilicalPylonBlockEntity.release(level, socket(), eva.getUUID());
+        set(next, null);
+    }
+
+    /** Silently takes the cable out: transport, the cage, berserk or a reset. Nothing is said or shown. */
+    void release(byte next)
+    {
+        if (eva.level() instanceof ServerLevel level && state() == CONNECTED) unplug(level, next);
+        else if (state() != next) set(next, null);
+        migratedCheck = false;
+    }
+
+    /** The plug is jettisoned or pulled out: internal power, and any free socket takes it again. */
+    private void purge(ServerLevel level, String key)
+    {
+        unplug(level, PURGED);
+        eva.playSound(SoundEvents.PISTON_CONTRACT, 2.6F, .55F);
+        tell(key);
+        onPurged();
+    }
+
+    /** The cable is cut: sparks where it parted. */
+    void cut(ServerLevel level, Vec3 at, String key)
+    {
+        if (state() != CONNECTED) return;
+        unplug(level, CUT);
+        tell(key);
+        eva.playSound(SoundEvents.LIGHTNING_BOLT_IMPACT, 2.8F, 1.35F);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 28, 1.2D, 1.4D, 1.2D, .16D);
+        onCut();
+    }
+
+    private void tell(String key, Object... arguments)
+    {
+        if (eva.getControllingPassenger() instanceof ServerPlayer pilot)
+            pilot.displayClientMessage(Component.translatable(key, arguments), true);
+    }
+
+    // ----- voice hooks (phase B) -----
+
+    private void onPlugged(boolean wasInternal) {}
+    private void onPurged() {}
+    private void onCut() {}
+    private void onLimitWarning() {}
+
+    // ----- the pilot's key -----
+
+    /** Whether the cable may be plugged or jettisoned now: piloted, released by every mechanism, not berserk. */
+    private boolean operable()
+    {
+        return eva.isEntryPlugInserted() && eva.getPilotEntity() != null && !eva.isExperimentalUnit() && !eva.isBerserk()
+                && !EvaAirTransportR31.active(eva) && !eva.isNervLogisticsLocked() && !eva.isLaunchSequenceActive()
+                && !eva.isCarrierPowerConnected() && !EvaShutdownR30.wreck(eva) && !EvaBayRepairR33.active(eva);
+    }
+
+    /** The plug key from the pilot: 0 a tap (plug in), 1 held (jettison). Plugging in also works out of power. */
+    public void request(ServerPlayer pilot, int action)
+    {
+        if (!(eva.level() instanceof ServerLevel level)) return;
+        if (!operable())
+        {
+            pilot.displayClientMessage(Component.translatable("msg.projectseele.umbilical.unavailable"), true);
+            return;
+        }
+        if (action == 1)
+        {
+            if (state() == CONNECTED) purge(level, "msg.projectseele.umbilical.purged");
+            return;
+        }
+        if (state() == CONNECTED)
+        {
+            pilot.displayClientMessage(Component.translatable("msg.projectseele.umbilical.already",
+                    Component.keybind("key.projectseele.umbilical")), true);
+            return;
+        }
+        if (plugNearest(level, true)) return;
+        BlockPos near = nearestFreeAnywhere(level, HINT_RANGE);
+        if (near == null) pilot.displayClientMessage(Component.translatable("msg.projectseele.umbilical.none_known"), true);
+        else pilot.displayClientMessage(Component.translatable("msg.projectseele.umbilical.none_in_reach", plugReach(),
+                String.format(java.util.Locale.ROOT, "%03d", bearing(eva.getX(), eva.getZ(), near.getX() + .5, near.getZ() + .5)),
+                Mth.floor(Math.sqrt(eva.distanceToSqr(Vec3.atCenterOf(near))))), true);
+    }
+
+    /** A station socket of the Unit's own mission first, then the nearest free socket in reach that the Unit can see. */
+    private boolean plugNearest(ServerLevel level, boolean announce)
+    {
+        BlockPos station = stationSocket(level, com.projectseele.world.TvYashimaDirectorR50.stationSocketsR66(eva));
+        if (station != null) return plug(level, station, KIND_STATION, announce);
+        int reach = plugReach();
+        Vec3 chest = eva.position().add(0, eva.getBbHeight() * .55, 0);
+        BlockPos socket = nearestFree(UmbilicalPylonBlockEntity.loaded(level, eva.position(), reach),
+                this::horizontal, this::distanceSqr, p -> UmbilicalPylonBlockEntity.freeFor(level, p, eva.getUUID()),
+                p -> seen(level, chest, p), reach);
+        return socket != null && plug(level, socket, KIND_SOCKET, announce);
+    }
+
+    @Nullable
+    private BlockPos stationSocket(ServerLevel level, List<BlockPos> sockets)
+    {
+        return com.projectseele.world.TvYashimaDirectorR50.stationChoiceR66(sockets,
+                p -> UmbilicalPylonBlockEntity.freeFor(level, p, eva.getUUID()), this::distanceSqr);
+    }
+
+    private double horizontal(BlockPos socket)
+    {
+        double dx = socket.getX() + .5 - eva.getX(), dz = socket.getZ() + .5 - eva.getZ();
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    private double distanceSqr(BlockPos socket) { return eva.distanceToSqr(Vec3.atCenterOf(socket)); }
+
+    /** One ray from the chest to the socket; the socket's own block is where it should stop. */
+    private boolean seen(ServerLevel level, Vec3 chest, BlockPos socket)
+    {
+        var hit = level.clip(new ClipContext(chest, Vec3.atCenterOf(socket), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, eva));
+        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(socket);
+    }
+
+    @Nullable
+    private BlockPos nearestFreeAnywhere(ServerLevel level, int range)
+    {
+        return UmbilicalPylonBlockEntity.findNearest(level, eva.position(), range, Integer.MIN_VALUE,
+                p -> UmbilicalPylonBlockEntity.freeFor(level, p, eva.getUUID()));
+    }
+
+    // ----- each tick -----
+
+    /** The launch machinery holds the Unit: once it lets go, the launch exit may plug it in for a short while. */
+    void armLaunch() { launchArmed = true; launchWindow = 0; }
+
+    /** Transport custody: neither the launch exit nor anything else plugs in until the Unit is set down. */
+    void disarmLaunch() { launchArmed = false; launchWindow = 0; }
+
+    /**
+     * Keeps a plugged cable in: the socket still stands, the trail follows the Unit, the length holds. Called every
+     * tick the Unit is free to move; false when the cable is not (or no longer) in.
+     */
+    boolean maintain(ServerLevel level)
+    {
+        BlockPos socket = socket();
+        if (socket == null) return false;
+        String here = level.dimension().location().toString();
+        if (dimension.isEmpty()) dimension = here;
+        if (!dimension.equals(here))
+        {
+            // The Unit was carried to another dimension with its old link.
+            set(NONE, null);
+            return false;
+        }
+        long t = level.getGameTime() + eva.getId();
+        if (migratedCheck || t % 10 == 0)
+        {
+            if (level.hasChunkAt(socket) && !(level.getBlockEntity(socket) instanceof UmbilicalPylonBlockEntity))
+            {
+                if (migratedCheck) release(NONE);
+                else cut(level, Vec3.atCenterOf(socket), "msg.projectseele.umbilical.socket_lost");
+                return false;
+            }
+            // After a load the socket may hold another Unit's cable: this one's link quietly lapses.
+            if (!UmbilicalPylonBlockEntity.claim(level, socket, eva.getUUID()))
+            {
+                set(NONE, null);
+                migratedCheck = false;
+                return false;
+            }
+        }
+        if (migratedCheck || t % 5 == 0)
+        {
+            Vec3 at = plugGround(level);
+            trail.offer(at.x, at.y, at.z);
+            if (t % 10 == 0) trail.pull(at.x, at.y, at.z, ground(level));
+            int state = measure(level, at);
+            if (migratedCheck)
+            {
+                // A link restored from an older save that is longer than the cable goes without a word.
+                migratedCheck = false;
+                if (state == 2)
+                {
+                    release(NONE);
+                    return false;
+                }
+            }
+            if (state == 2)
+            {
+                purge(level, "msg.projectseele.umbilical.limit_pulled");
+                return false;
+            }
+            if (state == 1 && warnArmed)
+            {
+                warnArmed = false;
+                tell("msg.projectseele.umbilical.limit_warning", Math.round(cableUsed() * 100));
+                onLimitWarning();
+            }
+            else if (state == 0 && cableUsed() < REARM) warnArmed = true;
+        }
+        return true;
+    }
+
+    private void measure(ServerLevel level) { measure(level, plugGround(level)); }
+
+    private int measure(ServerLevel level, Vec3 at)
+    {
+        double length = trail.length(at.x, at.y, at.z);
+        int limit = cableLength();
+        eva.getEntityData().set(EvaUnit01Entity.DATA_CABLE_USED_R66, permille(length, limit));
+        return lengthState(length, limit);
+    }
+
+    /**
+     * While unplugged: the station, the launch exit or an NPC pilot may plug the Unit in, and the pilot's arrow is
+     * kept pointing at the nearest free socket.
+     *
+     * @param surface the Unit stands in an operating region of the surface (automatic plugging is held to those)
+     */
+    void unplugged(ServerLevel level, boolean surface)
+    {
+        if (launchArmed)
+        {
+            launchArmed = false;
+            launchWindow = LAUNCH_WINDOW;
+        }
+        long t = level.getGameTime() + eva.getId();
+        boolean npc = eva.getPilotEntity() instanceof TrainingPilotEntity;
+        if (npc && --pilotCooldown <= 0)
+        {
+            // An NPC pilot does with the key what a player would, once a second.
+            pilotCooldown = 20;
+            if (plugNearest(level, false)) return;
+        }
+        if (!npc && state() == NONE && t % 20 == 0 && com.projectseele.world.TvYashimaDirectorR50.stationAutoPlugR66(eva))
+        {
+            // The station plugs in a Unit that arrives unplugged; a jettison or cut there is the pilot's to undo.
+            BlockPos station = stationSocket(level, com.projectseele.world.TvYashimaDirectorR50.stationSocketsR66(eva));
+            if (station != null && plug(level, station, KIND_STATION, true)) return;
+        }
+        if (launchWindow > 0)
+        {
+            launchWindow--;
+            if (surface && state() == NONE && launchWindow % 10 == 0)
+            {
+                BlockPos exit = nearestFree(UmbilicalPylonBlockEntity.loaded(level, eva.position(), LAUNCH_REACH),
+                        this::horizontal, this::distanceSqr,
+                        p -> UmbilicalPylonBlockEntity.freeFor(level, p, eva.getUUID())
+                                && com.projectseele.world.NervAirTransportRuntimeR52.sameOperatingRegion(level, eva.position(), Vec3.atCenterOf(p)),
+                        p -> true, LAUNCH_REACH);
+                if (exit != null && plug(level, exit, KIND_SOCKET, true)) return;
+            }
+        }
+        if (eva.getPilotEntity() != null && --hintCooldown <= 0)
+        {
+            hintCooldown = HINT_PERIOD;
+            eva.getEntityData().set(EvaUnit01Entity.DATA_UMBILICAL_HINT_R66, Optional.ofNullable(nearestFreeAnywhere(level, HINT_RANGE)));
+        }
+        else if (eva.getPilotEntity() == null) eva.getEntityData().set(EvaUnit01Entity.DATA_UMBILICAL_HINT_R66, Optional.empty());
+    }
+
+    /**
+     * Energy this tick's activity costs (and records it for the countdown's three-second average). Frozen while
+     * no pilot closes the circuit, berserk, or while the Dogma shaft climb or the lance draw owns the Unit: neither
+     * place has a socket yet.
+     */
+    int drain(boolean piloted)
+    {
+        boolean frozen = !piloted || eva.isBerserk() || EvaDogmaClimbR66.active(eva) || EvaLanceDrawR66.active(eva);
+        int cost = UmbilicalRulesR66.drain(frozen, false, false, false, false, Integer.MAX_VALUE);
+        ringSum += cost - ring[ringAt];
+        ring[ringAt] = (byte) cost;
+        ringAt = (ringAt + 1) % DRAIN_WINDOW;
+        eva.getEntityData().set(EvaUnit01Entity.DATA_POWER_DRAIN_R66, ringSum);
+        return cost;
+    }
+
+    // ----- cuts -----
+
+    /** A hit that reached the hull: a heavy one, or one near the plug from behind, cuts the cable. */
+    void hullHit(DamageSource source, float damage)
+    {
+        if (state() != CONNECTED || !(eva.level() instanceof ServerLevel level)) return;
+        boolean attacker = source.getEntity() != null || source.getDirectEntity() != null;
+        float max = eva.getMaxHealth();
+        double toPlug = Double.MAX_VALUE, angle = 180;
+        Vec3 plug = null;
+        if (attacker && damage >= max * severRearHit() && damage < max * severHit())
+        {
+            Vec3 from = source.getSourcePosition();
+            if (from == null && source.getDirectEntity() != null) from = source.getDirectEntity().position();
+            if (from != null)
+            {
+                plug = eva.getUmbilicalSocketPosition();
+                AABB hull = eva.getBoundingBox();
+                Vec3 impact = new Vec3(Mth.clamp(from.x, hull.minX, hull.maxX), Mth.clamp(from.y, hull.minY, hull.maxY),
+                        Mth.clamp(from.z, hull.minZ, hull.maxZ));
+                toPlug = impact.distanceTo(plug);
+                Vec3 toward = new Vec3(from.x - eva.getX(), 0, from.z - eva.getZ());
+                angle = toward.lengthSqr() < 1e-6 ? 0
+                        : Math.toDegrees(Math.acos(Mth.clamp(toward.normalize().dot(eva.getRearDirection()), -1, 1)));
+            }
+        }
+        if (severs(max, damage, attacker, toPlug, angle, severHit(), severRearHit()))
+            cut(level, plug != null ? plug : eva.getUmbilicalSocketPosition(), "msg.projectseele.power_cable_severed");
+    }
+
+    /** Whether an attack box crosses this Unit's cable, from the socket along its path up to the plug. */
+    boolean crosses(ServerLevel level, AABB box)
+    {
+        if (state() != CONNECTED) return false;
+        Vec3 at = plugGround(level);
+        double plugHeight = at.y + EvaScale.UMBILICAL_SOCKET_HEIGHT;
+        return trail.crosses(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, at.x, at.y, at.z, at.x, plugHeight, at.z);
+    }
+
+    /**
+     * Cuts the cable of every Unit an Angel's attack box lies across (a whip or blade through the street). The
+     * Angels' own attacks call this in phase F. Returns how many cables were cut.
+     */
+    public static int cutIfIntersects(ServerLevel level, AABB box)
+    {
+        int count = 0;
+        for (var unit : level.getEntitiesOfClass(EvaUnit01Entity.class, box.inflate(cableLength())))
+        {
+            var link = unit.umbilicalR66();
+            if (link.crosses(level, box))
+            {
+                link.cut(level, box.getCenter(), "msg.projectseele.power_cable_severed");
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** The Unit leaves the world (killed, discarded or another dimension): its socket is free. */
+    void removed()
+    {
+        if (eva.level() instanceof ServerLevel level) UmbilicalPylonBlockEntity.release(level, socket(), eva.getUUID());
+    }
+
+    // ----- saved state -----
+
+    void save(CompoundTag tag)
+    {
+        BlockPos socket = socket();
+        write(tag, new Saved(state(), socket != null, socket == null ? 0 : socket.asLong(), kind, dimension,
+                socket == null ? new int[0] : trail.pack(), false));
+    }
+
+    void load(CompoundTag tag)
+    {
+        Saved saved = read(tag);
+        warnArmed = true;
+        if (saved.state() == CONNECTED && saved.hasSocket())
+        {
+            BlockPos socket = BlockPos.of(saved.socket());
+            kind = saved.kind();
+            dimension = saved.dimension();
+            Vec3 start = socketGround(socket);
+            trail.unpack(start.x, start.y, start.z, saved.trail());
+            // An older save knew only the socket: the cable runs from it to where the Unit stands.
+            if (saved.migrated()) trail.offer(eva.getX(), eva.getY(), eva.getZ());
+            migratedCheck = saved.migrated();
+            set(CONNECTED, socket);
+        }
+        else
+        {
+            migratedCheck = false;
+            set(saved.state(), null);
+        }
+    }
+}

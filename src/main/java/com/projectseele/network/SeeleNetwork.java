@@ -25,7 +25,9 @@ public final class SeeleNetwork
     // 87: two fields of the Unit's synchronized data for the lance being drawn out of Lilith (when it began, and
     // which Lilith); as with 85, every helper's data after them moved up.
     // 88 adds the car train route (ClientboundCarTrainRouteR66), which an 87 peer has no packet for.
-    private static final String PROTOCOL_VERSION = "88";
+    // 89: the umbilical's five synchronized fields became a state, two sockets, the cable gauge and the drain (R66),
+    // and the plug key's control action (29). A peer on 88 would read the new fields as the old ones.
+    private static final String PROTOCOL_VERSION = "89";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
