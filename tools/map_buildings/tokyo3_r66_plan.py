@@ -61,13 +61,16 @@ def mesh(owner,t,v,out):
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('world',type=Path);parser.add_argument('out',type=Path)
+    # R66: --only rebuilds just these owners; the rest keep their installed cargo (crowns and later renewals included).
+    parser.add_argument('--only',default='')
     a=parser.parse_args();a.out.mkdir(parents=True,exist_ok=True);top=topology(a.world);report={}
     with gzip.open(a.out/'city_shells_r66.bin.gz','wb',compresslevel=3) as far:
         far.write(struct.pack('>IH',0x54333636,len(top)))
         for i,t in top.items():
             recipe=nbtlib.load(a.world/DATA/'city_rigid_generation_r45'/'cargo'/f'{i}.dat')['data']['Buildings'][0]['Cargo']
             original={unpack(c['Pos']):state(c['State']) for c in recipe}
-            new=model(i,t['H'],t['fp'][1],original) if i in OWNERS else original
+            only={int(v) for v in a.only.split(',') if v}
+            new=model(i,t['H'],t['fp'][1],original) if i in OWNERS and (not only or i in only) else original
             for c in recipe:
                 if 'NBT' in c:
                     p=unpack(c['Pos']);new[p]=original[p]
