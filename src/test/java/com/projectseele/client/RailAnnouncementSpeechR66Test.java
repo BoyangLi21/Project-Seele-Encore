@@ -9,6 +9,11 @@ public final class RailAnnouncementSpeechR66Test
         if (!condition) throw new AssertionError(message);
     }
 
+    private static long japanese(RailAnnouncementSpeechR65.Speech speech)
+    {
+        return speech.clips().stream().filter(clip -> !clip.startsWith("zh/") && !clip.startsWith("en/")).count();
+    }
+
     public static void main(String[] args)
     {
         // Two segments of the Tokaido line at one station: the voice names the line once.
@@ -49,8 +54,33 @@ public final class RailAnnouncementSpeechR66Test
             String sentence = RailAnnouncementSpeechR65.translated(c[0], names, false);
             check(sentence != null && sentence.split("\\|", -1).length == 3, c[0] + " fell back to MTR's text: " + sentence);
             var voice = RailAnnouncementSpeechR65.plan(List.of(sentence));
-            check(voice != null && voice.clips().size() == Integer.parseInt(c[3]), c[0] + " has no complete voice: " + sentence + " -> " + voice);
+            check(voice != null && japanese(voice) == Integer.parseInt(c[3]), c[0] + " has no complete voice: " + sentence + " -> " + voice);
         }
-        System.out.println("Rail announcement line names merge, remain complete, and cover every vehicle");
+
+        // Real MTR names: Chinese and English play recorded clips too, and nothing is left for the narrator.
+        String tozanReal = "箱根登山線 小田原—強羅|箱根登山线 小田原—强罗|Hakone Tozan Line Odawara–Gōra";
+        String gora = "強羅|强罗|Gōra";
+        var next = RailAnnouncementSpeechR65.plan(List.of(RailAnnouncementSpeechR65.translated(
+                "gui.mtr.next_station_announcement_cjk", new String[]{gora}, false)));
+        check(next != null && next.clips().size() == 3 && next.chinese().isEmpty() && next.english().isEmpty(),
+                "Next station in three recorded languages: " + next);
+        var throughAll = RailAnnouncementSpeechR65.plan(List.of(RailAnnouncementSpeechR65.translated(
+                "gui.mtr.next_route_train_announcement_cjk", new String[]{tozanReal, gora}, false)));
+        check(throughAll != null && throughAll.clips().size() == 9 && throughAll.chinese().isEmpty() && throughAll.english().isEmpty(),
+                "Through service in three recorded languages: " + throughAll);
+        check(throughAll.clips().get(3).startsWith("zh/") && throughAll.clips().get(6).startsWith("en/"), "Japanese, then Chinese, then English");
+        String west = "東海道線 早川—小田原 西線|东海道线 早川—小田原 西线|Tōkaidō Line Hayakawa–Odawara West";
+        String east = "東海道線 小田原—鴨宮 西線|东海道线 小田原—鸭宫 西线|Tōkaidō Line Odawara–Kamonomiya West";
+        String daiyuzan = "大雄山線 小田原—和田河原|大雄山线 小田原—和田河原|Daiyūzan Line Odawara–Wadagahara";
+        var tokaido = RailAnnouncementSpeechR65.plan(List.of(RailAnnouncementSpeechR65.translated("gui.mtr.interchange_announcement_cjk",
+                new String[]{RailAnnouncementSpeechR65.interchangeNames(List.of(west, east))}, false)));
+        check(tokaido != null && tokaido.clips().size() == 3 && tokaido.chinese().isEmpty() && tokaido.english().isEmpty(),
+                "Two Tokaido segments are one line in every language: " + tokaido);
+        var mixed = RailAnnouncementSpeechR65.plan(List.of(RailAnnouncementSpeechR65.translated("gui.mtr.interchange_announcement_cjk",
+                new String[]{RailAnnouncementSpeechR65.interchangeNames(List.of(west, east, daiyuzan))}, false)));
+        check(mixed != null && mixed.clips().size() == 6, "Tokaido once and Daiyuzan once in every language: " + mixed);
+        check(mixed.clips().get(2).startsWith("zh/transfer_") && mixed.clips().get(4).startsWith("en/transfer_"),
+                "A line list keeps its spoken opening in Chinese and English: " + mixed);
+        System.out.println("Rail announcement line names merge, remain complete, cover every vehicle and speak three languages");
     }
 }

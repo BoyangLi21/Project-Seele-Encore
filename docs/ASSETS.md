@@ -628,16 +628,25 @@ R65 第二轮试玩（第 13 项，机库里使徒死后警报还在响）：`fa
 - 这不是 CC0，也不是本项目的数学合成；按 CC BY 的要求，发行说明里要保留上面的署名。
 - R65 的合成脚本没有进仓库；R66 起由 `tools/build_rail_voice_r66.py` 重新生成全部 328 段，见下节。
 
-## R66 列车广播重新生成（同一声库）
+## R66 列车广播（Microsoft Edge 在线 TTS：Nanami／Xiaoxiao／Jenny）
 
-`tools/build_rail_voice_r66.py` 用同一套 Open JTalk + HTS Voice "Mei"（CC BY 3.0，语速 1.03）重新合成了 `projectseele_rail/sounds/` 下全部 328 段，片段 ID、`sounds.json` 事件名和 `phrases.tsv`/`stations.tsv` 第一列（MTR 句子匹配用的文本）都没变，只改念出来的内容：
+R66 起列车播报的日语、中文、英文三段都是预先合成的语音片段，由 `tools/build_rail_voice_r66.py` 生成，游戏运行时不联网。
 
-- 线路按对外名称念（「東海道線」），不再把内部区段名「東海道線 早川—小田原 西線」整段念出来。`phrases.tsv` 加了第三列写这个名称，客户端在同一站换乘同一条线路的几个区段时只念一次。
-- 修正读音：平假名开头的「はこね」被 Open JTalk 当成助词念成「ワコネ」（箱根山谷、元箱根港、箱根町港），小涌谷应读「こわくだに」，井細田应读「いさいだ」。
-- 终点站播报后加一句「お忘れ物のないよう、ご注意ください。」
-- 飞机、船、缆车和轻轨的"直通/开往"句子原来落回 MTR 自带的粤式原文，现在也有日中英三语句子（`RailAnnouncementSpeechR65.translated`），为此新增 4 个开头片段「この便は」「この船は」「このケーブルカーは」「この電車は」（`phrases/train_*`，`sounds.json` 新增 4 个事件，原有事件不变），共 332 段。
-
-没有采样录音、官方音轨或角色配音；署名仍是同目录的 `VOICE_CREDITS.txt`。每段的念法、音素、时长和 SHA-256 写在本机 `artifacts/rebuild_r66/rail_voice/voice.json`。
+- **声音**：都来自 Microsoft Edge 在线朗读服务的神经语音，经开源客户端 [edge-tts](https://github.com/rany2/edge-tts) 7.3.1 合成后存为本地 OGG。共享运行时里的 7.2.8 被服务拒绝，负责人同意后另下载了 7.3.1。
+  - 日语：`ja-JP-NanamiNeural`，与设施广播同一个声音。
+  - 中文：`zh-CN-XiaoxiaoNeural`。
+  - 英文：`en-US-JennyNeural`。
+  - 三个都是女声，语速和音高用默认值，响度统一 −18 LUFS。
+  - 声线资料见 [Microsoft Speech 语言支持](https://learn.microsoft.com/azure/ai-services/speech-service/language-support?tabs=tts)。没有采样录音、官方音轨、角色配音或模仿配音演员。
+- **日语片段**：`sounds/next`、`sounds/phrases`，共 332 段。片段 ID、`sounds.json` 事件名和 `phrases.tsv`/`stations.tsv` 第一列都沿用 R65，原来的 Open JTalk "Mei" 版已全部替换。
+- **中文、英文片段**：新增，在 `sounds/zh`、`sounds/en`，对照表是 `phrases_zh.tsv`、`phrases_en.tsv`。站名和线路名的中英文取自 MTR 数据。客户端把每句播报按日、中、英顺序拼接播放；某种语言拼不出来时（比如以后新增了站名），那一句仍由系统朗读器念。
+- **念法**：
+  - 线路按对外名称念（「東海道線」「东海道线」「Tokaido Line」），不念「東海道線 早川—小田原 西線」这种内部区段名。三张表都有第三列写这个名称，同一站换乘同一条线路的几个区段时只念一次。
+  - 修正了读音：日语的箱根山谷、元箱根港、箱根町港、小涌谷、井細田；英文的 Kowakudani，MTR 数据里拼成了 Kowakidani。
+  - 终点站报完后，三种语言各加一句提醒带好随身物品。
+  - 飞机、船、缆车、轻轨的"直通/开往"句子也有三语片段，句首用「この便は」「本航班」「This flight」等。
+- 每段的原文、念法、声音、时长和 SHA-256 写在本机 `artifacts/rebuild_r66/rail_voice/voice.json`。`--engine mei` 仍可离线生成日语 Mei 版。
+- R65 的 Mei 署名文件 `VOICE_CREDITS.txt` 已改为现在的来源说明。
 
 ## R66 设施广播（Microsoft Edge 在线 TTS，Nanami）
 
