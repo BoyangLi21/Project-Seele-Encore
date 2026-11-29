@@ -33,11 +33,17 @@ public final class TvYashimaStationR52
     private static final Map<ServerLevel,Optional<Plan>> CACHE=new WeakHashMap<>();
     private static final TicketType<ChunkPos> TICKET=TicketType.create("yashima_fixed_cannon_r52",Comparator.comparingLong(ChunkPos::toLong),100);
     private static Vec3 point(JsonObject root,String key){return YashimaCannonGeometryR52.vector(root.getAsJsonArray(key));}
+    /**
+     * R66: the shipped prone position is 174.99999 over a floor whose top is 175. Docked, the Unit is held there; released,
+     * Minecraft counts it as already inside the floor and lets it sink a whole block, after which it can never stand up
+     * for its recovery flight (a dummy-piloted Yashima chapter never closed). A height a hair under a block top is that top.
+     */
+    static Vec3 onFloorR66(Vec3 at){double top=Math.ceil(at.y);return top-at.y<1e-3?new Vec3(at.x,top,at.z):at;}
     public static Plan parse(JsonObject root,String dimension)
     {
         if(root.get("schema").getAsInt()!=52||!root.get("dimension").getAsString().equals(dimension)||!root.get("installed").getAsBoolean()||!root.get("geometry_validated").getAsBoolean())throw new IllegalArgumentException("Explicit installed fixed cannon required");
         UUID cannon=UUID.fromString(root.get("cannon_uuid").getAsString()),hatch=UUID.fromString(root.get("hatch_uuid").getAsString()),source=UUID.fromString(root.get("source_rack_uuid").getAsString()),weapon=UUID.fromString(root.get("source_weapon_uuid").getAsString());
-        Vec3 closed=point(root,"closed_position"),raised=point(root,"raised_position"),prone=point(root,"prone_position");
+        Vec3 closed=point(root,"closed_position"),raised=point(root,"raised_position"),prone=onFloorR66(point(root,"prone_position"));
         var cradle=FixedCannonCradleR52.Spec.parse(root.getAsJsonObject("cradle"));
         if(Math.abs(cradle.closedRootY()-closed.y)>.00001||Math.abs(cradle.raisedRootY()-raised.y)>.00001||closed.subtract(raised).horizontalDistance()>.00001)
             throw new IllegalArgumentException("Cradle and cannon must use one actual vertical rise");
@@ -232,6 +238,14 @@ public final class TvYashimaStationR52
         if(!eva.fixedCannonOperatingR52())bind(eva,gun);
         return new TvYashimaArrivalR50.Next(null,false);
     }
+    /** One log line each time the returning gun's step or hold reason changes. */
+    private static void noteR66(YashimaCannonEntityR52 gun,String note)
+    {
+        String key=note.replaceAll("[0-9a-f]{8}-[0-9a-f-]{27}","");
+        if(key.equals(gun.getPersistentData().getString("ReturnNoteR66")))return;
+        gun.getPersistentData().putString("ReturnNoteR66",key);
+        com.projectseele.ProjectSeele.LOGGER.info("R66 Yashima gun return: {} (hold={})",note,gun.getPersistentData().getString("FixedCannonCollisionHoldR52"));
+    }
     private static void advance(ServerLevel level,Plan p,YashimaCannonEntityR52 gun,NervSiloDoorEntity hatch,boolean returning)
     {
         var tag=gun.getPersistentData();String phase=tag.getString("LiftPhaseR52");if(phase.isEmpty()){phase="idle";tag.putString("LiftPhaseR52",phase);}
@@ -242,15 +256,17 @@ public final class TvYashimaStationR52
         if(returning&&tag.hasUUID("AssignedEvaR52"))
             for(var rescue:NervAirTransportRuntimeR52.state(level).jobs())
                 if(rescue.active()&&!rescue.payloadTransferred()&&rescue.leg()==0
-                        &&rescue.original().eva().equals(tag.getUUID("AssignedEvaR52")))return;
+                        &&rescue.original().eva().equals(tag.getUUID("AssignedEvaR52")))
+                {noteR66(gun,"held for the recovery flight "+rescue.task()+" stage="+rescue.ownerData().getString("FlightStage")+" carrying="+rescue.carrying());return;}
         switch(phase)
         {
             case "opening"->{if(YashimaCannonHatchR54.advance(level,p,gun,hatch,true))tag.putString("LiftPhaseR52","raising");}
             case "raising"->{if(!YashimaCannonHatchR54.advance(level,p,gun,hatch,true))return;if(gun.liftStepR52(p.raised(),p.closed().distanceTo(p.raised())/p.riseTicks())){tag.putString("LiftPhaseR52","closing_raised");gun.readyR52(false);}}
             case "closing_raised"->{if(YashimaCannonHatchR54.advance(level,p,gun,hatch,false)){tag.putString("LiftPhaseR52","ready");gun.readyR52(true);}}
             case "ready"->{if(hatch.actualOpenProgressR52()>0){gun.readyR52(false);tag.putString("LiftPhaseR52","closing_raised");}}
-            case "lowering"->{if(!YashimaCannonHatchR54.advance(level,p,gun,hatch,true))return;if(!gun.resetAimR52())return;if(gun.liftStepR52(p.closed(),p.closed().distanceTo(p.raised())/p.returnTicks()))tag.putString("LiftPhaseR52","closing");}
-            case "closing"->{if(YashimaCannonHatchR54.advance(level,p,gun,hatch,false))tag.putString("LiftPhaseR52","idle");}
+            case "lowering"->{if(!YashimaCannonHatchR54.advance(level,p,gun,hatch,true)){noteR66(gun,"lowering: hatch not open");return;}if(!gun.resetAimR52()){noteR66(gun,"lowering: barrel turning back");return;}
+                if(gun.liftStepR52(p.closed(),p.closed().distanceTo(p.raised())/p.returnTicks())){tag.putString("LiftPhaseR52","closing");noteR66(gun,"closing");}else noteR66(gun,"lowering: lift");}
+            case "closing"->{if(YashimaCannonHatchR54.advance(level,p,gun,hatch,false)){tag.putString("LiftPhaseR52","idle");noteR66(gun,"stowed");}else noteR66(gun,"closing: hatch");}
             default->{}
         }
     }

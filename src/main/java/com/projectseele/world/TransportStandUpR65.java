@@ -37,7 +37,7 @@ public final class TransportStandUpR65
         UUID id=eva.getUUID();
         PENDING.removeIf(p->p.eva().equals(id));
         PENDING.add(new Pending(level,id,caller,level.getGameTime()+400,retry));
-        ProjectSeele.LOGGER.info("Transport waits for the Unit to stand: eva={} why={}",id,why);
+        ProjectSeele.LOGGER.info("Transport waits for the Unit to stand: eva={} why={}{}",id,why,why.contains("空间")?" | "+eva.standingBlockerR66():"");
         return why.equals(EvaUnit01Entity.STANDING_UP_R65)?WAITING:why;
     }
 

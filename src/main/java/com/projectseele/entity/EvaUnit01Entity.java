@@ -6027,6 +6027,19 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         return this.hasPoseRoom(NORMAL_HEIGHT);
     }
 
+    /** What fills the standing box (blocks, collidable entities), for the transport wait log. */
+    public String standingBlockerR66()
+    {
+        double halfWidth=bodyCollisionWidthR30()*0.5D;
+        AABB box=new AABB(this.getX()-halfWidth,this.getY(),this.getZ()-halfWidth,this.getX()+halfWidth,this.getY()+NORMAL_HEIGHT,this.getZ()+halfWidth);
+        var found=new StringBuilder();int blocks=0;
+        for(var shape:this.level().getBlockCollisions(this,box))
+            if(!shape.isEmpty()&&blocks++<4){var b=shape.bounds();found.append(" block ").append(net.minecraft.util.Mth.floor(b.minX)).append(',').append(net.minecraft.util.Mth.floor(b.minY)).append(',').append(net.minecraft.util.Mth.floor(b.minZ));}
+        for(var e:this.level().getEntities(this,box,e->e.canBeCollidedWith()&&this.canCollideWith(e)))
+            found.append(" entity ").append(net.minecraft.world.entity.EntityType.getKey(e.getType())).append(' ').append(e.getUUID());
+        return "box "+box+" blocks="+blocks+found;
+    }
+
     private boolean hasPoseRoom(double height)
     {
         double halfWidth = bodyCollisionWidthR30() * 0.5D;
