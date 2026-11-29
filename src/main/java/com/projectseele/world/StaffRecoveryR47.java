@@ -122,8 +122,8 @@ public final class StaffRecoveryR47
         job.officer = officer.getUUID(); job.expires = level.getGameTime() + 20 * 60 * 12;
         state.jobs.put(unit, job); state.setDirty(); AutoSortieR32.suspendAutomaticForRecovery(level,unit);
         if(eva!=null){eva.stopAutonomousR30();TvEncounterRulesR45.pauseNpcUnitForRecoveryR47(eva);}
-        return emptyFault?"收到。故障机体已在所属湿舱，空插入栓正沿吊架抽出；回到吊位后恢复注液和登机桥。"
-                :"收到。先安排机体返回所属发射井，再按常规流程回库。驾驶员保持通信。";
+        return emptyFault?"明白。故障机体已进入所属湿舱，空插入栓沿吊架抽出中；回到吊位后恢复注液，展开登机桥。"
+                :"明白。机体先回所属发射井，之后按常规流程回库。驾驶员保持通信。";
     }
 
     public static boolean cancel(ServerPlayer caller, int unit)
@@ -186,7 +186,7 @@ public final class StaffRecoveryR47
                     var capsule=EntryPlugDirector.canonical(level,job.unit);
                     if (eva.getPilotEntity() != null || capsule!=null&&capsule.getFirstPassenger()!=null)
                     {
-                        if(!job.stage.equals("HUMAN_EXIT_WAIT"))NervStaffDialogue.say(owner,"赤木律子 · 回收联络","机体已回到湿舱。驾驶员，请离开插入栓。");
+                        if(!job.stage.equals("HUMAN_EXIT_WAIT"))NervStaffDialogue.say(owner,"赤木律子 · 回收联络","机体收容至湿舱完毕。驾驶员，请离开插入栓。");
                         stage(state,job,"HUMAN_EXIT_WAIT");continue;
                     }
                     state.jobs.remove(job.unit); state.setDirty();

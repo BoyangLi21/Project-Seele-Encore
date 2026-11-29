@@ -95,7 +95,7 @@ public final class CityCoordinationR44
         {
             if(data.evidence!=7)return "ops.projectseele.city.review_all_three_pieces_of_evidence_before_deciding";
             data.changeKnowledge(action.equals("share")?7:0);if(data.stage==1)data.stage=2;
-            return data.knowledge==7?"律子：记录已交给驾驶员。我们先核对条件，再决定出击。":"律子：现场记录仍会保留。未确认的条件不能作为安全保证。";
+            return data.knowledge==7?"律子：记录已经交到驾驶员手里。先把条件逐项核对清楚，再谈出击。":"律子：现场记录会留档。但没确认过的条件，什么也保证不了。";
         }
         if(action.equals("evacuate/services")||action.equals("evacuate/storage"))
         {
@@ -117,14 +117,14 @@ public final class CityCoordinationR44
             if(!beginEngineer(player,level,site,data,"coord_test"))return "ops.projectseele.city.toyama_has_not_reached_the_equipment_wait_or";
             data.method=action.endsWith("onsite")?"onsite":"delegate";data.fieldSampling=data.fieldSamplePassed=false;
             data.fieldStartedAt=0;data.fieldSamples=0;data.setDirty();
-            return data.method.equals("onsite")?"远山：我在管制室隔离馈线。等隔离灯亮了，按你面前的复测键。":"远山：收到。先隔离备用馈线，等读数稳定后复电。";
+            return data.method.equals("onsite")?"远山：管制室这边正在隔离馈线。隔离灯一亮，请按您面前的复测键。":"远山：明白。先把备用馈线隔离，读数稳定下来再复电。";
         }
         if(action.equals("supply/services")||action.equals("supply/reserve"))
         {
             if(data.stage!=4||!data.tested)return "ops.projectseele.city.ritsuko_the_retest_has_not_passed_hold_charging";
             if(site==null||!beginEngineer(player,level,site,data,"coord_charge"))return "ops.projectseele.city.the_grid_liaison_has_not_reached_the_equipment";
             data.supply=action.endsWith("services")?"services":"reserve";data.chargeTicks=0;data.setDirty();
-            return data.supply.equals("services")?"远山：应急设施保电。蓄能需要多等一轮。":"远山：备用馈线切出充能。任务结束后，我会再做复电检查。";
+            return data.supply.equals("services")?"远山：应急设施保电。蓄能需要多等一轮。":"远山：备用馈线切换到充能回路。作战结束后我再做复电检查。";
         }
         if(action.startsWith("assign/"))
         {
@@ -172,8 +172,8 @@ public final class CityCoordinationR44
     }
     public static String participantLine(int unit,boolean accepted)
     {
-        if(accepted)return switch(unit){case 0->"丽：掩护位置记下了。我会待命。";case 1->"真嗣：爸爸，我知道了。开火之前……再告诉我一次。";default->"明日香：支援位置我记住了。该接应的时候叫我。";};
-        return switch(unit){case 0->"丽：请先告诉我条件和掩护位置。";case 1->"真嗣：爸爸……能先把计划告诉我吗？";default->"明日香：先把计划说清楚。我的位置呢？";};
+        if(accepted)return switch(unit){case 0->"丽：掩护位置，确认了。我在那里待命。";case 1->"真嗣：父亲，我明白了。开火的条件……到时候请再提醒我一次。";default->"明日香：支援位置早就记住了。需要接应的时候，叫本小姐就行！";};
+        return switch(unit){case 0->"丽：我还不知道条件和掩护位置。请告诉我。";case 1->"真嗣：父亲……我要做什么？能先把计划告诉我吗？";default->"明日香：计划都没说清楚就要人上？我的位置在哪？";};
     }
     private static String participantRequest(ServerPlayer player,ServerLevel level,CityCoordinationSavedDataR44 data,String action,UUID expected)
     {
@@ -311,12 +311,12 @@ public final class CityCoordinationR44
             {data.isolating=data.fieldSampling=data.fieldSamplePassed=false;data.fieldSamples=0;data.notice="隔离期间馈线被重新接入，复测未通过。";data.setDirty();return;}
             if(data.method.equals("onsite")&&!data.fieldSamplePassed)return;
             var owner=level.getServer().getPlayerList().getPlayer(data.owner);
-            if(owner!=null&&beginEngineer(owner,level,site,data,"coord_reconnect")){data.notice="远山：复测记录收到了。现在复电。";data.setDirty();}
+            if(owner!=null&&beginEngineer(owner,level,site,data,"coord_reconnect")){data.notice="远山：复测记录已收到。开始复电。";data.setDirty();}
         }
         if(data.stage==4&&!data.supply.isEmpty()&&data.operationAt>0)
         {
             boolean expected=data.supply.equals("services");if(powered(level,site.reserve)!=expected){data.chargeTicks=0;data.notice="馈线状态与方案不符，充能已暂停。";data.setDirty();return;}
-            data.chargeTicks+=10;if(data.chargeTicks>=(expected?800:400)){data.stage=5;data.notice="律子：供电准备完成。现在确认驾驶员和掩护编成。";}data.setDirty();
+            data.chargeTicks+=10;if(data.chargeTicks>=(expected?800:400)){data.stage=5;data.notice="律子：供电就绪。现在确认驾驶员分工：炮手和掩护。";}data.setDirty();
         }
     }
     private CityCoordinationR44() {}

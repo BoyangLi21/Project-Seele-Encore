@@ -314,7 +314,7 @@ public final class TvCampaignDirector
         if (player != null)
         {
             message(player, data.notice, true);
-            NervStaffDialogue.say(player, "葛城美里 · 作战通信", "目标已确认消失。先别急着动，检查供电和机体状态，我们准备接你回来。");
+            NervStaffDialogue.say(player, "葛城美里 · 作战通信", "目标确认消失。原地待命，检查电源和机体状态，我们马上去接你。");
         }
         ProjectSeele.LOGGER.info("TV COMBAT VICTORY pending episode handover={} owner={} target={}", chapter, owner, angel);
     }

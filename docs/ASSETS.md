@@ -612,4 +612,24 @@ R65 第二轮试玩（第 13 项，机库里使徒死后警报还在响）：`fa
 - 来源：用 Open JTalk 离线合成，声库是 HTS Voice "Mei"（MMDAgent Project Team，名古屋工业大学，2009–2013），语速 1.03，合成后做了响度归一。没有采样录音、官方音轨或角色配音。
 - 许可：声库按 CC BY 3.0 发布，署名写在同目录的 `VOICE_CREDITS.txt`（随 jar 发布）。[MMDAgent](https://www.mmdagent.jp/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 这不是 CC0，也不是本项目的数学合成；按 CC BY 的要求，发行说明里要保留上面的署名。
-- 合成脚本和输入文本没有进仓库（`tools/` 下没有对应生成器）；要重做或增补站名，得先把生成步骤补进 `tools/`。
+- R65 的合成脚本没有进仓库；R66 起由 `tools/build_rail_voice_r66.py` 重新生成全部 328 段，见下节。
+
+## R66 列车广播重新生成（同一声库）
+
+`tools/build_rail_voice_r66.py` 用同一套 Open JTalk + HTS Voice "Mei"（CC BY 3.0，语速 1.03）重新合成了 `projectseele_rail/sounds/` 下全部 328 段，片段 ID、`sounds.json` 事件名和 `phrases.tsv`/`stations.tsv` 第一列（MTR 句子匹配用的文本）都没变，只改念出来的内容：
+
+- 线路按对外名称念（「東海道線」），不再把内部区段名「東海道線 早川—小田原 西線」整段念出来。`phrases.tsv` 加了第三列写这个名称，客户端在同一站换乘同一条线路的几个区段时只念一次。
+- 修正读音：平假名开头的「はこね」被 Open JTalk 当成助词念成「ワコネ」（箱根山谷、元箱根港、箱根町港），小涌谷应读「こわくだに」，井細田应读「いさいだ」。
+- 终点站播报后加一句「お忘れ物のないよう、ご注意ください。」
+
+没有采样录音、官方音轨或角色配音；署名仍是同目录的 `VOICE_CREDITS.txt`。每段的念法、音素、时长和 SHA-256 写在本机 `artifacts/rebuild_r66/rail_voice/voice.json`。
+
+## R66 设施广播（Open JTalk，HTS Voice "Mei"，CC BY 3.0）
+
+机库和发射设施的 18 段日语广播（`sounds/pa_*.ogg`，事件名不变）按 TV 版第 1 集的起动流程重写了原文：脐带桥收回、插入栓插入、栓体固定后注入 LCL、机库排出和注入冷却水、拘束具解除、移往射出口、发射，以及使徒接近时的"第一種戦闘配置"。原文是本项目自写的，没有照搬字幕或台词；中文、英文字幕跟着日语原文改。
+
+- 声音：R45 的 Microsoft Nanami 神经语音要经 edge-tts 联网合成，2026-11-29 微软服务对 edge-tts 7.2.8 一律返回 403，所以这一版改用列车广播同一套离线 Open JTalk + HTS Voice "Mei"（语速 0.97），响度统一到 −19 LUFS、峰值 −3 dBFS。没有采样录音、官方音轨、角色配音或模仿配音演员。
+- 机库里播放的带混响版本 `sounds/hangar_pa_*_r46.ogg` 用 R47 的同一个机库房间响应（`tools/build_audio_r47.py` 的早期反射加种子 4705 的扩散尾）重新烘焙。
+- 服务端排队用的时长写回 `audio/facility_voice_r45.json` 和 `audio/hangar_pa_reverb_r46.json`；每段都不比 R45 长。
+- 生成器 `tools/build_facility_voice_r66.py`，只依赖 numpy 和 soundfile，不需要 ffmpeg；`--voice nanami` 在 edge-tts 恢复后可以换回 Nanami 重新生成。原文、时长、响度和 SHA-256 写在 `audio/facility_voice_r45.json`。
+- 许可同上：HTS Voice "Mei" 按 CC BY 3.0 发布，署名见 `projectseele_rail/VOICE_CREDITS.txt`（随 jar 发布）。

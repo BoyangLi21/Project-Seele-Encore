@@ -88,7 +88,7 @@ public final class StaffIntentR24
         if (text.matches(".*(?:取消|停止|中止).*" ) || NEGATIVE.matcher(text).find() && operation)
             return new Intent(Kind.CANCEL, "cancel", unit);
         if (NEGATIVE.matcher(text).find())
-            return new Intent(Kind.INVALID, "收到，不执行动作。", unit);
+            return new Intent(Kind.INVALID, "明白，不予执行。", unit);
 
         if (text.matches(".*(?:城市|第三新东京市).*(?:升起|上升|降下|下降|沉降).*"))
         {

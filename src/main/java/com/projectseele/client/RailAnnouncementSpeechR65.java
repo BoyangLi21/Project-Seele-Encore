@@ -18,6 +18,7 @@ public final class RailAnnouncementSpeechR65
     public record Speech(List<String> clips, String chinese, String english) {}
 
     private static final Map<String, String> STATIONS = table("stations");
+    private static final Map<String, String> FAMILIES = new HashMap<>();
     private static final Map<String, String> PHRASES = phrases();
     private static final List<String> TOKENS = PHRASES.keySet().stream()
             .sorted(Comparator.comparingInt(String::length).reversed()).toList();
@@ -38,9 +39,15 @@ public final class RailAnnouncementSpeechR65
         return Map.copyOf(result);
     }
 
+    /** R66: an optional third column names the public line a route, transfer or through clip speaks. */
     private static Map<String, String> phrases()
     {
-        var result = new HashMap<>(table("phrases"));
+        var result = new HashMap<String, String>();
+        table("phrases").forEach((text, value) -> {
+            String[] columns = value.split("\\t", 2);
+            result.put(text, columns[0]);
+            if (columns.length > 1 && !columns[1].isEmpty()) FAMILIES.put(text, columns[1]);
+        });
         STATIONS.forEach((name, clip) -> result.put("次は、" + name + "です。", clip));
         return Map.copyOf(result);
     }
@@ -103,6 +110,7 @@ public final class RailAnnouncementSpeechR65
             if (row == null) return null;
             String sentence = row[0];
             int at = 0;
+            String lastFamily = null;
             while (at < sentence.length())
             {
                 if (sentence.charAt(at) == '、' || sentence.charAt(at) == ' ') { at++; continue; }
@@ -110,7 +118,11 @@ public final class RailAnnouncementSpeechR65
                 for (String key : TOKENS)
                     if (sentence.startsWith(key, at)) { token = key; break; }
                 if (token == null) return null;
-                clips.add(PHRASES.get(token));
+                // Segments of one line all speak its public name: say it once, keeping the fuller clip.
+                String family = FAMILIES.get(token);
+                if (family != null && family.equals(lastFamily)) clips.set(clips.size() - 1, PHRASES.get(token));
+                else clips.add(PHRASES.get(token));
+                lastFamily = family;
                 at += token.length();
             }
             chinese.add(row[1]); english.add(row[2]);

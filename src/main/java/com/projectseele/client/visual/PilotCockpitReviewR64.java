@@ -371,7 +371,7 @@ public final class PilotCockpitReviewR64
         // In the seat: the same reply three times over, a long line, a name written short, a line that is not a name.
         if (at(previous, 290) || at(previous, 300) || at(previous, 310)) link.sendCommand("seele eva launch unit01");
         if (at(previous, 320) || at(previous, 335)) link.sendCommand("seele eva status unit01");
-        if (at(previous, 345)) speak(server, id, "葛城美里 · 作战通信", "目标已确认消失。先别急着动，检查供电和机体状态，我们准备接你回来。");
+        if (at(previous, 345)) speak(server, id, "葛城美里 · 作战通信", "目标确认消失。原地待命，检查电源和机体状态，我们马上去接你。");
         if (at(previous, 360)) tell(server, id, "律子：主电源切断。初号机停止活动。");
         if (at(previous, 375)) tell(server, id, "作战命令：驾驶初号机前往第三新东京市。目标区域 X 120 / Z -40");
         if (at(previous, 390)) link.sendChat("了解");

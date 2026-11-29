@@ -1,110 +1,110 @@
 [
   {
     "name": "hangar_pa_prepare_r46",
-    "seconds": 6.521895833333334,
-    "minimum_sequence_ticks": 137,
+    "seconds": 5.697666666666667,
+    "minimum_sequence_ticks": 120,
     "peak": 0.72
   },
   {
     "name": "hangar_pa_insert_r46",
-    "seconds": 5.176854166666667,
-    "minimum_sequence_ticks": 110,
+    "seconds": 5.0430625,
+    "minimum_sequence_ticks": 107,
     "peak": 0.72
   },
   {
     "name": "hangar_pa_lock_r46",
-    "seconds": 5.118916666666666,
+    "seconds": 5.1468541666666665,
     "minimum_sequence_ticks": 109,
     "peak": 0.72
   },
   {
     "name": "hangar_pa_drain_r46",
-    "seconds": 4.931145833333333,
-    "minimum_sequence_ticks": 105,
+    "seconds": 4.394666666666667,
+    "minimum_sequence_ticks": 94,
     "peak": 0.72
   },
   {
     "name": "hangar_pa_transfer_r46",
-    "seconds": 8.015416666666667,
+    "seconds": 8.018208333333334,
     "minimum_sequence_ticks": 167,
     "peak": 0.72
   },
   {
     "name": "hangar_pa_ready_r46",
-    "seconds": 6.714104166666667,
-    "minimum_sequence_ticks": 141,
-    "peak": 0.72
-  },
-  {
-    "name": "hangar_pa_recover_r46",
-    "seconds": 7.805583333333334,
-    "minimum_sequence_ticks": 163,
-    "peak": 0.72
-  },
-  {
-    "name": "hangar_pa_return_r46",
-    "seconds": 4.5947708333333335,
-    "minimum_sequence_ticks": 98,
-    "peak": 0.72
-  },
-  {
-    "name": "hangar_pa_fill_r46",
-    "seconds": 6.7898125,
-    "minimum_sequence_ticks": 142,
-    "peak": 0.72
-  },
-  {
-    "name": "hangar_pa_standby_r46",
-    "seconds": 4.384916666666666,
-    "minimum_sequence_ticks": 94,
-    "peak": 0.72
-  },
-  {
-    "name": "hangar_pa_fault_r46",
-    "seconds": 7.993125,
-    "minimum_sequence_ticks": 166,
-    "peak": 0.72
-  },
-  {
-    "name": "hangar_pa_door_open_r46",
-    "seconds": 6.68825,
-    "minimum_sequence_ticks": 140,
-    "peak": 0.72
-  },
-  {
-    "name": "hangar_pa_door_close_r46",
-    "seconds": 6.5806458333333335,
+    "seconds": 6.551541666666667,
     "minimum_sequence_ticks": 138,
     "peak": 0.72
   },
   {
+    "name": "hangar_pa_recover_r46",
+    "seconds": 6.9185625,
+    "minimum_sequence_ticks": 145,
+    "peak": 0.72
+  },
+  {
+    "name": "hangar_pa_return_r46",
+    "seconds": 4.724645833333334,
+    "minimum_sequence_ticks": 101,
+    "peak": 0.72
+  },
+  {
+    "name": "hangar_pa_fill_r46",
+    "seconds": 6.681541666666667,
+    "minimum_sequence_ticks": 140,
+    "peak": 0.72
+  },
+  {
+    "name": "hangar_pa_standby_r46",
+    "seconds": 4.638395833333333,
+    "minimum_sequence_ticks": 99,
+    "peak": 0.72
+  },
+  {
+    "name": "hangar_pa_fault_r46",
+    "seconds": 7.637458333333333,
+    "minimum_sequence_ticks": 159,
+    "peak": 0.72
+  },
+  {
+    "name": "hangar_pa_door_open_r46",
+    "seconds": 6.2720625,
+    "minimum_sequence_ticks": 132,
+    "peak": 0.72
+  },
+  {
+    "name": "hangar_pa_door_close_r46",
+    "seconds": 5.933916666666667,
+    "minimum_sequence_ticks": 125,
+    "peak": 0.72
+  },
+  {
     "name": "hangar_pa_3_r46",
-    "seconds": 3.0632291666666664,
-    "minimum_sequence_ticks": 68,
+    "seconds": 3.0086666666666666,
+    "minimum_sequence_ticks": 67,
     "peak": 0.72
   },
   {
     "name": "hangar_pa_2_r46",
-    "seconds": 2.912125,
-    "minimum_sequence_ticks": 65,
+    "seconds": 2.871625,
+    "minimum_sequence_ticks": 64,
     "peak": 0.72
   },
   {
     "name": "hangar_pa_1_r46",
-    "seconds": 3.1225416666666668,
-    "minimum_sequence_ticks": 69,
+    "seconds": 3.0204791666666666,
+    "minimum_sequence_ticks": 67,
     "peak": 0.72
   },
   {
     "name": "hangar_pa_launch_r46",
-    "seconds": 3.3378958333333335,
-    "minimum_sequence_ticks": 73,
+    "seconds": 3.1413125,
+    "minimum_sequence_ticks": 69,
     "peak": 0.72
   },
   {
     "name": "hangar_pa_combat_r31_r46",
-    "seconds": 11.093083333333333,
-    "minimum_sequence_ticks": 228,
-    "peak": 0.7199999999999999
+    "seconds": 9.402208333333334,
+    "minimum_sequence_ticks": 195,
+    "peak": 0.72
   }
 ]

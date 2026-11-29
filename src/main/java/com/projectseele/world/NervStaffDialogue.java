@@ -244,7 +244,7 @@ public final class NervStaffDialogue
     public static String readinessHint(ServerLevel level,int variant,String operation)
     {
         var status=EvaLogisticsDirector.status(level,variant);
-        if(!status.loaded())return "还没收到机库的信号，请稍等。";
+        if(!status.loaded())return "机库那边还没有回应。请稍候，司令。";
         return switch(status.phase())
         {
             case "SERVICE_HOLD" -> "回库记录与现场不一致。请留在插入栓内，下达回收指令以完成机库整备。";

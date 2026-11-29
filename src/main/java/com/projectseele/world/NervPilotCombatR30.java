@@ -121,7 +121,7 @@ public final class NervPilotCombatR30
             }
             return;
         }
-        if(EvaShutdownR30.disabled(eva)){eva.stopAutonomousR30();d.notice="机体已关机。司令，可以通过运输部门请求回收。";return;}
+        if(EvaShutdownR30.disabled(eva)){eva.stopAutonomousR30();d.notice="机体已停机。司令，回收可经运输部门申请。";return;}
         if(!(eva.getPilotEntity() instanceof TrainingPilotEntity pilot)||sortie.pilotR45==null||!sortie.pilotR45.equals(pilot.getUUID()))
         {whyR66(sortie,"pilot "+(eva.getPilotEntity()==null?"none":eva.getPilotEntity().getClass().getSimpleName()+" "+eva.getPilotEntity().getUUID())+" is not the sortie pilot "+sortie.pilotR45);eva.stopAutonomousR30();return;}
         if(eva.isFirstBattleActive()||eva.isLaunchSequenceActive()||eva.isNervLogisticsLocked())
