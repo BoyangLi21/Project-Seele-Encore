@@ -47,7 +47,7 @@ public final class NervPilotCombatR30
     }
     private static void say(ServerPlayer commander,TrainingPilotEntity pilot,Brain b,String topic)
     {
-        if(!topic.equals(b.tactic))com.projectseele.ProjectSeele.LOGGER.info("NERV NPC {} tactic {}",pilot.getName().getString(),topic);
+        if(!topic.equals(b.tactic))com.projectseele.ProjectSeele.LOGGER.debug("NERV NPC {} tactic {}",pilot.getName().getString(),topic);
         b.tactic=topic;
         var d=TvCampaignSavedData.get((ServerLevel)pilot.level());
         String tacticKey=switch(topic)
