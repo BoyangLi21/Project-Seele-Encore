@@ -66,6 +66,7 @@
     "client.AreaMapCaveMixin",
     "client.AreaMapRegionAccess",
     "client.AreaMapProcessorAccess",
+    "client.AreaMapWriterMixin",
     "client.BufferBuilderDirectMixin",
     "client.LclBubbleR54Mixin",
     "client.HangarLclTerrainMixin",

@@ -33,6 +33,13 @@ public final class AreaMapAtlasTest
         check(layer.fit(100, 100) == 0.1 && layer.fit(300, 100) == 0.25, "aspect ratio");
         check(layer.cursorHeight(100.1, -149.5) == -469 && layer.cursorHeight(99.99, -149.5) == Short.MAX_VALUE, "cursor respects floor and its mask");
         check(layer.overlapsView(610, 0, 20, 20) && !layer.overlapsView(620, 0, 20, 20), "underground backdrop releases after panning away");
+        var cave = new AreaMapLayer("geofront", "", bounds, 1, null, null, null, null,
+                new AreaMapLayer.Heights(4, 1, new short[]{80, -431, 25, Short.MAX_VALUE}),
+                new AreaMapLayer.Heights(4, 1, new short[]{-475, -471, -348, -480}), null, List.of(), null);
+        check(cave.caveSurveyTop(-390, 0) == -257, "floor survey excludes the hanging city under a high dome");
+        check(cave.caveSurveyTop(-100, 0) == -432, "survey stays below a local low roof");
+        check(cave.caveSurveyTop(110, 0) == -166, "high slope cannot raise the survey into the hanging buildings");
+        check(cave.caveSurveyTop(580, 0) == -262, "an unknown ceiling still yields a finite cave scan");
         var frame = new AreaMapLayer.Bounds(-280, -1000, -110, 460, 150, 200);
         var surface = new AreaMapLayer("surface", "", bounds, 0, null, null, null, null, null, null, null, List.of(), frame);
         check(surface.hudView(100, 40).equals(frame), "fixed overview inside frame");

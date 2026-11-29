@@ -125,6 +125,18 @@ public record AreaMapLayer(String id, String label, Bounds bounds, int priority,
         return roof == Short.MIN_VALUE || roof == Short.MAX_VALUE ? start : Math.min(start, roof - 1);
     }
 
+    /** Highest block in the floor-side survey, including the tall buildings. */
+    public int caveSurveyTop(int x, int z)
+    {
+        int base = ground.at(bounds, x, z);
+        if (base == Short.MIN_VALUE || base == Short.MAX_VALUE) base = bounds.minY();
+        // The shared map belongs to the cavern floor. Even on the highest slopes,
+        // the hanging buildings above the floor survey must remain on their own layer.
+        int top = Math.min(base + 218, -166);
+        int roof = ceiling.at(bounds, x, z);
+        return roof > base && roof != Short.MAX_VALUE ? Math.min(roof - 1, top) : top;
+    }
+
     /** Xaero uses Short.MAX_VALUE for an unknown cursor Y. Do not place underground waypoints on surface roofs. */
     public int cursorHeight(double x, double z)
     {
