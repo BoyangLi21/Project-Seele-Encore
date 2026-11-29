@@ -7,6 +7,10 @@ Rebuilds the body of Lilith with the mass of small legs replaced by one pair of 
   out_dir   where lilith_regrown.mesh.json, report.json and, only if nails lie below the cut,
             lilith_nails_regrown.mesh.json are written
 
+The mesh has two parts: "root", the kept body above the cut, and "legs", the new lower body, so the renderer can draw
+the legs on Lilith's own "legs" bone and grow them out of her waist (LilithRenderer; the cut's height is in the header
+as "legs_top").
+
 Method: everything above the lowest clean ring of the torso is kept value for value. Below it the lower body is one
 smooth implicit shape: two tubes (one per leg) whose horizontal sections are ellipses read from a table of contours
 over height; above the crotch the two tubes overlap and are the pelvis and buttocks; a lower belly fills the front.
@@ -128,11 +132,12 @@ ANKLE_Y = -12.0
 
 # ------------------------------------------------------------------ small tools
 def load_mesh(path):
+    """The header and every vertex row, the parts one after another ("root" first)."""
     with open(path, encoding="utf8") as f:
         j = json.load(f)
-    part = j["parts"]["root"]
-    a = np.array(part["vertices"], dtype=np.float64).reshape(-1, j["stride"])
-    return j, a
+    rows = [np.array(j["parts"][name]["vertices"], dtype=np.float64).reshape(-1, j["stride"])
+            for name in ["root"] + [n for n in j["parts"] if n != "root"]]
+    return j, np.concatenate(rows)
 
 
 def weld(P, scale=1000.0):
@@ -576,15 +581,19 @@ def build(mesh_dir, out_dir, log=print):
     new = np.concatenate([body, caps, toes])
 
     kept = np.asarray(header["parts"]["root"]["vertices"], dtype=object).reshape(-1, 8)[np.repeat(keep, 3)]
-    values = kept.ravel().tolist() + [float(v) for v in np.round(new, 5).ravel()]
+    pivot = header["parts"]["root"]["pivot"]
+    legs = [float(v) for v in np.round(new, 5).ravel()]
+    values = kept.ravel().tolist() + legs
     out = {}
     for k, v in header.items():
         if k == "parts":
-            out[k] = {"root": {"pivot": header["parts"]["root"]["pivot"], "vertices": values}}
+            out[k] = {"root": {"pivot": pivot, "vertices": kept.ravel().tolist()},
+                      "legs": {"pivot": pivot, "vertices": legs}}
         elif k == "release_approved": out[k] = False
         elif k == "triangle_count": out[k] = len(values) // 24
         else: out[k] = v
     out["derived"] = DERIVED
+    out["legs_top"] = round(float(facts["y_cut"]), 5)
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "lilith_regrown.mesh.json")
     with open(path, "w", encoding="utf8") as f:
@@ -653,7 +662,9 @@ def verify(mesh_dir, out_dir):
     y_cut = facts["y_cut"]
     nk = int(keep.sum()) * 3
     r = {}
-    r["header_keys_same_order"] = [k for k in out_header if k != "derived"] == list(header)
+    r["header_keys_same_order"] = [k for k in out_header if k not in ("derived", "legs_top")] == list(header)
+    r["parts"] = {k: len(v["vertices"]) // 24 for k, v in out_header["parts"].items()}
+    r["legs_top"] = out_header.get("legs_top")
     r["license_and_attribution_unchanged"] = out_header["license"] == header["license"] and out_header["attribution"] == header["attribution"]
     r["release_approved"] = out_header["release_approved"]
     r["derived"] = out_header.get("derived")

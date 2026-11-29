@@ -33,6 +33,18 @@ public final class LilithRenderer extends GeoEntityRenderer<LilithEntity>
     };
     private static final ResourceLocation PRIMARY_MESH =
             meshResource("lilith_body");
+    /**
+     * Her body once the spear is out of her (R66, episode 22): the mass of small legs below her waist become one
+     * pair of legs. Private, like the body (tools/make_lilith_regrown.py): part "root" is the body above the cut,
+     * vertex for vertex the same, and part "legs" the new lower body, drawn on the "legs" bone so it can grow.
+     */
+    private static final ResourceLocation REGROWN_MESH =
+            meshResource("lilith_regrown");
+    /** The cut's height in the mesh (its header's "legs_top"): the legs grow down from it. */
+    private static final float LEGS_TOP = 243.771F;
+    /** Ticks the legs take to grow once the fork is out of her: the rest of the draw (EvaLanceDrawR66). */
+    private static final float GROW = com.projectseele.entity.LanceDrawPlanR66.END
+            - com.projectseele.entity.LanceDrawPlanR66.FREE_AT;
 
     public LilithRenderer(EntityRendererProvider.Context context)
     {
@@ -43,7 +55,9 @@ public final class LilithRenderer extends GeoEntityRenderer<LilithEntity>
             ResourceLocation mesh = meshResource(layer);
             ResourceLocation texture =
                     resource("textures/entity/" + layer + ".png");
-            this.addRenderLayer(new LocalTriangleMeshLayer<>(this, entity -> mesh, entity -> texture,
+            boolean body = "lilith_body".equals(layer);
+            this.addRenderLayer(new LocalTriangleMeshLayer<>(this,
+                    entity -> body && grown(entity, 0) >= 0 ? REGROWN_MESH : mesh, entity -> texture,
                     (entity, bone) -> !"lilith_spear".equals(layer) || entity.isSpearShown()));
         }
         this.shadowRadius = 0.0F;
@@ -64,6 +78,28 @@ public final class LilithRenderer extends GeoEntityRenderer<LilithEntity>
                 red, green, blue, alpha);
     }
 
+
+    @Override
+    public void renderRecursively(PoseStack poseStack, LilithEntity animatable, GeoBone bone,
+                                  net.minecraft.client.renderer.RenderType renderType,
+                                  MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender,
+                                  float partialTick, int packedLight, int packedOverlay,
+                                  float red, float green, float blue, float alpha)
+    {
+        // The legs grow down out of her waist, swollen at first, as the fork leaves her chest. Set here, after the
+        // animations have been applied to the bones, and for each Lilith drawn: the bone is shared by all of them.
+        if ("legs".equals(bone.getName()))
+        {
+            float grown = grown(animatable, partialTick);
+            float out = grown < 0 ? 1 : 1 - (1 - grown) * (1 - grown);
+            bone.setPivotY(LEGS_TOP);
+            bone.setScaleY(.15F + .85F * out);
+            bone.setScaleX(1.2F - .2F * out);
+            bone.setScaleZ(1.2F - .2F * out);
+        }
+        super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender,
+                partialTick, packedLight, packedOverlay, red, green, blue, alpha);
+    }
 
     @Override
     public void renderCubesOfBone(PoseStack poseStack, GeoBone bone,
@@ -91,8 +127,9 @@ public final class LilithRenderer extends GeoEntityRenderer<LilithEntity>
         // The local spear reaches the observation gallery while the crucified
         // wrists span almost the full 48-block containment chamber.
         double s=entity.getContainmentScale();
+        // Her regrown legs hang 4.3 times her scale below the origin, into the lake.
         AABB visualBounds = new AABB(entity.getX() - 20*s,
-                entity.getY() - s, entity.getZ() - 44*s,
+                entity.getY() - 5*s, entity.getZ() - 44*s,
                 entity.getX() + 20*s, entity.getY() + 30*s,
                 entity.getZ() + 44*s);
         return frustum.isVisible(visualBounds);
@@ -116,6 +153,18 @@ public final class LilithRenderer extends GeoEntityRenderer<LilithEntity>
         return FALLBACK_TEXTURE;
     }
 
+
+    /**
+     * How far her legs have grown (0 to 1), or -1 while she has the mass of small legs: until her spear is out of
+     * her (hidden, and, while a Unit draws it, the fork out of her chest), or without the private regrown mesh.
+     */
+    static float grown(LilithEntity lilith, float partial)
+    {
+        if (lilith.isSpearShown() || !LocalTriangleMeshLayer.hasPart(REGROWN_MESH, "legs")) return -1;
+        float freed = com.projectseele.entity.EvaLanceDrawR66.freedTicks(lilith, partial);
+        if (Float.isNaN(freed)) return 1;
+        return freed < 0 ? -1 : Math.min(1, freed / GROW);
+    }
 
     private static ResourceLocation meshResource(String layer)
     {

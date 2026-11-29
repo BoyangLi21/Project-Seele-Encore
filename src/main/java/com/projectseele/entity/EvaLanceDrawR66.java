@@ -230,15 +230,21 @@ public final class EvaLanceDrawR66
     }
 
     /**
-     * Whether a Unit is drawing this Lilith's spear and its fork is still in her chest (clients too). Her own
-     * spear is hidden from the tick the hand closes on the butt, the Unit drawing the lance in its place: what
-     * she shows once it is out of her (her legs) waits for this to be false.
+     * In a draw of this Lilith's spear going on now (clients too): ticks since its fork left her chest, negative
+     * before. NaN with none. Her own spear is hidden from the tick the hand closes on the butt, the Unit drawing
+     * the lance in its place: what she shows once it is out of her (her legs) goes by this.
      */
-    public static boolean forkStillIn(LilithEntity lilith)
+    public static float freedTicks(LilithEntity lilith,float partial)
     {
         for (var eva : lilith.level().getEntitiesOfClass(EvaUnit01Entity.class,lilith.getBoundingBox().inflate(LilithSpearR66.SEARCH_RADIUS)))
-            if (active(eva) && lilith(eva)==lilith && time(eva,0)<FREE_AT) return true;
-        return false;
+            if (active(eva) && lilith(eva)==lilith) return time(eva,partial)-FREE_AT;
+        return Float.NaN;
+    }
+
+    /** Whether a Unit is drawing this Lilith's spear and its fork is still in her chest. */
+    public static boolean forkStillIn(LilithEntity lilith)
+    {
+        return freedTicks(lilith,0)<0;
     }
 
     /**
