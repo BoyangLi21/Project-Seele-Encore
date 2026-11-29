@@ -604,3 +604,12 @@ R65 第二轮试玩（第 13 项，机库里使徒死后警报还在响）：`fa
 [小田急箱根官方船舶介绍](https://www.hakonenavi.jp/hakone-kankosen/queen/)
 
 芦之湖三台 K-Kazama 集光楼沿用上列 FBX。此次在湖中转向 180 度，尺寸扩大为上一版的 8/3，并依原三角面生成半格精度的原生碰撞与含水基座。镜面、外壳与支撑采用重新配制的白色和浅灰色。
+
+## R65 列车广播日语语音（Open JTalk，HTS Voice "Mei"，CC BY 3.0）
+
+`src/main/resources/assets/projectseele_rail/sounds/` 下 328 个 OGG（8.7 MB，单声道 Ogg Vorbis）是 R65 列车广播的日语语音：站名、终点、换乘和直通运行的句子片段，由提交 4f867238 加入，游戏里按 `phrases.tsv`、`stations.tsv` 拼接播放。
+
+- 来源：用 Open JTalk 离线合成，声库是 HTS Voice "Mei"（MMDAgent Project Team，名古屋工业大学，2009–2013），语速 1.03，合成后做了响度归一。没有采样录音、官方音轨或角色配音。
+- 许可：声库按 CC BY 3.0 发布，署名写在同目录的 `VOICE_CREDITS.txt`（随 jar 发布）。[MMDAgent](https://www.mmdagent.jp/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- 这不是 CC0，也不是本项目的数学合成；按 CC BY 的要求，发行说明里要保留上面的署名。
+- 合成脚本和输入文本没有进仓库（`tools/` 下没有对应生成器）；要重做或增补站名，得先把生成步骤补进 `tools/`。

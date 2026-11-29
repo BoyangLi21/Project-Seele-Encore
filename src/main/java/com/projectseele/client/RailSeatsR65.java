@@ -78,7 +78,7 @@ public final class RailSeatsR65
     public static double seatZ() { return seatZ; }
     public static boolean changed() { return changed; }
     public static void sent() { changed = false; }
-    public static void leave() { vehicle = 0; compatible = seated = changed = false; }
+    public static void leave() { vehicle = 0; level = null; compatible = seated = changed = false; }
 
     @SubscribeEvent
     public static void use(InputEvent.InteractionKeyMappingTriggered event)

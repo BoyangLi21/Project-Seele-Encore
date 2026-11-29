@@ -8336,6 +8336,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.jumpBufferTicks = 0;
         this.groundedGraceTicks = 0;
         this.lastJumpRequestId = Integer.MIN_VALUE;
+        // Request ids are a counter of each client's own: the next pilot's could match the last grip's.
+        this.dogmaGripRequestR66 = Integer.MIN_VALUE;
         this.clientJumpImpulsePending = false;
         this.explicitJumpInProgress = false;
         this.explicitJumpObservedAirborne = false;

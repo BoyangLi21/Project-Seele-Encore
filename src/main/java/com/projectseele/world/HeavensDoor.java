@@ -26,6 +26,8 @@ public final class HeavensDoor
     private static final BlockPos EXTENSION = new BlockPos(16,-1265,258);
     private static int width, target;
     private static boolean moving;
+    /** Game time before which the door does not open by itself again: its face was not as it should be. */
+    private static long jammedUntil;
     private static final int HINT_EVERY = 1200;
     private static final java.util.Map<java.util.UUID, Long> HINTED = new java.util.HashMap<>();
 
@@ -72,7 +74,7 @@ public final class HeavensDoor
     public static void tick(ServerLevel level)
     {
         if (level.getGameTime() % 40 == 0) hint(level);
-        if (level.getGameTime() % 10 == 0 && loaded(level) && bottom(level)==EVA_BOTTOM && (!moving || target==0))
+        if (level.getGameTime() % 10 == 0 && level.getGameTime() >= jammedUntil && loaded(level) && bottom(level)==EVA_BOTTOM && (!moving || target==0))
         {
             var pilots=level.getEntitiesOfClass(com.projectseele.entity.EvaUnit01Entity.class,
                     new AABB(WEST,EVA_BOTTOM-3,NORTH-12,EAST+1,TOP+1,SOUTH+13),
@@ -118,6 +120,9 @@ public final class HeavensDoor
                     if (!level.getBlockState(pos.set(x, y, z)).is(material(x, y, z, width)))
                     {
                         moving = false;
+                        // With a piloted Unit before it the door starts itself every ten ticks, sound and all:
+                        // a face that cannot move (one foreign block in it) is left alone for ten seconds.
+                        jammedUntil = level.getGameTime() + 200;
                         return;
                     }
         for (int x = POCKET_WEST; x <= POCKET_EAST; x++)
@@ -183,5 +188,5 @@ public final class HeavensDoor
         return ModBlocks.NERV_STRUCTURAL_PANEL.get();
     }
 
-    public static void reset() { moving = false; HINTED.clear(); }
+    public static void reset() { moving = false; jammedUntil = 0; HINTED.clear(); }
 }

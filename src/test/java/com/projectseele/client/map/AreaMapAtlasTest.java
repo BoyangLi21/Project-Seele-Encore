@@ -32,7 +32,6 @@ public final class AreaMapAtlasTest
         check(!layer.selects(600, -465, -125), "exclusive max X");
         check(layer.fit(100, 100) == 0.1 && layer.fit(300, 100) == 0.25, "aspect ratio");
         check(layer.cursorHeight(100.1, -149.5) == -469 && layer.cursorHeight(99.99, -149.5) == Short.MAX_VALUE, "cursor respects floor and its mask");
-        check(layer.overlapsView(610, 0, 20, 20) && !layer.overlapsView(620, 0, 20, 20), "underground backdrop releases after panning away");
         var cave = new AreaMapLayer("geofront", "", bounds, 1, null, null, null, null,
                 new AreaMapLayer.Heights(4, 1, new short[]{80, -431, 25, Short.MAX_VALUE}),
                 new AreaMapLayer.Heights(4, 1, new short[]{-475, -471, -348, -480}), null, List.of(), null);

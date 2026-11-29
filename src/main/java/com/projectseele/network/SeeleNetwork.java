@@ -19,8 +19,10 @@ public final class SeeleNetwork
     // 81 adds the Yashima gunnery told to the shooter's sight (ClientboundCannonServiceR64).
     // 82 adds the street-pass list (ClientboundStreetPassR64): an older client would collide where the server does not.
     // 84 removes the grab's synchronized data from the Unit (its approach points and facing).
-    // 85 adds the extended right-click on Lilith's spear (ServerboundLilithSpearR66).
-    private static final String PROTOCOL_VERSION = "85";
+    // 85: the shaft climb's grip flag joined the Unit's own synchronized data (R66), and every helper's data after
+    // it moved up by one id. A peer still on 84 without it would read each of those as its neighbour.
+    // 86 adds the extended right-click on Lilith's spear (ServerboundLilithSpearR66).
+    private static final String PROTOCOL_VERSION = "86";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),

@@ -32,7 +32,11 @@ abstract class AreaMapWriterMixin
     @ModifyArg(method = "writeMap", at = @At(value = "INVOKE", target = WRITE_CHUNK), index = 13)
     private int projectseele$surveyDepth(int original)
     {
-        return projectseele$surveyTop() == Integer.MIN_VALUE ? original : 320;
+        // Xaero keeps the depth a tile was written with in one byte and compares it with this argument to tell
+        // whether the tile is up to date: 320 was kept as 64, never matched, and every cavern chunk was scanned
+        // again on every pass of the writer. 255 is the deepest it can keep; the scan starts at most 218 over the
+        // surveyed floor, so the floor and 37 blocks under it are still read.
+        return projectseele$surveyTop() == Integer.MIN_VALUE ? original : 255;
     }
 
     @Unique
