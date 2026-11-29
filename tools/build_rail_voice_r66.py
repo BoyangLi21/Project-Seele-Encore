@@ -64,6 +64,8 @@ ROUTE_SPOKEN = {
 }
 ROUTE_READING = {'第3新東京市直通線': 'だいさんしんとうきょうしちょくつうせん'}
 REMINDER = 'お忘れ物のないよう、ご注意ください。'
+# Sentence openings RailAnnouncementSpeechR65.translated writes for each kind of vehicle.
+VEHICLE_OPENINGS = ['この列車は', 'この便は', 'この船は', 'このケーブルカーは', 'この電車は']
 
 
 def station(name):
@@ -98,7 +100,7 @@ def plan(text, clip):
         family, said = route(text.removesuffix('に直通し、'))
         return said + 'に直通し、', family
     if kind == 'train':
-        return 'この列車は、', ''
+        return text + '、', ''
     raise SystemExit('Unknown clip kind ' + clip)
 
 
@@ -122,12 +124,29 @@ def main():
     rows = []
     stations = [line.rstrip('\n').split('\t') for line in (RAIL / 'stations.tsv').read_text('utf8').splitlines() if line]
     phrases = [line.rstrip('\n').split('\t') for line in (RAIL / 'phrases.tsv').read_text('utf8').splitlines() if line]
+    known = {row[0] for row in phrases}
+    for opening in VEHICLE_OPENINGS:
+        if opening not in known:
+            phrases.append([opening, 'phrases/train_' + hashlib.sha256(opening.encode()).hexdigest()[:12]])
+    events_path = RAIL / 'sounds.json'
+    events = json.loads(events_path.read_text('utf8'))
+    for clip in [c for _, c in stations] + [row[1] for row in phrases]:
+        events.setdefault(clip, dict(sounds=['projectseele_rail:' + clip]))
+    events_path.write_bytes((json.dumps(events, indent=2) + '\n').replace('\n', '\r\n').encode('utf8'))
     work = [('次は、' + name + 'です。', clip) for name, clip in stations] + [(row[0], row[1]) for row in phrases]
     families = {}
+    # Vorbis streams get a random serial number, so re-encoding an unchanged sentence still rewrites the file.
+    previous = {}
+    if (OUT / 'voice.json').is_file():
+        previous = {r['clip']: r['spoken'] for r in json.loads((OUT / 'voice.json').read_text('utf8'))['clips']}
     for text, clip in work:
         spoken, family = plan(text, clip)
         families[text] = family
-        seconds = synthesize(spoken, RAIL / 'sounds' / (clip + '.ogg'))
+        target = RAIL / 'sounds' / (clip + '.ogg')
+        if previous.get(clip) == spoken and target.is_file():
+            seconds = len(sf.read(target)[0]) / 48000
+        else:
+            seconds = synthesize(spoken, target)
         rows.append(dict(text=text, clip=clip, spoken=spoken, phonemes=pyopenjtalk.g2p(spoken, kana=True),
                          seconds=round(seconds, 3), sha256=hashlib.sha256((RAIL / 'sounds' / (clip + '.ogg')).read_bytes()).hexdigest()))
     (RAIL / 'phrases.tsv').write_text(''.join(row[0] + '\t' + row[1] + ('\t' + families[row[0]] if families[row[0]] else '') + '\n'

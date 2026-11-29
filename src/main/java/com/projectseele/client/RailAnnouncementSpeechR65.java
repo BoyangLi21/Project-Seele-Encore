@@ -83,6 +83,24 @@ public final class RailAnnouncementSpeechR65
             case "gui.mtr.next_station_announcement_cjk" -> !STATIONS.containsKey(a[0]) ? null : terminal
                     ? "次は、終点、"+a[0]+"です。|下一站是终点站"+a[1]+"。|Next and final station: "+a[2]+"."
                     : "次は、"+a[0]+"です。|下一站是"+a[1]+"。|Next station: "+a[2]+".";
+            case "gui.mtr.next_station_light_rail_announcement_cjk" -> !STATIONS.containsKey(a[0]) ? null
+                    : "次は、"+a[0]+"です。|下一站是"+a[1]+"。|Next station: "+a[2]+".";
+            // R66: aircraft, boats, cable cars and light rail no longer fall back to MTR's Cantonese-style sentences.
+            case "gui.mtr.next_route_airplane_announcement_cjk" -> b == null ? null :
+                    "この便は"+a[0]+"に直通し、"+b[0]+"行きです。|本航班直通"+a[1]+"，飞往"+b[1]+"。|This flight continues as the "+a[2]+" to "+b[2]+".";
+            case "gui.mtr.next_route_boat_announcement_cjk" -> b == null ? null :
+                    "この船は"+a[0]+"に直通し、"+b[0]+"行きです。|本船直通"+a[1]+"，开往"+b[1]+"。|This vessel continues as the "+a[2]+" to "+b[2]+".";
+            case "gui.mtr.next_route_boat_light_rail_announcement_cjk" -> b == null ? null :
+                    "この船は"+a[0]+"に直通し、"+b[0]+"行きです。|本船改为"+a[1]+"，开往"+b[1]+"，沿途各站停靠。|This vessel continues as route "+a[2]+", calling at all stops to "+b[2]+".";
+            case "gui.mtr.next_route_cable_car_announcement_cjk" -> b == null ? null :
+                    "このケーブルカーは"+a[0]+"に直通し、"+b[0]+"行きです。|本缆车直通"+a[1]+"，开往"+b[1]+"。|This cable car continues as the "+a[2]+" to "+b[2]+".";
+            case "gui.mtr.next_route_train_light_rail_announcement_cjk" -> b == null ? null :
+                    "この電車は"+a[0]+"に直通し、"+b[0]+"行きです。|本次列车改为"+a[1]+"，开往"+b[1]+"，沿途各站停靠。|This train continues as route "+a[2]+", calling at all stops to "+b[2]+".";
+            case "gui.mtr.light_rail_route_announcement_cjk" -> b == null ? null :
+                    "この電車は"+a[0]+"、"+b[0]+"行きです。|本次列车为"+a[1]+"，开往"+b[1]+"。|This is the "+a[2]+" to "+b[2]+".";
+            case "gui.mtr.last_airplane_station_cjk" -> "この便は"+a[0]+"行きです。|本航班飞往"+a[1]+"。|This flight is bound for "+a[2]+".";
+            case "gui.mtr.last_boat_station_cjk" -> "この船は"+a[0]+"行きです。|本船开往"+a[1]+"。|This vessel is bound for "+a[2]+".";
+            case "gui.mtr.last_cable_car_station_cjk" -> "このケーブルカーは"+a[0]+"行きです。|本缆车开往"+a[1]+"。|This cable car is bound for "+a[2]+".";
             case "gui.mtr.interchange_announcement_cjk" ->
                     a[0]+"にお乗り換えいただけます。|可换乘"+a[1]+"。|Interchange for "+a[2]+".";
             case "gui.mtr.connecting_station_announcement_cjk" ->
