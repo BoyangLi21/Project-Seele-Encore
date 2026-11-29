@@ -3019,7 +3019,7 @@
   "message.projectseele.heavens_door.closing": "天堂之门 关闭中",
   "message.projectseele.heavens_door.held": "门洞有人，天堂之门重新开启",
   "block.projectseele.dummy_tank_figure": "复制槽内人形",
-  "message.projectseele.lance_draw.stance": "够不到枪杆：站到天堂之门内侧的门槛上，靠近枪尾。",
+  "message.projectseele.lance_draw.stance": "够不到枪杆：沿天堂之门内的坡道往下走约 25 格，站到枪尾的斜下方。",
   "message.projectseele.lance_draw.gone": "朗基努斯之枪已不在莉莉丝身上。",
   "message.projectseele.dogma_climb.grip": "中央主轴：靠近东侧发光井壁，按 %s 抓壁。",
   "message.projectseele.dogma_climb.controls": "已抓稳。按住 %1$s 上攀，按住 %2$s 下降，按 %3$s 松手。",

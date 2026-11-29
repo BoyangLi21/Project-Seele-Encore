@@ -62,15 +62,15 @@ public final class LilithSpearR66Test
         check(!LilithSpearR66.shown(afterDraw, () -> false) && !LilithSpearR66.shown(afterDraw, () -> true),
                 "a drawn spear came back");
 
-        // From the gallery floor, looking at the shaft above.
-        double[] eye = {20.5, -1230.0 + 1.62, 286.5};
+        // From the end of the gallery floor, looking up at the butt beyond it.
+        double[] eye = {22.5, -1230.0 + 1.62, 297.5};
         double[] target = nearestOnSpear(eye);
         double[] look = minus(target, eye);
         double gap = length(look);
         check(gap > 4.5 && gap < LilithSpearR66.PLAYER_REACH, "the shaft is " + gap + " blocks from the gallery eye");
         double hit = ray(eye, look, 0);
         check(hit >= 0 && Math.abs(hit - gap) < 1.0, "the gallery look at the shaft missed (" + hit + ")");
-        check(ray(eye, new double[]{0, 1, 0}, 0) >= 0, "the shaft straight overhead missed");
+        check(ray(eye, new double[]{0, 1, 0}, 0) < 0, "a look straight up beside the butt drew the spear");
         check(ray(eye, new double[]{0, -1, 0}, 0) < 0, "looking at the floor drew the spear");
         check(ray(eye, new double[]{0, 0, 1}, 0) < 0, "a level look across the chamber reached the spear");
 

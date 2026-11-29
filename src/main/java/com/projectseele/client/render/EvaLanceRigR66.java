@@ -29,20 +29,19 @@ final class EvaLanceRigR66
     /** A Unit standing with the lance: what its feet and hips are set by, from frame to frame. */
     private static final class Stand
     {
-        /**
-         * How far its feet, and its hips, are set up or down for the floor under the feet (blocks; left, right,
-         * hips), and how far each sole is tipped to that floor's slope (radians; left, right): eased.
-         */
-        final float[] set=new float[5];
-        /** Each foot (left, right): whether it is set down, where its ankle was then (x, z), and the floor under its toe and heel there. */
+        /** How much each foot (left, right) has taken up its place on the floor (0 to 1), eased from frame to frame. */
+        final float[] weight=new float[2];
+        /** Each foot (left, right): whether it is set down, where the stance had its ankle then, and where it stands (the world's x, z). */
         final boolean[] known=new boolean[2];
-        final double[][] at=new double[2][2],under=new double[2][2];
+        final double[][] from=new double[2][2],at=new double[2][2];
+        /** When it was last standing so (the Unit's ticks). */
+        float last=Float.NEGATIVE_INFINITY;
     }
     private static final Map<EvaUnit01Entity,Stand> STANDS=new java.util.WeakHashMap<>();
-    /** The most the hips come down for a foot whose floor is lower (blocks), and the most a sole is tipped to its floor (radians). */
-    private static final float HIPS_DOWN=4,SLOPE=.45F;
-    /** The sole under the ankle, and its toe and heel from it (model units; measured on Unit-01's rig). */
-    private static final float SOLE=5.8F/EvaScale.RENDER_SCALE,TOE=5.7F/EvaScale.RENDER_SCALE,HEEL=5.3F/EvaScale.RENDER_SCALE;
+    /** The most a sole is tipped to its floor (radians), and how far the stance may take a foot before it is set down afresh (blocks). */
+    private static final float SLOPE=.45F,REPLANT=2.5F;
+    /** The sole under the ankle, its toe and heel from it, and half its width (model units; measured on Unit-01's rig). */
+    private static final float SOLE=5.8F/EvaScale.RENDER_SCALE,TOE=5.7F/EvaScale.RENDER_SCALE,HEEL=5.3F/EvaScale.RENDER_SCALE,HALF=2.2F/EvaScale.RENDER_SCALE;
     /**
      * While the lance is drawn out of Lilith: the action's pose, the lance at the size it has now, and over the
      * action's last ticks more and more of the stance the lance is held in afterwards, so the one ends as the
@@ -121,18 +120,24 @@ final class EvaLanceRigR66
         pose.dirty();
         var changed=new java.util.ArrayList<>(java.util.List.of("arm_l","forearm_l","hand_l"));
         // Standing, each foot set down on the floor that is under it. The stance was made on level ground, and
-        // has the right foot up on its toes with the toes a block and a half under that ground; on the sill inside
-        // Heaven's Door, where the action leaves the Unit, the floor is a block higher under that foot and two to
-        // five lower under the other, down the ramp's steps.
+        // has the right foot up on its toes with the toes a block and a half under that ground; on the ramp down
+        // from Heaven's Door, where the action leaves the Unit, the floor is four blocks higher under that foot
+        // and as many lower under the other.
         double moved=Math.hypot(entity.getX()-entity.xo,entity.getZ()-entity.zo);
         float standing=(float)Math.max(0,1-moved*8);
         Stand stand=STANDS.computeIfAbsent(entity,ignored->new Stand());
-        float[] set=stand.set;
+        // Not standing with the lance until now (or the clock ran back): nothing to ease from.
+        float now=entity.tickCount+partial;
+        float ease=now-stand.last>3 || now<stand.last ? 1 : .2F;
+        stand.last=now;
         if (standing<=0) stand.known[0]=stand.known[1]=false;
         if (pose.rig.containsKey("foot_l") && pose.rig.containsKey("foot_r") && pose.positions.containsKey("root"))
         {
+            // What follows sets the feet and the hips where they have to be, whatever the layers before have done
+            // with them this frame (the ground contact's pelvis spring is still swinging when a Unit has just
+            // come to a stand: added to as an offset, its swing came through for a second and a half).
             var world=com.projectseele.entity.EvaRifleKinematics.world(entity,partial);
-            float[] want=new float[2];
+            var toPose=new org.joml.Matrix4f(world).invert();
             Vector3f[] ankles=new Vector3f[2];
             Quaternionf[] turns=new Quaternionf[2];
             for (int which=0;which<2;which++)
@@ -140,58 +145,85 @@ final class EvaLanceRigR66
                 String foot=which==0 ? "foot_l" : "foot_r";
                 var joint=pose.matrix(foot);
                 var pivot=pose.rig.get(foot).pivot();
-                ankles[which]=joint.transformPosition(new Vector3f(pivot));
-                float[] ends={-TOE,HEEL};
-                double[] under=stand.under[which];
-                // The floor under its toe and its heel is read where the foot is set down, and kept while it stays
-                // within a block of there: the stance shifts its feet a little as it stands, and a toe crossing
-                // the edge of a step of the ramp would otherwise send foot and hips a block up and down each time.
-                var here=world.transformPosition(new Vector3f(ankles[which]));
-                if (standing>0 && (!stand.known[which] || Math.hypot(here.x-stand.at[which][0],here.z-stand.at[which][1])>1))
+                var here=world.transformPosition(joint.transformPosition(new Vector3f(pivot)));
+                var toes=world.transformDirection(joint.transformDirection(new Vector3f(0,0,-1))).normalize();
+                // A foot stays where it was set down: the stance shifts its feet a little as it stands (a block or
+                // so, sliding). It is set down afresh when the stance has taken it further than that.
+                if (standing>0 && (!stand.known[which] || Math.hypot(here.x-stand.from[which][0],here.z-stand.from[which][1])>REPLANT))
                 {
-                    for (int end=0;end<2;end++)
-                    {
-                        var point=world.transformPosition(joint.transformPosition(new Vector3f(pivot).add(0,-SOLE,ends[end])));
-                        under[end]=EvaLanceDrawR66.floor(entity.level(),point.x,entity.getY()+4,point.z);
-                    }
-                    stand.at[which][0]=here.x;
-                    stand.at[which][1]=here.z;
+                    // (Drawn in toward the body where the floor under it is blocks above or below the Unit's own:
+                    // set along the ramp's steps the stance's feet stand eight blocks of height apart.)
+                    double[] spot=EvaLanceDrawR66.within(entity.level(),entity.position(),here.x,here.z);
+                    stand.from[which][0]=here.x;
+                    stand.from[which][1]=here.z;
+                    stand.at[which][0]=spot[0];
+                    stand.at[which][1]=spot[1];
                     stand.known[which]=true;
                 }
-                // The sole is tipped to the floor's own slope from under its heel to under its toe (the ramp's steps
-                // fall a block in three; a foot left level stands on its heel there with its toes over the next
-                // steps down). Then, how far the tipped sole's toe and heel are from the floor under each: the foot
-                // comes down, or up, by the lesser distance (the greater rise).
-                float slope=standing<=0 || Double.isNaN(under[0]) || Double.isNaN(under[1]) ? 0
-                        : Mth.clamp((float)Math.atan2(under[0]-under[1],(TOE+HEEL)*EvaScale.RENDER_SCALE),-SLOPE,SLOPE)*standing;
-                set[3+which]+=(slope-set[3+which])*.2F;
-                var tipped=new Quaternionf().rotationX(set[3+which]);
-                double lift=Double.NaN;
-                if (standing>0) for (int end=0;end<2;end++)
+                // How much of this the foot has taken up: eased in as the Unit comes to a stand, and out as it goes.
+                stand.weight[which]+=((stand.known[which] ? standing : 0)-stand.weight[which])*ease;
+                float weight=stand.weight[which];
+                double x=stand.known[which] ? Mth.lerp(weight,here.x,stand.at[which][0]) : here.x;
+                double z=stand.known[which] ? Mth.lerp(weight,here.z,stand.at[which][1]) : here.z;
+                double y=here.y;
+                float slope=0;
+                var level=new net.minecraft.world.phys.Vec3(toes.x,0,toes.z);
+                if (weight>0 && level.lengthSqr()>1e-6)
                 {
-                    var point=world.transformPosition(joint.transformPosition(new Vector3f(0,-SOLE,ends[end]).rotate(tipped).add(pivot)));
-                    if (!Double.isNaN(under[end]) && (Double.isNaN(lift) || under[end]-point.y>lift)) lift=under[end]-point.y;
+                    if (toes.y<-.26F)
+                    {
+                        // Up on its toes (the stance's rear foot): the toes bear, and the foot keeps its own pitch.
+                        // The forward part of the sole comes to the floor under it.
+                        double best=Double.NaN;
+                        for (float end=-TOE;end<=-TOE*.4F;end+=.1F) for (float across=-HALF;across<=HALF;across+=HALF)
+                        {
+                            var point=world.transformPosition(joint.transformPosition(new Vector3f(pivot).add(across,-SOLE,end)));
+                            double under=EvaLanceDrawR66.floor(entity.level(),point.x+x-here.x,entity.getY()+6,point.z+z-here.z,18);
+                            if (!Double.isNaN(under) && (Double.isNaN(best) || under-point.y>best)) best=under-point.y;
+                        }
+                        if (!Double.isNaN(best)) y=here.y+best*weight;
+                    }
+                    else
+                    {
+                        // Flat: the sole is laid on the floor under it, tipped to that floor's slope (the ramp's
+                        // steps fall a block in three; left level it stood on its heel with its toes over the
+                        // next steps down, or on one step's edge inside the others).
+                        double[] seat=EvaLanceDrawR66.seat(entity.level(),x,z,level.normalize(),entity.getY()+6);
+                        if (!Double.isNaN(seat[0]))
+                        {
+                            y=Mth.lerp(weight,here.y,seat[0]);
+                            slope=Mth.clamp((float)seat[1],-SLOPE,SLOPE)*weight;
+                        }
+                    }
                 }
-                // No lower than the hips come down for it: out of the leg's reach the foot would be drawn in under the
-                // body, onto another step of the ramp, and from there sent back.
-                want[which]=Double.isNaN(lift) ? 0 : Math.max((float)lift,-HIPS_DOWN)*standing;
-                turns[which]=joint.getNormalizedRotation(new Quaternionf()).mul(tipped);
+                ankles[which]=toPose.transformPosition(new Vector3f((float)x,(float)y,(float)z));
+                turns[which]=joint.getNormalizedRotation(new Quaternionf()).mul(new Quaternionf().rotationX(slope));
             }
-            // The hips come down with the lower foot: the stance's forward leg is all but straight, and reaches
-            // no further down by itself. Eased, all of it, from frame to frame.
-            float hips=Mth.clamp(Math.min(want[0],want[1]),-HIPS_DOWN,0);
-            set[2]+=(hips-set[2])*.2F;
-            for (int which=0;which<2;which++) set[which]+=(want[which]-set[which])*.2F;
-            if (Math.abs(set[0])>=.02F || Math.abs(set[1])>=.02F || Math.abs(set[2])>=.02F || Math.abs(set[3])>=.005F || Math.abs(set[4])>=.005F)
+            if (stand.weight[0]>.001F || stand.weight[1]>.001F)
             {
-                pose.positions.get("root").add(0,set[2]/EvaScale.RENDER_SCALE,0);
+                // The hips come down as far as the legs need to reach those ankles, and no further: the stance's
+                // forward leg is all but straight, and down the ramp its foot stands blocks lower than the other.
+                float drop=0;
+                for (int which=0;which<2;which++)
+                {
+                    String side=which==0 ? "l" : "r";
+                    if (!pose.rig.containsKey("leg_"+side) || !pose.rig.containsKey("shin_"+side)) continue;
+                    var hip=pose.rig.get("leg_"+side).pivot();
+                    var knee=pose.rig.get("shin_"+side).pivot();
+                    var bound=pose.rig.get("foot_"+side).pivot();
+                    float reach=(hip.distance(knee)+knee.distance(bound))*.985F;
+                    var from=pose.matrix("leg_"+side).transformPosition(new Vector3f(hip)).sub(ankles[which]);
+                    float level=from.x*from.x+from.z*from.z;
+                    drop=Math.max(drop,level<reach*reach ? from.y-(float)Math.sqrt(reach*reach-level) : EvaLanceDrawR66.HIPS_DOWN);
+                }
+                drop=Mth.clamp(drop,0,EvaLanceDrawR66.HIPS_DOWN/EvaScale.RENDER_SCALE);
+                pose.positions.get("root").add(0,-drop,0);
                 pose.dirty();
                 changed.add("root");
                 for (int which=0;which<2;which++)
                 {
                     String side=which==0 ? "l" : "r";
-                    com.projectseele.physics.AnatomicalLimbConstraints.reachFoot(pose,CombatBodyProfiles.get(entity),side,
-                            new Vector3f(ankles[which]).add(0,set[which]/EvaScale.RENDER_SCALE,0),turns[which]);
+                    com.projectseele.physics.AnatomicalLimbConstraints.reachFoot(pose,CombatBodyProfiles.get(entity),side,ankles[which],turns[which]);
                     changed.addAll(java.util.List.of("leg_"+side,"shin_"+side,"foot_"+side));
                 }
                 // The lance came down with the hips: its point is raised by as much, about the grip, so the fork
@@ -200,9 +232,9 @@ final class EvaLanceRigR66
                 var grip=held.transformPosition(new Vector3f(EvaLanceDrawR66.MESH_GRIP));
                 var point=held.transformDirection(new Vector3f(0,-1,0)).normalize();
                 var across=new Vector3f(point).cross(0,1,0);
-                if (set[2]<-.02F && socket.parent()!=null && across.lengthSquared()>1e-6F)
+                if (drop>.004F && socket.parent()!=null && across.lengthSquared()>1e-6F)
                 {
-                    var raise=new Quaternionf().rotationAxis(-set[2]/(EvaLanceDrawR66.HELD-EvaLanceDrawR66.GRIP),across.normalize());
+                    var raise=new Quaternionf().rotationAxis(drop*EvaScale.RENDER_SCALE/(EvaLanceDrawR66.HELD-EvaLanceDrawR66.GRIP),across.normalize());
                     if (new Vector3f(point).rotate(raise).y<point.y) raise.conjugate();
                     var fitted=new org.joml.Matrix4f().translation(grip).rotate(raise.mul(held.getNormalizedRotation(new Quaternionf())))
                             .translate(new Vector3f(EvaLanceDrawR66.MESH_GRIP).negate());

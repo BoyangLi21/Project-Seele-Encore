@@ -16,15 +16,11 @@ import org.joml.Vector3f;
 /**
  * A piloted Unit draws the Lance of Longinus out of Lilith (episode 22).
  * <p>
- * The spear is a hundred blocks long at her size in the formal chamber and its butt hangs eleven blocks from the
- * chamber's north wall, three to five over a standing Unit's shoulders; down the ramp towards her the floor falls
- * faster than the shaft, so the sill inside Heaven's Door is the one place a Unit can lay hands on it. From there
- * the Unit takes the butt in its right hand, draws it in before its chest (the shaft turns six degrees in the
- * wound, and its butt passes back through the open door instead of into the wall beside it), sets its left hand
- * on, and heaves it out of her in two more pulls, hand over hand, feet planted. Free of her the lance draws itself
- * in to the length a Unit wields ({@link #HELD}, the length the lance motions were made for: at a hundred blocks
- * it reached her again from the sill, and no room down here would let it be carried), and the Unit turns to face
- * her with the lance levelled.
+ * The spear is as long on her as in a Unit's hands, {@link #HELD} (owner 11-29; LilithSpearR66), and its butt
+ * hangs over the ramp that runs down from Heaven's Door into the LCL, 52 blocks over the ramp's floor some 16
+ * blocks down it, eight deep in the LCL. There the Unit takes the butt in its right hand, draws it in before its
+ * chest along the spear's own line, sets its left hand on, and heaves it out of her in two more pulls, hand over
+ * hand, feet planted on the ramp. Free of her, the Unit turns to face her with the lance levelled.
  * <p>
  * Everything drawn is a function of the time since the action began, of where Lilith is and of where the chassis
  * is; two synchronized fields carry the first two. From the tick the hand closes on it the lance is the Unit's
@@ -33,18 +29,20 @@ import org.joml.Vector3f;
  */
 public final class EvaLanceDrawR66
 {
-    /** From the butt along the shaft to where it enters her chest, per unit of containment scale (76.1 blocks at 1.95). */
-    private static final double WOUND=39.03;
-    // The chamber, blocks in Lilith's frame (the formal world's, which TerminalDogma's commissioning builds):
-    // where the chassis stands, and where the shaft is brought before its chest.
-    private static final Vec3 STANCE=new Vec3(1.5,-1,-84.5),GUIDE=new Vec3(-8,39.5,-84.5);
+    /** From the butt along the shaft to where it enters her chest, per unit of containment scale (43.9 blocks at 1.95). */
+    private static final double WOUND=22.5323;
     /**
-     * The chassis' heading against Lilith's own: side-on to the shaft as it heaves, then turned towards her. Not
-     * square to her: the stance the lance is held in afterwards is twenty blocks wide with its rear foot turned
-     * out, the ramp between the corridor's west wall and the lake twenty-two, and squared up, or turned twenty
-     * degrees, that foot's toes stood in the wall.
+     * Where the chassis stands, blocks in Lilith's frame (the formal world's, which TerminalDogma's commissioning
+     * builds): on the ramp, its floor 52.2 under the butt and 16.4 from it level. The ramp falls a block in three
+     * towards her between solid edges 24 blocks apart (x 20..43).
      */
-    private static final float STANCE_YAW=65,HELD_YAW=38;
+    private static final Vec3 STANCE=new Vec3(2,-9,-60);
+    /**
+     * The chassis' heading against Lilith's own: facing the butt as it reaches and heaves, then turned to face her
+     * across the ramp. Turned so, the stance the lance is held in afterwards has both feet on the ramp (squared up
+     * to her the forward foot stands over the deep LCL beside it) and the lance clear of the gallery's deck.
+     */
+    private static final float STANCE_YAW=36,HELD_YAW=75;
     /** How far from the stance, level, a Unit may begin. */
     private static final double NEAR=8;
 
@@ -78,17 +76,16 @@ public final class EvaLanceDrawR66
     private static final float HELD_DOWN=31.3F;
     /**
      * The freed lance's way there, as how far its point is down (degrees) at headings from her (degrees, toward
-     * the Unit's left as it faces her) on the way round to HELD_YAW. On the straight way it would pass through
-     * the west end of the observation gallery's deck, twelve blocks from the hands (x 16..20, y -1233..-1230,
-     * z 270..288), and then its fork through the walkway by the lake (x 5..12, y -1256, z 302..327). This way
-     * the point goes down first, toward her, the shaft comes round under the deck's corner, and the fork passes
-     * over the walkway's rail: clear of every block with the lance a fifth thicker than it is (replayed
-     * against the formal world's chamber, 2026-11-29). Change HELD_YAW, the stance or these together.
+     * the Unit's left as it faces her) on the way round to HELD_YAW: the point is raised a little as the shaft
+     * starts round and goes down as it comes to the stance's heading, clear of every block with the lance a
+     * quarter thicker than it is (replayed against the formal world's chamber with tools in fable-work,
+     * 2026-11-29: the gallery's deck and the walkway by the lake are what a straight way meets). Change
+     * HELD_YAW, the stance or these together.
      */
-    private static final float[] FREE_HEADING={20,24,27,30,34},FREE_DOWN={20,22,22,25,26.5F};
+    private static final float[] FREE_HEADING={20,45,67},FREE_DOWN={8,16,26};
     /** Ticks from TURN_AT: the point goes down in the first; the heading comes round from the second, over the third. */
-    private static final float FREE_DOWN_FOR=6,FREE_ROUND_AT=6,FREE_ROUND_FOR=12;
-    /** The butt as the action can take it from the stance (blocks): above the stance's floor, and away from it level. There it is 51.9 and 16.1. */
+    private static final float FREE_DOWN_FOR=6,FREE_ROUND_AT=2,FREE_ROUND_FOR=14;
+    /** The butt as the action can take it from the stance (blocks): above the stance's floor, and away from it level. There it is 52.2 and 16.4. */
     private static final double REACH_LOW=49,REACH_HIGH=54.5,REACH_NEAR=13.5,REACH_FAR=18.5;
     /**
      * The ankles of the stance the lance is held in afterwards (the old lance stance), blocks in the chassis' own
@@ -96,7 +93,11 @@ public final class EvaLanceDrawR66
      * them where it wants them.
      */
     private static final Vector3f READY_LEFT=new Vector3f(-9.6F,5.7F,-6F),READY_RIGHT=new Vector3f(10.7F,8F,7.2F);
-    private static final float UNIT=EvaScale.RENDER_SCALE,ANKLE=5.8F,TOE=5.7F,HEEL=5.3F;
+    private static final float UNIT=EvaScale.RENDER_SCALE,ANKLE=5.8F,TOE=5.7F,HEEL=5.3F,WIDE=2.2F;
+    /** The most a foot's floor may stand above or below the chassis' own before the foot is drawn in toward the body (blocks). */
+    private static final double STEP_MOST=2.5;
+    /** The most the hips come down for a foot whose floor is lower than the leg reaches (blocks). */
+    public static final float HIPS_DOWN=6.5F;
 
     static void define(SynchedEntityData data)
     {
@@ -179,8 +180,14 @@ public final class EvaLanceDrawR66
     /** The top of the first block with a collision shape at or under {@code from}, searched ten down; NaN with none. */
     public static double floor(Level level,double x,double from,double z)
     {
+        return floor(level,x,from,z,10);
+    }
+
+    /** The same, searched {@code depth} down. */
+    public static double floor(Level level,double x,double from,double z,int depth)
+    {
         var pos=new BlockPos.MutableBlockPos();
-        for (int y=Mth.floor(from);y>=Mth.floor(from)-10;y--)
+        for (int y=Mth.floor(from);y>=Mth.floor(from)-depth;y--)
         {
             pos.set(Mth.floor(x),y,Mth.floor(z));
             var shape=level.getBlockState(pos).getCollisionShape(level,pos);
@@ -189,12 +196,52 @@ public final class EvaLanceDrawR66
         return Double.NaN;
     }
 
+    /**
+     * A sole laid on the floor under it, the ankle over (x, z) and the toes pointing along {@code toes} (level,
+     * unit): {the ankle's height, the sole's slope in radians (toes up)}. The slope is the floor's from under the
+     * heel to under the toes, and the sole is raised until no block's top under its length stands above it: on
+     * the ramp's steps it lies on their edges. NaN height with no floor under its ends.
+     */
+    public static double[] seat(Level level,double x,double z,Vec3 toes,double from)
+    {
+        double toe=floor(level,x+toes.x*TOE,from,z+toes.z*TOE,18),heel=floor(level,x-toes.x*HEEL,from,z-toes.z*HEEL,18);
+        if (Double.isNaN(toe) || Double.isNaN(heel)) return new double[]{Double.NaN,0};
+        double slope=Math.atan2(toe-heel,TOE+HEEL),at=Mth.lerp(HEEL/(double)(TOE+HEEL),heel,toe),up=0;
+        // (Down its middle and both edges: a foot turned across the steps has a corner over the step above.)
+        for (double along=-HEEL;along<=TOE;along+=.5) for (double across=-WIDE;across<=WIDE;across+=WIDE)
+        {
+            double under=floor(level,x+toes.x*along+toes.z*across,from,z+toes.z*along-toes.x*across,18);
+            if (!Double.isNaN(under)) up=Math.max(up,under-(at+Math.tan(slope)*along));
+        }
+        return new double[]{at+up+ANKLE*Math.cos(slope),slope};
+    }
+
+    /**
+     * Where a foot of the wide lance stance can stand: over (x, z), or, where the floor there is more than
+     * STEP_MOST above or below the floor the chassis stands over (the stance set along a ramp's steps: its feet
+     * are 23 blocks apart, eight blocks of height on the ramp to Lilith, more than the legs fold and reach),
+     * drawn in toward the chassis until it is not. {x, z}.
+     */
+    public static double[] within(Level level,Vec3 chassis,double x,double z)
+    {
+        double own=floor(level,chassis.x,chassis.y+8,chassis.z,20);
+        if (Double.isNaN(own)) return new double[]{x,z};
+        for (double part=1;part>.3;part-=.05)
+        {
+            double px=chassis.x+(x-chassis.x)*part,pz=chassis.z+(z-chassis.z)*part;
+            double under=floor(level,px,chassis.y+8,pz,20);
+            if (!Double.isNaN(under) && Math.abs(under-own)<=STEP_MOST) return new double[]{px,pz};
+        }
+        return new double[]{chassis.x+(x-chassis.x)*.3,chassis.z+(z-chassis.z)*.3};
+    }
+
     /** Why a Unit cannot begin, as a message key, or null when it can. */
     public static String hint(EvaUnit01Entity eva,LilithEntity lilith)
     {
         if (!lilith.isSpearShown()) return "message.projectseele.lance_draw.gone";
         Vec3 stance=stance(lilith);
-        if (stance==null || Math.abs(eva.getY()-stance.y)>2.5
+        // (A Unit wading down the ramp sinks slowly in the LCL, eight deep here: it may still be well above the floor.)
+        if (stance==null || Math.abs(eva.getY()-stance.y)>9
                 || eva.position().subtract(stance).horizontalDistance()>NEAR) return "message.projectseele.lance_draw.stance";
         return null;
     }
@@ -300,7 +347,10 @@ public final class EvaLanceDrawR66
         if (t==40 || t==60 || t==86 || t==98 || t==106) CombatFoleyR36.step(eva,stance,false,.8F);
         if (t==FREE_AT)
         {
-            CombatFoleyR36.step(eva,lilith.position().add(turned(lilith,GUIDE)),false,1);
+            double scale=lilith.getContainmentScale();
+            Vec3 butt=new Vec3(LilithSpearR66.BUTT_X,LilithSpearR66.BUTT_Y,LilithSpearR66.BUTT_Z).scale(scale);
+            Vec3 tip=new Vec3(LilithSpearR66.TIP_X,LilithSpearR66.TIP_Y,LilithSpearR66.TIP_Z).scale(scale);
+            CombatFoleyR36.step(eva,lilith.position().add(turned(lilith,butt.add(tip.subtract(butt).normalize().scale(WOUND*scale)))),false,1);
             if (eva.getControllingPassenger() instanceof Player pilot)
                 pilot.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.projectseele.lilith.spear_drawn_eva"),true);
         }
@@ -355,15 +405,13 @@ public final class EvaLanceDrawR66
         Vec3 tip=origin.add(turned(lilith,new Vec3(LilithSpearR66.TIP_X,LilithSpearR66.TIP_Y,LilithSpearR66.TIP_Z).scale(scale)));
         Vec3 own=tip.subtract(butt).normalize();
         Vec3 wound=butt.add(own.scale(WOUND*scale));
-        // It turns in the wound as it is drawn in before the chest: from her own line to the one through the
-        // guide point, which passes back through the open door.
-        Vec3 guided=wound.subtract(origin.add(turned(lilith,GUIDE))).normalize();
-        Vec3 along=own.lerp(guided,EvaKeyPosesR57.ease((t-24)/16)).normalize();
+        Vec3 along=own;
         float full=full(lilith);
         Vec3 grip=wound.subtract(along.scale(WOUND*scale+LanceDrawPlanR66.drawn(t))).add(along.scale(GRIP*full));
         Vec3 up=square(new Vec3(0,1,0),along);
         if (t<=TURN_AT) return new Lance(grip,along,up,full);
-        // Free of her: carried before the chest of the turning Unit, and drawn in to the length it is wielded at.
+        // Free of her: carried before the chest of the turning Unit (drawn in to the length it is wielded at, for a
+        // Lilith of another size than the formal chamber's).
         // Its heading and its point are led separately (FREE_HEADING), in her frame, by the action's own clock.
         Vec3 stance=stance(lilith);
         float turn=Mth.lerp(EvaKeyPosesR57.ease((t-TURN_AT-2)/12),STANCE_YAW,HELD_YAW);
@@ -424,14 +472,26 @@ public final class EvaLanceDrawR66
         float weight=LanceDrawPlanR66.weight(t);
         // The frame of the stance: the way the spear is drawn (level), and the way the chassis faces as it heaves.
         Vec3 origin=lilith.position();
-        Vec3 line=origin.add(turned(lilith,GUIDE)).subtract(origin.add(turned(lilith,new Vec3(LilithSpearR66.TIP_X,LilithSpearR66.TIP_Y,LilithSpearR66.TIP_Z).scale(lilith.getContainmentScale()))));
+        Vec3 line=new Vec3(LilithSpearR66.BUTT_X-LilithSpearR66.TIP_X,LilithSpearR66.BUTT_Y-LilithSpearR66.TIP_Y,LilithSpearR66.BUTT_Z-LilithSpearR66.TIP_Z);
+        line=turned(lilith,line);
         Vec3 draw=new Vec3(line.x,0,line.z).normalize();
         Vec3 facing=Vec3.directionFromRotation(0,Mth.wrapDegrees(lilith.getYRot()+STANCE_YAW));
         // The body: sunk between its feet, its weight thrown from the forward foot to the rear one with each
         // heave, the trunk turning after the hands, bowed to the shaft as it reaches and laid back as it heaves.
         float reach=EvaKeyPosesR57.ease((t-6)/14)*(1-EvaKeyPosesR57.ease((t-26)/14));
         float back=Math.max(0,weight);
-        Vec3 hips=draw.scale(3.4*weight).add(facing.scale(1.6*reach-1.5*back)).scale(in).add(0,-(3.5+.8*Math.abs(weight))*in,0);
+        // The stance it turns to at the end has one foot lower down the ramp than the leg reaches: the hips come
+        // down for it as the feet step there (as EvaLanceRigR66.held has them afterwards).
+        double lowest=0;
+        for (Vector3f at : new Vector3f[]{READY_LEFT,READY_RIGHT})
+        {
+            var ready=EvaRifleKinematics.frameWorldR52(stance,Mth.wrapDegrees(lilith.getYRot()+HELD_YAW)).transformPosition(new Vector3f(at).div(UNIT));
+            double[] spot=within(eva.level(),stance,ready.x,ready.z);
+            double under=floor(eva.level(),spot[0],stance.y+6,spot[1],18);
+            if (!Double.isNaN(under)) lowest=Math.min(lowest,under-stance.y);
+        }
+        double sunk=Math.max(lowest,-HIPS_DOWN)*EvaKeyPosesR57.ease((t-TURN_AT-2)/12);
+        Vec3 hips=draw.scale(3.4*weight).add(facing.scale(1.6*reach-1.5*back)).scale(in).add(0,-(3.5+.8*Math.abs(weight))*in+sunk,0);
         pose.positions.get("root").add(toPose.transformDirection(vec(hips)));
         float twist=(20+32*weight)*in;
         pose.rotations.get("torso_lower").rotationZYX(0,-.4F*twist*Mth.DEG_TO_RAD,(-4-12*reach+5*back)*in*Mth.DEG_TO_RAD);
@@ -450,18 +510,30 @@ public final class EvaLanceDrawR66
             float heading=Mth.wrapDegrees(lilith.getYRot()+STANCE_YAW+(side.equals("l")?-30:28));
             Vec3 toes=Vec3.directionFromRotation(0,heading);
             Vec3 spot=stance.add(draw.scale(side.equals("l")?-6.2:6.2)).add(facing.scale(side.equals("l")?1:.4));
-            double toe=floor(eva.level(),spot.x+toes.x*TOE,stance.y+3,spot.z+toes.z*TOE),heel=floor(eva.level(),spot.x-toes.x*HEEL,stance.y+3,spot.z-toes.z*HEEL);
-            if (Double.isNaN(toe)) toe=stance.y;
-            if (Double.isNaN(heel)) heel=stance.y;
-            float slope=(float)Math.atan2(toe-heel,TOE+HEEL);
-            var planted=toPose.transformPosition(vec(new Vec3(spot.x,Mth.lerp(HEEL/(TOE+HEEL),heel,toe)+ANKLE,spot.z)));
+            double[] seat=seat(eva.level(),spot.x,spot.z,toes,stance.y+6);
+            float slope=(float)seat[1];
+            var planted=toPose.transformPosition(vec(new Vec3(spot.x,Double.isNaN(seat[0]) ? stance.y+ANKLE : seat[0],spot.z)));
             var stood=base.matrix(foot).transformPosition(new Vector3f(base.rig.get(foot).pivot()));
             // Where it stands afterwards: the held stance's place for it about the chassis as it will face her,
             // on the floor that is there (the left one comes down on the ramp's steps).
             var ready=EvaRifleKinematics.frameWorldR52(stance,Mth.wrapDegrees(lilith.getYRot()+HELD_YAW))
                     .transformPosition(new Vector3f(side.equals("l")?READY_LEFT:READY_RIGHT).div(UNIT));
-            double under=floor(eva.level(),ready.x,stance.y+3,ready.z);
-            ready.y+=Double.isNaN(under)?0:(float)(under-stance.y);
+            double[] stands=within(eva.level(),stance,ready.x,ready.z);
+            ready.x=(float)stands[0];
+            ready.z=(float)stands[1];
+            // The left foot is flat there, laid on the floor; the right is up on its toes, which are what bear.
+            float held=Mth.wrapDegrees(lilith.getYRot()+HELD_YAW);
+            if (side.equals("l"))
+            {
+                double[] laid=seat(eva.level(),ready.x,ready.z,Vec3.directionFromRotation(0,held),stance.y+6);
+                if (!Double.isNaN(laid[0])) ready.y=(float)laid[0];
+            }
+            else
+            {
+                Vec3 out=Vec3.directionFromRotation(0,held+55);
+                double under=floor(eva.level(),ready.x+out.x*TOE*.8,stance.y+6,ready.z+out.z*TOE*.8,18);
+                ready.y+=Double.isNaN(under)?0:(float)(under-stance.y);
+            }
             var after=toPose.transformPosition(ready);
             float there=Mth.clamp(side.equals("l")?t/6:(t-4)/6,0,1);
             float away=Mth.clamp(side.equals("r")?(t-TURN_AT-2)/8:(t-TURN_AT-8)/8,0,1);

@@ -167,8 +167,11 @@ below (release notes and the in-game credits/README of the pack):
   `release_approved: false` until the owner has seen them in game):
   - `mesh/longinus_lance.mesh.json` with `textures/entity/longinus_lance.png`:
     the spear layer laid into the EVA's lance bone and scaled to the length a
-    Unit wields it at (68 blocks; on Lilith it is 100.2), made by
-    `tools/make_longinus_lance.py <pack assets/projectseele> <output>`. It is
+    Unit wields it at (68 blocks; Kiki's spear is 100.2 in the formal chamber),
+    made by `tools/make_longinus_lance.py <pack assets/projectseele> <output>`,
+    which also writes `mesh/lilith_spear_r66.mesh.json`: the spear where it
+    stands in Lilith, scaled the same way about its tip (owner 11-29: the spear
+    on her is as long as the lance in a Unit's hands). It is
     the lance a Unit draws out of her (`EvaLanceDrawR66`), and it replaces the
     EUD 1.1.0 lance accessory under the same file names (see the table above),
     whose author had not been asked.

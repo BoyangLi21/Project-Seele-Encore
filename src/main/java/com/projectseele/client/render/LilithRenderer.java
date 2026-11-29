@@ -52,7 +52,8 @@ public final class LilithRenderer extends GeoEntityRenderer<LilithEntity>
                 FALLBACK_TEXTURE, ANIMATION));
         for (String layer : LAYERS)
         {
-            ResourceLocation mesh = meshResource(layer);
+            // Her spear at the length a Unit wields it (LilithSpearR66), Kiki's own mesh scaled about its tip.
+            ResourceLocation mesh = meshResource("lilith_spear".equals(layer) ? "lilith_spear_r66" : layer);
             ResourceLocation texture =
                     resource("textures/entity/" + layer + ".png");
             boolean body = "lilith_body".equals(layer);
