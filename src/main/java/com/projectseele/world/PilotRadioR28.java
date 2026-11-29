@@ -109,12 +109,13 @@ public final class PilotRadioR28
             voice.expires = now + 160;
             voice.next = Math.min(voice.next, voice.lastSpoken + 120);
         }
-        if (hit || low && !voice.low)
+        // R66: a unit someone is listening to gets its hit and power reactions from CombatVoiceR66, at turning points only.
+        if ((hit || low && !voice.low) && !CombatVoiceR66.covers(eva))
         { voice.pending = hit ? "hit" : "low_power"; voice.expires = now + 160; voice.next = Math.min(voice.next, voice.lastSpoken + 120); }
         voice.low = low;
         if (now < voice.next) return;
         if (now > voice.expires) voice.pending = "";
-        if (voice.pending.isEmpty() && eva != null && topic.equals("field")) voice.pending = "field";
+        if (voice.pending.isEmpty() && eva != null && topic.equals("field") && !CombatVoiceR66.inCombat(eva)) voice.pending = "field";
         if (voice.pending.isEmpty()) return;
         var campaign = TvCampaignSavedData.get(level);
         var assignment=campaign.sorties.get(pilot.getAssignedVariant());

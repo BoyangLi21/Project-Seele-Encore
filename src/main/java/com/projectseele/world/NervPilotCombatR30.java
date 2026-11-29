@@ -21,7 +21,7 @@ public final class NervPilotCombatR30
     private static final Map<EvaUnit01Entity,Brain> BRAINS=new WeakHashMap<>();
     private static final class Brain
     {
-        int age,retreat,gunTicks,stuck;long nextOrder,nextSteer,nextRadio;float health=-1;
+        int age,retreat,gunTicks,stuck;long nextOrder,nextSteer;float health=-1;
         Vec3 steer=Vec3.ZERO;String tactic="",spokenTopic="",held="";UUID station;
     }
     public static boolean controls(EvaUnit01Entity e)
@@ -65,8 +65,10 @@ public final class NervPilotCombatR30
         String status=OperationText.format("ops.projectseele.un.unit_reply",
                 StaffDialogueCatalogR24.speaker(pilot.getName().getString()), Component.translatable(tacticKey));
         if(!status.equals(d.notice)){d.notice=status;d.setDirty();}
-        if(commander==null||commander.level().getGameTime()<b.nextRadio||b.spokenTopic.equals(topic))return;
-        b.nextRadio=commander.level().getGameTime()+160;b.spokenTopic=topic;
+        if(commander==null||b.spokenTopic.equals(topic))return;
+        b.spokenTopic=topic;
+        // R66: not every change of tactic is a radio call; the pick-up and approach once, combat shouts now and then.
+        if(!CombatVoiceR66.tacticAllowed(PilotRadioR28.occupiedUnit(pilot),topic))return;
         NervStaffDialogue.say(commander,pilot.getName().getString()+" · 驾驶员通信",StaffDialogueCatalogR24.next(commander,PilotRadioR28.profile(pilot.getAssignedVariant()),"technician",topic));
     }
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event)

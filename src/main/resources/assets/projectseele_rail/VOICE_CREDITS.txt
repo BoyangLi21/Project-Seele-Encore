@@ -9,8 +9,5 @@ https://creativecommons.org/licenses/by/3.0/
 The station, terminus, interchange and through-service recordings use the normal Mei voice at 1.03 speed,
 normalized and encoded as mono Ogg Vorbis. The voice model is distributed separately.
 
-R66 regenerated all 328 recordings with the same voice (tools/build_rail_voice_r66.py): lines are spoken by
+R66 regenerated the recordings with the same voice (tools/build_rail_voice_r66.py): lines are spoken by
 their public names and several station readings were corrected.
-
-R66 also uses the same Mei voice (speed 0.97) for the 18 NERV facility announcements in
-assets/projectseele/sounds/pa_*.ogg and their hangar takes (tools/build_facility_voice_r66.py).

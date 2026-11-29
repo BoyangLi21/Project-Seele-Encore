@@ -338,38 +338,65 @@
         "dialogue.projectseele.shinji.greeting.1"
       ],
       "weapon_approach": [
-        "dialogue.projectseele.shinji.weapon_approach.0"
+        "dialogue.projectseele.shinji.weapon_approach.0",
+        "dialogue.projectseele.shinji.weapon_approach.1",
+        "dialogue.projectseele.shinji.weapon_approach.2",
+        "dialogue.projectseele.shinji.weapon_approach.3"
       ],
       "weapon_acquired": [
         "dialogue.projectseele.shinji.weapon_acquired.0",
-        "dialogue.projectseele.shinji.weapon_acquired.1"
+        "dialogue.projectseele.shinji.weapon_acquired.1",
+        "dialogue.projectseele.shinji.weapon_acquired.2",
+        "dialogue.projectseele.shinji.weapon_acquired.3",
+        "dialogue.projectseele.shinji.weapon_acquired.4"
       ],
       "enroute": [
         "dialogue.projectseele.shinji.enroute.0",
-        "dialogue.projectseele.shinji.enroute.1"
+        "dialogue.projectseele.shinji.enroute.1",
+        "dialogue.projectseele.shinji.enroute.2",
+        "dialogue.projectseele.shinji.enroute.3",
+        "dialogue.projectseele.shinji.enroute.4"
       ],
       "evade": [
         "dialogue.projectseele.shinji.evade.0",
-        "dialogue.projectseele.shinji.evade.1"
+        "dialogue.projectseele.shinji.evade.1",
+        "dialogue.projectseele.shinji.evade.2",
+        "dialogue.projectseele.shinji.evade.3",
+        "dialogue.projectseele.shinji.evade.4"
       ],
       "ranged": [
         "dialogue.projectseele.shinji.ranged.0",
-        "dialogue.projectseele.shinji.ranged.1"
+        "dialogue.projectseele.shinji.ranged.1",
+        "dialogue.projectseele.shinji.ranged.2",
+        "dialogue.projectseele.shinji.ranged.3",
+        "dialogue.projectseele.shinji.ranged.4"
       ],
       "close_in": [
         "dialogue.projectseele.shinji.close_in.0",
-        "dialogue.projectseele.shinji.close_in.1"
+        "dialogue.projectseele.shinji.close_in.1",
+        "dialogue.projectseele.shinji.close_in.2",
+        "dialogue.projectseele.shinji.close_in.3",
+        "dialogue.projectseele.shinji.close_in.4"
       ],
       "melee": [
         "dialogue.projectseele.shinji.melee.0",
-        "dialogue.projectseele.shinji.melee.1"
+        "dialogue.projectseele.shinji.melee.1",
+        "dialogue.projectseele.shinji.melee.2",
+        "dialogue.projectseele.shinji.melee.3",
+        "dialogue.projectseele.shinji.melee.4"
       ],
       "finale_spacing": [
-        "dialogue.projectseele.shinji.finale_spacing.0"
+        "dialogue.projectseele.shinji.finale_spacing.0",
+        "dialogue.projectseele.shinji.finale_spacing.1",
+        "dialogue.projectseele.shinji.finale_spacing.2",
+        "dialogue.projectseele.shinji.finale_spacing.3"
       ],
       "returning": [
         "dialogue.projectseele.shinji.returning.0",
-        "dialogue.projectseele.shinji.returning.1"
+        "dialogue.projectseele.shinji.returning.1",
+        "dialogue.projectseele.shinji.returning.2",
+        "dialogue.projectseele.shinji.returning.3",
+        "dialogue.projectseele.shinji.returning.4"
       ],
       "air_transport": [
         "dialogue.projectseele.shinji.air_transport.0",
@@ -462,28 +489,52 @@
         "dialogue.projectseele.rei.greeting.1"
       ],
       "weapon_approach": [
-        "dialogue.projectseele.rei.weapon_approach.0"
+        "dialogue.projectseele.rei.weapon_approach.0",
+        "dialogue.projectseele.rei.weapon_approach.1",
+        "dialogue.projectseele.rei.weapon_approach.2",
+        "dialogue.projectseele.rei.weapon_approach.3"
       ],
       "weapon_acquired": [
-        "dialogue.projectseele.rei.weapon_acquired.0"
+        "dialogue.projectseele.rei.weapon_acquired.0",
+        "dialogue.projectseele.rei.weapon_acquired.1",
+        "dialogue.projectseele.rei.weapon_acquired.2",
+        "dialogue.projectseele.rei.weapon_acquired.3"
       ],
       "enroute": [
-        "dialogue.projectseele.rei.enroute.0"
+        "dialogue.projectseele.rei.enroute.0",
+        "dialogue.projectseele.rei.enroute.1",
+        "dialogue.projectseele.rei.enroute.2",
+        "dialogue.projectseele.rei.enroute.3"
       ],
       "evade": [
-        "dialogue.projectseele.rei.evade.0"
+        "dialogue.projectseele.rei.evade.0",
+        "dialogue.projectseele.rei.evade.1",
+        "dialogue.projectseele.rei.evade.2",
+        "dialogue.projectseele.rei.evade.3"
       ],
       "ranged": [
-        "dialogue.projectseele.rei.ranged.0"
+        "dialogue.projectseele.rei.ranged.0",
+        "dialogue.projectseele.rei.ranged.1",
+        "dialogue.projectseele.rei.ranged.2",
+        "dialogue.projectseele.rei.ranged.3"
       ],
       "close_in": [
-        "dialogue.projectseele.rei.close_in.0"
+        "dialogue.projectseele.rei.close_in.0",
+        "dialogue.projectseele.rei.close_in.1",
+        "dialogue.projectseele.rei.close_in.2",
+        "dialogue.projectseele.rei.close_in.3"
       ],
       "melee": [
-        "dialogue.projectseele.rei.melee.0"
+        "dialogue.projectseele.rei.melee.0",
+        "dialogue.projectseele.rei.melee.1",
+        "dialogue.projectseele.rei.melee.2",
+        "dialogue.projectseele.rei.melee.3"
       ],
       "returning": [
-        "dialogue.projectseele.rei.returning.0"
+        "dialogue.projectseele.rei.returning.0",
+        "dialogue.projectseele.rei.returning.1",
+        "dialogue.projectseele.rei.returning.2",
+        "dialogue.projectseele.rei.returning.3"
       ],
       "air_transport": [
         "dialogue.projectseele.rei.air_transport.0",
@@ -493,7 +544,10 @@
         "dialogue.projectseele.rei.disembark.0"
       ],
       "finale_spacing": [
-        "dialogue.projectseele.rei.finale_spacing.0"
+        "dialogue.projectseele.rei.finale_spacing.0",
+        "dialogue.projectseele.rei.finale_spacing.1",
+        "dialogue.projectseele.rei.finale_spacing.2",
+        "dialogue.projectseele.rei.finale_spacing.3"
       ],
       "mission_return": [
         "dialogue.projectseele.rei.mission_return.0"
@@ -578,30 +632,54 @@
         "dialogue.projectseele.asuka.greeting.1"
       ],
       "weapon_approach": [
-        "dialogue.projectseele.asuka.weapon_approach.0"
+        "dialogue.projectseele.asuka.weapon_approach.0",
+        "dialogue.projectseele.asuka.weapon_approach.1",
+        "dialogue.projectseele.asuka.weapon_approach.2",
+        "dialogue.projectseele.asuka.weapon_approach.3"
       ],
       "weapon_acquired": [
-        "dialogue.projectseele.asuka.weapon_acquired.0"
+        "dialogue.projectseele.asuka.weapon_acquired.0",
+        "dialogue.projectseele.asuka.weapon_acquired.1",
+        "dialogue.projectseele.asuka.weapon_acquired.2",
+        "dialogue.projectseele.asuka.weapon_acquired.3"
       ],
       "enroute": [
-        "dialogue.projectseele.asuka.enroute.0"
+        "dialogue.projectseele.asuka.enroute.0",
+        "dialogue.projectseele.asuka.enroute.1",
+        "dialogue.projectseele.asuka.enroute.2",
+        "dialogue.projectseele.asuka.enroute.3"
       ],
       "evade": [
-        "dialogue.projectseele.asuka.evade.0"
+        "dialogue.projectseele.asuka.evade.0",
+        "dialogue.projectseele.asuka.evade.1",
+        "dialogue.projectseele.asuka.evade.2",
+        "dialogue.projectseele.asuka.evade.3"
       ],
       "ranged": [
-        "dialogue.projectseele.asuka.ranged.0"
+        "dialogue.projectseele.asuka.ranged.0",
+        "dialogue.projectseele.asuka.ranged.1",
+        "dialogue.projectseele.asuka.ranged.2",
+        "dialogue.projectseele.asuka.ranged.3"
       ],
       "close_in": [
-        "dialogue.projectseele.asuka.close_in.0"
+        "dialogue.projectseele.asuka.close_in.0",
+        "dialogue.projectseele.asuka.close_in.1",
+        "dialogue.projectseele.asuka.close_in.2",
+        "dialogue.projectseele.asuka.close_in.3"
       ],
       "melee": [
         "dialogue.projectseele.asuka.melee.0",
-        "dialogue.projectseele.asuka.melee.1"
+        "dialogue.projectseele.asuka.melee.1",
+        "dialogue.projectseele.asuka.melee.2",
+        "dialogue.projectseele.asuka.melee.3",
+        "dialogue.projectseele.asuka.melee.4"
       ],
       "returning": [
         "dialogue.projectseele.asuka.returning.0",
-        "dialogue.projectseele.asuka.returning.1"
+        "dialogue.projectseele.asuka.returning.1",
+        "dialogue.projectseele.asuka.returning.2",
+        "dialogue.projectseele.asuka.returning.3",
+        "dialogue.projectseele.asuka.returning.4"
       ],
       "air_transport": [
         "dialogue.projectseele.asuka.air_transport.0",
@@ -612,7 +690,10 @@
         "dialogue.projectseele.asuka.disembark.1"
       ],
       "finale_spacing": [
-        "dialogue.projectseele.asuka.finale_spacing.0"
+        "dialogue.projectseele.asuka.finale_spacing.0",
+        "dialogue.projectseele.asuka.finale_spacing.1",
+        "dialogue.projectseele.asuka.finale_spacing.2",
+        "dialogue.projectseele.asuka.finale_spacing.3"
       ],
       "mission_return": [
         "dialogue.projectseele.asuka.mission_return.0"

@@ -231,6 +231,9 @@ public final class TvYashimaCombatCommsR54
         if (data == null || boss.getBeamTicks() <= 0
                 || !PULSES.computeIfAbsent(boss, key -> new Pulse()).fire()) return;
         report(boss, data, Component.translatable("hud.projectseele.chat.name.misato"), Component.translatable("radio.projectseele.yashima.fire", seconds(boss.getBeamDurationR54())), false);
+        // R66: an NPC gunner answers the order in its own voice; the shield and support units sometimes too.
+        var level = (ServerLevel) boss.level();
+        for (int slot : new int[]{1, 0, 2}) CombatVoiceR66.coreExposed(TvSortiesR32.assignedUnit(level, data, slot), slot == 1);
     }
 
     /** Call when the actual beam changes from one remaining tick to zero. */

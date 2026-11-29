@@ -625,12 +625,12 @@ R65 第二轮试玩（第 13 项，机库里使徒死后警报还在响）：`fa
 
 没有采样录音、官方音轨或角色配音；署名仍是同目录的 `VOICE_CREDITS.txt`。每段的念法、音素、时长和 SHA-256 写在本机 `artifacts/rebuild_r66/rail_voice/voice.json`。
 
-## R66 设施广播（Open JTalk，HTS Voice "Mei"，CC BY 3.0）
+## R66 设施广播（Microsoft Edge 在线 TTS，Nanami）
 
 机库和发射设施的 18 段日语广播（`sounds/pa_*.ogg`，事件名不变）按 TV 版第 1 集的起动流程重写了原文：脐带桥收回、插入栓插入、栓体固定后注入 LCL、机库排出和注入冷却水、拘束具解除、移往射出口、发射，以及使徒接近时的"第一種戦闘配置"。原文是本项目自写的，没有照搬字幕或台词；中文、英文字幕跟着日语原文改。
 
-- 声音：R45 的 Microsoft Nanami 神经语音要经 edge-tts 联网合成，2026-11-29 微软服务对 edge-tts 7.2.8 一律返回 403，所以这一版改用列车广播同一套离线 Open JTalk + HTS Voice "Mei"（语速 0.97），响度统一到 −19 LUFS、峰值 −3 dBFS。没有采样录音、官方音轨、角色配音或模仿配音演员。
+- 声音：Microsoft Edge 在线朗读服务的日语神经语音 `ja-JP-NanamiNeural`（语速 −4%、音高 −2 Hz，与 R45 相同），通过开源客户端 [edge-tts](https://github.com/rany2/edge-tts) 7.3.1 合成后存为本地 OGG，游戏运行时不联网。共享运行时里的 edge-tts 7.2.8 在 2026-11-29 被微软服务拒绝（403），负责人同意后另下载 7.3.1 到生成会话的临时目录使用。声线资料见 [Microsoft Speech 语言支持](https://learn.microsoft.com/azure/ai-services/speech-service/language-support?tabs=tts)。没有采样录音、官方音轨、角色配音或模仿配音演员。
+- 响度统一 −19 LUFS（BS.1770）、峰值 −3 dBFS。
 - 机库里播放的带混响版本 `sounds/hangar_pa_*_r46.ogg` 用 R47 的同一个机库房间响应（`tools/build_audio_r47.py` 的早期反射加种子 4705 的扩散尾）重新烘焙。
-- 服务端排队用的时长写回 `audio/facility_voice_r45.json` 和 `audio/hangar_pa_reverb_r46.json`；每段都不比 R45 长。
-- 生成器 `tools/build_facility_voice_r66.py`，只依赖 numpy 和 soundfile，不需要 ffmpeg；`--voice nanami` 在 edge-tts 恢复后可以换回 Nanami 重新生成。原文、时长、响度和 SHA-256 写在 `audio/facility_voice_r45.json`。
-- 许可同上：HTS Voice "Mei" 按 CC BY 3.0 发布，署名见 `projectseele_rail/VOICE_CREDITS.txt`（随 jar 发布）。
+- 服务端排队用的时长写回 `audio/facility_voice_r45.json` 和 `audio/hangar_pa_reverb_r46.json`。有几段比 R45 长约 1 秒（pa_lock、pa_transfer、pa_ready），发射机械不等广播，广播重叠时后一段会像以前一样被跳过。
+- 生成器 `tools/build_facility_voice_r66.py --voice nanami`（环境变量 `EDGE_TTS_PATH` 指向 7.3.1），只依赖 numpy 和 soundfile，不需要 ffmpeg；联网不可用时 `--voice mei` 可用离线 Open JTalk "Mei"（CC BY 3.0）生成同样 18 段。原文、声音、时长、响度和 SHA-256 写在 `audio/facility_voice_r45.json`。

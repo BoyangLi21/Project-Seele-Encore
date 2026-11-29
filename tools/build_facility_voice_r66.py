@@ -15,6 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, os.environ.get('RAIL_AUDIO_DEPS', 'F:/eva/.claude/codex-fb4-rail-work/audio-deps'))
 sys.path.insert(0, str(ROOT / '.Codex/audio-runtime'))
 sys.path.insert(0, 'F:/eva/.Codex/audio-runtime')
+# edge-tts 7.2.8 in the shared runtime gets 403 since 2026-11-29; point EDGE_TTS_PATH at a newer copy (7.3.1 works).
+if os.environ.get('EDGE_TTS_PATH'):
+    sys.path.insert(0, os.environ['EDGE_TTS_PATH'])
 import numpy as np
 import soundfile as sf
 
@@ -165,7 +168,10 @@ def hangar_ir():
 def write(name, a):
     target = ASSET / 'sounds' / (name + '.ogg')
     part = target.with_suffix('.part')
-    sf.write(part, a.astype(np.float32), RATE, format='OGG', subtype='VORBIS')
+    # libsndfile's Vorbis encoder overflows the Windows stack when handed ~10 s in one call: feed it in blocks.
+    with sf.SoundFile(part, 'w', RATE, 1, format='OGG', subtype='VORBIS') as out:
+        for start in range(0, len(a), 8192):
+            out.write(a[start:start + 8192].astype(np.float32))
     os.replace(part, target)
     check, hz = sf.read(target)
     assert hz == RATE and len(check) > 2000, target
@@ -179,8 +185,16 @@ def main():
     assert len(LINES) == 18, 'all 18 facility events must have wording'
     OUT.mkdir(parents=True, exist_ok=True)
     raw = nanami({n: w[0] for n, w in LINES.items()}) if voice == 'nanami' else {n: mei(w[0]) for n, w in LINES.items()}
-    label = ('Open JTalk, HTS Voice "Mei" (mei_normal), speed 0.97, CC BY 3.0' if voice == 'mei'
-             else 'Microsoft ja-JP-NanamiNeural via edge-tts, rate -4%, pitch -2Hz')
+    if voice == 'mei':
+        label = 'Open JTalk, HTS Voice "Mei" (mei_normal), speed 0.97, CC BY 3.0'
+    else:
+        import edge_tts
+        from importlib.metadata import version
+        try:
+            release = version('edge-tts')
+        except Exception:
+            release = getattr(edge_tts, '__version__', 'unknown')
+        label = 'Microsoft Edge online TTS, ja-JP-NanamiNeural, via edge-tts %s, rate -4%%, pitch -2Hz' % release
     rows, hangar = [], []
     ir = hangar_ir()
     for name, (japanese, chinese, english) in LINES.items():
