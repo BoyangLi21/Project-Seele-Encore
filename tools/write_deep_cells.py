@@ -320,7 +320,8 @@ def apply(a):
         from plan_launch_tunnel_skin import anchors as rail_anchors, PAINTABLE
         inside = launch.inside(positions)
         anchor_cells = rail_anchors(a.world)
-        allowed = PAINTABLE | {'projectseele:nerv_strip_light', 'projectseele:nerv_machine_edge'}
+        # R66 episode-1 hazard stripes (batch 768): yellow is a wall colour here too.
+        allowed = PAINTABLE | {'projectseele:nerv_strip_light', 'projectseele:nerv_machine_edge', 'minecraft:yellow_concrete'}
         for x, y, z, before, after in rows:
             if (x, y, z) not in inside:
                 continue
