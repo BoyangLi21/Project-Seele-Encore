@@ -32,6 +32,12 @@ public final class CitySkylineR66 {
     private static volatile long filtered;
     private static float lastReview=-5;
     private static final boolean REVIEW=Boolean.getBoolean("projectseele.citySkylineReviewR66");
+    private static CityRoofBeaconsR66 beacons;
+    private static boolean beaconFailed;
+    private static int beaconProgram, beaconVao, beaconVbo;
+    private static final int[] district=new int[COUNT];
+    private static final float[] beaconLevels=new float[COUNT], windowLevels=new float[COUNT];
+    private static int dark, lastDark;
 
     /** Called on the game thread, only for a server-authorised saved city. */
     static void bind(ClientLevel level, boolean enabled) {
@@ -72,6 +78,21 @@ public final class CitySkylineR66 {
             }
             if(in.read()!=-1 || instances>1000000)throw new IOException("Invalid skyline survey length");
         }
+        for(int i=0;i<COUNT;i++)district[i]=CityLightWavesR65.district(specs[i][0],specs[i][2]);
+        try {
+            beacons=CityRoofBeaconsR66.plan(survey);
+            int towers=0;for(int i=0;i<COUNT;i++)if(beacons.lit[i])towers++;
+            ProjectSeele.LOGGER.info("Tokyo-3 roof beacons R66: {} lights on {} towers",beacons.count,towers);
+        } catch(IOException | RuntimeException failure) {
+            beaconFailed=true;ProjectSeele.LOGGER.warn("Cannot place Tokyo-3 roof beacons",failure);
+        }
+    }
+    static boolean beaconsShown(ClientLevel level){return level!=null && level==bound && beacons!=null && !beaconFailed && !unavailable;}
+    @SubscribeEvent public static void alert(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
+        if(event.phase!=net.minecraftforge.event.TickEvent.Phase.END)return;
+        lastDark=dark;dark=CityRoofBeaconsR66.stepDark(dark,ClientAlarmState.isActive());
+        if(dark!=lastDark && (dark==CityRoofBeaconsR66.DARK_STEPS || dark==0))
+            ProjectSeele.LOGGER.info(dark==0?"Tokyo-3 windows lit again after the alert":"Tokyo-3 windows dark for the Angel alert");
     }
     /** A transient DH meshing input for an authored shaft. No geometry or database outside it changes. */
     public static LongArrayList surveyColumn(Object dhLevel,int x,int z,LongArrayList original) {
@@ -193,7 +214,8 @@ public final class CitySkylineR66 {
             glUseProgram(composite);glBindVertexArray(vao);glActiveTexture(GL_TEXTURE8);glBindTexture(GL_TEXTURE_2D,colourTexture);glBindSampler(8,sampler);
             glDisable(GL_SCISSOR_TEST);glDisable(GL_STENCIL_TEST);glDisable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);glDepthMask(false);
             glColorMaski(0,true,true,true,true);glEnablei(GL_BLEND,0);
-            CityNightLightsR65.blend(GL_FUNC_ADD,GL_FUNC_ADD,GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);
+            // Premultiplied: shells are opaque or empty, beacons add with zero alpha.
+            CityNightLightsR65.blend(GL_FUNC_ADD,GL_FUNC_ADD,GL_ONE,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);
             glDrawArrays(GL_TRIANGLES,0,3);
         }catch(IOException | RuntimeException | LinkageError ex){unavailable=true;bound=null;YashimaBlackoutR64.rebuildFarView();ProjectSeele.LOGGER.warn("Cannot composite Tokyo-3 skyline",ex);}
     }
@@ -222,6 +244,8 @@ public final class CitySkylineR66 {
             float day=TvYashimaNightClientR54.night(world)?0:world.getSkyDarken(event.getPartialTick());
             glUniform1f(uniform("daylight"),day);
             glUniform1fv(uniform("power"),CityLightWavesR65.lightLevels());
+            CityRoofBeaconsR66.windowLevels(windowLevels,(lastDark+(dark-lastDark)*event.getPartialTick())/CityRoofBeaconsR66.DARK_STEPS);
+            glUniform1fv(uniform("windows"),windowLevels);
             var fog=com.mojang.blaze3d.systems.RenderSystem.getShaderFogColor();glUniform3f(uniform("fogTint"),fog[0],fog[1],fog[2]);
             var depth=RamielTerrainDepthR64.sample(event.getProjectionMatrix());
             if(depth!=null && glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING)!=0 && glGetFramebufferAttachmentParameteri(GL_DRAW_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)==GL_TEXTURE
@@ -242,6 +266,7 @@ public final class CitySkylineR66 {
                 double near=Math.max(32,(mc.options.getEffectiveRenderDistance()-2)*16);
                 for(int i=0;i<COUNT;i++){int[] t=specs[i];if(offsets[i]<0 || Math.max(Math.abs(t[0]-eye.x),Math.abs(t[2]-eye.z))<near || offsets[i]>=.9999F)continue;quadRange(i);}
             }finally{if(sample){glEndQuery(GL_SAMPLES_PASSED);queryPending=true;}}
+            if(beacons!=null && !beaconFailed)drawBeacons(event,world,eye,offsets,day,mem,box,depth==null?null:new float[]{depth.scale(),depth.offset()});
             captured=true;
             if(REVIEW && Math.abs(lastReview-offsets[37])>.025F){lastReview=offsets[37];ProjectSeele.LOGGER.info("R66 fixed observer eye {} tower37={} cargoQuads={} clippedDhColumns={}",event.getCamera().getBlockPosition(),lastReview,instances,filtered);}
             } finally {
@@ -249,5 +274,39 @@ public final class CitySkylineR66 {
             }
         }catch(IOException | RuntimeException | LinkageError ex){unavailable=true;bound=null;YashimaBlackoutR64.rebuildFarView();ProjectSeele.LOGGER.warn("Tokyo-3 skyline renderer unavailable",ex);}
     }
+    /** All roof beacons in one point draw, into the shell target: its depth hides lamps behind nearer far towers. */
+    private static void drawBeacons(RenderLevelStageEvent event,ClientLevel world,net.minecraft.world.phys.Vec3 eye,float[] offsets,float day,MemoryStack mem,int[] box,float[] lodTransform) {
+        float night=CityRoofBeaconsR66.night(day);
+        if(night<=0)return;
+        double cycles=(world.getGameTime()%CityRoofBeaconsR66.PERIOD_TICKS+event.getPartialTick())/(double)CityRoofBeaconsR66.PERIOD_TICKS;
+        beacons.levels(beaconLevels,offsets,cycles,night,CityLightWavesR65.lightLevels(),district);
+        try {
+            if(beaconProgram==0)initializeBeacons();
+            glUseProgram(beaconProgram);glBindVertexArray(beaconVao);
+            glUniformMatrix4fv(beaconUniform("pose"),false,event.getPoseStack().last().pose().get(mem.mallocFloat(16)));
+            glUniformMatrix4fv(beaconUniform("projection"),false,event.getProjectionMatrix().get(mem.mallocFloat(16)));
+            glUniform3f(beaconUniform("eye"),(float)eye.x,(float)eye.y,(float)eye.z);
+            glUniform4f(beaconUniform("viewport"),box[0],box[1],box[2],box[3]);
+            glUniform1fv(beaconUniform("retraction"),offsets);
+            glUniform1fv(beaconUniform("level"),beaconLevels);
+            glUniform1i(beaconUniform("haveLod"),lodTransform==null?0:1);
+            if(lodTransform!=null)glUniform2f(beaconUniform("lodTransform"),lodTransform[0],lodTransform[1]);
+            glEnable(GL_PROGRAM_POINT_SIZE);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(false);glEnablei(GL_BLEND,0);
+            CityNightLightsR65.blend(GL_FUNC_ADD,GL_FUNC_ADD,GL_ONE,GL_ONE,GL_ZERO,GL_ONE);
+            glDrawArrays(GL_POINTS,0,beacons.count);
+        } catch(IOException | RuntimeException | LinkageError ex) {
+            beaconFailed=true;ProjectSeele.LOGGER.warn("Tokyo-3 roof beacons unavailable",ex);
+        }
+    }
+    private static void initializeBeacons() throws IOException {
+        beaconProgram=CityNightLightsR65.link("city_beacons_r66.vsh","city_beacons_r66.fsh");
+        glUseProgram(beaconProgram);glUniform1i(beaconUniform("nativeDepth"),9);glUniform1i(beaconUniform("lod"),8);
+        beaconVao=glGenVertexArrays();glBindVertexArray(beaconVao);beaconVbo=glGenBuffers();glBindBuffer(GL_ARRAY_BUFFER,beaconVbo);
+        glBufferData(GL_ARRAY_BUFFER,beacons.points,GL_STATIC_DRAW);
+        int stride=CityRoofBeaconsR66.STRIDE*4;
+        glEnableVertexAttribArray(0);glVertexAttribPointer(0,4,GL_FLOAT,false,stride,0L);
+        glEnableVertexAttribArray(1);glVertexAttribPointer(1,1,GL_FLOAT,false,stride,16L);
+    }
+    private static int beaconUniform(String name){return glGetUniformLocation(beaconProgram,name);}
     private CitySkylineR66() {}
 }

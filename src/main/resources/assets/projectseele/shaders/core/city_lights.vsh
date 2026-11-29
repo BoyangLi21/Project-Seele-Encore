@@ -6,7 +6,7 @@ uniform mat4 pose, projection;
 uniform vec3 eye;
 uniform vec4 viewport;
 uniform float nativeRange, retraction[100], brightness[8];
-uniform bool haveLod;
+uniform bool haveLod, roofBeacons;
 uniform samplerBuffer terrainHeights;
 uniform ivec4 terrainBounds; // Origin X/Z, width and height in eight-block tiles.
 out vec4 tint;
@@ -38,6 +38,8 @@ void main() {
     int owner=int(light.z), face=int(light.y), kind=int(light.x);
     vec3 p=anchor;
     float power=brightness[int(tower.z)];
+    // The R66 flashing roof beacons replace these steady corner reds whenever they are drawn.
+    if(kind==3 && roofBeacons) power=0.0;
     if(owner>=0) {
         float f=retraction[owner];
         p.y+=tower.y*f;

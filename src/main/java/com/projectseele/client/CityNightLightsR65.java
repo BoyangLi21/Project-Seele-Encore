@@ -30,7 +30,7 @@ public final class CityNightLightsR65
     private static int program, array, buffer, sampler, count, terrainTexture, heightBuffer;
     private static int colourTarget, colourTexture, colourWidth, colourHeight, composite;
     private static boolean captured;
-    private static int pose, projection, eye, viewport, levels, owners, nativeRange, lod, transform, available;
+    private static int pose, projection, eye, viewport, levels, owners, nativeRange, lod, transform, available, beacons;
     private static final boolean REVIEW=Boolean.getBoolean("projectseele.cityLightsReviewR65");
 
     public static void receive(ResourceLocation dimension, byte[] offsets)
@@ -115,6 +115,7 @@ public final class CityNightLightsR65
             glUniform1fv(owners,shown); glUniform1fv(levels,brightness);
             glUniform1f(nativeRange,mc.options.getEffectiveRenderDistance()*16F);
             glUniform1i(available,terrain==null?0:1);
+            glUniform1i(beacons,CitySkylineR66.beaconsShown(level)?1:0);
             glActiveTexture(GL_TEXTURE0+TERRAIN_UNIT);
             glBindTexture(GL_TEXTURE_BUFFER,terrainTexture);
             glActiveTexture(GL_TEXTURE0+DEPTH_UNIT);
@@ -243,7 +244,7 @@ public final class CityNightLightsR65
         glUseProgram(program);
         pose=uniform("pose");projection=uniform("projection");eye=uniform("eye");viewport=uniform("viewport");
         levels=uniform("brightness");owners=uniform("retraction");nativeRange=uniform("nativeRange");
-        lod=uniform("lod");transform=uniform("lodTransform");available=uniform("haveLod");glUniform1i(lod,DEPTH_UNIT);
+        lod=uniform("lod");transform=uniform("lodTransform");available=uniform("haveLod");beacons=uniform("roofBeacons");glUniform1i(lod,DEPTH_UNIT);
         initializeTerrain();
         array=glGenVertexArrays();buffer=glGenBuffers();glBindVertexArray(array);glBindBuffer(GL_ARRAY_BUFFER,buffer);
         glBufferData(GL_ARRAY_BUFFER,points,GL_STATIC_DRAW);
