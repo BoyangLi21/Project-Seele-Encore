@@ -82,6 +82,8 @@ public final class PilotCockpitR64
         Minecraft mc = Minecraft.getInstance();
         if (!ON || mc.player == null || mc.player.getVehicle() != plug || !plug.isLockedToEva()
                 || !mc.options.getCameraType().isFirstPerson() || mc.getCameraEntity() != mc.player) return false;
+        // R66: while the display's boot plays on the wall (PlugDisplayBootR66) the wall is the boot's.
+        if (PlugDisplayR66.enabled() && PlugDisplayBootR66.driven()) return false;
         EvaUnit01Entity eva = plug.getLinkedEva();
         return eva != null && eva.isActivationCinematicActive() && eva.getActivationProgress(mc.getFrameTime()) < STEP_SYNC;
     }
@@ -90,8 +92,8 @@ public final class PilotCockpitR64
     private static final CockpitMeshR64.State STATE = new CockpitMeshR64.State();
     private static long frame;
     private static float seconds, shown, light = 1, lastYaw, lastPitch, lagX, lagY;
-    private static float leftPush, rightPush, tilt, leftTrigger, rightTrigger, swayX, swayY, roll;
-    private static boolean seated, hadLook;
+    private static float leftPush, rightPush, tilt, leftTrigger, rightTrigger, swayX, swayY, roll, plugYaw;
+    private static boolean seated, hadLook, wallOn;
     private static float[] far = new float[256];
 
     private PilotCockpitR64() {}
@@ -159,17 +161,28 @@ public final class PilotCockpitR64
                 || FirstBattleClient.active())
         {
             seated = false; hadLook = false;
+            PlugDisplayR66.off();
             return;
         }
         advance(mc, player, partial);
+        // R66: the display's windows are painted (into their own textures) before anything of this overlay is drawn.
+        boolean display = PlugDisplayR66.replacesOverlays(mc);
+        if (display)
+        {
+            graphics.flush();
+            PlugDisplayR66.prepare(mc, player, partial, wallOn, PlugDisplayLayoutR66.windowPitch(STATE.pitch), STATE.yaw);
+        }
+        else PlugDisplayR66.off();
         float strength = PilotLclR64.strength(), under = PilotLclR64.under();
         // In the liquid the whole picture is its colour; the plug's own parts, close to the eye, take less of it.
         if (strength > 0 && under > 0) graphics.fill(0, 0, width, height, colour(CockpitMeshR64.LCL, under * strength * .66F));
+        if (display) PlugDisplayR66.wallColour(graphics, width, height);
         boolean parts = seated && interior() && shown > .01F;
         var airframe = EvaPilotResolver.controlTarget(player);
         boolean emergency = PilotBerserkViewR64.active(airframe);
         int trim = emergency ? (airframe.isBerserk() ? 0xA32622 : 0x835B32) : 0xE8C8A0;
-        if (parts && light > .5F) panorama(graphics, width, height, (light - .5F) * 2 * shown, trim);
+        // The display's frame stands where the old rings were.
+        if (parts && light > .5F && !PlugDisplayR66.frameShown()) panorama(graphics, width, height, (light - .5F) * 2 * shown, trim);
         // The cannon's sight is part of the plug's inside: its housing swings down in the same picture as the yokes,
         // round the window the sight's own display is laid in. Its glass is drawn first, under it.
         int[] sight = PlugCannonSightR64.window(width, height);
@@ -181,15 +194,37 @@ public final class PilotCockpitR64
         STATE.visorCharge = PlugCannonSightR64.charge();
         STATE.visorLock = PlugCannonSightR64.locked();
         if (seated) PlugCannonSightR64.hood(graphics, width, height);
-        if (parts || STATE.visor > 0 || strength > 0 && PilotLclR64.level() > PilotLclR64.FLOOR)
+        if (parts || STATE.visor > 0 || strength > 0 && PilotLclR64.level() > PilotLclR64.FLOOR || display && PlugDisplayR66.anything())
         {
             STATE.parts = parts;
             MESH.build(STATE);
-            draw(graphics, mc);
+            draw(graphics, mc, partial, display);
         }
         if (strength > 0 && under > 0) graphics.fill(0, 0, width, height, colour(CockpitMeshR64.LCL, under * strength * .16F));
         if (emergency && seated) graphics.fill(0, 0, width, height, airframe.isBerserk() ? 0x52220408 : 0x4422180B);
+        if (display) PlugDisplayR66.flash(graphics, width, height);
     };
+
+    /** R66: the plug's wall carries the picture (the Unit is synchronised, its own lamps are not all there is). */
+    public static boolean wallOn()
+    {
+        return wallOn;
+    }
+
+    /**
+     * R66: the plug's space in the view's, as the frame, the panes and the windows are drawn: the seat's sway and the
+     * plug's pitch and yaw against the view (the yokes have the same, and sink away behind a sight besides).
+     */
+    public static Matrix4f plugFrame()
+    {
+        return new Matrix4f().translate(STATE.swayX, STATE.swayY, 0).rotateZ(STATE.roll).rotateX(STATE.pitch).rotateY(STATE.yaw);
+    }
+
+    /** R66: the same for the display's windows, which ride the wall at half the plug's pitch (PlugDisplayLayoutR66.WINDOW_FOLLOW). */
+    public static Matrix4f windowFrame()
+    {
+        return new Matrix4f().translate(STATE.swayX, STATE.swayY, 0).rotateZ(STATE.roll).rotateX(PlugDisplayLayoutR66.windowPitch(STATE.pitch)).rotateY(STATE.yaw);
+    }
 
     /**
      * The picture is on the plug's round wall: two faint rings about the middle of the view, the outer one seen
@@ -254,7 +289,8 @@ public final class PilotCockpitR64
         float under = driving ? PlugCannonSightR64.down() : 0;
         shown += ((under > 0 ? .8F : sighted ? 0 : 1) - shown) * ease(dt, .12F);
         // The wall carries the picture once the Unit is synchronised; before that the plug has only its own lamps.
-        float wantedLight = driving && (progress < 0 || progress > STEP_SYNC) ? 1 : progress > STEP_NERVE ? .55F : .30F;
+        wallOn = driving && (progress < 0 || progress > STEP_SYNC);
+        float wantedLight = wallOn ? 1 : progress > STEP_NERVE ? .55F : .30F;
         light += (wantedLight - light) * ease(dt, .35F);
 
         float forward = 0, strafe = 0;
@@ -290,6 +326,10 @@ public final class PilotCockpitR64
         lagX += (Mth.clamp(turn * .00022F, -.035F, .035F) - lagX) * ease(dt, .09F);
         lagY += (Mth.clamp(-nod * .00022F, -.03F, .03F) - lagY) * ease(dt, .09F);
         roll += (Mth.clamp(-turn * .00030F + (float) removed.x * .010F, -.05F, .05F) - roll) * ease(dt, .10F);
+        // R66: the plug is in the Unit's body, which follows the pilot's look a little behind: the seat, the yokes
+        // and the display turn with the body by a share of that lag (PlugDisplayLayoutR66.frameYaw), not with the look.
+        float lag = driving && eva != null && PlugDisplayR66.enabled() ? Mth.wrapDegrees(yaw - Mth.rotLerp(partial, eva.yBodyRotO, eva.yBodyRot)) : 0;
+        plugYaw += (PlugDisplayLayoutR66.frameYaw(lag) - plugYaw) * ease(dt, .08F);
 
         STATE.unit = eva == null ? plug == null ? 1 : plug.isIndependentUNPlug() ? 3 : Mth.clamp(plug.getAssignedVariant(), 0, 2)
                 : eva.isExperimentalUnit() ? 3 : Mth.clamp(eva.getUnitVariant(), 0, 2);
@@ -297,7 +337,8 @@ public final class PilotCockpitR64
         STATE.leftPush = leftPush; STATE.rightPush = rightPush; STATE.leftTilt = STATE.rightTilt = tilt;
         STATE.leftTrigger = leftTrigger; STATE.rightTrigger = rightTrigger;
         // Looking down brings the seat up into the view by a third of the angle; looking up leaves the sky clear.
-        STATE.pitch = Mth.clamp(.10F + pitch * Mth.DEG_TO_RAD * .34F, -.22F, .50F);
+        STATE.pitch = PlugDisplayLayoutR66.framePitch(pitch);
+        STATE.yaw = plugYaw;
         STATE.swayX = swayX + lagX; STATE.swayY = swayY + lagY; STATE.roll = roll;
         STATE.drop = (1 - shown) * .55F;
         STATE.lclLevel = PilotLclR64.level(); STATE.lclAlpha = PilotLclR64.strength(); STATE.bubbles = PilotLclR64.bubbles();
@@ -309,7 +350,7 @@ public final class PilotCockpitR64
         return 1 - (float) Math.exp(-dt / time);
     }
 
-    private static void draw(GuiGraphics graphics, Minecraft mc)
+    private static void draw(GuiGraphics graphics, Minecraft mc, float partial, boolean display)
     {
         graphics.flush();
         var window = mc.getWindow();
@@ -330,6 +371,9 @@ public final class PilotCockpitR64
         RenderSystem.disableCull();
         RenderSystem.disableBlend();
         RenderSystem.setShaderColor(1, 1, 1, 1);
+        // R66: the display's frame first (opaque, with depth), so that the yokes stand in front of it.
+        Matrix4f plug = display ? plugFrame() : null;
+        if (display) PlugDisplayR66.drawSolid(plug, projection);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder buffer = Tesselator.getInstance().getBuilder();
         if (MESH.solidCount > 0)
@@ -337,6 +381,14 @@ public final class PilotCockpitR64
             buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             put(buffer, MESH.solid, 0, MESH.solidCount);
             BufferUploader.drawWithShader(buffer.end());
+        }
+        if (display)
+        {
+            // What lies on the panes, then the windows: behind the LCL, in front of the frame.
+            PlugDisplayR66.drawFar(plug, projection, partial);
+            PlugDisplayR66.drawWindows(windowFrame());
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.disableBlend();
         }
         if (MESH.clearCount > 0)
         {
@@ -359,6 +411,8 @@ public final class PilotCockpitR64
             BufferUploader.drawWithShader(buffer.end());
             RenderSystem.depthMask(true);
         }
+        // The aim on the forward pane: last, over everything in the plug.
+        if (display) PlugDisplayR66.drawAim(window.getHeight());
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.enableCull();

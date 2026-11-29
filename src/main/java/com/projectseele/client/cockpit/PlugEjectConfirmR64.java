@@ -53,6 +53,12 @@ public final class PlugEjectConfirmR64
         return left > 0;
     }
 
+    /** R66: how much of its time the warning still stands, 1..0. */
+    public static float remaining()
+    {
+        return Mth.clamp(left / (float) WINDOW, 0, 1);
+    }
+
     /**
      * The warning, as one of the plug's windows: a red-edged plate in the upper middle of the view, hazard bands
      * above and below, what the key will do in plain words, and the time it still stands. What the ejection costs
@@ -64,6 +70,8 @@ public final class PlugEjectConfirmR64
         if (left <= 0) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui || width < 160 || height < 100) return;
+        // R66: on the plug's display the warning is a window of its own (PlugDisplayR66).
+        if (PlugDisplayR66.replacesOverlays(mc)) return;
         Font font = mc.font;
         String title = I18n.get("hud.projectseele.eject.title");
         String[] cost = I18n.get("hud.projectseele.eject.cost").split("\n");

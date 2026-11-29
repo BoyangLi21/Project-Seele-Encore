@@ -58,7 +58,10 @@ public final class CockpitFeedbackClient
         if(linkHintOwed&&!eva.isActivationCinematicActive())
         {
             linkHintOwed=false;
-            mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.translatable("hud.projectseele.pilot_link_ready"),false);
+            var ready=net.minecraft.network.chat.Component.translatable("hud.projectseele.pilot_link_ready");
+            // R66: on the plug's display the hint is a line of its warnings window.
+            if(com.projectseele.client.cockpit.PlugDisplayR66.replacesOverlays(mc))com.projectseele.client.cockpit.PlugDisplayR66.notice(ready);
+            else mc.gui.setOverlayMessage(ready,false);
         }
         if(eva.isPoweredOn()&&(drive==null||drive.isStopped())){drive=new Drive(eva);mc.getSoundManager().play(drive);}
         if(eva.isFirstBattleActive())return;

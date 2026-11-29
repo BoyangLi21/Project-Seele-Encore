@@ -40,6 +40,28 @@ public final class PilotBerserkViewR64
         seat = eva.getId();
     }
 
+    /** R66: the wall goes dark as the Unit breaks loose and as it stops. True while it is dark (nothing else shows). */
+    public static boolean blackout(GuiGraphics g, EvaUnit01Entity eva, float partial, int width, int height)
+    {
+        float age = eva.berserkPhaseAge(partial);
+        boolean running = eva.isBerserk();
+        if (!running && age < 20 || running && age < 4) {
+            g.fill(0, 0, width, height, running ? 0xF21D0506 : 0xFA030203);
+            return true;
+        }
+        return false;
+    }
+
+    /** R66: the line the instruments put up now (a control refused, the link cut), or null. */
+    public static String message(EvaUnit01Entity eva, float partial)
+    {
+        float age = eva.berserkPhaseAge(partial);
+        boolean running = eva.isBerserk();
+        boolean denied = seat == eva.getId() && eva.level().getGameTime() < deniedUntil;
+        if (denied) return running ? "hud.projectseele.berserk.denied" : "hud.projectseele.berserk.forced";
+        return running && age < 60 ? "hud.projectseele.berserk.interrupted" : null;
+    }
+
     public static void instruments(GuiGraphics g, Font font, EvaUnit01Entity eva, float partial, int width, int height)
     {
         float age = eva.berserkPhaseAge(partial);

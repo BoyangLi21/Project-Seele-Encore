@@ -52,7 +52,7 @@ public final class PilotChatPanelR64
     private static final int WHITE = 0xE2E7DF, PLAIN = 0xC4CCC8, MUTED = 0xA9B4B0, AMBER = 0xE8A058, CYAN = 0x75D0DA, RED = 0xF16B51;
     private static final float STRENGTH = .86F;
 
-    private static final class Shown
+    static final class Shown
     {
         final Kind kind; final String tag, body; final long born; long until;
         Shown(Line line, long born, long until) { this.kind = line.kind(); this.tag = line.tag(); this.body = line.body(); this.born = born; this.until = until; }
@@ -148,8 +148,19 @@ public final class PilotChatPanelR64
         long now = Util.getMillis();
         LINES.removeIf(shown -> now >= shown.until);
         if (LINES.isEmpty()) return;
+        // R66: on the plug's display the lines are its comms window (PlugDisplayR66), not a corner of the screen.
+        if (PlugDisplayR66.replacesOverlays(mc)) return;
         draw(g, mc.font, EvaPilotResolver.controlTarget(mc.player), PilotCockpitR64.sequence(mc.player, partial) >= 0, now, width, height);
     };
+
+    /** R66: the lines up now, the oldest first (for the display's comms window). The game's chat is open: none. */
+    static List<Shown> current(long now)
+    {
+        Minecraft mc = Minecraft.getInstance();
+        if (!active(mc) || mc.screen instanceof ChatScreen) return List.of();
+        LINES.removeIf(shown -> now >= shown.until);
+        return new ArrayList<>(LINES);
+    }
 
     private static void draw(GuiGraphics g, Font font, EvaUnit01Entity eva, boolean sequence, long now, int width, int height)
     {
@@ -261,7 +272,7 @@ public final class PilotChatPanelR64
      * The tag in the reader's language: the system, the command post and the staff's names have their keys. A
      * player whose name would pass for one of those is called a player before it.
      */
-    private static String label(Shown line)
+    static String label(Shown line)
     {
         if (line.kind == Kind.PLAYER) return PlugChatSourceR64.taken(line.tag) ? I18n.get(PlugChatSourceR64.KEY_PLAYER, line.tag) : line.tag;
         String key = PlugChatSourceR64.key(new Line(line.kind, line.tag, ""));
@@ -269,7 +280,7 @@ public final class PilotChatPanelR64
     }
 
     /** In over a sixth of a second, out over the last second. */
-    private static float strength(Shown line, long now)
+    static float strength(Shown line, long now)
     {
         return Math.min(Mth.clamp((now - line.born) / 160F, 0, 1), Mth.clamp((line.until - now) / 1000F, 0, 1));
     }

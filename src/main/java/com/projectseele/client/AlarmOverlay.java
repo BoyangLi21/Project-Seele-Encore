@@ -30,6 +30,11 @@ public class AlarmOverlay implements IGuiOverlay
         {
             return;
         }
+        // R66: in the plug the alarm is a warning on the display (PlugDisplayR66), not red edges on the screen.
+        if (com.projectseele.client.cockpit.PlugDisplayR66.replacesOverlays(net.minecraft.client.Minecraft.getInstance()))
+        {
+            return;
+        }
 
         float time = (System.currentTimeMillis() % 60000L) / 1000.0F;
         float pulse = 0.75F + 0.25F * Mth.sin(time * (float) Math.PI * 1.1F);

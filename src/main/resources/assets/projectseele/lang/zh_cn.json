@@ -3594,5 +3594,16 @@
   "radio.projectseele.prologue.15": "受损部位正在再生，速度比预想的快得多。",
   "radio.projectseele.prologue.16": "……碇司令。指挥权移交 NERV。你们真有办法对付它？",
   "radio.projectseele.prologue.17": "请放心。迎击使徒，本就是我们的职责。",
-  "radio.projectseele.prologue.18": "碇，接下来就轮到我们了。"
+  "radio.projectseele.prologue.18": "碇，接下来就轮到我们了。",
+  "hud.projectseele.display.ready": "就绪",
+  "hud.projectseele.display.charge": "充能 %s",
+  "hud.projectseele.display.cooling": "冷却 %s秒",
+  "hud.projectseele.display.restraint_launch": "弹射轨道锁定",
+  "hud.projectseele.display.restraint_air": "空运挂载",
+  "hud.projectseele.display.restraint_locked": "拘束具锁定",
+  "hud.projectseele.display.restraint_pose": "姿态锁定",
+  "hud.projectseele.display.restraint_free": "拘束解除 · %s",
+  "hud.projectseele.display.low_power": "内部电源不足",
+  "hud.projectseele.display.alarm": "使徒警报",
+  "hud.projectseele.display.hit": "机体受创"
 }

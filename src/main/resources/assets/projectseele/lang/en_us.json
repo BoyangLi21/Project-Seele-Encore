@@ -3594,5 +3594,16 @@
   "radio.projectseele.prologue.15": "The damaged areas are regenerating, far faster than expected.",
   "radio.projectseele.prologue.16": "…Commander Ikari. Command passes to NERV. Can you really stop that thing?",
   "radio.projectseele.prologue.17": "Rest assured. Intercepting Angels is what we are for.",
-  "radio.projectseele.prologue.18": "Ikari, it's our turn now."
+  "radio.projectseele.prologue.18": "Ikari, it's our turn now.",
+  "hud.projectseele.display.ready": "READY",
+  "hud.projectseele.display.charge": "CHARGE %s",
+  "hud.projectseele.display.cooling": "COOLING %ss",
+  "hud.projectseele.display.restraint_launch": "LAUNCH RAIL LOCK",
+  "hud.projectseele.display.restraint_air": "AIR TRANSPORT",
+  "hud.projectseele.display.restraint_locked": "RESTRAINTS LOCKED",
+  "hud.projectseele.display.restraint_pose": "POSE LOCKED",
+  "hud.projectseele.display.restraint_free": "FREE · %s",
+  "hud.projectseele.display.low_power": "INTERNAL POWER LOW",
+  "hud.projectseele.display.alarm": "ANGEL ALERT",
+  "hud.projectseele.display.hit": "IMPACT"
 }

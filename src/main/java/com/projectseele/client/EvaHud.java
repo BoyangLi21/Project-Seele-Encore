@@ -217,6 +217,14 @@ public final class EvaHud
         {
             return;
         }
+        // R66: on the plug's display every readout here is one of its windows (PlugDisplayR66) and the aim is on
+        // the forward pane. Only the wall going dark in the emergency stays on the screen.
+        if (com.projectseele.client.cockpit.PlugDisplayR66.replacesOverlays(minecraft))
+        {
+            if (com.projectseele.client.cockpit.PilotBerserkViewR64.active(eva))
+                com.projectseele.client.cockpit.PilotBerserkViewR64.blackout(guiGraphics, eva, partialTick, width, height);
+            return;
+        }
 
         if (!eva.isExperimentalUnit())
         {
