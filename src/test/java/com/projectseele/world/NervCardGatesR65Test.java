@@ -50,12 +50,12 @@ public final class NervCardGatesR65Test
         String dialogue = read("NervStaffDialogue");
         String card = body(dialogue, "public static boolean carriesCard(ServerPlayer player)");
         that(!card.contains("ALL_PLAYERS_AUTHORIZED") && !card.contains("authorized("), "carriesCard must not consult allPlayersAuthorized");
-        that(card.contains("hasPermission(2)"), "an operator (permission 2) passes a card gate");
+        that(!card.contains("hasPermission"), "R66 owner: everyone needs a card at a card gate, operators too");
         that(card.contains("getInventory().items") && card.contains("getInventory().offhand"), "a card anywhere in the inventory or offhand counts");
         that(card.contains("ModItems.NERV_EMPLOYEE_CARD.get()") && card.contains("ModItems.TERMINAL_DOGMA_ACCESS_CARD.get()"), "both NERV cards count");
         String authorized = body(dialogue, "public static boolean authorized(ServerPlayer player)");
         that(authorized.contains("!player.isSpectator()&&com.projectseele.config.SeeleConfig.ALL_PLAYERS_AUTHORIZED.get())return true;")
-                && authorized.contains("return carriesCard(player);"), "authorized() keeps the config bypass in front of the card check");
+                && authorized.contains("return player.createCommandSourceStack().hasPermission(2)||carriesCard(player);"), "authorized() keeps the config and operator bypasses in front of the card check");
 
         String gate = read("NervStaffGateEntityR65");
         that(!gate.contains("NervStaffDialogue.authorized("), "the staff gate must not ask authorized()");
