@@ -136,6 +136,7 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.BooleanValue COCKPIT_CHAT_PANEL;
     public static final ForgeConfigSpec.BooleanValue COCKPIT_CANNON_SIGHT;
     public static final ForgeConfigSpec.BooleanValue YASHIMA_BLACKOUT;
+    public static final ForgeConfigSpec.BooleanValue SURFACE_DAY_NIGHT;
 
     static
     {
@@ -517,6 +518,9 @@ public final class SeeleConfig
         YASHIMA_BLACKOUT = client
                 .comment("The Yashima operation's night is a blackout: for as long as it lasts the surface is drawn without any block's light (lamps, lit windows), except round the gun's own position. Only this client's picture; the world is not changed.")
                 .define("yashimaBlackout", true);
+        SURFACE_DAY_NIGHT = client
+                .comment("The surface of the GeoFront dimension (Tokyo-3 and Hakone, the camera at y -128 or higher) follows the world's clock: dusk, a dark night with the city's lights and roof beacons, dawn. Off: fixed noon there as before. The GeoFront cavern keeps its fixed light either way. Only this client's picture; the world and its time are not changed.")
+                .define("surfaceDayNight", true);
         client.pop();
         client.push("shadows");
         SMALL_ENTITY_SHADOW_DISTANCE = client

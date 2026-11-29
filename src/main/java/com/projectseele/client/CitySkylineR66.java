@@ -94,6 +94,8 @@ public final class CitySkylineR66 {
         if(dark!=lastDark && (dark==CityRoofBeaconsR66.DARK_STEPS || dark==0))
             ProjectSeele.LOGGER.info(dark==0?"Tokyo-3 windows lit again after the alert":"Tokyo-3 windows dark for the Angel alert");
     }
+    /** The alert's window darkness this frame, 0 lit to 1 out (also for CityNightLightsR65's far window points). */
+    static float alertDark(float partial){return (lastDark+(dark-lastDark)*partial)/CityRoofBeaconsR66.DARK_STEPS;}
     /** A transient DH meshing input for an authored shaft. No geometry or database outside it changes. */
     public static LongArrayList surveyColumn(Object dhLevel,int x,int z,LongArrayList original) {
         ClientLevel world=bound;
@@ -244,7 +246,7 @@ public final class CitySkylineR66 {
             float day=TvYashimaNightClientR54.night(world)?0:world.getSkyDarken(event.getPartialTick());
             glUniform1f(uniform("daylight"),day);
             glUniform1fv(uniform("power"),CityLightWavesR65.lightLevels());
-            CityRoofBeaconsR66.windowLevels(windowLevels,(lastDark+(dark-lastDark)*event.getPartialTick())/CityRoofBeaconsR66.DARK_STEPS);
+            CityRoofBeaconsR66.windowLevels(windowLevels,alertDark(event.getPartialTick()));
             glUniform1fv(uniform("windows"),windowLevels);
             var fog=com.mojang.blaze3d.systems.RenderSystem.getShaderFogColor();glUniform3f(uniform("fogTint"),fog[0],fog[1],fog[2]);
             var depth=RamielTerrainDepthR64.sample(event.getProjectionMatrix());

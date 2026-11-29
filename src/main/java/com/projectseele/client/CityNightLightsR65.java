@@ -31,6 +31,8 @@ public final class CityNightLightsR65
     private static int colourTarget, colourTexture, colourWidth, colourHeight, composite;
     private static boolean captured;
     private static int pose, projection, eye, viewport, levels, owners, nativeRange, lod, transform, available, beacons;
+    private static int nightLevel, windows, windowDark;
+    private static final float[] windowLevels=new float[OWNERS];
     private static final boolean REVIEW=Boolean.getBoolean("projectseele.cityLightsReviewR65");
 
     public static void receive(ResourceLocation dimension, byte[] offsets)
@@ -87,8 +89,12 @@ public final class CityNightLightsR65
         Minecraft mc=Minecraft.getInstance();
         var level=mc.level;
         if (level==null || level!=world || !city || !GL.getCapabilities().OpenGL33) return;
-        if (!TvYashimaNightClientR54.night(level) && !CityLightWavesR65.restoring(level)) return;
-        if (!com.projectseele.config.SeeleConfig.YASHIMA_BLACKOUT.get() && !TvYashimaNightClientR54.night(level)) return;
+        // The Yashima night and its restore waves draw them as always; R66: any other night on the surface too, as
+        // dark as the sky (as the roof beacons), with the windows out during an Angel alert.
+        boolean yashima=TvYashimaNightClientR54.night(level)
+                || CityLightWavesR65.restoring(level) && com.projectseele.config.SeeleConfig.YASHIMA_BLACKOUT.get();
+        float night=SurfaceDayNightR66.cityLights(yashima,SurfaceDayNightClientR66.enabled(),level.getSkyDarken(e.getPartialTick()));
+        if (night<.001F) return;
         var camera=e.getCamera().getPosition();
         if (camera.y<58 || Math.abs(camera.x-30)>4300 || Math.abs(camera.z-240)>4300) return;
         float[] brightness=CityLightWavesR65.lightLevels();
@@ -116,6 +122,9 @@ public final class CityNightLightsR65
             glUniform1f(nativeRange,mc.options.getEffectiveRenderDistance()*16F);
             glUniform1i(available,terrain==null?0:1);
             glUniform1i(beacons,CitySkylineR66.beaconsShown(level)?1:0);
+            float alert=SurfaceDayNightR66.windowAlert(yashima,CitySkylineR66.alertDark(e.getPartialTick()));
+            CityRoofBeaconsR66.windowLevels(windowLevels,alert);
+            glUniform1f(nightLevel,night); glUniform1f(windowDark,alert); glUniform1fv(windows,windowLevels);
             glActiveTexture(GL_TEXTURE0+TERRAIN_UNIT);
             glBindTexture(GL_TEXTURE_BUFFER,terrainTexture);
             glActiveTexture(GL_TEXTURE0+DEPTH_UNIT);
@@ -245,6 +254,7 @@ public final class CityNightLightsR65
         pose=uniform("pose");projection=uniform("projection");eye=uniform("eye");viewport=uniform("viewport");
         levels=uniform("brightness");owners=uniform("retraction");nativeRange=uniform("nativeRange");
         lod=uniform("lod");transform=uniform("lodTransform");available=uniform("haveLod");beacons=uniform("roofBeacons");glUniform1i(lod,DEPTH_UNIT);
+        nightLevel=uniform("night");windows=uniform("windows");windowDark=uniform("windowDark");
         initializeTerrain();
         array=glGenVertexArrays();buffer=glGenBuffers();glBindVertexArray(array);glBindBuffer(GL_ARRAY_BUFFER,buffer);
         glBufferData(GL_ARRAY_BUFFER,points,GL_STATIC_DRAW);

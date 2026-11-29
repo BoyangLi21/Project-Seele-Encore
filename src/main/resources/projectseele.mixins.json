@@ -74,6 +74,7 @@
     "client.GeoFrontMissionDayTimeR54Mixin",
     "client.TvGeoFrontHorizonR64Mixin",
     "client.GeoFrontMissionSunR54Mixin",
+    "client.SurfaceDayNightOculusR66Mixin",
     "client.RamielDistantProjectionR52Mixin",
     "client.SbwPhantomLoadR24Mixin",
     "client.SbwGroundClearanceR65Mixin",
