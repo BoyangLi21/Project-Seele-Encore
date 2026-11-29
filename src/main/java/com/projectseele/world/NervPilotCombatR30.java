@@ -47,6 +47,7 @@ public final class NervPilotCombatR30
     }
     private static void say(ServerPlayer commander,TrainingPilotEntity pilot,Brain b,String topic)
     {
+        if(!topic.equals(b.tactic))com.projectseele.ProjectSeele.LOGGER.info("NERV NPC {} tactic {}",pilot.getName().getString(),topic);
         b.tactic=topic;
         var d=TvCampaignSavedData.get((ServerLevel)pilot.level());
         String tacticKey=switch(topic)
@@ -77,19 +78,23 @@ public final class NervPilotCombatR30
         if(d.active.isEmpty()||Set.of("cancel","failure","alert","combat_victory","episode_archived").contains(d.phase)||d.targetDeathConfirmedR45)return;
         for(var sortie:List.copyOf(d.sorties.values()))if(sortie.npc)tickUnit(l,d,sortie);
     }
+    /** R66: why each NPC unit is standing still, logged when it changes (Rei and Shinji stood silent at the exits). */
+    private static final java.util.Map<Integer,String> WHY_R66=new java.util.HashMap<>();
+    private static void whyR66(TvCampaignSavedData.Sortie sortie,String reason)
+    {if(!reason.equals(WHY_R66.put(sortie.unit,reason)))com.projectseele.ProjectSeele.LOGGER.info("NERV NPC unit {} {}",sortie.unit,reason);}
     private static void tickUnit(ServerLevel l,TvCampaignSavedData d,TvCampaignSavedData.Sortie sortie)
     {
         var owner=l.getServer().getPlayerList().getPlayer(sortie.commander);
         var eva=TvSortiesR32.assignedUnit(l,sortie);
-        if(eva==null){EvaLogisticsDirector.loadControlTarget(l,sortie.unit);return;}
-        if(owner==null||owner.level()!=l){eva.stopAutonomousR30();return;}
-        if(StaffRecoveryR47.pending(l,sortie.unit)){eva.stopAutonomousR30();return;}
+        if(eva==null){whyR66(sortie,"unit not loaded");EvaLogisticsDirector.loadControlTarget(l,sortie.unit);return;}
+        if(owner==null||owner.level()!=l){whyR66(sortie,"commander offline or elsewhere");eva.stopAutonomousR30();return;}
+        if(StaffRecoveryR47.pending(l,sortie.unit)){whyR66(sortie,"staff recovery pending");eva.stopAutonomousR30();return;}
         if(d.phase.equals("failure")){TvEncounterRulesR45.stopEquipment(l,d);eva.stopAutonomousR30();return;}
         retain(l,eva.blockPosition());var b=BRAINS.computeIfAbsent(eva,key->new Brain());b.age++;
         String phase=EvaLogisticsDirector.status(l,sortie.unit).phase();
         if(!phase.equals("DEPLOYED"))
         {
-            eva.stopAutonomousR30();if(l.getGameTime()<b.nextOrder)return;b.nextOrder=l.getGameTime()+100;
+            whyR66(sortie,"logistics phase "+phase);eva.stopAutonomousR30();if(l.getGameTime()<b.nextOrder)return;b.nextOrder=l.getGameTime()+100;
             // Its parked readback gave up before the bay had loaded: read it again, or the pilot is never sent (R64).
             if(phase.equals("SERVICE_HOLD"))NervRouteRuntimeR52.retryParkedReadbackR64(l,sortie.unit);
             if(phase.equals("PARKED"))
@@ -118,8 +123,10 @@ public final class NervPilotCombatR30
         }
         if(EvaShutdownR30.disabled(eva)){eva.stopAutonomousR30();d.notice="机体已关机。司令，可以通过运输部门请求回收。";return;}
         if(!(eva.getPilotEntity() instanceof TrainingPilotEntity pilot)||sortie.pilotR45==null||!sortie.pilotR45.equals(pilot.getUUID()))
-        {eva.stopAutonomousR30();return;}
-        if(eva.isFirstBattleActive()||eva.isLaunchSequenceActive()||eva.isNervLogisticsLocked()){eva.stopAutonomousR30();return;}
+        {whyR66(sortie,"pilot "+(eva.getPilotEntity()==null?"none":eva.getPilotEntity().getClass().getSimpleName()+" "+eva.getPilotEntity().getUUID())+" is not the sortie pilot "+sortie.pilotR45);eva.stopAutonomousR30();return;}
+        if(eva.isFirstBattleActive()||eva.isLaunchSequenceActive()||eva.isNervLogisticsLocked())
+        {whyR66(sortie,"held: firstBattle="+eva.isFirstBattleActive()+" launch="+eva.isLaunchSequenceActive()+" logistics="+eva.isNervLogisticsLocked());eva.stopAutonomousR30();return;}
+        whyR66(sortie,"active");
         eva.autonomousGuardR30(pilot);
         String city=TvEncounterRulesR45.obstruction(l,d);
         if(!city.isEmpty())
@@ -404,6 +411,7 @@ public final class NervPilotCombatR30
     }
     /** Knife blows a bare Israfel half still needs: about 55 a blow after its armour of 9 (knife 60). */
     private static int israfelBlowsLeft(IsrafelEntity half){return Math.max(1,(int)Math.ceil(half.getHealth()/55F));}
+    static final double STEP_DOWN_R66=30;
     private static Vec3 steer(ServerLevel l,EvaUnit01Entity eva,Brain b,Vec3 desired)
     {
         if(desired.lengthSqr()<.001)return Vec3.ZERO;
@@ -414,7 +422,10 @@ public final class NervPilotCombatR30
             if(CombatSpacingR32.clip(eva,step).horizontalDistanceSqr()<step.horizontalDistanceSqr()*.9)continue;
             AABB hull=eva.getBoundingBox().deflate(.12).move(step);
             if(!l.noCollision(eva,hull)&&!l.noCollision(eva,hull.move(0,1,0)))continue;
-            Vec3 next=eva.position().add(step);boolean ground=l.getBlockCollisions(eva,new AABB(next.x-3,next.y-2,next.z-3,next.x+3,next.y+.05,next.z+3)).iterator().hasNext();
+            // R66: a unit surfaces on its launch carriage, an entity about 22 blocks above the street. Looking only
+            // 2 blocks down for ground, every step off the carriage read as a cliff and the unit never moved. A
+            // 60-block Unit steps down 30; open shafts and holes deeper than that still count as no ground.
+            Vec3 next=eva.position().add(step);boolean ground=l.getBlockCollisions(eva,new AABB(next.x-3,next.y-STEP_DOWN_R66,next.z-3,next.x+3,next.y+.05,next.z+3)).iterator().hasNext();
             if(!ground)continue;b.steer=direction;return direction;
         }
         b.steer=Vec3.ZERO;return Vec3.ZERO;
