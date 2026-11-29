@@ -733,6 +733,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     private int dogmaGripRequestR66 = Integer.MIN_VALUE;
     private long dogmaGripHintR66;
     int dogmaDirectionR66;
+    /** Ticks the chassis has stood at the end of a shaft climb, still held (0: not there). */
+    int dogmaSettleR66;
     long dogmaInputUntilR66;
     private boolean clientVisualAirborne;
     private boolean clientVisualAscending;
@@ -6183,7 +6185,10 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     @Override
     public void aiStep()
     {
-        if (!this.level().isClientSide && EvaDogmaClimbR66.active(this)) EvaDogmaClimbR66.step(this);
+        if (EvaDogmaClimbR66.active(this))
+        {
+            if (this.level().isClientSide) EvaDogmaClimbR66.face(this); else EvaDogmaClimbR66.step(this);
+        }
         if (!this.level().isClientSide && this.tickCount % 20 == 0 && this.tickCount >= this.dogmaGripHintR66
                 && EvaDogmaClimbR66.hint(this)) this.dogmaGripHintR66=this.tickCount+400;
         if(!this.level().isClientSide)this.expireLegacyRecoveryR51();
@@ -8540,6 +8545,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     @Override
     protected Vec3 getRiddenInput(Player player, Vec3 input)
     {
+        // On the shaft's wall the keys climb. The stride they would have gathered is not kept for the moment the
+        // wall lets go: held forward up a whole wall, the Unit walked on by itself for half a second at the lip.
+        if (EvaDogmaClimbR66.active(this)) { this.riddenInputR58 = Vec3.ZERO; return Vec3.ZERO; }
         Vec3 wanted = this.pilotInputR58(player);
         if (wanted == null) { this.riddenInputR58 = Vec3.ZERO; return Vec3.ZERO; }
         if(this.leapStunR64>0)wanted=Vec3.ZERO;
