@@ -24,7 +24,8 @@ public final class SeeleNetwork
     // 86 adds the extended right-click on Lilith's spear (ServerboundLilithSpearR66).
     // 87: two fields of the Unit's synchronized data for the lance being drawn out of Lilith (when it began, and
     // which Lilith); as with 85, every helper's data after them moved up.
-    private static final String PROTOCOL_VERSION = "87";
+    // 88 adds the car train route (ClientboundCarTrainRouteR66), which an 87 peer has no packet for.
+    private static final String PROTOCOL_VERSION = "88";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
@@ -205,6 +206,9 @@ public final class SeeleNetwork
         CHANNEL.messageBuilder(ServerboundLilithSpearR66.class,id++,NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ServerboundLilithSpearR66::encode).decoder(ServerboundLilithSpearR66::new)
                 .consumerMainThread(ServerboundLilithSpearR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundCarTrainRouteR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundCarTrainRouteR66::encode).decoder(ClientboundCarTrainRouteR66::new)
+                .consumerMainThread(ClientboundCarTrainRouteR66::handle).add();
         com.projectseele.world.DeadSeaReadingR45.installBridge((player,challenge)->CHANNEL.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),new ClientboundDeadSeaReadChallengeR45(
                         challenge.nonce(),challenge.revision(),challenge.pages())));

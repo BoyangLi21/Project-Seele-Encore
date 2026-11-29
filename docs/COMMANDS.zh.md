@@ -71,6 +71,9 @@
 | `/seele city recover` | 升降被中断（崩溃、断电）后停在故障状态时，从中断的那一步重做 |
 | `/seele lilith spear` | 终极教条里朗基努斯之枪现在的显示方式 |
 | `/seele lilith spear auto\|present\|removed` | `auto`（默认）按剧情：战役完成第 22 集"鸟天使"之前插在莉莉丝胸口，之后取走；`present`、`removed` 固定显示或取走，审查和自制地图用。写进莉莉丝实体的存档，要先到终极教条附近、区块已加载 |
+| `/seele cartrain status` | 车载列车（第 1 集，地面站 ↔ GeoFront 站）的路线文件、平台位置、状态和乘客数。路线文件是世界根目录的 `car_train_r66.json`，没有这个文件功能就关闭 |
+| `/seele cartrain go [surface\|geofront]` | 不带参数：等同按下平台所在站的按钮，5 秒警示后开往另一站；带站名：等同按下那一站的按钮（平台在那一站就出发，在另一站就开过来，同样先警示 5 秒）。运行中或警示中忽略 |
+| `/seele cartrain reset` | 抢救用：重读路线文件并发给所有客户端，已加载的平台把乘客原地放下后移除，在地面站重新放一台空闲平台 |
 | `/seele un reset <un0\|un1>` | UN 机体维护复位：回到库位，机体和插入栓复位；驾驶员在舱内时拒绝 |
 | `/seele un defense\|power` | 切换 UN 基地防御系统、防御能源网 |
 | `/seele admin server [status]` | 服务器、地图接入、驾驶舱画面和岗位概况 |

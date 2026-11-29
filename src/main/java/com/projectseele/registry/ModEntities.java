@@ -37,6 +37,10 @@ public class ModEntities
     public static final RegistryObject<EntityType<com.projectseele.entity.UNTransportEntity>> UN_TRANSPORT=ENTITY_TYPES.register("un_transport",
             ()->EntityType.Builder.<com.projectseele.entity.UNTransportEntity>of(com.projectseele.entity.UNTransportEntity::new,MobCategory.MISC)
                     .sized(8,8).clientTrackingRange(48).updateInterval(1).fireImmune().build("un_transport"));
+    // R66 car train: the deck rides on its own synced trip clock, so position packets can be sparse.
+    public static final RegistryObject<EntityType<com.projectseele.entity.CarTrainPlatformEntityR66>> CAR_TRAIN_R66=ENTITY_TYPES.register("car_train_r66",
+            ()->EntityType.Builder.<com.projectseele.entity.CarTrainPlatformEntityR66>of(com.projectseele.entity.CarTrainPlatformEntityR66::new,MobCategory.MISC)
+                    .sized(12,1.25F).clientTrackingRange(32).updateInterval(10).fireImmune().build("car_train_r66"));
 
     public static final RegistryObject<EntityType<RamielEntity>> RAMIEL = ENTITY_TYPES.register("ramiel",
             () -> EntityType.Builder.of(RamielEntity::new, MobCategory.MONSTER)

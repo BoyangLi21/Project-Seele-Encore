@@ -59,6 +59,7 @@ public final class SeeleCommands
                 .then(ArmamentStationCommands.armamentCommand().requires(ADMIN))
                 .then(ThirdTokyoCommands.cityCommand().requires(ADMIN))
                 .then(LilithCommands.lilithCommand().requires(ADMIN))
+                .then(com.projectseele.world.CarTrainR66.carTrainCommand().requires(ADMIN))
                 .then(Commands.literal("admin").requires(ADMIN)
                         .then(NervCrewCommands.serverCommand())
                         .then(NervAirLiftR30.transportCommand())

@@ -102,6 +102,7 @@ public class ClientEvents
         event.registerEntityRenderer(ModEntities.NERV_HANGAR_DOOR.get(),
                 NervHangarDoorRenderer::new);
         event.registerEntityRenderer(ModEntities.UN_TRANSPORT.get(),com.projectseele.client.render.UNTransportRenderer::new);
+        event.registerEntityRenderer(ModEntities.CAR_TRAIN_R66.get(),com.projectseele.client.render.CarTrainRendererR66::new);
         event.registerEntityRenderer(ModEntities.NERV_SLIDING_DOOR.get(),
                 NervSlidingDoorRenderer::new);
         event.registerEntityRenderer(ModEntities.NERV_LIFT_DOOR.get(),
