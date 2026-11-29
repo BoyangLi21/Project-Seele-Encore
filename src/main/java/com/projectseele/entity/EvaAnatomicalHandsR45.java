@@ -480,6 +480,8 @@ public final class EvaAnatomicalHandsR45
         {
             return FirstBattleClip.handPreset(side,e.firstBattleSignals().time(e,0));
         }
+        // On the shaft's wall the fingers are hooked into the plate.
+        if(e.isGrippingDogmaWall())return "grab";
         if(EvaWeaponHandlingR45.active(e))return side.equals("r")?"knife":"relaxed";
         if(side.equals("r")&&e.getWeapon()==EvaUnit01Entity.WEAPON_KNIFE&&EvaWeaponHandlingR45.available(e))return "knife";
         if(e.isNervLogisticsLocked()||EvaShutdownR30.disabled(e))return "relaxed";
