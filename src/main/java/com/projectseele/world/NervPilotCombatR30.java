@@ -21,7 +21,7 @@ public final class NervPilotCombatR30
     private static final Map<EvaUnit01Entity,Brain> BRAINS=new WeakHashMap<>();
     private static final class Brain
     {
-        int age,retreat,gunTicks;long nextOrder,nextSteer,nextRadio;float health=-1;
+        int age,retreat,gunTicks,stuck;long nextOrder,nextSteer,nextRadio;float health=-1;
         Vec3 steer=Vec3.ZERO;String tactic="",spokenTopic="",held="";UUID station;
     }
     public static boolean controls(EvaUnit01Entity e)
@@ -356,7 +356,26 @@ public final class NervPilotCombatR30
     {
         Vec3 delta=goal.subtract(eva.position()).multiply(1,0,1);Vec3 direction=delta.length()>7?delta.normalize():Vec3.ZERO;
         Vec3 aim=enemy==null?eva.position().add(direction.scale(30)).add(0,45,0):com.projectseele.physics.CombatBodyContacts.strikeAim(eva,enemy);
-        eva.autonomousDriveR30(pilot,steer(l,eva,b,direction),aim,run&&delta.length()>45);
+        Vec3 drive=steer(l,eva,b,direction);
+        // R66: a unit whose straight line runs into a static building corner stood there for the rest of the battle.
+        // After two seconds with nowhere to step it follows Tokyo-3's street grid instead: onto the nearest avenue
+        // (every 40 blocks, between the lot columns), along it, then across to the goal.
+        b.stuck=direction.lengthSqr()>0&&drive.lengthSqr()<.001?b.stuck+1:Math.max(0,b.stuck-1);
+        if(b.stuck>40)
+        {
+            Vec3 street=streetLegR66(eva.position(),goal);
+            if(street.lengthSqr()>0){b.nextSteer=0;Vec3 around=steer(l,eva,b,street);if(around.lengthSqr()>0)drive=around;}
+            if(b.stuck==41)com.projectseele.ProjectSeele.LOGGER.info("NERV NPC unit at {} follows the streets to {}",eva.blockPosition().toShortString(),BlockPos.containing(goal).toShortString());
+        }
+        eva.autonomousDriveR30(pilot,drive,aim,run&&delta.length()>45);
+    }
+    /** The next street leg from here toward a goal: onto the nearest avenue, along it, then across. */
+    static Vec3 streetLegR66(Vec3 at,Vec3 goal)
+    {
+        double avenue=10+40*Math.round((at.x-10)/40.0),dz=goal.z-at.z,dx=goal.x-at.x;
+        if(Math.abs(dz)>12&&Math.abs(at.x-avenue)>3)return new Vec3(Math.signum(avenue-at.x),0,0);
+        if(Math.abs(dz)>12)return new Vec3(0,0,Math.signum(dz));
+        return Math.abs(dx)>7?new Vec3(Math.signum(dx),0,0):Vec3.ZERO;
     }
     private static void movePrecisionR50(ServerLevel level,EvaUnit01Entity eva,TrainingPilotEntity pilot,Brain brain,Vec3 point)
     {movePrecisionR50(level,eva,pilot,brain,point,null);}
