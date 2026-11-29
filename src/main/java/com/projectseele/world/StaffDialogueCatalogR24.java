@@ -26,32 +26,39 @@ public final class StaffDialogueCatalogR24
             protected void apply(Map<ResourceLocation, JsonElement> resources, ResourceManager manager, ProfilerFiller profiler)
             {
                 Map<String, Map<String, List<String>>> result = new LinkedHashMap<>();
-                resources.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry ->
-                {
-                    JsonObject root = entry.getValue().getAsJsonObject();
-                    for (var person : root.getAsJsonObject("profiles").entrySet())
-                    {
-                        if (!person.getKey().matches("[a-z0-9_]{1,40}")) throw new IllegalArgumentException("Invalid dialogue profile");
-                        Map<String, List<String>> topics = new LinkedHashMap<>();
-                        for (var topic : person.getValue().getAsJsonObject().entrySet())
-                        {
-                            List<String> lines = new ArrayList<>();
-                            for (var line : topic.getValue().getAsJsonArray())
-                            {
-                                String value = line.getAsString();
-                                if (value.length() > 240 || value.contains("\u00a7")) throw new IllegalArgumentException("Invalid dialogue line");
-                                lines.add(value);
-                            }
-                            if (lines.isEmpty() || lines.size() > 16) throw new IllegalArgumentException("Invalid dialogue variants");
-                            topics.put(topic.getKey(), List.copyOf(lines));
-                        }
-                        result.put(person.getKey(), Map.copyOf(topics));
-                    }
-                });
+                resources.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                        .forEach(entry -> addProfiles(entry.getValue().getAsJsonObject(), result));
                 profiles = Map.copyOf(result);
                 ProjectSeele.LOGGER.info("R24 staff dialogue profiles loaded: {}", profiles.size());
             }
         });
+    }
+
+    /**
+     * One file of data/projectseele/nerv_dialogue. Only files with a "profiles" table are staff dialogue: the R66
+     * combat_voice.json shares the folder (CombatVoiceR66 reads it itself), and a datapack may add files of its own.
+     */
+    static void addProfiles(JsonObject root, Map<String, Map<String, List<String>>> result)
+    {
+        if (!root.has("profiles") || !root.get("profiles").isJsonObject()) return;
+        for (var person : root.getAsJsonObject("profiles").entrySet())
+        {
+            if (!person.getKey().matches("[a-z0-9_]{1,40}")) throw new IllegalArgumentException("Invalid dialogue profile");
+            Map<String, List<String>> topics = new LinkedHashMap<>();
+            for (var topic : person.getValue().getAsJsonObject().entrySet())
+            {
+                List<String> lines = new ArrayList<>();
+                for (var line : topic.getValue().getAsJsonArray())
+                {
+                    String value = line.getAsString();
+                    if (value.length() > 240 || value.contains("\u00a7")) throw new IllegalArgumentException("Invalid dialogue line");
+                    lines.add(value);
+                }
+                if (lines.isEmpty() || lines.size() > 16) throw new IllegalArgumentException("Invalid dialogue variants");
+                topics.put(topic.getKey(), List.copyOf(lines));
+            }
+            result.put(person.getKey(), Map.copyOf(topics));
+        }
     }
 
     public static String line(String skin, String role, String topic, int variation)
