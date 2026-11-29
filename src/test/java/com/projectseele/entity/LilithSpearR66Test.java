@@ -92,7 +92,17 @@ public final class LilithSpearR66Test
                 + LilithSpearR66.TIP_Z * LilithSpearR66.TIP_Z);
         check(LilithSpearR66.SEARCH_RADIUS >= 2 * Math.max(butt, tip) + LilithSpearR66.PLAYER_REACH,
                 "the client search box misses a scale-2 specimen");
+        // A piloted EVA (17 x 60 hull) grips the shaft where it stands under it, not outside Heaven's Door.
+        check(evaReaches(25.5, -1264, 290), "an EVA under the shaft could not grip it");
+        check(!evaReaches(25.5, -1264, 200), "an EVA outside Heaven's Door gripped the shaft");
+        check(!evaReaches(70.5, -1264, 300), "an EVA by the east wall gripped the shaft");
+        check(!evaReaches(25.5, -1330, 290), "an EVA far below the shaft gripped it");
         System.out.printf("LilithSpearR66Test: shaft %.1f blocks from the gallery eye, drawn once, hidden after%n", gap);
+    }
+
+    private static boolean evaReaches(double x, double y, double z)
+    {
+        return LilithSpearR66.hullReaches(x - 8.5 - OX, y - OY, z - 8.5 - OZ, x + 8.5 - OX, y + 60 - OY, z + 8.5 - OZ, SCALE);
     }
 
     private LilithSpearR66Test() {}

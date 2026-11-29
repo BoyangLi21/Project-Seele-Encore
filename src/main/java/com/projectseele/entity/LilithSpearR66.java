@@ -27,6 +27,8 @@ public final class LilithSpearR66
     public static final double SERVER_SLACK = 1.0;
     /** Containment scale tops out at 2, so the butt is at most ~96 blocks from the origin, plus reach. */
     public static final double SEARCH_RADIUS = 112.0;
+    /** How far outside its hull a piloted EVA can grip the shaft. */
+    public static final double EVA_MARGIN = 4.0;
 
     public static String readMode(String saved)
     {
@@ -75,6 +77,24 @@ public final class LilithSpearR66
         double gx = rx + d1x * s - d2x * t, gy = ry + d1y * s - d2y * t, gz = rz + d1z * s - d2z * t;
         double width = RADIUS * scale + slack;
         return gx * gx + gy * gy + gz * gz <= width * width ? s * length : -1;
+    }
+
+    /** Whether the spear axis passes through or within EVA_MARGIN of an EVA hull (corners relative to the origin). */
+    public static boolean hullReaches(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+                                      double scale)
+    {
+        for (int step = 0; step <= 64; step++)
+        {
+            double t = step / 64.0;
+            double x = (BUTT_X + (TIP_X - BUTT_X) * t) * scale;
+            double y = (BUTT_Y + (TIP_Y - BUTT_Y) * t) * scale;
+            double z = (BUTT_Z + (TIP_Z - BUTT_Z) * t) * scale;
+            double gx = Math.max(Math.max(minX - x, x - maxX), 0);
+            double gy = Math.max(Math.max(minY - y, y - maxY), 0);
+            double gz = Math.max(Math.max(minZ - z, z - maxZ), 0);
+            if (gx * gx + gy * gy + gz * gz <= EVA_MARGIN * EVA_MARGIN) return true;
+        }
+        return false;
     }
 
     private static double clamp(double value)

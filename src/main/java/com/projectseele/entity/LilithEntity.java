@@ -92,6 +92,39 @@ public class LilithEntity extends PathfinderMob implements GeoEntity
         return true;
     }
 
+    /** The specimen whose shown spear passes through or beside a piloted EVA's hull. */
+    @org.jetbrains.annotations.Nullable
+    public static LilithEntity spearNearEva(Level level, EvaUnit01Entity eva)
+    {
+        net.minecraft.world.phys.AABB hull = eva.getBoundingBox();
+        for (LilithEntity lilith : level.getEntitiesOfClass(LilithEntity.class,
+                hull.inflate(LilithSpearR66.SEARCH_RADIUS)))
+        {
+            if (lilith.isSpearShown() && LilithSpearR66.hullReaches(
+                    hull.minX - lilith.getX(), hull.minY - lilith.getY(), hull.minZ - lilith.getZ(),
+                    hull.maxX - lilith.getX(), hull.maxY - lilith.getY(), hull.maxZ - lilith.getZ(),
+                    lilith.getContainmentScale()))
+            {
+                return lilith;
+            }
+        }
+        return null;
+    }
+
+    /** Episode 22 has Unit-00 draw the spear here. The unit, not the pilot, takes the lance. */
+    public static boolean drawSpearWithEva(net.minecraft.server.level.ServerPlayer pilot, EvaUnit01Entity eva)
+    {
+        LilithEntity lilith = spearNearEva(eva.level(), eva);
+        if (lilith == null || eva.isNervLogisticsLocked() || !lilith.canDrawSpear()
+                || !eva.installLonginusFromLilithR66())
+        {
+            return false;
+        }
+        lilith.drawSpear();
+        pilot.displayClientMessage(Component.translatable("message.projectseele.lilith.spear_drawn_eva"), true);
+        return true;
+    }
+
     /**
      * Distance along the player's view to the shown spear, or -1; blocks in between hide it. The shaft
      * runs far outside the 1x1 hitbox, so ClientForgeEvents and ServerboundLilithSpearR66 both use this.

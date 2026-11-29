@@ -621,7 +621,8 @@ public final class ClientForgeEvents
                     == null ? null : NervArmamentStationEntity.nearest(
                             Minecraft.getInstance().level, eva.position(),
                             NervArmamentStationEntity.EVA_PICKUP_RANGE, true);
-            if (station != null)
+            if (station != null || Minecraft.getInstance().level != null
+                    && LilithEntity.spearNearEva(Minecraft.getInstance().level, eva) != null)
             {
                 send(ServerboundEvaControlPacket.ACTION_TAKE_ARMAMENT);
             }

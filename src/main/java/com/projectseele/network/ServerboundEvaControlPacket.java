@@ -127,7 +127,8 @@ public class ServerboundEvaControlPacket
                     case ACTION_UN_FLIGHT_INPUT -> {if(eva instanceof com.projectseele.entity.EvaPrototypeEntity un&&un.isUNFlying()&&requestId>=0&&requestId<=3)un.setFlightInput(requestId);}
                     case ACTION_TAKE_ARMAMENT ->
                     {
-                        if (eva.level() instanceof net.minecraft.server.level.ServerLevel level)
+                        if (eva.level() instanceof net.minecraft.server.level.ServerLevel level
+                                && !com.projectseele.entity.LilithEntity.drawSpearWithEva(sender, eva))
                         {
                             NervArmamentStationEntity.acquireNearest(
                                     level, sender, eva);

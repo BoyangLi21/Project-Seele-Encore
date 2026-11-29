@@ -134,6 +134,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public static final int WEAPON_SWORD_R45 = 6;
     public static final int WEAPON_SHIELD_R45 = 7;
     private static final int LAST_WEAPON_R45 = WEAPON_SHIELD_R45;
+    private static final String LONGINUS_FROM_LILITH_R66 = "R66LonginusFromLilith";
     public static final int ARMAMENT_MASK_FISTS = 1 << WEAPON_FISTS;
     public static final int ARMAMENT_MASK_KNIFE = 1 << WEAPON_KNIFE;
     public static final int ARMAMENT_MASK_RIFLE = 1 << WEAPON_RIFLE;
@@ -1018,6 +1019,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             if(this.getUnitVariant()==UNIT_00)restoredMask|=savedMask&ARMAMENT_MASK_SHIELD_R45;
         }
         restoredMask = com.projectseele.world.TvMissionEquipmentR45.restoreCannonMask(this,restoredMask);
+        // Only a lance drawn from Lilith survives a reload; older all-weapon lab masks never restore one.
+        if(this.getPersistentData().getBoolean(LONGINUS_FROM_LILITH_R66))restoredMask|=1<<WEAPON_LANCE;
         if ((restoredMask & (1 << savedWeapon)) == 0
                 || !EvaEquipmentResourcesR45.ready(this,savedWeapon))
         {
@@ -1832,6 +1835,21 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.entityData.set(DATA_ARMAMENT_MASK, mask | bit);
         if(weapon==WEAPON_SHIELD_R45)this.getPersistentData().putBoolean("R47PhysicalShieldIssued",true);
         this.selectWeapon(weapon);
+        return true;
+    }
+
+    /** The Lance of Longinus drawn from Lilith. The unit keeps it through reloads and hangar storage. */
+    public boolean installLonginusFromLilithR66()
+    {
+        int bit = 1 << WEAPON_LANCE;
+        if (this.level().isClientSide || (this.getArmamentMask() & bit) != 0
+                || !EvaEquipmentResourcesR45.ready(this, WEAPON_LANCE))
+        {
+            return false;
+        }
+        this.entityData.set(DATA_ARMAMENT_MASK, this.getArmamentMask() | bit);
+        this.getPersistentData().putBoolean(LONGINUS_FROM_LILITH_R66, true);
+        this.selectWeapon(WEAPON_LANCE);
         return true;
     }
 
