@@ -156,6 +156,7 @@ public class ClientEvents
         event.registerAboveAll("nuclear_flash", EvaHud.NUCLEAR_FLASH);
         event.registerAboveAll("eva_command_feed_capture", EvaCommandFeedClient.CAPTURE_OVERLAY);
         event.registerAboveAll("first_battle",FirstBattleClient.OVERLAY);
+        event.registerAboveAll("sachiel_prologue_r66",SachielPrologueClientR66.OVERLAY);
     }
 
     @SubscribeEvent

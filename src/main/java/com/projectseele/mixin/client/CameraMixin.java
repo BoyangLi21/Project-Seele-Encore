@@ -71,6 +71,8 @@ public abstract class CameraMixin
             float partialTick, CallbackInfo callback)
     {
         var directed=com.projectseele.client.FirstBattleClient.camera((Camera)(Object)this,partialTick);
+        // R66: the Sachiel UN prologue directs the camera when the first battle does not.
+        if(directed==null)directed=com.projectseele.client.SachielPrologueClientR66.camera((Camera)(Object)this,partialTick);
         boolean inPlug = !detached && subject.getVehicle() instanceof EntryPlugCarrierEntity;
         if (!inPlug || directed != null) PilotMountView.leave();
         if(directed!=null)

@@ -81,6 +81,8 @@ public final class SurfaceAngelAssaultR52
         if(site==null||plan==null||!data.encounterSiteR45.equals(plan.id())
                 ||!blocker.isEmpty())
         {if(boss!=null&&TvEncounterDirectorR45.owned(boss,data))hold(boss);String notice=blocker.isEmpty()?"原远端路线或地表装甲井安装状态改变，行动暂停。":blocker;if(!data.notice.equals(notice)){data.notice=notice;data.setDirty();}return boss;}
+        // R66: the UN prologue's actor walks the last stretch to this spawn; the real Angel appears when it ends.
+        if(data.angel==null&&SachielPrologueR66.running(level))return null;
         if(data.angel!=null)
         {
             if(data.lastPosition!=null)retain(level,Vec3.atCenterOf(data.lastPosition));

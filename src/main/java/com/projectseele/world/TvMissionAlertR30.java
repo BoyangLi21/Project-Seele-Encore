@@ -28,6 +28,7 @@ public final class TvMissionAlertR30
     }
     public static boolean tick(ServerLevel level,TvCampaignSavedData data,ServerPlayer commander)
     {
+        if(SachielPrologueR66.running(level))return false; // R66: the UN prologue plays first
         long age=level.getGameTime()-data.alertStarted;
         for(var p:beacons(level))if(level.hasChunkAt(p))
         {var s=level.getBlockState(p);boolean lit=age<180&&age%20<10;if(s.is(ModBlocks.NERV_ALERT_LIGHT.get())&&s.getValue(BlockStateProperties.LIT)!=lit)level.setBlock(p,s.setValue(BlockStateProperties.LIT,lit),2);}

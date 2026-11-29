@@ -194,6 +194,8 @@ public final class TvCampaignDirector
         data.rayPreloadCursorR45=data.missingTicksR45=0;
         data.encounterSiteR45=TvEncounterSitesR45.site(level,chapter.id()).map(TvEncounterSitesR45.Site::id).orElse("");
         data.encounterLayoutR45=TvEncounterSitesR45.site(level,chapter.id()).map(TvEncounterSitesR45.Site::fingerprint).orElse("");
+        // R66: the first Sachiel start in a world opens with the UN prologue; it holds the alert and the spawn.
+        com.projectseele.world.SachielPrologueR66.start(level,data);
         if(SurfaceAngelPlanR52.handles(level,chapter.id())&&!SurfaceAngelAssaultR52.begun(level,data))
         {data.phase="failure";data.setDirty();return message(player,"ops.projectseele.campaign.contact_with_the_target_area_is_unavailable_end",false);}
         if(chapter.id().equals("ramiel")&&!TvYashimaDirectorR50.begin(level,data))
@@ -556,6 +558,13 @@ public final class TvCampaignDirector
                 .then(Commands.literal("select").then(Commands.literal("sachiel").executes(c->select(c.getSource().getPlayerOrException(),"sachiel"))).then(Commands.literal("shamshel").executes(c->select(c.getSource().getPlayerOrException(),"shamshel")))
                     .then(Commands.literal("ramiel").executes(c->select(c.getSource().getPlayerOrException(),"ramiel"))).then(Commands.literal("gaghiel").executes(c->select(c.getSource().getPlayerOrException(),"gaghiel"))))
                 .then(Commands.literal("retry").executes(c->retry(c.getSource().getPlayerOrException())))
+                // R66: cut the Sachiel UN prologue short; an operator can let it play again at the next Sachiel start.
+                .then(Commands.literal("skip").executes(c->{var p=c.getSource().getPlayerOrException();var l=level(p);
+                    boolean skipped=l!=null&&com.projectseele.world.SachielPrologueR66.requestSkip(p,l);
+                    return message(p,skipped?"ops.projectseele.prologue.skipped":"ops.projectseele.prologue.not_running",skipped);}))
+                .then(Commands.literal("prologue").requires(s->s.hasPermission(2)).executes(c->{var p=c.getSource().getPlayerOrException();var l=level(p);
+                    if(l==null)return message(p,"ops.projectseele.campaign.this_world_has_no_configured_operation_area",false);
+                    var d=TvCampaignSavedData.get(l);d.sachielPrologueSeenR66=false;d.setDirty();return message(p,"ops.projectseele.prologue.reset",true);}))
                 .then(Commands.literal("cancel").executes(c -> cancel(c.getSource().getPlayerOrException())));
     }
     private TvCampaignDirector() {}
