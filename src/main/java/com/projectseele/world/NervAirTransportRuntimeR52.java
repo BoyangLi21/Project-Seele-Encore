@@ -230,6 +230,10 @@ public final class NervAirTransportRuntimeR52
     {
         final ServerLevel level;final NervAirTransportManifestR52 manifest;final NervAirframeGeometryR52 geometry;final NervAirTransportStateR52 saved;
         final Map<UUID,NervFlightProofR52.FlightPickupPreview> previews=new HashMap<>();
+        private final Map<UUID,Long> emptyTicketedR66=new HashMap<>();
+        /** Tickets last 100 ticks; renew them at most once a second per job. */
+        boolean emptyTicketDueR66(UUID task)
+        {long now=level.getGameTime();Long last=emptyTicketedR66.get(task);if(last!=null&&now-last<20&&now>=last)return false;emptyTicketedR66.put(task,now);return true;}
         final Map<UUID,java.util.concurrent.CompletableFuture<NervFlightProofR52.ClampContactSelectionR53>> clampSelectionsR53=new HashMap<>();
         final Map<UUID,NervHullGroundRecoveryR52.Plan> hullPlans=new HashMap<>();
         final Set<UUID> flightProofAttemptsR53=new HashSet<>();
@@ -588,6 +592,11 @@ public final class NervAirTransportRuntimeR52
         void tick(Job job)
         {
             var m=manifest.missions().get(job.itinerary());if(m==null){hold(job,"保存目录/任务版本已改变");return;}
+            // A held job retries every 10 ticks and never reaches the prestage: keep the rack's legs loaded here too, or
+            // its rise reads NaN and the captured shape can never match again.
+            if(job.carrying()&&!job.payloadTransferred()&&!manifest.receiver(m.receiver()).delivery()
+                    &&Set.of("EXTRACT","ALIGN","LOADED").contains(job.ownerData().getString("FlightStage"))&&emptyTicketDueR66(job.task()))
+                emptyCarrierTicketsR66(job,m,job.ownerData());
             var hint=job.ownerData();var savedFrame=NervAircraftFrameR52.decode(hint.getCompound("Frame"));ticketAt(savedFrame.plane().translation());if(savedFrame.cargo()!=null)ticketAt(savedFrame.cargo().translation());if(hint.contains("PickupRoot"))ticketAt(NervAircraftFrameR52.decodeRigid(hint.getCompound("PickupRoot")).translation());
             if(!(level.getEntity(job.aircraft()) instanceof UNTransportEntity plane)||!NervAircraftFrameR52.active(plane)){hold(job,"等待同 UUID 原飞机加载；不重造、不复制备份");return;}
             var actualFrame=NervAircraftFrameR52.frame(plane,1);ticketAt(actualFrame.plane().translation());if(actualFrame.cargo()!=null)ticketAt(actualFrame.cargo().translation());
@@ -649,7 +658,14 @@ public final class NervAirTransportRuntimeR52
                 if(!ground().pool().retargetFlightSpaces(job.task(),job.spaces(),job.mechanisms(),access(job.original(),job.kind(),job.aircraft(),stationary,job.payloadTransferred()))){hold(job,"保存占域等待同机/同原载荷实际完整帧验证");return;}
             }
             String stage=data.getString("FlightStage");if(job.cancelRequested()&&!job.carrying()&&!job.payloadTransferred()&&stage.equals("OUTBOUND")){cancelUnladen(job,m,p,current,data);return;}
-            if(Set.of("EXTRACT","ALIGN","LOADED").contains(stage))job=prestageEmptyCarrierR66(job,m,data);
+            if(Set.of("EXTRACT","ALIGN","LOADED").contains(stage))
+            {
+                job=prestageEmptyCarrierR66(job,m,data);
+                // The captured shape includes the Unit's own detached rack, which the prestage just moved. Capture it
+                // again when that is the only difference; a changed body or hands still holds the job above.
+                if(job.carrying()&&!job.payloadTransferred()&&p!=null&&!p.shapeCurrent(level)&&p.shapeExceptDetachedCarrierR66(level))
+                {var refreshed=ground().owner().previewFlight(level,job.original(),job.kind(),data);if(refreshed!=null){p=refreshed;previews.put(job.task(),p);}}
+            }
             if(stage.equals("PREFLIGHT")){preflight(job,m,p,current,data);return;}
             if((stage.equals("CLAMP")||stage.equals("RESELECT_CONTACT"))&&job.cancelRequested()&&!job.carrying()){data.putString("FlightStage","RETRACT_PICKUP");save(job.update(0,job.age(),Phase.RELEASE,false,false,job.spaces(),job.mechanisms(),data,"原夹具连续收回后沿实际航段返场"));return;}
             if(stage.equals("RETRACT_PICKUP")){retractPickup(job,m,p,current,data);return;}
@@ -1062,7 +1078,7 @@ public final class NervAirTransportRuntimeR52
         {
             if(manifest.receiver(m.receiver()).delivery()||!j.carrying()||j.payloadTransferred())return j;
             var before=data.getCompound("EmptyCarrierTransferR52").copy();
-            if(level.getGameTime()%20==0)emptyCarrierTicketsR66(j,m,data);
+            if(emptyTicketDueR66(j.task()))emptyCarrierTicketsR66(j,m,data);
             NervEmptyCarrierTransferR52.prestageR66(level,j.original(),m.receiver(),j.task(),data);
             if(before.equals(data.getCompound("EmptyCarrierTransferR52")))return j;
             // The rack moved: its saved fraction must reach the job record now,

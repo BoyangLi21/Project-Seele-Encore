@@ -278,11 +278,17 @@ public final class NervFlightProofR52
             if(EvaMechanicalFrameR52.active(e))return EvaMechanicalFrameR52.kind(e)==kind&&e.position().distanceToSqr(root.translation())<1e-10&&NervAirTransportManifestR52.same(EvaMechanicalFrameR52.frame(e,1),root)&&shapeCurrent(l);
             return kind==Kind.HULL_ONLY_RECOVERY?hullPreview!=null&&hullPreview.matches(e,original):EvaMechanicalFrameR52.occupiedPreviewCurrent(e,original,occupied);
         }
-        public boolean shapeCurrent(ServerLevel level)
+        public boolean shapeCurrent(ServerLevel level){return shapeCurrentR66(level,true);}
+        /** R66: the same comparison leaving out the Unit's detached rack, which the empty-carrier prestage
+         * (NervEmptyCarrierTransferR52.prestageR66) raises while the Unit is still in the air. False while that rack
+         * is not loaded, so an unread rack never passes as unchanged. */
+        public boolean shapeExceptDetachedCarrierR66(ServerLevel level)
+        {return detachedCarrier&&level.getEntity(original.eva()) instanceof EvaUnit01Entity e&&EvaMechanicalFrameR52.originalCarrierControllerR52(e)!=null&&shapeCurrentR66(level,false);}
+        private boolean shapeCurrentR66(ServerLevel level,boolean rack)
         {
             if(!(level.getEntity(original.eva()) instanceof EvaUnit01Entity e)||!EvaMechanicalFrameR52.active(e))return current(level);
             boolean visible=NervMappedPlugMechanicsR52.actualCarrierVisibleR52(e);float release=e.getLaunchPhase()==EvaUnit01Entity.LAUNCH_CLEAR?EvaDorsalMechanism.smooth(1-(e.getLaunchTicks()-1)/18F):0;
-            return EvaMechanicalFrameR52.kind(e)==kind&&EvaMechanicalFrameR52.capturedGeometry(e).sourceFingerprint().equals(sourceFingerprint())&&EvaShutdownR30.encode(EvaMechanicalFrameR52.frozenLocalPose(e)).equals(frozenBody)&&EvaFrozenHandsR52.sameFrozen(EvaFrozenHandsR52.capture(e,1),frozenHands)&&visible==carrierVisible&&EvaMechanicalFrameR52.detachedCarrierR52(e)==detachedCarrier&&(!visible||e.carrierRiseProgress(1)==carrierRise&&release==carrierRelease&&e.recoveryRackR39()==recoveryRack&&EvaMechanicalFrameR52.carrierDeckTravelR52(e)==carrierDeckTravel&&(!detachedCarrier||NervAirTransportManifestR52.same(EvaMechanicalFrameR52.carrierFrameR52(e,1),carrierFrame)));
+            return EvaMechanicalFrameR52.kind(e)==kind&&EvaMechanicalFrameR52.capturedGeometry(e).sourceFingerprint().equals(sourceFingerprint())&&EvaShutdownR30.encode(EvaMechanicalFrameR52.frozenLocalPose(e)).equals(frozenBody)&&EvaFrozenHandsR52.sameFrozen(EvaFrozenHandsR52.capture(e,1),frozenHands)&&visible==carrierVisible&&EvaMechanicalFrameR52.detachedCarrierR52(e)==detachedCarrier&&(!visible||!rack&&detachedCarrier||e.carrierRiseProgress(1)==carrierRise&&release==carrierRelease&&e.recoveryRackR39()==recoveryRack&&EvaMechanicalFrameR52.carrierDeckTravelR52(e)==carrierDeckTravel&&(!detachedCarrier||NervAirTransportManifestR52.same(EvaMechanicalFrameR52.carrierFrameR52(e,1),carrierFrame)));
         }
         public FootSupportFrameR52.Sample sample(RigidTransform frame){return new FootSupportFrameR52.Sample(frame,frame.transformPoint(binding.leftFoot()),frame.transformPoint(binding.rightFoot()),frame.compose(binding.plugInEva()));}
         boolean cargoIntersects(RigidTransform from,RigidTransform to,AABB obstacle)
