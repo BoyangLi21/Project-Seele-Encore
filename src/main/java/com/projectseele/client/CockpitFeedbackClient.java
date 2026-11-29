@@ -65,7 +65,7 @@ public final class CockpitFeedbackClient
         int stance=eva.isPilotProne()?2:eva.isPilotCrouching()?1:0;
         if(lastStance>=0&&stance!=lastStance)mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.EVA_SERVO.get(),1,.13F));lastStance=stance;
         if(warningCooldown>0)warningCooldown--;
-        boolean warning=eva.getHealth()<eva.getMaxHealth()*.3F||(!eva.isUmbilicalConnected()&&eva.getPowerTicks()<1200);
+        boolean warning=eva.getHealth()<eva.getMaxHealth()*.3F||(!eva.isUmbilicalConnected()&&eva.powerSecondsLeft()<60);
         if(warning&&warningCooldown==0){mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.EVA_COCKPIT_WARNING.get(),1,.20F));warningCooldown=160;}
     }
     @SubscribeEvent public static void fov(ViewportEvent.ComputeFov event)

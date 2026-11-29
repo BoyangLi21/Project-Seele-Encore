@@ -36,7 +36,10 @@ public final class CombatVoiceR66
         ENGAGE("engage", -1, 1F, true), FIRST_HIT("first_hit", -1, 1F, false), FIELD_BROKEN("field_broken", 800, 1F, false),
         HIT_TAKEN("hit_taken", 600, .5F, false), HEAVY_DAMAGE("heavy_damage", -1, 1F, true), POWER_LOW("power_low", -1, 1F, true),
         CORE_EXPOSED("core_exposed", 600, 1F, true), TARGET_DOWN("target_down", -1, 1F, true), RETREAT("retreat", -1, 1F, true),
-        ALLY_DOWN("ally_down", -1, 1F, true);
+        ALLY_DOWN("ally_down", -1, 1F, true),
+        // R66 umbilical (EvaUmbilicalR66): a cut, a jettison or pull-out, a plug after internal power, 85 % of the cable.
+        CABLE_CUT("cable_cut", 100, 1F, true), CABLE_PURGED("cable_purged", 200, 1F, true),
+        POWER_RESTORED("power_restored", 200, 1F, false), CABLE_LIMIT("cable_limit", 400, 1F, true);
 
         final String id;
         /** Ticks before the moment may speak again; -1 means once per fight (or until re-armed). */
@@ -48,7 +51,10 @@ public final class CombatVoiceR66
         { this.id = id; this.cooldown = cooldown; this.chance = chance; this.urgent = urgent; }
     }
 
-    record Line(String speaker, String key) {}
+    /** {@code power}: null for any power state, else "external" or "internal" (a "cable intact" line is external). */
+    record Line(String speaker, String key, String power) {}
+
+    static final Set<String> POWER_STATES = Set.of("external", "internal");
 
     private static final int GAP = 120, FIGHT_OVER = 3600, TACTIC_COOLDOWN = 500;
     private static final float TACTIC_CHANCE = .4F;
@@ -84,7 +90,9 @@ public final class CombatVoiceR66
                     for (var item : voice.getValue().getAsJsonArray())
                     {
                         var row = item.getAsJsonObject();
-                        lines.add(new Line(row.get("speaker").getAsString(), row.get("line").getAsString()));
+                        String power = row.has("power") ? row.get("power").getAsString() : null;
+                        if (power != null && !POWER_STATES.contains(power)) throw new IllegalArgumentException("Unknown power state " + power);
+                        lines.add(new Line(row.get("speaker").getAsString(), row.get("line").getAsString(), power));
                     }
                     voices.put(voice.getKey(), List.copyOf(lines));
                 }
@@ -99,6 +107,13 @@ public final class CombatVoiceR66
     static List<Line> lines(String moment, String voice)
     {
         return LINES.getOrDefault(moment, Map.of()).getOrDefault(voice, List.of());
+    }
+
+    /** The lines of a pool that may be said in this power state. */
+    static List<Line> forPower(List<Line> pool, boolean external)
+    {
+        String state = external ? "external" : "internal";
+        return pool.stream().filter(line -> line.power() == null || line.power().equals(state)).toList();
     }
 
     static String voice(EvaUnit01Entity eva)
@@ -146,7 +161,7 @@ public final class CombatVoiceR66
         if (!moment.urgent && now < state.next) return false;
         if (moment.cooldown < 0 ? state.spent.contains(moment.id) : now < state.after.getOrDefault(moment.id, Long.MIN_VALUE)) return false;
         if (moment.chance < 1 && RANDOM.nextFloat() >= moment.chance) { state.after.put(moment.id, now + moment.cooldown / 2); return false; }
-        var pool = lines(moment.id, voice(eva));
+        var pool = forPower(lines(moment.id, voice(eva)), eva.isUmbilicalConnected());
         if (pool.isEmpty()) return false;
         var recipients = CombatCommandBriefR47.recipients(level, eva);
         if (recipients.isEmpty()) return false;
@@ -254,6 +269,18 @@ public final class CombatVoiceR66
         return true;
     }
 
+    /** EvaUmbilicalR66: the cable was cut. */
+    public static void cableCut(EvaUnit01Entity eva) { speak(eva, Moment.CABLE_CUT, unit(eva)); }
+
+    /** EvaUmbilicalR66: the plug was jettisoned or pulled out at the end of the cable; a technician confirms. */
+    public static void cablePurged(EvaUnit01Entity eva) { speak(eva, Moment.CABLE_PURGED, unit(eva)); }
+
+    /** EvaUmbilicalR66: plugged in again after running on the battery. */
+    public static void powerRestored(EvaUnit01Entity eva) { speak(eva, Moment.POWER_RESTORED, unit(eva)); }
+
+    /** EvaUmbilicalR66: 85 % of the cable is paid out. */
+    public static void cableLimit(EvaUnit01Entity eva) { speak(eva, Moment.CABLE_LIMIT, unit(eva)); }
+
     /** True when someone hears this unit's combat radio, so the generic pilot radio leaves hits and power to us. */
     public static boolean covers(EvaUnit01Entity eva)
     {
@@ -275,9 +302,11 @@ public final class CombatVoiceR66
         {
             var state = state(level, eva);
             float after = eva.getHealth() - event.getAmount(), max = eva.getMaxHealth();
+            // A hit that cuts the cable is reported as the cut (CABLE_CUT), never as "the cable held".
+            boolean cuts = eva.umbilicalR66().wouldCut(event.getSource(), event.getAmount());
             if (after <= max * .35F && state.heavyArmed)
             { state.heavyArmed = false; speak(eva, Moment.HEAVY_DAMAGE, unit(eva)); }
-            else if (event.getAmount() >= max * .12F && after > 0) speak(eva, Moment.HIT_TAKEN, unit(eva));
+            else if (event.getAmount() >= max * .12F && after > 0 && !cuts) speak(eva, Moment.HIT_TAKEN, unit(eva));
         }
         else if (event.getEntity() instanceof Angel && event.getSource().getEntity() instanceof EvaUnit01Entity eva)
             speak(eva, Moment.FIRST_HIT, unit(eva));
@@ -324,8 +353,10 @@ public final class CombatVoiceR66
                 state.down = down; state.seen = true;
                 if (down) continue;
                 if (eva.getHealth() > eva.getMaxHealth() * .6F) state.heavyArmed = true;
-                if (eva.isUmbilicalConnected() || eva.getPowerTicks() > 2400) state.powerArmed = true;
-                else if (state.powerArmed && eva.getPowerTicks() > 0 && eva.getPowerTicks() < 1200 && eva.getPilotEntity() != null)
+                // R66: under a minute at the current drain (the countdown's own figure), re-armed past two minutes.
+                float left = eva.powerSecondsLeft();
+                if (eva.isUmbilicalConnected() || left > 120) state.powerArmed = true;
+                else if (state.powerArmed && eva.getPowerTicks() > 0 && left < 60 && eva.getPilotEntity() != null)
                 { state.powerArmed = false; speak(eva, Moment.POWER_LOW, unit(eva)); }
                 // An NPC pilot's answer to the withdrawal comes through PilotReturnR39 (pilotRetreat): one line, not two.
                 if (retreat && sortie && !(eva.getPilotEntity() instanceof TrainingPilotEntity)) speak(eva, Moment.RETREAT, unit(eva));

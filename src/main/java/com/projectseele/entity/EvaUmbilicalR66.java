@@ -164,12 +164,12 @@ public final class EvaUmbilicalR66
             pilot.displayClientMessage(Component.translatable(key, arguments), true);
     }
 
-    // ----- voice hooks (phase B) -----
+    // ----- combat radio (CombatVoiceR66) -----
 
-    private void onPlugged(boolean wasInternal) {}
-    private void onPurged() {}
-    private void onCut() {}
-    private void onLimitWarning() {}
+    private void onPlugged(boolean wasInternal) { if (wasInternal) com.projectseele.world.CombatVoiceR66.powerRestored(eva); }
+    private void onPurged() { com.projectseele.world.CombatVoiceR66.cablePurged(eva); }
+    private void onCut() { com.projectseele.world.CombatVoiceR66.cableCut(eva); }
+    private void onLimitWarning() { com.projectseele.world.CombatVoiceR66.cableLimit(eva); }
 
     // ----- the pilot's key -----
 
@@ -404,7 +404,22 @@ public final class EvaUmbilicalR66
     /** A hit that reached the hull: a heavy one, or one near the plug from behind, cuts the cable. */
     void hullHit(DamageSource source, float damage)
     {
-        if (state() != CONNECTED || !(eva.level() instanceof ServerLevel level)) return;
+        if (!(eva.level() instanceof ServerLevel level)) return;
+        Vec3 at = severPoint(source, damage);
+        if (at != null) cut(level, at, "msg.projectseele.power_cable_severed");
+    }
+
+    /** Whether this hull hit would cut the cable (the combat radio asks before the hit lands). */
+    public boolean wouldCut(DamageSource source, float damage)
+    {
+        return severPoint(source, damage) != null;
+    }
+
+    /** Where the cable parts for this hit, or null when the hit does not cut it. */
+    @Nullable
+    private Vec3 severPoint(DamageSource source, float damage)
+    {
+        if (state() != CONNECTED || eva.isNervLogisticsLocked()) return null;
         boolean attacker = source.getEntity() != null || source.getDirectEntity() != null;
         float max = eva.getMaxHealth();
         double toPlug = Double.MAX_VALUE, angle = 180;
@@ -425,8 +440,8 @@ public final class EvaUmbilicalR66
                         : Math.toDegrees(Math.acos(Mth.clamp(toward.normalize().dot(eva.getRearDirection()), -1, 1)));
             }
         }
-        if (severs(max, damage, attacker, toPlug, angle, severHit(), severRearHit()))
-            cut(level, plug != null ? plug : eva.getUmbilicalSocketPosition(), "msg.projectseele.power_cable_severed");
+        if (!severs(max, damage, attacker, toPlug, angle, severHit(), severRearHit())) return null;
+        return plug != null ? plug : eva.getUmbilicalSocketPosition();
     }
 
     /** Whether an attack box crosses this Unit's cable, from the socket along its path up to the plug. */

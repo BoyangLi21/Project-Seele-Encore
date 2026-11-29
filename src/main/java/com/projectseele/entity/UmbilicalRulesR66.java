@@ -143,11 +143,21 @@ public final class UmbilicalRulesR66
         return best;
     }
 
-    /** Compass bearing from one point to another, 0 = north, clockwise, as the cockpit heading reads. */
+    /**
+     * The heading that faces from one point to another, as the cockpit heading reads it (the view's yaw: 0 south,
+     * 90 west, 180 north, 270 east).
+     */
     public static int bearing(double fromX, double fromZ, double toX, double toZ)
     {
-        double degrees = Math.toDegrees(Math.atan2(toX - fromX, -(toZ - fromZ)));
+        double degrees = Math.toDegrees(Math.atan2(-(toX - fromX), toZ - fromZ));
         return (int) Math.floorMod(Math.round(degrees), 360);
+    }
+
+    /** One of eight arrows pointing at a heading, seen from a view heading: up is straight ahead. */
+    public static String arrow(int bearing, float viewYaw)
+    {
+        int relative = Math.floorMod(bearing - Math.round(viewYaw), 360);
+        return String.valueOf("↑↗→↘↓↙←↖".charAt(Math.round(relative / 45F) % 8));
     }
 
     // ----- saved state -----

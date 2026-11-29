@@ -275,7 +275,14 @@ public final class EvaHud
                 ux, m + 6, 0xFFB8A48D);
 
         int powerTicks = eva.getPowerTicks();
-        int powerSeconds = Math.max(0, powerTicks / 20);
+        // R66: time left at the current drain; the cable's state when it was jettisoned or cut.
+        int powerSeconds = (int) eva.powerSecondsLeft();
+        String batteryKey = switch (eva.umbilicalStateR66())
+        {
+            case com.projectseele.entity.UmbilicalRulesR66.CUT -> "hud.projectseele.power_battery_cut";
+            case com.projectseele.entity.UmbilicalRulesR66.PURGED -> "hud.projectseele.power_battery_purged";
+            default -> "hud.projectseele.power_battery";
+        };
         Component powerStatus = eva.isBerserk() ? Component.translatable("hud.projectseele.plug.autonomous").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
                 : com.projectseele.entity.EvaShutdownR30.disabled(eva)?Component.translatable(com.projectseele.entity.EvaShutdownR30.wreck(eva)?"hud.projectseele.plug.wreck":com.projectseele.entity.EvaShutdownR30.mode(eva)==1?"hud.projectseele.plug.lock":"hud.projectseele.plug.empty").withStyle(ChatFormatting.RED):eva.isExperimentalUnit() ? Component.translatable("hud.projectseele.plug.reactor") : eva.isUmbilicalConnected()
                 ? (powerTicks < eva.getPowerCapacityTicks()
@@ -288,7 +295,7 @@ public final class EvaHud
                 : eva.isPowerDepleted()
                     ? Component.translatable("hud.projectseele.power_depleted")
                         .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
-                    : Component.translatable("hud.projectseele.power_battery",
+                    : Component.translatable(batteryKey,
                             String.format("%d:%02d", powerSeconds / 60, powerSeconds % 60))
                         .withStyle(powerSeconds <= 60
                                 ? ChatFormatting.RED : ChatFormatting.GOLD);

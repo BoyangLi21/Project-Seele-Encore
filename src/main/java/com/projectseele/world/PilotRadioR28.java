@@ -109,7 +109,7 @@ public final class PilotRadioR28
         var voice = VOICES.computeIfAbsent(pilot, key -> new Voice());
         String topic = topic(pilot);
         var eva = occupiedUnit(pilot);
-        boolean low = topic.equals("field") && eva != null && !eva.isUmbilicalConnected() && eva.getPowerTicks() < 1200;
+        boolean low = topic.equals("field") && eva != null && !eva.isUmbilicalConnected() && eva.powerSecondsLeft() < 60;
         boolean hit = eva != null && voice.health >= 0 && eva.getHealth() < voice.health - .1F;
         voice.health = eva == null ? -1 : eva.getHealth();
         // Never replay an old phase report after a cooldown or over the directed scene.

@@ -864,8 +864,8 @@ public final class EvaHangarBuilder
     /**
      * Restores the single authored cage-side external-power socket without
      * rebuilding any hangar geometry.  S20 deliberately forbids the legacy
-     * structure builder, but the launch runtime still needs this one apparatus
-     * block so an occupied EVA can charge before the carrier leaves the cage.
+     * structure builder, but the launch runtime still restores this one
+     * apparatus block. The locked airframe itself charges from its rack.
      */
     public static boolean ensureRuntimePowerPylon(ServerLevel level,
                                                    BlockPos origin,

@@ -45,11 +45,17 @@ public final class UmbilicalSocketChoiceR66Test
                 s -> { rays[0]++; return true; }, UmbilicalRulesR66.PLUG_REACH);
         check(rays[0] <= 2, "Out-of-reach and occupied sockets cost no ray: " + rays[0]);
 
-        // Bearings read as the cockpit heading: north 0, east 90, south 180, west 270.
-        check(UmbilicalRulesR66.bearing(0, 0, 0, -10) == 0, "North");
-        check(UmbilicalRulesR66.bearing(0, 0, 10, 0) == 90, "East");
-        check(UmbilicalRulesR66.bearing(0, 0, 0, 10) == 180, "South");
-        check(UmbilicalRulesR66.bearing(0, 0, -10, 0) == 270, "West");
+        // Bearings read as the cockpit heading (the view's yaw): south 0, west 90, north 180, east 270.
+        check(UmbilicalRulesR66.bearing(0, 0, 0, 10) == 0, "South");
+        check(UmbilicalRulesR66.bearing(0, 0, -10, 0) == 90, "West");
+        check(UmbilicalRulesR66.bearing(0, 0, 0, -10) == 180, "North");
+        check(UmbilicalRulesR66.bearing(0, 0, 10, 0) == 270, "East");
+        // The cockpit arrow: up is where the pilot looks.
+        check(UmbilicalRulesR66.arrow(180, 180).equals("↑"), "Looking north at a socket to the north: ahead");
+        check(UmbilicalRulesR66.arrow(270, 180).equals("→"), "Looking north at a socket to the east: right");
+        check(UmbilicalRulesR66.arrow(0, 180).equals("↓"), "Looking north at a socket to the south: behind");
+        check(UmbilicalRulesR66.arrow(90, -180).equals("←"), "A yaw of -180 is north too: west is left");
+        check(UmbilicalRulesR66.arrow(225, 180).equals("↗"), "North-east is ahead and to the right");
         System.out.println("UmbilicalSocketChoiceR66Test: " + checks + " checks passed.");
     }
 }
