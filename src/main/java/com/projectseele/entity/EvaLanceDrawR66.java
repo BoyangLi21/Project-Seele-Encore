@@ -45,6 +45,12 @@ public final class EvaLanceDrawR66
     private static final float STANCE_YAW=36,HELD_YAW=75;
     /** How far from the stance, level, a Unit may begin. */
     private static final double NEAR=8;
+    /**
+     * How far from the stance, level and in height, a pilot's right-click is still meant for the spear, and is
+     * answered with where to stand: from the sill of Heaven's Door, 27 blocks up the ramp and 8 higher, to the foot
+     * of the ramp before her. (The shaft's butt is 52 blocks over the ramp: short of the stance no hull is near it.)
+     */
+    private static final double ABOUT=32,ABOUT_HIGH=16;
 
     /** Ticks: the hand closes on the butt; the fork leaves her chest; the Unit turns to her; the action ends. */
     public static final int GRIP_AT=LanceDrawPlanR66.GRIP_AT,FREE_AT=LanceDrawPlanR66.FREE_AT,TURN_AT=LanceDrawPlanR66.TURN_AT,END=LanceDrawPlanR66.END;
@@ -233,6 +239,13 @@ public final class EvaLanceDrawR66
             if (!Double.isNaN(under) && Math.abs(under-own)<=STEP_MOST) return new double[]{px,pz};
         }
         return new double[]{chassis.x+(x-chassis.x)*.3,chassis.z+(z-chassis.z)*.3};
+    }
+
+    /** Whether a Unit is about the place her spear is drawn from: its pilot's right-click there is meant for the spear. */
+    public static boolean about(EvaUnit01Entity eva,LilithEntity lilith)
+    {
+        Vec3 stance=stance(lilith);
+        return stance!=null && Math.abs(eva.getY()-stance.y)<=ABOUT_HIGH && eva.position().subtract(stance).horizontalDistance()<=ABOUT;
     }
 
     /** Why a Unit cannot begin, as a message key, or null when it can. */

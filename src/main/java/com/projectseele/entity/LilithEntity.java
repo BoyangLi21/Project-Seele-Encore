@@ -100,8 +100,8 @@ public class LilithEntity extends PathfinderMob implements GeoEntity
         for (LilithEntity lilith : level.getEntitiesOfClass(LilithEntity.class,
                 hull.inflate(LilithSpearR66.SEARCH_RADIUS)))
         {
-            // By the stance its butt is taken from, the shaft is eight blocks off the hull.
-            if (lilith.isSpearShown() && (EvaLanceDrawR66.hint(eva, lilith) == null || LilithSpearR66.hullReaches(
+            // About the stance its butt is taken from, up the ramp from under the shaft, no hull is near it.
+            if (lilith.isSpearShown() && (EvaLanceDrawR66.about(eva, lilith) || LilithSpearR66.hullReaches(
                     hull.minX - lilith.getX(), hull.minY - lilith.getY(), hull.minZ - lilith.getZ(),
                     hull.maxX - lilith.getX(), hull.maxY - lilith.getY(), hull.maxZ - lilith.getZ(),
                     lilith.getContainmentScale())))

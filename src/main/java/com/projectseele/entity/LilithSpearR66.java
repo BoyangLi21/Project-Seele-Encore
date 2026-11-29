@@ -23,9 +23,10 @@ public final class LilithSpearR66
     public static final double BUTT_X = -3.973, BUTT_Y = 22.1794, BUTT_Z = -23.9919;
     public static final double TIP_X = 1.77, TIP_Y = 13.85, TIP_Z = 9.38;
     public static final double RADIUS = 0.8;
-    /** Same extended right-click as the entry-plug hatch (EvaScale.ENTRY_PLUG_INTERACTION_RANGE). The butt
-     *  hangs about 9 blocks above the end of the gallery floor and 4 past it, out of vanilla reach. */
-    public static final double PLAYER_REACH = 14.0;
+    /** An extended right-click, as the entry-plug hatch has (EvaScale.ENTRY_PLUG_INTERACTION_RANGE, 14), and
+     *  longer: the butt hangs 8 blocks above the end of the gallery floor and 13 past it, 15.6 from an eye in the
+     *  gallery's last row and 18.7 from its fourth. */
+    public static final double PLAYER_REACH = 20.0;
     /** The server reads a view that can be a tick old. */
     public static final double SERVER_SLACK = 1.0;
     /** Containment scale tops out at 2, so the butt is at most ~96 blocks from the origin, plus reach. */
