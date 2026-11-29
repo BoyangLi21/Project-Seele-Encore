@@ -38,8 +38,7 @@ public final class EvaUmbilicalR66
 
     private final EvaUnit01Entity eva;
     private final UmbilicalTrailR66 trail = new UmbilicalTrailR66();
-    private final byte[] ring = new byte[DRAIN_WINDOW];
-    private int ringAt, ringSum = DRAIN_WINDOW;
+    private final DrainWindow window = new DrainWindow();
     private byte kind = KIND_SOCKET;
     private String dimension = "";
     private boolean warnArmed = true, migratedCheck, launchArmed;
@@ -48,7 +47,6 @@ public final class EvaUmbilicalR66
     EvaUmbilicalR66(EvaUnit01Entity eva)
     {
         this.eva = eva;
-        java.util.Arrays.fill(ring, (byte) 1);
     }
 
     // ----- configuration -----
@@ -58,6 +56,7 @@ public final class EvaUmbilicalR66
     static int rechargeSeconds() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.EVA_POWER_RECHARGE_SECONDS.get() : RECHARGE_SECONDS; }
     private static double severHit() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.UMBILICAL_SEVER_HIT_FRACTION.get() : SEVER_HIT; }
     private static double severRearHit() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.UMBILICAL_SEVER_REAR_HIT_FRACTION.get() : SEVER_REAR_HIT; }
+    static int fullCombatDrain() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.EVA_POWER_FULL_COMBAT_DRAIN.get() : FULL_COMBAT_DRAIN; }
 
     // ----- synchronized readings -----
 
@@ -391,11 +390,12 @@ public final class EvaUmbilicalR66
     int drain(boolean piloted)
     {
         boolean frozen = !piloted || eva.isBerserk() || EvaDogmaClimbR66.active(eva) || EvaLanceDrawR66.active(eva);
-        int cost = UmbilicalRulesR66.drain(frozen, false, false, false, false, Integer.MAX_VALUE);
-        ringSum += cost - ring[ringAt];
-        ring[ringAt] = (byte) cost;
-        ringAt = (ringAt + 1) % DRAIN_WINDOW;
-        eva.getEntityData().set(EvaUnit01Entity.DATA_POWER_DRAIN_R66, ringSum);
+        // Phase C: what the Unit is doing (table 4.5), at most fullCombatDrain a tick.
+        boolean moving = (eva.isPilotSprinting() || EvaSprintR50.held(eva)) && eva.getDeltaMovement().horizontalDistanceSqr() > 1.0E-3
+                || EvaFieldActionsR45.active(eva);
+        int cost = UmbilicalRulesR66.drain(frozen, moving, eva.isAtFieldOn(),
+                eva.meleeActiveR66(), eva.gunActiveR66(), fullCombatDrain());
+        eva.getEntityData().set(EvaUnit01Entity.DATA_POWER_DRAIN_R66, window.add(cost));
         return cost;
     }
 

@@ -78,6 +78,33 @@ public final class UmbilicalRulesR66
         return Math.min(Math.max(1, cap), weight);
     }
 
+    /** The drain of the last {@link #DRAIN_WINDOW} ticks, for the countdown: it jumps down when the pilot goes all out. */
+    public static final class DrainWindow
+    {
+        private final byte[] ring = new byte[DRAIN_WINDOW];
+        private int at, sum;
+
+        /** Starts as if the Unit had stood at economy for the whole window. */
+        public DrainWindow()
+        {
+            java.util.Arrays.fill(ring, (byte) 1);
+            sum = DRAIN_WINDOW;
+        }
+
+        /** Records one tick's cost; returns the window's sum. */
+        public int add(int cost)
+        {
+            int clamped = Math.max(0, Math.min(Byte.MAX_VALUE, cost));
+            sum += clamped - ring[at];
+            ring[at] = (byte) clamped;
+            at = (at + 1) % DRAIN_WINDOW;
+            return sum;
+        }
+
+        public int sum() { return sum; }
+        public float mean() { return sum / (float) DRAIN_WINDOW; }
+    }
+
     /** Seconds the energy lasts at a drain per tick; never more than at economy. */
     public static float secondsLeft(int energy, float drainPerTick)
     {

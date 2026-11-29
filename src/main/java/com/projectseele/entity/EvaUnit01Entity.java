@@ -1310,6 +1310,20 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     /** R66: none, connected, purged or cut ({@link UmbilicalRulesR66}); the rack's own lead is not counted. */
     public byte umbilicalStateR66() { return this.entityData.get(DATA_UMBILICAL_STATE_R66); }
 
+    /** R66 drain: a blow of any kind is playing (punch, knife, kick, smash or sword action). */
+    boolean meleeActiveR66()
+    {
+        return this.meleeCooldown > 0 || this.heavyTicks > 0 || this.knifeVisualTicks > 0 || this.kickVisualTicks > 0
+                || this.ordinaryAttackVisualTicks > 0 || this.isHeavyMotionActive()
+                || EvaSwordActionsR45.active(this);
+    }
+
+    /** R66 drain: a gun is charging or has just fired. */
+    boolean gunActiveR66()
+    {
+        return this.getCannonCharge() > 0 || this.chargingHeld || this.rifleCooldown > 0;
+    }
+
     /** R66: seconds the battery lasts at the last three seconds' drain (at most the economy time). */
     public float powerSecondsLeft()
     {
