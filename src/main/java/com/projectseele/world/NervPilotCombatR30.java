@@ -306,7 +306,12 @@ public final class NervPilotCombatR30
             Vec3 to=half.position().subtract(eva.position()).multiply(1,0,1);
             boolean reach=range<22;
             eva.autonomousDriveR30(pilot,steer(l,eva,b,reach?Vec3.ZERO:to.normalize()),aim,!reach&&range>40);
-            boolean strike=half.downedR66()?false:theirs==0||mine>theirs?b.age%12==0:mine==theirs&&l.getGameTime()%40==0;
+            // R66 fix: a downed twin opens the window (20 ticks by default); a blow every 12 ticks plus the swing could
+            // miss it, so the pilot presses every 4. Level counts wait for the partner to stand in reach of its own
+            // half before the shared beat, or one last blow lands alone and the window closes unanswered.
+            boolean partnerInReach=other.downedR66()||!l.getEntitiesOfClass(EvaUnit01Entity.class,other.getBoundingBox().inflate(22),
+                    e->e!=eva&&e.isAlive()&&e.getPilotEntity() instanceof TrainingPilotEntity).isEmpty();
+            boolean strike=half.downedR66()?false:theirs==0?b.age%4==0:mine>theirs?b.age%12==0:mine==theirs&&partnerInReach&&l.getGameTime()%40==0;
             if(reach&&strike)eva.autonomousAttackR30(pilot,0);
             say(owner,pilot,b,"melee");return;
         }
