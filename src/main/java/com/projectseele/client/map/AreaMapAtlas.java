@@ -84,7 +84,7 @@ public final class AreaMapAtlas extends SimplePreparableReloadListener<List<Area
                                 || hudFrame.minZ() < area.minZ() || hudFrame.maxZ() > area.maxZ()) hudFrame = null;
                     }
                     // display "native": Xaero draws this volume itself (its baked cave map); caves: Xaero's cave mode is allowed here.
-                    if (!"geofront".equals(row.get("id").getAsString()) && row.has("display") && "native".equals(row.get("display").getAsString())) pendingNative.add(row.get("id").getAsString());
+                    if ("geofront".equals(row.get("id").getAsString()) || row.has("display") && "native".equals(row.get("display").getAsString())) pendingNative.add(row.get("id").getAsString());
                     if (row.has("caves") && row.get("caves").getAsBoolean()) pendingCaves.add(row.get("id").getAsString());
                     layers.add(new AreaMapLayer(row.get("id").getAsString(), row.get("label").getAsString(), area,
                             row.get("priority").getAsInt(), texture, preview, masks.get(mask), heights.get(bottom),
@@ -148,13 +148,19 @@ public final class AreaMapAtlas extends SimplePreparableReloadListener<List<Area
 
     public static AreaMapLayer current(ResourceKey<Level> viewedDimension)
     {
+        var layer = selected(viewedDimension);
+        return layer != null && nativeIds.contains(layer.id()) ? null : layer;
+    }
+
+    public static AreaMapLayer selected(ResourceKey<Level> viewedDimension)
+    {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || !DIMENSION.equals(mc.level.dimension().location())
                 || viewedDimension == null || !DIMENSION.equals(viewedDimension.location())) return null;
         var player = mc.player;
         for (AreaMapLayer layer : layers)
             if (layer.selects(player.getX(), player.getY(), player.getZ()))
-                return nativeIds.contains(layer.id()) || layer.nearSurfaceEdge(player.getX(), player.getZ()) ? null : layer;
+                return layer.nearSurfaceEdge(player.getX(), player.getZ()) ? null : layer;
         return null;
     }
 

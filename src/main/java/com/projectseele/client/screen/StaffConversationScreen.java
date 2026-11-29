@@ -104,12 +104,19 @@ public final class StaffConversationScreen extends Screen
         int column = (panelWidth - 32) / 3;
         if (tab == 0)
         {
+            boolean deputy = view.skin().equals("fuyutsuki");
+            if (deputy)
+            {
+                int half = (panelWidth-28)/2;
+                addButton(I18n.get("screen.projectseele.dogma.open"),x+12,controlsY,half,()->send("DOGMA:open"),command);
+                addButton(I18n.get("screen.projectseele.dogma.close"),x+16+half,controlsY,half,()->send("DOGMA:close"),command);
+            }
             String[][] topics = {{I18n.get("screen.projectseele.phone.status"), "status"}, {I18n.get("screen.projectseele.phone.directions"), "directions"}, {I18n.get("screen.projectseele.phone.pilot_sync"), "sync"},
                     {I18n.get("screen.projectseele.phone.entry_plug"), "plug"}, {I18n.get("screen.projectseele.phone.power_and_recovery"), "power"}, {I18n.get("screen.projectseele.phone.chat"), "chat"}};
             for (int i = 0; i < topics.length; i++)
             {
                 String request = "TOPIC:" + topics[i][1];
-                addButton(topics[i][0], x + 12 + (i % 3) * (column + 4), controlsY + (i / 3) * 22,
+                addButton(topics[i][0], x + 12 + (i % 3) * (column + 4), controlsY + ((deputy ? 1 : 0) + i / 3) * 22,
                         column, () -> { if(request.equals("TOPIC:directions"))switchTab(3);send(request); }, "");
             }
 

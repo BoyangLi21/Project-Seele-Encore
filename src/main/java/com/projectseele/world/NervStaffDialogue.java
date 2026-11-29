@@ -154,6 +154,14 @@ public final class NervStaffDialogue
             }
             case ACTION ->
             {
+                if (intent.subject().startsWith("dogma_"))
+                {
+                    if (!authorized(player) || !npc.skin().equals("fuyutsuki"))
+                    { reply(player, npc, "ops.projectseele.dogma.deputy"); return 0; }
+                    String outcome = DogmaInterlocks.order((ServerLevel)npc.level(), intent.subject().equals("dogma_open"));
+                    reply(player, npc, outcome);
+                    return outcome.equals("ops.projectseele.dogma.unavailable") ? 0 : 1;
+                }
                 if(intent.subject().startsWith("city_"))
                 {
                     if(!authorized(player)||!StaffAuthorityR25.allows(npc,intent.subject()))

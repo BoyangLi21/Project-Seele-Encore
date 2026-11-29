@@ -64,6 +64,8 @@ bool supportedTriangle(out bool mapped) {
 
 void main() {
     if (valid < 0.9999 || length(relative.xz) > 3072.0) discard;
+    // A heightfield cannot represent portals, cuttings or overhangs inside the native view.
+    if (max(abs(relative.x), abs(relative.z)) < max(16.0, NativeRange - 32.0)) discard;
     ivec2 p = ivec2(gl_FragCoord.xy);
     // The hole can expose a real, already drawn cavern wall hundreds of metres beyond the
     // missing hillside. Compare distances at this pixel, retaining nearer real geometry

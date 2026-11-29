@@ -292,6 +292,9 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
         super(type, level);
         this.setMaxUpStep(2.0F);
     }
+    // A summoned Angel can be left outside player simulation range and revisited.
+    @Override public boolean removeWhenFarAway(double distanceSquared) { return false; }
+
     @Override protected net.minecraft.world.phys.AABB makeBoundingBox()
     {var box=com.projectseele.physics.CombatBodyDynamics.bounds(this);return box==null?super.makeBoundingBox():box;}
     @Override public boolean canAttack(net.minecraft.world.entity.LivingEntity target)

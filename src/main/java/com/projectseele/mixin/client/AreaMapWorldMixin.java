@@ -93,6 +93,16 @@ abstract class AreaMapWorldMixin
         return projectseele$ownsZoom ? Math.min(nativeLimit, projectseele$fitZoom) : nativeLimit;
     }
 
+    // For drawing and hover lookups Xaero uses a single layer number for the entire frame.
+    // Select the installed full-cave regions even on the first frame after crossing the ceiling.
+    @Redirect(method = {"render", "m_88315_"}, at = @At(value = "INVOKE", target = "Lxaero/map/MapProcessor;getCurrentCaveLayer()I"))
+    private int projectseele$viewLayer(@Coerce Object processor)
+    {
+        var selected = AreaMapAtlas.selected(lastViewedDimensionId);
+        if (selected != null && selected.id().equals("geofront")) return Integer.MIN_VALUE;
+        return ((AreaMapProcessorAccess)processor).projectseele$currentLayer();
+    }
+
     @Unique private boolean projectseele$showNativeDetail()
     {
         return projectseele$layer != null && projectseele$layer.id().equals("surface") && scale >= 0.5;

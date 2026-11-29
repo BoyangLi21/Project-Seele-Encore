@@ -4,6 +4,7 @@
 // Textures repeat once per block, using the unwrapped tiling coordinate to choose the mip level.
 uniform sampler2D Sampler0;
 uniform float NearCut;
+uniform float NativeCore;
 uniform float FogStart;
 uniform float FogEnd;
 uniform vec4 FogColor;
@@ -20,7 +21,8 @@ in vec3 relative;
 out vec4 fragColor;
 
 void main() {
-    if (length(relative) < NearCut) {
+    // The native section grid overlaps the far mesh at the corners of the old radial cut.
+    if (length(relative) < NearCut || max(max(abs(relative.x), abs(relative.z)), abs(relative.y)) < NativeCore) {
         discard;
     }
     vec3 c;

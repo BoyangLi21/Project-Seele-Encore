@@ -55,6 +55,18 @@ public final class StaffIntentR24
         if (AMBIGUOUS.matcher(text).find())
             return new Intent(Kind.INVALID, "请一次指定一台机体和一个明确流程。", -1);
 
+        if (text.matches(".*(?:莉莉丝|莉莉斯|莉莉絲|终端教条|最终教条|緊急攀爬|紧急攀爬|EVA通道|EVA 通道|DOGMA|LILITH).*")
+                && text.matches(".*(?:通道|通路|门|門|GATE|PASSAGE).*"))
+        {
+            String order = text.replaceAll("[ ,，。！!]", "");
+            if (NEGATIVE.matcher(order).find() || QUESTION.matcher(order).find() || AMBIGUOUS.matcher(text).find()
+                    || order.matches(".*(?:不|没|未|無法|无法|然后|然後|NOT|NEVER|CANNOT|CAN’T|CAN'T).*"))
+                return new Intent(Kind.INVALID, "请明确下令开启或关闭莉莉丝层通道。", -1);
+            boolean open = order.matches(".*(?:打开|开启|开放|开一下|开门|解锁|開啟|打開|開放|OPEN).*");
+            boolean close = order.matches(".*(?:关闭|封闭|关上|关一下|关门|封锁|關閉|CLOSE|SHUT).*");
+            if (open == close) return new Intent(Kind.INVALID, "请明确下令开启或关闭莉莉丝层通道。", -1);
+            return new Intent(Kind.ACTION, open ? "dogma_open" : "dogma_close", -1);
+        }
         var units = UNIT.matcher(text);
         int unit = -1, count = 0;
         while (units.find())

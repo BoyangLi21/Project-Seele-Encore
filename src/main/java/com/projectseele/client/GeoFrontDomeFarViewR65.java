@@ -426,6 +426,7 @@ public final class GeoFrontDomeFarViewR65
             glUseProgram(blitProgram);
             glUniform1i(glGetUniformLocation(blitProgram, "Sampler0"), 0);
             glUniform1i(glGetUniformLocation(blitProgram, "FarDepth"), 1);
+            glUniform1f(glGetUniformLocation(blitProgram, "DepthUnits"), surface ? -2F : 2F);
             glUniform2f(glGetUniformLocation(blitProgram, "FarProjectionZ"), projection.m22(), projection.m32());
             glActiveTexture(GL_TEXTURE1);
             glBindSampler(1, 0);
@@ -520,6 +521,7 @@ public final class GeoFrontDomeFarViewR65
         glUniform4f(glGetUniformLocation(farProgram, "FogColor"), fog[0], fog[1], fog[2], FOG_STRENGTH);
         glUniform3f(glGetUniformLocation(farProgram, "Camera"), camera[0], camera[1], camera[2]);
         glUniform1f(glGetUniformLocation(farProgram, "NearCut"), nearCut);
+        glUniform1f(glGetUniformLocation(farProgram, "NativeCore"), Math.max(16F, mc.options.getEffectiveRenderDistance() * 16F - 32F));
         glUniform1i(glGetUniformLocation(farProgram, "Sampler0"), 0);
         glUniform1i(glGetUniformLocation(farProgram, "Looks"), 1);
         int origin = glGetUniformLocation(farProgram, "CellOrigin");

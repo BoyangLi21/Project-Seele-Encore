@@ -117,11 +117,12 @@ public record AreaMapLayer(String id, String label, Bounds bounds, int priority,
      */
     public int caveStartY(double x, double y, double z)
     {
-        int start = (int)Math.floor(y) + 4;
         int floor = ground != null ? ground.at(bounds, x, z) : Short.MIN_VALUE;
-        if (floor != Short.MIN_VALUE && floor != Short.MAX_VALUE) start = Math.max(start, floor + 24);
+        // The cavern has one shared native map. Flying up to the hanging city must
+        // not overwrite its surveyed floor with the underside of the towers.
+        int start = floor == Short.MIN_VALUE || floor == Short.MAX_VALUE ? (int)Math.floor(y) + 4 : floor + 24;
         int roof = ceiling != null ? ceiling.at(bounds, x, z) : Short.MAX_VALUE;
-        return roof == Short.MIN_VALUE || roof == Short.MAX_VALUE ? start : Math.min(start, roof);
+        return roof == Short.MIN_VALUE || roof == Short.MAX_VALUE ? start : Math.min(start, roof - 1);
     }
 
     /** Xaero uses Short.MAX_VALUE for an unknown cursor Y. Do not place underground waypoints on surface roofs. */

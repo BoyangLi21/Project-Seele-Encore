@@ -13,6 +13,7 @@ from math import ceil, floor
 from pathlib import Path
 from collections import Counter
 from surface_renewal_io import open_overlay, save_overlay, Surface, reg
+from school_playtest_repair import shuttle_access
 from dogma_recommission import AIR, AIRS
 from private_cleanup import DATA, unpack, state
 from city_body_sync import topology
@@ -396,6 +397,7 @@ def tunnel(b, track_samples):
             "学校 ⇄ 中央駅",
             "School Shuttle",
         )
+    shuttle_access(b)
 
 
 def build_crowns(live, jar, here):
