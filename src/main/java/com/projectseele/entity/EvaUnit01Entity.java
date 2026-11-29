@@ -5554,9 +5554,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 || marinePower && socket.getY() >= 32;
         boolean surfacePower = (com.projectseele.world.NervAirTransportRuntimeR52.sameOperatingRegion(server,this.position(),this.position())
                 || marinePower)
-                && this.getLaunchPhase() != LAUNCH_ASCENT && !this.isNervLogisticsLocked()
-                // R66 episode 11: in Matarael's blackout no cable carries power anywhere in the city
-                && !MataraelEntity.blackoutR66(server);
+                && this.getLaunchPhase() != LAUNCH_ASCENT && !this.isNervLogisticsLocked();
         int range = SeeleConfig.COMMON_SPEC.isLoaded()
                 ? SeeleConfig.UMBILICAL_RANGE.get() : 768;
         BlockPos anchor = this.getUmbilicalAnchor();
@@ -7897,12 +7895,6 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         EvaShutdownR30.fail(this);
         ProjectSeele.LOGGER.info("Yashima exposed hull disabled: eva={}",getUUID());
         return true;
-    }
-
-    /** R66: a whip that flings the unit tears its cable out, as in the episode-3 fight. */
-    public void severUmbilicalR66()
-    {
-        if (this.isUmbilicalConnected() && !this.isNervLogisticsLocked()) this.severUmbilicalFromDamage();
     }
 
     private void severUmbilicalFromDamage()
