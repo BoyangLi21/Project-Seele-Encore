@@ -22,7 +22,9 @@ public final class SeeleNetwork
     // 85: the shaft climb's grip flag joined the Unit's own synchronized data (R66), and every helper's data after
     // it moved up by one id. A peer still on 84 without it would read each of those as its neighbour.
     // 86 adds the extended right-click on Lilith's spear (ServerboundLilithSpearR66).
-    private static final String PROTOCOL_VERSION = "86";
+    // 87: two fields of the Unit's synchronized data for the lance being drawn out of Lilith (when it began, and
+    // which Lilith); as with 85, every helper's data after them moved up.
+    private static final String PROTOCOL_VERSION = "87";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),

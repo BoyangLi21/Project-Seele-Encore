@@ -431,6 +431,13 @@ public final class EvaPoseGraph
             var climbing=com.projectseele.entity.EvaBodyPose.sample(entity,partialTick);
             motionWrites=EvaMechanicalServicePoseR52.write(climbing,model,"DOGMA_WALL_GRIP");
         }
+        // The same for the lance being drawn out of Lilith. From the tick the hand closes on it the lance is the
+        // selected weapon, and the old arms controller would take the trunk, the arms and the lance bone itself.
+        else if(com.projectseele.entity.EvaLanceDrawR66.active(entity))
+            motionWrites=EvaLanceRigR66.draw(entity,model,partialTick);
+        // And holding it afterwards, in the old lance stance: the left hand is brought onto the shaft.
+        else if(entity.getWeapon()==EvaUnit01Entity.WEAPON_LANCE&&!entity.isPilotProne()&&armsControllerActive(entity))
+            EvaLanceRigR66.held(entity,model,partialTick);
         EvaGroundContactR56.witnessLowestR63(entity,model,modelToWorld);
         EvaPowerAttachmentR25.capture(entity,model,modelToWorld);
         EvaPoseTransition.recordFinal(entity,model);

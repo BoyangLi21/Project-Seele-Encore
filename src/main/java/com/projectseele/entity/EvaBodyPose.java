@@ -658,6 +658,8 @@ public final class EvaBodyPose
     {
         if (EvaDogmaClimbR66.active(entity))
             return EvaDogmaClimbR66.pose(entity,neutralForTransportR32(entity),partial);
+        if (EvaLanceDrawR66.active(entity))
+            return EvaLanceDrawR66.pose(entity,neutralForTransportR32(entity),partial);
         if(com.projectseele.physics.CombatBodyDynamics.active(entity))
         {
             var physical=com.projectseele.physics.CombatBodyDynamics.sample(entity,partial);

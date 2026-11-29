@@ -100,10 +100,11 @@ public class LilithEntity extends PathfinderMob implements GeoEntity
         for (LilithEntity lilith : level.getEntitiesOfClass(LilithEntity.class,
                 hull.inflate(LilithSpearR66.SEARCH_RADIUS)))
         {
-            if (lilith.isSpearShown() && LilithSpearR66.hullReaches(
+            // By the stance its butt is taken from, the shaft is eight blocks off the hull.
+            if (lilith.isSpearShown() && (EvaLanceDrawR66.hint(eva, lilith) == null || LilithSpearR66.hullReaches(
                     hull.minX - lilith.getX(), hull.minY - lilith.getY(), hull.minZ - lilith.getZ(),
                     hull.maxX - lilith.getX(), hull.maxY - lilith.getY(), hull.maxZ - lilith.getZ(),
-                    lilith.getContainmentScale()))
+                    lilith.getContainmentScale())))
             {
                 return lilith;
             }
@@ -115,8 +116,20 @@ public class LilithEntity extends PathfinderMob implements GeoEntity
     public static boolean drawSpearWithEva(net.minecraft.server.level.ServerPlayer pilot, EvaUnit01Entity eva)
     {
         LilithEntity lilith = spearNearEva(eva.level(), eva);
-        if (lilith == null || eva.isNervLogisticsLocked() || !lilith.canDrawSpear()
-                || !eva.installLonginusFromLilithR66())
+        if (lilith == null || eva.isNervLogisticsLocked() || !lilith.canDrawSpear())
+        {
+            return false;
+        }
+        if (EvaLanceDrawR66.stance(lilith) != null)
+        {
+            // The unit draws it in an action of 5.6 seconds (EvaLanceDrawR66), which takes the lance and her spear
+            // as its hand closes on the butt; away from where that action stands, the pilot is told where.
+            if (EvaLanceDrawR66.begin(eva, lilith)) return true;
+            String hint = EvaLanceDrawR66.active(eva) ? null : EvaLanceDrawR66.hint(eva, lilith);
+            if (hint != null) pilot.displayClientMessage(Component.translatable(hint), true);
+            return hint != null;
+        }
+        if (!eva.installLonginusFromLilithR66())
         {
             return false;
         }

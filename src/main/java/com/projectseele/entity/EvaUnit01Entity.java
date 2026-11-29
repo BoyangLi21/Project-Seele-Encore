@@ -141,6 +141,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public static final int ARMAMENT_MASK_N2 = 1 << WEAPON_N2;
     public static final int ARMAMENT_MASK_SWORD_R45 = 1 << WEAPON_SWORD_R45;
     public static final int ARMAMENT_MASK_SHIELD_R45 = 1 << WEAPON_SHIELD_R45;
+    /** The Lance of Longinus, once a Unit has drawn it out of Lilith (R66). */
     public static final int UNIT_00 = 0;
     public static final int UNIT_01 = 1;
     public static final int UNIT_02 = 2;
@@ -736,6 +737,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     int dogmaDirectionR66;
     /** Ticks the chassis has stood at the end of a shaft climb, still held (0: not there). */
     int dogmaSettleR66;
+    /** Server: where the chassis stood, and how it was turned, as it began to draw the lance (null: nowhere on record). */
+    Vec3 lanceDrawFromR66;
+    float lanceDrawYawR66;
     long dogmaInputUntilR66;
     private boolean clientVisualAirborne;
     private boolean clientVisualAscending;
@@ -797,6 +801,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     {
         super.defineSynchedData();
         EvaDogmaClimbR66.define(this.entityData);
+        EvaLanceDrawR66.define(this.entityData);
         FIRST_BATTLE.define(this.entityData);
         EvaDorsalMechanism.define(this.entityData);
         EvaTerrainSupport.define(this.entityData);
@@ -1012,6 +1017,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         // Phase-one armament buildings issue only the TV Pallet Rifle.  Keep
         // built-in equipment unconditionally and preserve that one external
         // entitlement across a legitimate world/server reload.
+        // The lance drawn out of Lilith stays with the Unit that drew it.
         int restoredMask = intrinsicMask | (savedMask & ARMAMENT_MASK_RIFLE);
         if(tag.getInt("SeeleWeaponCustodyVersion")>=47&&!this.isExperimentalUnit())
         {
@@ -1274,6 +1280,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     private static final EntityDataAccessor<Long> RECOVERY_END = SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> SHOCK_END = SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.LONG);
     static final EntityDataAccessor<Boolean> DOGMA_GRIP_R66 = SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.BOOLEAN);
+    /** The game time (as an int) at which the Unit began to draw the lance out of Lilith, and that Lilith's entity id. */
+    static final EntityDataAccessor<Integer> LANCE_DRAW_START_R66 = SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Integer> LANCE_DRAW_LILITH_R66 = SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
     private static final float LEGACY_SYNC = -2F;
     private float oldCarrierRiseR26;
     public void setRecoveryRackR39(boolean active){this.entityData.set(DATA_RECOVERY_RACK_R39,active);}
@@ -1818,6 +1827,12 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.updatePoseDimensions();return true;
     }
 
+    /** A scripted move owns the chassis: the shaft's wall, or the lance being drawn out of Lilith. */
+    private boolean heldByMoveR66()
+    {
+        return EvaDogmaClimbR66.active(this) || EvaLanceDrawR66.active(this);
+    }
+
     /** Installs one server-authorized external weapon from a physical rack. */
     public boolean installExternalArmament(int weapon)
     {
@@ -1863,13 +1878,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         int allWeapons = 0;
         for (int weapon = WEAPON_FISTS; weapon <= WEAPON_N2; weapon++)
         {
-            // Longinus/Unit-02 special currently share the withdrawn lance
-            // motion set. Keep that set out of human review until a replacement
-            // has passed visual approval.
-            if (weapon != WEAPON_LANCE)
-            {
-                allWeapons |= 1 << weapon;
-            }
+            allWeapons |= 1 << weapon;
         }
         this.entityData.set(DATA_ARMAMENT_MASK, allWeapons);
         this.entityData.set(DATA_POWER_TICKS, 72_000);
@@ -1892,7 +1901,6 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     {
         if (this.level().isClientSide
                 || !EvaEquipmentPolicyR45.allowed(weapon,this.getUnitVariant(),this.isExperimentalUnit())
-                || weapon == WEAPON_LANCE
                 || !EvaEquipmentResourcesR45.ready(this,weapon))
         {
             return false;
@@ -2497,6 +2505,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
          * them locally; the retired shared-clock render override ignored the
          * packet stream and made the giant mesh visibly snap at phase points.
          */
+        // Drawing the lance out of Lilith, every client places the chassis itself (EvaLanceDrawR66.face).
+        if (EvaLanceDrawR66.active(this)) return;
         int steps = this.isNervLogisticsLocked() || this.isLaunchSequenceActive()
                 ? 2 : lerpSteps;
         // R64 (flow, "step"): through a kick's step in the body is carried by the row's clock (stepRootR64); the
@@ -6220,6 +6230,11 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         {
             if (this.level().isClientSide) EvaDogmaClimbR66.face(this); else EvaDogmaClimbR66.step(this);
         }
+        else if (EvaLanceDrawR66.active(this))
+        {
+            if (this.level().isClientSide) EvaLanceDrawR66.face(this); else EvaLanceDrawR66.step(this);
+        }
+        else if (this.level().isClientSide) this.lanceDrawFromR66=null;
         if (!this.level().isClientSide && this.tickCount % 20 == 0 && this.tickCount >= this.dogmaGripHintR66
                 && EvaDogmaClimbR66.hint(this)) this.dogmaGripHintR66=this.tickCount+400;
         if(!this.level().isClientSide)this.expireLegacyRecoveryR51();
@@ -8208,7 +8223,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     @Override
     public boolean isControlledByLocalInstance()
     {
-        if (EvaDogmaClimbR66.active(this)) return !this.level().isClientSide;
+        if (this.heldByMoveR66()) return !this.level().isClientSide;
         if(this.fixedCannonOperatingR52())return !this.level().isClientSide;
         if(this.level().isClientSide&&EvaMechanicalFrameR52.active(this))return false;
         if(EvaMechanicalFrameR52.ballisticCustodyR52(this))return !this.level().isClientSide;
@@ -8225,7 +8240,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     @Override
     protected void tickRidden(Player player, Vec3 input)
     {
-        if (EvaDogmaClimbR66.active(this)) return;
+        if (this.heldByMoveR66()) return;
         if(this.level().isClientSide&&com.projectseele.physics.CombatBodyDynamics.ownsGroundAction(this))return;
         if (!this.level().isClientSide)
         {
@@ -8440,7 +8455,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     @Override
     public void travel(Vec3 input)
     {
-        if (EvaDogmaClimbR66.active(this)) return;
+        if (this.heldByMoveR66()) return;
         if(CombatFeelR31.travel(this))return;
         if(!this.level().isClientSide&&this.getPilotEntity() instanceof TrainingPilotEntity
                 &&com.projectseele.world.NervPilotCombatR30.controls(this)&&this.autonomousInputAtR30!=Long.MIN_VALUE&&this.level().getGameTime()-this.autonomousInputAtR30<=2)
@@ -8578,7 +8593,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     {
         // On the shaft's wall the keys climb. The stride they would have gathered is not kept for the moment the
         // wall lets go: held forward up a whole wall, the Unit walked on by itself for half a second at the lip.
-        if (EvaDogmaClimbR66.active(this)) { this.riddenInputR58 = Vec3.ZERO; return Vec3.ZERO; }
+        if (this.heldByMoveR66()) { this.riddenInputR58 = Vec3.ZERO; return Vec3.ZERO; }
         Vec3 wanted = this.pilotInputR58(player);
         if (wanted == null) { this.riddenInputR58 = Vec3.ZERO; return Vec3.ZERO; }
         if(this.leapStunR64>0)wanted=Vec3.ZERO;

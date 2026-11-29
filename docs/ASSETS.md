@@ -77,7 +77,7 @@ R63（2026-11-10）负责人试听后重做蓄力、落点爆炸和钻击：`too
 | 初号机/零号机通用高振动粒子刀 | [Udon-San `Progressive Knife`](https://sketchfab.com/3d-models/progressive-knife-e104dbec8c904f9b840c29c4a7d5d770)，CC Attribution | 用户下载的 FBX/贴图；3,766 三角面；由 `make_downloaded_eva_accessories_pack.py` 转换到本机包并以反握插槽使用。源文件与转换 mesh 均不入库 |
 | 二号机专用粒子刀、双头刃剑与适配插入栓 | [Rainbow_Slakot `EVA-02 (rebuild version, not rigged)`](https://sketchfab.com/3d-models/eva-02-rebuild-version-not-rigged-4d715f56f7aa4f4cbed9703bc02a7171)，CC Attribution | **身体 mesh 明确排除**，只提取 1,032 三角刀、2,224 三角专武和插入栓模块；插入栓被缩放/换轴并补原创舱门以适配 Tiger 背部入口。仅本机评估，公开发行仍需署名及整体 EVA 二创合规复核 |
 | Rei Chikita / EUD 本地参考文件 | 用户手动下载 | 已被 `.gitignore` 的 `/*.jar` 规则拦截，永不提交。Rei Chikita 只作为 SmOd 缺失时的本机 fallback/参考；EUD 1.1.0 清单标注 **CC BY-NC 4.0**，含驾驶服、LCL、三枪与 EVA 遗迹结构，但无可驾驶 EVA 模型；公开改用前仍联系作者确认署名方式 |
-| 朗基努斯之枪本机附件（`tools/make_downloaded_eva_accessories_pack.py`） | EUD 1.1.0 的 Blockbench 方块模型与贴图 | 转换为 384 三角、独立 `longinus_lance` 附件，初号机/零号机使用双手前后握持；生成到本机资源包。公开发行前确认 EUD 作者署名，并遵守其清单所列 CC BY-NC 4.0 |
+| 朗基努斯之枪本机附件（`tools/make_downloaded_eva_accessories_pack.py`） | EUD 1.1.0 的 Blockbench 方块模型与贴图 | 转换为 384 三角、独立 `longinus_lance` 附件，初号机/零号机使用双手前后握持；生成到本机资源包。公开发行前确认 EUD 作者署名，并遵守其清单所列 CC BY-NC 4.0。**R66 起不再使用**：同名文件改由莉莉丝身上的枪生成（见下文 Lilith 条目的 R66 一项） |
 | 零号机本机头部模型（`tools/make_eud_eva00_pack.py`） | EUD 1.1.0 的 `eva00structure.nbt` 零号机头部雕塑 | 与 Project SEELE 原创可动画身体组合，仅本机测试；公开发行前确认 EUD 作者署名，并遵守 CC BY-NC 4.0 |
 | EVA-X / GeoFront 球体世界（用户下载的 `EVA.rar`） | Bilibili 分享存档；当前缺少可核验作者与再发布许可 | `prepare_local_map_assets.py` 只把该存档作为测量参考；新的 `SEELE_TOKYO3_REBUILT` 使用普通噪声地表与原创深埋球体。源文件、转换结构和存档全部 gitignored，作者身份与许可确认前绝不发布 |
 | `tokyo-3-type-skyscrapper1-converted.schem` | 用户手动下载的 Tokyo-3 高楼 schematic；作者/许可信息待登记 | 本机在东京-3 战区放置三座实例；结构和拼接存档均不提交。未获得授权时发布版使用原创回退楼群 |
@@ -161,6 +161,20 @@ below (release notes and the in-game credits/README of the pack):
   ends of the cross arms, which were raised to y -1227..-1222 to meet them.
   The sealing spear follows the story (`/seele lilith spear auto`): shown until
   the campaign completes episode 22 ("arael"), then hidden.
+- R66 adds two meshes derived from this model, both under the same CC BY 4.0
+  credit, both in the private asset pack only (never in Git; their headers say
+  `release_approved: false` until the owner has seen them in game):
+  - `mesh/longinus_lance.mesh.json` with `textures/entity/longinus_lance.png`:
+    the spear layer laid into the EVA's lance bone and scaled to the length a
+    Unit wields it at (68 blocks; on Lilith it is 100.2), made by
+    `tools/make_longinus_lance.py <pack assets/projectseele> <output>`. It is
+    the lance a Unit draws out of her (`EvaLanceDrawR66`), and it replaces the
+    EUD 1.1.0 lance accessory under the same file names (see the table above),
+    whose author had not been asked.
+  - `mesh/lilith_regrown.mesh.json`: her body with the mass of small legs
+    below the waist replaced by one pair of legs, modelled procedurally by
+    `tools/make_lilith_regrown.py`; everything above the cut is Kiki's mesh
+    vertex for vertex. Shown once the spear has been drawn out of her.
 
 `tools/make_tiger_eva_variants_pack.py` writes each EVA target incrementally
 and never clears the active resource pack. During development its `--output`

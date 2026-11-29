@@ -455,8 +455,14 @@ final class EvaDogmaClimbR66
      */
     private static void kneeOut(EvaBodyPose.Sample pose,String side,Vector3f ankle,float forward,float weight)
     {
-        if (weight<=0) return;
         float out=side.equals("l")?-1:1;
+        kneeToward(pose,side,ankle,new Vector3f(out,.15F,-forward),weight);
+    }
+
+    /** The thigh turned so the knee stands to this side (a direction in the pose's space) of the line from hip to ankle. */
+    static void kneeToward(EvaBodyPose.Sample pose,String side,Vector3f ankle,Vector3f toward,float weight)
+    {
+        if (weight<=0) return;
         String leg="leg_"+side,marker="r30_knee_socket_"+side;
         var hipBind=new Vector3f(pose.rig.get(leg).pivot());
         var kneeBind=pose.rig.containsKey(marker)?new Vector3f(pose.rig.get(marker).pivot())
@@ -467,7 +473,7 @@ final class EvaDogmaClimbR66
         float reach=Mth.clamp(line.length(),Math.abs(thigh-shin)+1e-3F,thigh+shin-1e-3F);
         line.normalize();
         float along=(thigh*thigh-shin*shin+reach*reach)/(2*reach),off=(float)Math.sqrt(Math.max(0,thigh*thigh-along*along));
-        var pole=new Vector3f(out,.15F,-forward);
+        var pole=new Vector3f(toward);
         var bend=pole.fma(-pole.dot(line),line).normalize();
         var axis=new Vector3f(line).mul(along).fma(off,bend).normalize();
         var turned=new Quaternionf().setFromNormalized(frame(axis,bend).mul(frame(new Vector3f(kneeBind).sub(hipBind),new Vector3f(0,0,-1)).transpose()));
@@ -478,14 +484,14 @@ final class EvaDogmaClimbR66
     }
 
     /** Columns: first, the part of second square to it, and their cross. */
-    private static Matrix3f frame(Vector3f first,Vector3f second)
+    static Matrix3f frame(Vector3f first,Vector3f second)
     {
         var a=new Vector3f(first).normalize();var b=new Vector3f(second).fma(-second.dot(a),a).normalize();
         return new Matrix3f().setColumn(0,a).setColumn(1,b).setColumn(2,new Vector3f(a).cross(b));
     }
 
     /** Give a bone this turn in the pose's own space, whatever its parents'. */
-    private static void turn(EvaBodyPose.Sample pose,String bone,Quaternionf turn)
+    static void turn(EvaBodyPose.Sample pose,String bone,Quaternionf turn)
     {
         String parent=pose.rig.get(bone).parent();
         var held=parent==null?new Quaternionf():pose.matrix(parent).getNormalizedRotation(new Quaternionf());

@@ -482,6 +482,8 @@ public final class EvaAnatomicalHandsR45
         }
         // On the shaft's wall the fingers are hooked into the plate.
         if(e.isGrippingDogmaWall())return "grab";
+        // Drawing the lance out of Lilith: open on the way to the shaft, closed on it.
+        if(EvaLanceDrawR66.active(e))return EvaLanceDrawR66.hand(e,side);
         if(EvaWeaponHandlingR45.active(e))return side.equals("r")?"knife":"relaxed";
         if(side.equals("r")&&e.getWeapon()==EvaUnit01Entity.WEAPON_KNIFE&&EvaWeaponHandlingR45.available(e))return "knife";
         if(e.isNervLogisticsLocked()||EvaShutdownR30.disabled(e))return "relaxed";
