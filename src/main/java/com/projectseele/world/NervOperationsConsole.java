@@ -682,9 +682,12 @@ public final class NervOperationsConsole
                     NervCommandDisplayState.get(level.getServer());
             boolean visible = displays.toggle(screen);
             displays.broadcast(level);
+            boolean battle = com.projectseele.config.SeeleConfig.battleScreensEnabled();
             String label = switch (screen)
             {
-                case 0, 1, 2 -> "EVA-0" + screen + " cockpit screen";
+                case 0 -> battle ? "Battle map, upper half" : "EVA-00 cockpit screen";
+                case 1 -> battle ? "Battle map, lower half" : "EVA-01 cockpit screen";
+                case 2 -> battle ? "Live broadcast screen" : "EVA-02 cockpit screen";
                 case 3 -> "lower tactical screen";
                 default -> "Tokyo-3 city status wall";
             };

@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 import com.projectseele.ProjectSeele;
+import com.projectseele.config.SeeleConfig;
 import com.projectseele.entity.EvaUnit01Entity;
 import com.projectseele.entity.NervArmamentStationEntity;
 import com.projectseele.entity.NervCommandSeatEntity;
@@ -631,8 +632,10 @@ public final class S20CommandPresentationDirector
                     // R66: the wall's countdown reads the time left at the unit's current drain (as ticks).
                     unit.isUmbilicalConnected() ? unit.getPowerTicks() : Math.round(unit.powerSecondsLeft() * 20), unit.getPowerCapacityTicks(),
                     unit.isUmbilicalConnected(), unit.isBerserk(),
-                    ServerboundEvaVideoFramePacket.isFeedActive(
-                            level, variant));
+                    // R66: with the battle screens on, this column says whether the Unit is on the battle map.
+                    SeeleConfig.battleScreensEnabled()
+                            ? unit.getY() >= BattleBroadcastR66.SURFACE_Y
+                            : ServerboundEvaVideoFramePacket.isFeedActive(level, variant));
         }
         Tokyo3RetractionDirector.Status city =
                 Tokyo3RetractionDirector.status(level,

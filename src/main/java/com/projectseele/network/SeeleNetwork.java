@@ -30,7 +30,9 @@ public final class SeeleNetwork
     // 90: no packet changes, but Lilith's spear is 68 blocks (LilithSpearR66) and the draw stands down the ramp: a
     // peer on 89 would click, stand and draw the lance where the 100-block spear was.
     // 91 adds the Sachiel UN prologue (ClientboundSachielPrologueR66, ServerboundSachielPrologueSkipR66).
-    private static final String PROTOCOL_VERSION = "91";
+    // 92 adds the command room's battle map and broadcast camera (ClientboundBattleMapR66), and a fourth video
+    // channel (the broadcast) on the frame packets, which a 91 peer drops.
+    private static final String PROTOCOL_VERSION = "92";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
@@ -220,6 +222,9 @@ public final class SeeleNetwork
         CHANNEL.messageBuilder(ServerboundSachielPrologueSkipR66.class,id++,NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ServerboundSachielPrologueSkipR66::encode).decoder(ServerboundSachielPrologueSkipR66::new)
                 .consumerMainThread(ServerboundSachielPrologueSkipR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundBattleMapR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundBattleMapR66::encode).decoder(ClientboundBattleMapR66::new)
+                .consumerMainThread(ClientboundBattleMapR66::handle).add();
         com.projectseele.world.DeadSeaReadingR45.installBridge((player,challenge)->CHANNEL.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),new ClientboundDeadSeaReadChallengeR45(
                         challenge.nonce(),challenge.revision(),challenge.pages())));

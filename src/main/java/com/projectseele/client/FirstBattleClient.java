@@ -164,7 +164,7 @@ public final class FirstBattleClient
     }
     public static boolean insideOptics(EvaUnit01Entity eva)
     {
-        if(actor()!=eva)return false;if(EvaCommandFeedClient.isOpticalRenderPass())return true;
+        if(actor()!=eva||EvaCommandFeedClient.isBroadcastRenderPass())return false;if(EvaCommandFeedClient.isOpticalRenderPass())return true;
         Vec3 eye=FirstBattleClip.point(eva.firstBattleSignals().spec(eva),true,"eye_blocks",eva.firstBattleSignals().time(eva,1));
         return lastPosition!=null&&lastPosition.distanceToSqr(eye)<9;
     }

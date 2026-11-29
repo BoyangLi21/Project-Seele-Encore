@@ -13,6 +13,14 @@ public final class SeeleConfig
     public static final ForgeConfigSpec CLIENT_SPEC;
     public static final ForgeConfigSpec.BooleanValue GEOFRONT_FAR_VIEW;
     public static final ForgeConfigSpec.DoubleValue GEOFRONT_FAR_LIGHT;
+    // ----- R66 command room battle screens -----
+    public static final ForgeConfigSpec.BooleanValue BATTLE_SCREENS;
+    public static final ForgeConfigSpec.BooleanValue BATTLE_BROADCAST;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_RENDER;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_WITH_SHADERS;
+    public static final ForgeConfigSpec.IntValue BROADCAST_FPS;
+    public static final ForgeConfigSpec.IntValue BROADCAST_WIDTH;
+    public static final ForgeConfigSpec.IntValue BATTLE_MAP_FPS;
 
     // ----- common: performance rescue -----
     public static final ForgeConfigSpec.BooleanValue RESCUE_MODE;
@@ -520,6 +528,18 @@ public final class SeeleConfig
                 .define("mechanicalArm", true);
         common.pop();
 
+        common.push("command_room");
+        BATTLE_SCREENS = common
+                .comment("The NERV command room's main screen shows the wireframe battle map (every Angel and Unit, live) and the",
+                        "live broadcast of the Angel, in place of the three pilots' first-person feeds. Off: the three pilot feeds as before.")
+                .define("battleScreens", true);
+        BATTLE_BROADCAST = common
+                .comment("Ask one client that has the battle loaded (an operator whose view reaches it, anyone near it, a pilot last)",
+                        "to draw the Angel from a news camera 150-300 blocks away and send it to the command room. Off, or with nobody",
+                        "near the battle, that screen shows a plan of the battle map.")
+                .define("broadcast", true);
+        common.pop();
+
         common.push("multiplayer");
         ALL_PLAYERS_AUTHORIZED = common
                 .comment("Treat every non-spectator player as NERV staff (doors, formation, equipment, launch).",
@@ -587,6 +607,26 @@ public final class SeeleConfig
                 .define("cannonSight", true);
         client.pop();
 
+        client.push("command_room");
+        BROADCAST_RENDER = client
+                .comment("When the server asks, this client draws the command room's live broadcast: one more view of the world",
+                        "from the news camera, a few times a second, at low resolution. Needs Embeddium; off, the server asks someone else.")
+                .define("broadcastRender", true);
+        BROADCAST_WITH_SHADERS = client
+                .comment("Also draw the broadcast while a shader pack is in use. Each broadcast frame then runs the whole shader pipeline",
+                        "(shadow map and composites) once more, which can cost as much as a normal frame.")
+                .define("broadcastWithShaders", false);
+        BROADCAST_FPS = client
+                .comment("Broadcast frames drawn per second when this client is the camera.")
+                .defineInRange("broadcastFps", 2, 1, 6);
+        BROADCAST_WIDTH = client
+                .comment("Broadcast frame width in pixels, rounded to 16; height is 16:9.")
+                .defineInRange("broadcastWidth", 640, 320, 960);
+        BATTLE_MAP_FPS = client
+                .comment("How often the command room's wireframe battle map is redrawn (on a background thread) while it is on screen.")
+                .defineInRange("mapFps", 4, 1, 10);
+        client.pop();
+
         client.push("geofront_far_view");
         GEOFRONT_FAR_VIEW = client
                 .comment("Inside the GeoFront cavity: draw the baked silhouette of the dome, the hanging city and the floor beyond",
@@ -618,6 +658,11 @@ public final class SeeleConfig
     public static boolean videoFrameRelayEnabled()
     {
         return !rescueMode() && VIDEO_FRAME_RELAY.get();
+    }
+
+    public static boolean battleScreensEnabled()
+    {
+        return !rescueMode() && BATTLE_SCREENS.get();
     }
 
     public static boolean dynamicTokyo3RetractionEnabled()

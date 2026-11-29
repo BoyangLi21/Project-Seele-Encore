@@ -15,6 +15,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projectseele.ProjectSeele;
+import com.projectseele.client.map.CommandScreensR66;
 import com.projectseele.config.SeeleConfig;
 import com.projectseele.entity.EvaUnit01Entity;
 import com.projectseele.network.ClientboundPilotStatusPacket;
@@ -130,33 +131,43 @@ public final class EvaCommandFeedClient
             new AtomicInteger();
     private static final AtomicInteger CONNECTION_GENERATION =
             new AtomicInteger();
+    /** Channels 0-2 are the Units' feeds; channel 3 is the R66 live broadcast. */
+    private static final int CHANNELS = 4;
+    private static final int BROADCAST = ServerboundEvaVideoFramePacket.BROADCAST_CHANNEL;
     private static final EvaVideoFrameTransport.Assembly[] INCOMING_FRAMES =
-            new EvaVideoFrameTransport.Assembly[3];
+            new EvaVideoFrameTransport.Assembly[CHANNELS];
     private record QueuedFrame(byte[] bytes,int generation) {}
     private record DecodedFrame(NativeImage image,int generation) {}
     private static final java.util.List<AtomicReference<QueuedFrame>> WAITING = java.util.List.of(
-            new AtomicReference<>(),new AtomicReference<>(),new AtomicReference<>());
+            new AtomicReference<>(),new AtomicReference<>(),new AtomicReference<>(),new AtomicReference<>());
     private static final java.util.List<AtomicReference<DecodedFrame>> DECODED = java.util.List.of(
-            new AtomicReference<>(),new AtomicReference<>(),new AtomicReference<>());
+            new AtomicReference<>(),new AtomicReference<>(),new AtomicReference<>(),new AtomicReference<>());
     private static final java.util.List<AtomicBoolean> DECODING = java.util.List.of(
-            new AtomicBoolean(),new AtomicBoolean(),new AtomicBoolean());
+            new AtomicBoolean(),new AtomicBoolean(),new AtomicBoolean(),new AtomicBoolean());
     private static final java.util.List<AtomicBoolean> UPLOADING = java.util.List.of(
-            new AtomicBoolean(),new AtomicBoolean(),new AtomicBoolean());
-    private static final int[] NEWEST_FRAME_ID = new int[3];
-    private static final boolean[] HAS_FRAME_ID = new boolean[3];
+            new AtomicBoolean(),new AtomicBoolean(),new AtomicBoolean(),new AtomicBoolean());
+    private static final int[] NEWEST_FRAME_ID = new int[CHANNELS];
+    private static final boolean[] HAS_FRAME_ID = new boolean[CHANNELS];
     private static TextureTarget firstPersonCaptureTarget;
     private static RenderTarget captureTargetOverride;
     private static boolean captureRenderPass;
+    private static TextureTarget broadcastTarget;
+    private static boolean broadcastRenderPass;
+    private static final AtomicBoolean BROADCAST_IN_FLIGHT = new AtomicBoolean();
+    private static long nextBroadcastNanos;
+    private static long screensDrawnNanos;
     private static final DynamicTexture[] TEXTURES =
-            new DynamicTexture[3];
-    private static final long[] LAST_FRAME_NANOS = new long[3];
+            new DynamicTexture[CHANNELS];
+    private static final long[] LAST_FRAME_NANOS = new long[CHANNELS];
     private static final ResourceLocation[] TEXTURE_IDS = {
             new ResourceLocation(ProjectSeele.MODID,
                     "dynamic/eva_command_feed_00"),
             new ResourceLocation(ProjectSeele.MODID,
                     "dynamic/eva_command_feed_01"),
             new ResourceLocation(ProjectSeele.MODID,
-                    "dynamic/eva_command_feed_02")
+                    "dynamic/eva_command_feed_02"),
+            new ResourceLocation(ProjectSeele.MODID,
+                    "dynamic/nerv_live_broadcast_r66")
     };
     private static final DynamicTexture[] STANDBY_TEXTURES =
             new DynamicTexture[3];
@@ -341,7 +352,129 @@ public final class EvaCommandFeedClient
     /** Used only by the Minecraft render-target mixin during the extra pass. */
     public static RenderTarget captureTargetOverride()
     {
-        return captureRenderPass ? captureTargetOverride : null;
+        return captureRenderPass || broadcastRenderPass ? captureTargetOverride : null;
+    }
+
+    /** True inside the R66 broadcast pass: the world drawn from the news camera, not from anyone's eyes. */
+    public static boolean isBroadcastRenderPass()
+    {
+        return broadcastRenderPass;
+    }
+
+    /**
+     * Draws one broadcast frame, at the start of a render tick before the normal frame, so the normal frame's own
+     * camera setup puts everything back. The frame is captioned and compressed off the render thread and uploaded
+     * on channel 3; a client that also stands at the command-room screens shows it at once.
+     */
+    static void captureBroadcastIfDue(float partialTick, int fps, int width, String[] captions)
+    {
+        Minecraft minecraft = Minecraft.getInstance();
+        long now = System.nanoTime();
+        long interval = 1_000_000_000L / Math.max(1, fps);
+        if (now < nextBroadcastNanos || captureRenderPass || !BROADCAST_IN_FLIGHT.compareAndSet(false, true))
+        {
+            return;
+        }
+        nextBroadcastNanos = Math.max(nextBroadcastNanos + interval, now + interval / 4);
+        NativeImage full;
+        long started = System.nanoTime();
+        try
+        {
+            full = renderBroadcastFrame(minecraft, partialTick, width);
+        }
+        catch (RuntimeException exception)
+        {
+            BROADCAST_IN_FLIGHT.set(false);
+            ProjectSeele.LOGGER.warn("Unable to draw the NERV broadcast", exception);
+            return;
+        }
+        BattleMapClientR66.passCost(System.nanoTime() - started);
+        int generation = CONNECTION_GENERATION.get();
+        boolean local = System.nanoTime() - screensDrawnNanos < 2_000_000_000L;
+        Util.ioPool().execute(() -> encodeAndSendBroadcast(minecraft, generation, full, captions, local));
+    }
+
+    private static NativeImage renderBroadcastFrame(Minecraft minecraft, float partialTick, int requestedWidth)
+    {
+        RenderTarget mainTarget = minecraft.getMainRenderTarget();
+        int width = Math.max(320, requestedWidth / 16 * 16), height = width * 9 / 16;
+        if (broadcastTarget == null) broadcastTarget = new TextureTarget(width, height, true, Minecraft.ON_OSX);
+        else if (broadcastTarget.viewWidth != width || broadcastTarget.viewHeight != height)
+            broadcastTarget.resize(width, height, Minecraft.ON_OSX);
+        CameraType originalCamera = minecraft.options.getCameraType();
+        boolean bob = minecraft.options.bobView().get();
+        double tilt = minecraft.options.damageTiltStrength().get();
+        var modelView = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
+        var projection = new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
+        var sorting = com.mojang.blaze3d.systems.RenderSystem.getVertexSorting();
+        var inverseView = new Matrix3f(com.mojang.blaze3d.systems.RenderSystem.getInverseViewRotationMatrix());
+        modelView.pushPose();
+        try
+        {
+            modelView.setIdentity();
+            com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+            // Third person: no hand, no cockpit, no hidden head on the camera's own Unit.
+            minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            minecraft.options.bobView().set(false);
+            minecraft.options.damageTiltStrength().set(0.0D);
+            captureTargetOverride = broadcastTarget;
+            broadcastRenderPass = true;
+            broadcastTarget.setClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+            broadcastTarget.clear(Minecraft.ON_OSX);
+            broadcastTarget.bindWrite(true);
+            minecraft.gameRenderer.renderLevel(partialTick, Util.getNanos(), new PoseStack());
+            return Screenshot.takeScreenshot(broadcastTarget);
+        }
+        finally
+        {
+            captureTargetOverride = null;
+            broadcastRenderPass = false;
+            minecraft.options.setCameraType(originalCamera);
+            minecraft.options.bobView().set(bob);
+            minecraft.options.damageTiltStrength().set(tilt);
+            modelView.popPose();
+            com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+            com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(projection, sorting);
+            com.mojang.blaze3d.systems.RenderSystem.setInverseViewRotationMatrix(inverseView);
+            mainTarget.bindWrite(true);
+        }
+    }
+
+    private static void encodeAndSendBroadcast(Minecraft minecraft, int generation, NativeImage full,
+                                               String[] captions, boolean local)
+    {
+        try (full)
+        {
+            int width = full.getWidth(), height = full.getHeight();
+            int[] pixels = full.getPixelsRGBA();
+            var raster = new com.projectseele.client.map.MonitorRasterR66(width, height, pixels);
+            com.projectseele.client.map.BattleMapViewR66.stampBroadcast(raster, captions[0], captions[1], captions[2]);
+            EvaFrameCodec.Encoded encoded = encodeJpeg(pixels, width, height);
+            byte[] frame = encoded.bytes();
+            if (frame.length <= ServerboundEvaVideoFramePacket.MAX_FRAME_BYTES)
+            {
+                int frameId = NEXT_CAPTURE_FRAME_ID.incrementAndGet();
+                int chunks = EvaVideoFrameTransport.chunkCount(frame.length);
+                minecraft.execute(() ->
+                {
+                    if (generation != CONNECTION_GENERATION.get() || minecraft.getConnection() == null) return;
+                    for (int index = 0; index < chunks; index++)
+                    {
+                        SeeleNetwork.CHANNEL.sendToServer(new ServerboundEvaVideoFramePacket(BROADCAST, frameId,
+                                index, chunks, frame.length, EvaVideoFrameTransport.chunk(frame, index)));
+                    }
+                    if (local) acceptFrame(BROADCAST, frame);
+                });
+            }
+        }
+        catch (IOException | RuntimeException exception)
+        {
+            ProjectSeele.LOGGER.warn("Unable to encode the NERV broadcast", exception);
+        }
+        finally
+        {
+            BROADCAST_IN_FLIGHT.set(false);
+        }
     }
 
     /**
@@ -441,7 +574,7 @@ public final class EvaCommandFeedClient
                                         int totalBytes, byte[] chunk)
     {
         if (variant < EvaUnit01Entity.UNIT_00
-                || variant > EvaUnit01Entity.UNIT_02
+                || variant > BROADCAST
                 || !EvaVideoFrameTransport.validHeader(chunkIndex,
                 chunkCount, totalBytes, chunk))
         {
@@ -477,6 +610,7 @@ public final class EvaCommandFeedClient
     public static void resetConnectionState()
     {
         captureDemanded = false;
+        BattleMapClientR66.reset();
         cityPhysicalRetractionFraction = 0;
         cityPhase = "STANDBY"; cityDepth = cityTargetDepth = 0; cityMaximumDepth = 1;
         cityTextureDirty = true;
@@ -496,7 +630,7 @@ public final class EvaCommandFeedClient
     {
         if (!SeeleConfig.videoFrameRelayEnabled()
                 || variant < EvaUnit01Entity.UNIT_00
-                || variant > EvaUnit01Entity.UNIT_02)
+                || variant > BROADCAST)
         {
             return;
         }
@@ -607,7 +741,7 @@ public final class EvaCommandFeedClient
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event)
     {
-        if (captureRenderPass)
+        if (captureRenderPass || broadcastRenderPass)
         {
             return;
         }
@@ -702,9 +836,22 @@ public final class EvaCommandFeedClient
         }
         long now = System.nanoTime();
         Vec3 camera = event.getCamera().getPosition();
-        for (int variant = 0; variant < 3; variant++)
+        boolean battle = BattleMapClientR66.battleScreens();
+        boolean live = CommandScreensR66.live(TEXTURES[BROADCAST] != null, LAST_FRAME_NANOS[BROADCAST], now);
+        screensDrawnNanos = now;
+        if (battle)
         {
-            ResourceLocation texture = feedTexture(variant,now);
+            BattleMapClientR66.prepareMaps(minecraft);
+        }
+        if (s20 && battle)
+        {
+            renderS20BattleScreens(event, level, minecraft, camera, live, now);
+        }
+        for (int variant = 0; variant < 3 && !(s20 && battle); variant++)
+        {
+            int content = CommandScreensR66.content(CommandScreensR66.LAYOUT_SMALL, variant, battle, live);
+            ResourceLocation texture = slotTexture(content, variant, now);
+            float[] rows = CommandScreensR66.rows(content, BattleMapClientR66.OBLIQUE_ASPECT);
             if (s20)
             {
                 Vec3 centre = FacilityFrameClientR52.headquarters(level,new Vec3(
@@ -730,7 +877,7 @@ public final class EvaCommandFeedClient
                         width * ServerboundEvaVideoFramePacket.FRAME_HEIGHT
                                 / ServerboundEvaVideoFramePacket.FRAME_WIDTH,
                         V2_SCREEN_YAW[variant],
-                        V2_SCREEN_PITCH[variant], 1.0F);
+                        V2_SCREEN_PITCH[variant], 1.0F, rows[0], rows[1]);
             }
             else
             {
@@ -739,7 +886,7 @@ public final class EvaCommandFeedClient
                         .add(0.0D, 0.0D, -0.48D);
                 renderScreen(event.getPoseStack(), camera, centre,
                         texture, minecraft, SCREEN_WIDTH, SCREEN_HEIGHT,
-                        0.0F, 0.0F, 1.0F);
+                        0.0F, 0.0F, 1.0F, rows[0], rows[1]);
             }
         }
         if (s20 && tacticalTexture != null)
@@ -775,6 +922,47 @@ public final class EvaCommandFeedClient
         return live ? TEXTURE_IDS[variant] : STANDBY_TEXTURE_IDS[variant];
     }
 
+    /** The texture for a screen's content (CommandScreensR66). */
+    private static ResourceLocation slotTexture(int content, int variant, long now)
+    {
+        return switch (content)
+        {
+            case CommandScreensR66.BROADCAST -> TEXTURE_IDS[BROADCAST];
+            case CommandScreensR66.MAP_PLAN -> BattleMapClientR66.PLAN_ID;
+            case CommandScreensR66.MAP_UPPER, CommandScreensR66.MAP_LOWER, CommandScreensR66.MAP_CROP ->
+                    BattleMapClientR66.OBLIQUE_ID;
+            default -> feedTexture(variant, now);
+        };
+    }
+
+    /**
+     * The S20 main screen with the battle screens on: the upper two slots become one tall panel for the
+     * wireframe map, split at its middle so each slot's switch still powers its half; the lowest slot, nearest
+     * the operators, carries the live broadcast, or a plan of the map while no broadcast arrives.
+     */
+    private static void renderS20BattleScreens(RenderLevelStageEvent event, ClientLevel level, Minecraft minecraft,
+                                               Vec3 camera, boolean live, long now)
+    {
+        Vec3 top = FacilityFrameClientR52.headquarters(level, new Vec3(S20_SCREEN_X[0], S20_SCREEN_Y[0], S20_SCREEN_Z[0]));
+        Vec3 middle = FacilityFrameClientR52.headquarters(level, new Vec3(S20_SCREEN_X[1], S20_SCREEN_Y[1], S20_SCREEN_Z[1]));
+        Vec3 bottom = FacilityFrameClientR52.headquarters(level, new Vec3(S20_SCREEN_X[2], S20_SCREEN_Y[2], S20_SCREEN_Z[2]));
+        float slotHeight = 15.0F * ServerboundEvaVideoFramePacket.FRAME_HEIGHT / ServerboundEvaVideoFramePacket.FRAME_WIDTH;
+        Vec3 up = top.subtract(middle).normalize();
+        double panel = top.distanceTo(middle) + slotHeight;
+        Vec3 centre = top.add(middle).scale(0.5D);
+        for (int half = 0; half < 2; half++)
+        {
+            int content = half == 0 ? CommandScreensR66.MAP_UPPER : CommandScreensR66.MAP_LOWER;
+            float[] rows = CommandScreensR66.rows(content, BattleMapClientR66.OBLIQUE_ASPECT);
+            renderScreen(event.getPoseStack(), camera, centre.add(up.scale((half == 0 ? 0.25D : -0.25D) * panel)),
+                    BattleMapClientR66.OBLIQUE_ID, minecraft, 15.0F, (float) (panel * 0.5D),
+                    S20_SCREEN_YAW, S20_UPPER_SCREEN_PITCH, SCREEN_VISIBILITY[half], rows[0], rows[1]);
+        }
+        int content = CommandScreensR66.content(CommandScreensR66.LAYOUT_S20, 2, true, live);
+        renderScreen(event.getPoseStack(), camera, bottom, slotTexture(content, 2, now), minecraft, 15.0F, slotHeight,
+                S20_SCREEN_YAW, S20_UPPER_SCREEN_PITCH, SCREEN_VISIBILITY[2]);
+    }
+
     private static void renderReserveHall(RenderLevelStageEvent event,Minecraft minecraft)
     {
         ensureStandbyTextures(minecraft);
@@ -784,15 +972,21 @@ public final class EvaCommandFeedClient
         long now=System.nanoTime();
         Vec3 camera=event.getCamera().getPosition();
         var poses=event.getPoseStack();
+        boolean battle=BattleMapClientR66.battleScreens();
+        boolean live=CommandScreensR66.live(TEXTURES[BROADCAST]!=null,LAST_FRAME_NANOS[BROADCAST],now);
+        screensDrawnNanos=now;
+        if(battle)BattleMapClientR66.prepareMaps(minecraft);
         // All five rasters face the operator desks. Leave the east aisle behind their solid backing.
         double face=246.97D;
         float videoWidth=5.5F;
         for (int unit=0;unit<3;unit++)
         {
             var centre=new Vec3(face,-455.70D,390.25D+6.25D*unit);
-            renderScreen(poses,camera,centre,feedTexture(unit,now),minecraft,videoWidth,
+            int content=CommandScreensR66.content(CommandScreensR66.LAYOUT_SMALL,unit,battle,live);
+            float[] rows=CommandScreensR66.rows(content,BattleMapClientR66.OBLIQUE_ASPECT);
+            renderScreen(poses,camera,centre,slotTexture(content,unit,now),minecraft,videoWidth,
                     videoWidth*ServerboundEvaVideoFramePacket.FRAME_HEIGHT/ServerboundEvaVideoFramePacket.FRAME_WIDTH,
-                    -90,0,SCREEN_VISIBILITY[unit]);
+                    -90,0,SCREEN_VISIBILITY[unit],rows[0],rows[1]);
         }
         float scale=0.18F;
         var tactical=new Vec3(face,-457.75D,385.65D);
@@ -834,9 +1028,12 @@ public final class EvaCommandFeedClient
 
     private static EvaFrameCodec.Encoded encodeJpeg(NativeImage image) throws IOException
     {
-        int width = image.getWidth();
-        int height = image.getHeight();
-        int[] rgb = image.getPixelsRGBA();
+        return encodeJpeg(image.getPixelsRGBA(), image.getWidth(), image.getHeight());
+    }
+
+    /** ABGR pixels (NativeImage order) to the budgeted JPEG; the array is rewritten as RGB on the way. */
+    private static EvaFrameCodec.Encoded encodeJpeg(int[] rgb, int width, int height) throws IOException
+    {
         for (int i = 0; i < rgb.length; i++)
         {
             int abgr = rgb[i];
@@ -940,10 +1137,12 @@ public final class EvaCommandFeedClient
             row = line(font, pose, buffers, row, String.format(Locale.ROOT,
                     "  POWER  %s", powerLabel(unit)),
                     unit.externalPower() ? value : amber);
+            // R66: with the battle screens on, the column says whether the Unit is on the battle map.
+            boolean battleScreens = BattleMapClientR66.battleScreens();
             row = line(font, pose, buffers, row, String.format(Locale.ROOT,
-                    "  HULL   %4.0f / %4.0f   FEED %s",
-                    unit.health(), unit.maxHealth(),
-                    unit.liveFeed() ? "LIVE" : "STBY"), value);
+                    "  HULL   %4.0f / %4.0f   %s %s",
+                    unit.health(), unit.maxHealth(), battleScreens ? "MAP" : "FEED",
+                    battleScreens ? (unit.liveFeed() ? "TRACK" : "----") : unit.liveFeed() ? "LIVE" : "STBY"), value);
             if (unit.berserk())
             {
                 row = line(font, pose, buffers, row,
@@ -1321,6 +1520,18 @@ public final class EvaCommandFeedClient
                                      float yaw, float pitch,
                                      float visibility)
     {
+        renderScreen(poseStack, camera, centre, texture, minecraft, width, height, yaw, pitch, visibility, 0.0F, 1.0F);
+    }
+
+    /** As above, showing only the texture rows {@code top..bottom} (0 is the top edge). */
+    private static void renderScreen(PoseStack poseStack, Vec3 camera,
+                                     Vec3 centre,
+                                     ResourceLocation texture,
+                                     Minecraft minecraft,
+                                     float width, float height,
+                                     float yaw, float pitch,
+                                     float visibility, float top, float bottom)
+    {
         float eased = visibility * visibility
                 * (3.0F - 2.0F * visibility);
         if (eased <= 0.003F)
@@ -1344,13 +1555,13 @@ public final class EvaCommandFeedClient
         float halfWidth = width * 0.5F;
         float halfHeight = height * 0.5F;
         vertex(consumer, pose, normal,
-                -halfWidth, -halfHeight, 0.0F, 0.0F, 1.0F, eased);
+                -halfWidth, -halfHeight, 0.0F, 0.0F, bottom, eased);
         vertex(consumer, pose, normal,
-                halfWidth, -halfHeight, 0.0F, 1.0F, 1.0F, eased);
+                halfWidth, -halfHeight, 0.0F, 1.0F, bottom, eased);
         vertex(consumer, pose, normal,
-                halfWidth, halfHeight, 0.0F, 1.0F, 0.0F, eased);
+                halfWidth, halfHeight, 0.0F, 1.0F, top, eased);
         vertex(consumer, pose, normal,
-                -halfWidth, halfHeight, 0.0F, 0.0F, 0.0F, eased);
+                -halfWidth, halfHeight, 0.0F, 0.0F, top, eased);
         // entityTranslucent already draws both sides; keep a single raster.
         buffers.endBatch(renderType);
         poseStack.popPose();

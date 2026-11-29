@@ -70,6 +70,14 @@ public abstract class CameraMixin
             Entity subject, boolean detached, boolean mirrored,
             float partialTick, CallbackInfo callback)
     {
+        // R66: the command room's news camera stands where the server's shot puts it, untouched by any pilot view.
+        var broadcast=com.projectseele.client.BattleMapClientR66.broadcastPose(partialTick);
+        if(broadcast!=null)
+        {
+            this.setPosition(broadcast.x(),broadcast.y(),broadcast.z());
+            this.setRotation(broadcast.yaw(),broadcast.pitch());
+            return;
+        }
         var directed=com.projectseele.client.FirstBattleClient.camera((Camera)(Object)this,partialTick);
         // R66: the Sachiel UN prologue directs the camera when the first battle does not.
         if(directed==null)directed=com.projectseele.client.SachielPrologueClientR66.camera((Camera)(Object)this,partialTick);
