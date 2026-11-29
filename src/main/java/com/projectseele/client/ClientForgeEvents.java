@@ -5,11 +5,14 @@ import com.mojang.math.Axis;
 import com.projectseele.entity.EvaUnit01Entity;
 import com.projectseele.entity.EvaScale;
 import com.projectseele.entity.EntryPlugCarrierEntity;
+import com.projectseele.entity.LilithEntity;
+import com.projectseele.entity.LilithSpearR66;
 import com.projectseele.entity.NervArmamentStationEntity;
 import com.projectseele.network.SeeleNetwork;
 import com.projectseele.network.ServerboundEntryPlugPacket;
 import com.projectseele.network.ServerboundCommandSeatPosePacket;
 import com.projectseele.network.ServerboundEvaControlPacket;
+import com.projectseele.network.ServerboundLilithSpearR66;
 import com.projectseele.network.ServerboundUltramanTogglePacket;
 import com.projectseele.world.EntryPlugKinematics;
 import com.projectseele.world.EvaPilotResolver;
@@ -83,6 +86,7 @@ public final class ClientForgeEvents
     private static boolean wasPiloting;
     /** Forge may report the same use press once for each hand. */
     private static int lastEntryPlugRequestTick = Integer.MIN_VALUE;
+    private static int lastLilithSpearRequestTick = Integer.MIN_VALUE;
 
     private ClientForgeEvents() {}
 
@@ -580,6 +584,22 @@ public final class ClientForgeEvents
                                 new ServerboundEntryPlugPacket(entryTarget.getId()));
                     }
                 }
+                else
+                {
+                    LilithEntity lilith = findLilithSpear(player);
+                    if (lilith != null)
+                    {
+                        // The shaft hangs above the observation gallery, out of vanilla
+                        // reach; the server repeats the ray before the spear is drawn.
+                        event.setCanceled(true);
+                        if (lastLilithSpearRequestTick != player.tickCount)
+                        {
+                            lastLilithSpearRequestTick = player.tickCount;
+                            SeeleNetwork.CHANNEL.sendToServer(
+                                    new ServerboundLilithSpearR66(lilith.getId()));
+                        }
+                    }
+                }
             }
             return;
         }
@@ -759,6 +779,27 @@ public final class ClientForgeEvents
         jumpRequestEvaId = -1;
         jumpRequestId = -1;
         jumpRepeatArmed = false;
+    }
+
+    /** Lilith's shown spear under the crosshair, nearer than whatever vanilla picked. */
+    private static LilithEntity findLilithSpear(LocalPlayer player)
+    {
+        HitResult picked = Minecraft.getInstance().hitResult;
+        double reach = picked == null || picked.getType() == HitResult.Type.MISS
+                ? LilithSpearR66.PLAYER_REACH
+                : Math.min(LilithSpearR66.PLAYER_REACH, picked.getLocation().distanceTo(player.getEyePosition()));
+        LilithEntity found = null;
+        for (LilithEntity lilith : player.level().getEntitiesOfClass(LilithEntity.class,
+                player.getBoundingBox().inflate(LilithSpearR66.SEARCH_RADIUS)))
+        {
+            double distance = lilith.spearHitDistance(player, reach, 0.0D);
+            if (distance >= 0)
+            {
+                reach = distance;
+                found = lilith;
+            }
+        }
+        return found;
     }
 
     private static Entity findEntryPlugTarget(LocalPlayer player)

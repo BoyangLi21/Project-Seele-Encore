@@ -1,12 +1,21 @@
 package com.projectseele.entity;
 
+import com.projectseele.registry.ModItems;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
@@ -19,17 +28,17 @@ public class LilithEntity extends PathfinderMob implements GeoEntity
     private static final net.minecraft.network.syncher.EntityDataAccessor<Float> CONTAINMENT_SCALE=net.minecraft.network.syncher.SynchedEntityData.defineId(LilithEntity.class,net.minecraft.network.syncher.EntityDataSerializers.FLOAT);
     private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> SPEAR_SHOWN=net.minecraft.network.syncher.SynchedEntityData.defineId(LilithEntity.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
     /** How the sealing spear is shown: "auto" follows the TV story (taken in episode 22, chapter "arael"),
-     *  "present" and "removed" fix it for reviews and custom maps. */
-    public static final java.util.List<String> SPEAR_MODES=java.util.List.of("auto","present","removed");
+     *  "present" and "removed" fix it for reviews and custom maps. Drawing the spear sets "removed". */
+    public static final java.util.List<String> SPEAR_MODES=LilithSpearR66.MODES;
     private static final String SPEAR_TAKEN_CHAPTER="arael";
     private String spearMode="auto";
     @Override protected void defineSynchedData(){super.defineSynchedData();this.entityData.define(CONTAINMENT_SCALE,1F);this.entityData.define(SPEAR_SHOWN,true);}
     public boolean isSpearShown(){return this.entityData.get(SPEAR_SHOWN);}
     public String getSpearMode(){return spearMode;}
-    public void setSpearMode(String mode){spearMode=SPEAR_MODES.contains(mode)?mode:"auto";refreshSpear();}
+    public void setSpearMode(String mode){spearMode=LilithSpearR66.readMode(mode);refreshSpear();}
     private void refreshSpear()
     {
-        boolean shown=switch(spearMode){case "present"->true;case "removed"->false;default->!spearTakenInStory();};
+        boolean shown=LilithSpearR66.shown(spearMode,this::spearTakenInStory);
         if(shown!=isSpearShown())this.entityData.set(SPEAR_SHOWN,shown);
     }
     private boolean spearTakenInStory()
@@ -41,7 +50,86 @@ public class LilithEntity extends PathfinderMob implements GeoEntity
     public float getContainmentScale(){return this.entityData.get(CONTAINMENT_SCALE);}
     public void setContainmentScale(float value){this.entityData.set(CONTAINMENT_SCALE,net.minecraft.util.Mth.clamp(value,.5F,2F));}
     @Override public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag){super.addAdditionalSaveData(tag);tag.putFloat("ContainmentScale",getContainmentScale());tag.putString("SpearMode",spearMode);}
-    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag){super.readAdditionalSaveData(tag);setContainmentScale(tag.contains("ContainmentScale")?tag.getFloat("ContainmentScale"):1F);spearMode=SPEAR_MODES.contains(tag.getString("SpearMode"))?tag.getString("SpearMode"):"auto";}
+    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag){super.readAdditionalSaveData(tag);setContainmentScale(tag.contains("ContainmentScale")?tag.getFloat("ContainmentScale"):1F);spearMode=LilithSpearR66.readMode(tag.getString("SpearMode"));}
+
+    /** Server: whether the spear is there to draw, after re-reading the story flag. */
+    public boolean canDrawSpear()
+    {
+        if (this.level().isClientSide)
+        {
+            return false;
+        }
+        this.refreshSpear();
+        return this.isSpearShown();
+    }
+
+    /** Draws the spear: the saved mode becomes "removed", which hides it on every client. */
+    public boolean drawSpear()
+    {
+        if (!this.canDrawSpear())
+        {
+            return false;
+        }
+        // A stray second specimen must not keep a drawable copy of the same spear.
+        for (LilithEntity specimen : this.level().getEntitiesOfClass(LilithEntity.class,
+                this.getBoundingBox().inflate(LilithSpearR66.SEARCH_RADIUS)))
+        {
+            specimen.setSpearMode(LilithSpearR66.WITHDRAWN);
+        }
+        return true;
+    }
+
+    /** A player draws the spear and carries the Lance of Longinus away. */
+    public boolean drawSpear(Player player)
+    {
+        if (player.isSpectator() || !player.isAlive() || !this.drawSpear())
+        {
+            return false;
+        }
+        ItemStack lance = new ItemStack(ModItems.LANCE_OF_LONGINUS.get());
+        if (!player.getInventory().add(lance)) player.drop(lance, false);
+        player.displayClientMessage(Component.translatable("message.projectseele.lilith.spear_drawn"), true);
+        return true;
+    }
+
+    /**
+     * Distance along the player's view to the shown spear, or -1; blocks in between hide it. The shaft
+     * runs far outside the 1x1 hitbox, so ClientForgeEvents and ServerboundLilithSpearR66 both use this.
+     */
+    public double spearHitDistance(Player player, double reach, double slack)
+    {
+        if (!this.isSpearShown())
+        {
+            return -1;
+        }
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getViewVector(1.0F);
+        double distance = LilithSpearR66.rayHit(eye.x - this.getX(), eye.y - this.getY(), eye.z - this.getZ(),
+                look.x, look.y, look.z, this.getContainmentScale(), reach, slack);
+        if (distance < 0)
+        {
+            return -1;
+        }
+        Vec3 point = eye.add(look.scale(distance));
+        BlockHitResult wall = this.level().clip(new ClipContext(eye, point,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        return wall.getType() == HitResult.Type.MISS
+                || wall.getLocation().distanceToSqr(point) <= 1.5D * 1.5D ? distance : -1;
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand)
+    {
+        if (hand != InteractionHand.MAIN_HAND || player.isSpectator() || !this.isSpearShown())
+        {
+            return InteractionResult.PASS;
+        }
+        if (!this.level().isClientSide)
+        {
+            this.drawSpear(player);
+        }
+        return InteractionResult.sidedSuccess(this.level().isClientSide);
+    }
     private final AnimatableInstanceCache geoCache =
             GeckoLibUtil.createInstanceCache(this);
 

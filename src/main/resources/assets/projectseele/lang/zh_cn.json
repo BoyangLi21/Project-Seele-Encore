@@ -1142,6 +1142,7 @@
   "message.projectseele.lilith.unloaded": "莉莉丝所在区块没有加载，或者这个世界没有莉莉丝。",
   "message.projectseele.lilith.usage": "可选：auto（按剧情，第 22 集后取走）、present、removed。",
   "message.projectseele.lilith.approach": "莉莉丝所在区块没有加载，先到终极教条附近再设置。",
+  "message.projectseele.lilith.spear_drawn": "你从莉莉丝身上拔出了朗基努斯之枪。",
   "message.projectseele.military.not_installed": "此存档尚未安装 R07 设施",
   "message.projectseele.military.no_chamber": "此存档未安装 UN-01 试验舱",
   "message.projectseele.crew.claim": "请先认领岗位：/seele crew claim <岗位>",

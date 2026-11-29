@@ -19,7 +19,8 @@ public final class SeeleNetwork
     // 81 adds the Yashima gunnery told to the shooter's sight (ClientboundCannonServiceR64).
     // 82 adds the street-pass list (ClientboundStreetPassR64): an older client would collide where the server does not.
     // 84 removes the grab's synchronized data from the Unit (its approach points and facing).
-    private static final String PROTOCOL_VERSION = "84";
+    // 85 adds the extended right-click on Lilith's spear (ServerboundLilithSpearR66).
+    private static final String PROTOCOL_VERSION = "85";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
@@ -197,6 +198,9 @@ public final class SeeleNetwork
         CHANNEL.messageBuilder(ClientboundCityLightsR65.class,id++,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ClientboundCityLightsR65::encode).decoder(ClientboundCityLightsR65::new)
                 .consumerMainThread(ClientboundCityLightsR65::handle).add();
+        CHANNEL.messageBuilder(ServerboundLilithSpearR66.class,id++,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ServerboundLilithSpearR66::encode).decoder(ServerboundLilithSpearR66::new)
+                .consumerMainThread(ServerboundLilithSpearR66::handle).add();
         com.projectseele.world.DeadSeaReadingR45.installBridge((player,challenge)->CHANNEL.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),new ClientboundDeadSeaReadChallengeR45(
                         challenge.nonce(),challenge.revision(),challenge.pages())));

@@ -1142,6 +1142,7 @@
   "message.projectseele.lilith.unloaded": "Lilith's chunk is not loaded, or this world has no Lilith.",
   "message.projectseele.lilith.usage": "Choose auto (removed after episode 22), present or removed.",
   "message.projectseele.lilith.approach": "Lilith's chunk is not loaded. Go to Terminal Dogma before changing this setting.",
+  "message.projectseele.lilith.spear_drawn": "You draw the Lance of Longinus out of Lilith.",
   "message.projectseele.military.not_installed": "The R07 facilities are not installed in this save.",
   "message.projectseele.military.no_chamber": "The UN-01 test chamber is not installed in this save.",
   "message.projectseele.crew.claim": "Claim a post first with /seele crew claim <post>.",

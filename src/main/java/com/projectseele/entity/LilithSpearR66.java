@@ -1,0 +1,86 @@
+package com.projectseele.entity;
+
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Rules for Lilith's sealing spear, free of game classes so a plain check can run them.
+ * The spear state is LilithEntity's saved spear mode; drawing the spear sets it to "removed".
+ */
+public final class LilithSpearR66
+{
+    /** "auto" follows the TV story (taken in episode 22, chapter "arael"); "present" and "removed" fix it. */
+    public static final List<String> MODES = List.of("auto", "present", "removed");
+    public static final String WITHDRAWN = "removed";
+    /**
+     * Spear axis ends relative to Lilith's origin, in blocks per unit of containment scale, at zero yaw.
+     * Measured from the local Kiki mesh (lilith_spear) at the renderer's 0.82 model scale: the butt hangs
+     * over the observation gallery, the tip leaves her back. Most of the shaft is under 0.6 thick.
+     */
+    public static final double BUTT_X = -6.69, BUTT_Y = 26.12, BUTT_Z = -39.78;
+    public static final double TIP_X = 1.77, TIP_Y = 13.85, TIP_Z = 9.38;
+    public static final double RADIUS = 0.8;
+    /** Same extended right-click as the entry-plug hatch (EvaScale.ENTRY_PLUG_INTERACTION_RANGE). The shaft
+     *  passes about 11 blocks above the gallery floor, out of vanilla reach. */
+    public static final double PLAYER_REACH = 14.0;
+    /** The server reads a view that can be a tick old. */
+    public static final double SERVER_SLACK = 1.0;
+    /** Containment scale tops out at 2, so the butt is at most ~96 blocks from the origin, plus reach. */
+    public static final double SEARCH_RADIUS = 112.0;
+
+    public static String readMode(String saved)
+    {
+        return MODES.contains(saved) ? saved : "auto";
+    }
+
+    public static boolean shown(String mode, BooleanSupplier takenInStory)
+    {
+        return switch (mode)
+        {
+            case "present" -> true;
+            case "removed" -> false;
+            default -> !takenInStory.getAsBoolean();
+        };
+    }
+
+    /**
+     * Distance along a view ray (eye relative to Lilith's origin, unit direction) to its closest approach
+     * to the spear axis, or -1 when that approach is farther than reach or wider than the shaft.
+     */
+    public static double rayHit(double ex, double ey, double ez, double dx, double dy, double dz,
+                                double scale, double reach, double slack)
+    {
+        double length = reach + slack;
+        double d1x = dx * length, d1y = dy * length, d1z = dz * length;
+        double px = BUTT_X * scale, py = BUTT_Y * scale, pz = BUTT_Z * scale;
+        double d2x = (TIP_X - BUTT_X) * scale, d2y = (TIP_Y - BUTT_Y) * scale, d2z = (TIP_Z - BUTT_Z) * scale;
+        double rx = ex - px, ry = ey - py, rz = ez - pz;
+        double a = d1x * d1x + d1y * d1y + d1z * d1z, e = d2x * d2x + d2y * d2y + d2z * d2z;
+        if (a < 1.0E-9 || e < 1.0E-9) return -1;
+        double b = d1x * d2x + d1y * d2y + d1z * d2z;
+        double c = d1x * rx + d1y * ry + d1z * rz, f = d2x * rx + d2y * ry + d2z * rz;
+        double denominator = a * e - b * b;
+        double s = denominator > 1.0E-9 ? clamp((b * f - c * e) / denominator) : 0;
+        double t = (b * s + f) / e;
+        if (t < 0)
+        {
+            t = 0;
+            s = clamp(-c / a);
+        }
+        else if (t > 1)
+        {
+            t = 1;
+            s = clamp((b - c) / a);
+        }
+        double gx = rx + d1x * s - d2x * t, gy = ry + d1y * s - d2y * t, gz = rz + d1z * s - d2z * t;
+        double width = RADIUS * scale + slack;
+        return gx * gx + gy * gy + gz * gz <= width * width ? s * length : -1;
+    }
+
+    private static double clamp(double value)
+    {
+        return Math.max(0, Math.min(1, value));
+    }
+
+    private LilithSpearR66() {}
+}
