@@ -14,6 +14,8 @@ def arrivals(world, authority, emergency):
     path = world / "r52/travel.json"
     doc = json.loads(path.read_bytes())
     rows = {e["key"]: e for e in doc["destinations"]}
+    marine_site = world / "tv_marine_site_r50.json"
+    pad_retired = marine_site.is_file() and json.loads(marine_site.read_bytes()).get("recovery_pad_retired", False)
     for key, label, x, y, z, yaw in [
         ("port", "港区 · 海上作战平台", 1519, 65, 771, 180),
         ("dogma", "终极教条 · 天堂之门步行入口", -3, -1230, 246, -90),
@@ -26,6 +28,9 @@ def arrivals(world, authority, emergency):
         ("geofront_hatch", "GeoFront · 隐蔽井口外侧", 165, -466, 188, 90),
         ("lake_mirrors", "芦之湖 · 地下采光镜群", -452, 101, 1004, 0),
     ]:
+        if key == "port" and pad_retired:
+            rows.pop(key, None)
+            continue
         previous = rows.get(key, {})
         rows[key] = dict(
             **{
