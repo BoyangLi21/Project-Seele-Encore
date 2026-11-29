@@ -86,6 +86,9 @@ public final class PilotReturnR39
     public static void enqueue(ServerLevel level,Collection<TvCampaignSavedData.Sortie> sorties)
     {
         var state=state(level);
+        // R66: called back from a fight that was not won, an NPC pilot answers with its own retreat line.
+        var campaign=TvCampaignSavedData.get(level);
+        boolean retreat=!campaign.targetDeathConfirmedR45&&Set.of("approach","combat","failure").contains(campaign.phase);
         for(var sortie:sorties)
         {
             if(!sortie.npc||sortie.unit>2)continue;
@@ -96,7 +99,7 @@ public final class PilotReturnR39
             if(NervRouteRuntimeR52.claimed(level)&&unit==null&&sortie.position==null)continue;
             o.position=unit!=null?unit.blockPosition():sortie.position!=null?sortie.position:BlockPos.containing(NervAirLiftR30.head(level,o.variant));
             state.orders.put(o.variant,o);
-            radio(level,o,"mission_return");
+            if(!retreat||!CombatVoiceR66.pilotRetreat(level,o.commander,o.variant))radio(level,o,"mission_return");
         }
         state.setDirty();
     }

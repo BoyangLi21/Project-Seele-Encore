@@ -5,7 +5,6 @@ import com.projectseele.entity.EvaUnit01Entity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -20,7 +19,6 @@ import java.util.WeakHashMap;
 public final class CombatCommandBriefR47
 {
     private static final Map<EvaUnit01Entity, Pulse> PULSES = new WeakHashMap<>();
-    private static final Map<LivingEntity, Boolean> DEATHS = new WeakHashMap<>();
     private static final class Pulse
     {
         long lineAfter;
@@ -35,12 +33,6 @@ public final class CombatCommandBriefR47
             case 0, 1, 2 -> Component.translatable("radio.projectseele.unit." + slot);
             default -> Component.literal(TvSortiesR32.name(slot));
         };
-    }
-
-    private static void combat(ServerLevel level, EvaUnit01Entity eva, String key)
-    {
-        Component line = eva == null ? Component.translatable(key) : Component.translatable(key, radioUnit(eva));
-        say(level, eva, StaffDialogueCatalogR24.speaker("葛城美里 · 作战通信"), line);
     }
 
     private static void monitor(ServerLevel level, EvaUnit01Entity eva, String key)
@@ -88,14 +80,6 @@ public final class CombatCommandBriefR47
     public static void attackCommitted(EvaUnit01Entity eva, String kind)
     {
         if (eva.level() instanceof ServerLevel && eva.isAlive()) CombatVoiceR66.attack(eva);
-    }
-
-    /** CombatVoiceR66 falls back to this when no unit is near the dead Angel to speak for itself. */
-    static void targetDown(ServerLevel level, LivingEntity target)
-    {
-        var campaign = TvCampaignSavedData.peek(level);
-        if (campaign == null || campaign.angel == null || !campaign.angel.equals(target.getUUID()) || DEATHS.put(target, true) != null) return;
-        combat(level, null, "radio.projectseele.combat.target_down");
     }
 
     @SubscribeEvent

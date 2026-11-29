@@ -211,6 +211,25 @@ public final class CombatVoiceR66
         if (gunner || RANDOM.nextFloat() < .4F) speak(unit, Moment.CORE_EXPOSED, unit(unit));
     }
 
+    private static final Map<Integer, String> LAST_RETREAT = new HashMap<>();
+
+    /**
+     * PilotReturnR39 asks this when an NPC pilot is called back from a fight that was not won: the pilot answers in
+     * its own voice ("撤退？我还没输！") instead of the plain return acknowledgement. False when no line exists.
+     */
+    public static boolean pilotRetreat(ServerLevel level, UUID commander, int variant)
+    {
+        var owner = commander == null ? null : level.getServer().getPlayerList().getPlayer(commander);
+        if (owner == null) return false;
+        var pool = lines(Moment.RETREAT.id, PilotRadioR28.profile(variant)).stream().filter(line -> line.speaker().equals("pilot")).toList();
+        if (pool.isEmpty()) return false;
+        var line = pick(pool, LAST_RETREAT.get(variant));
+        LAST_RETREAT.put(variant, line.key());
+        NervStaffDialogue.say(owner, StaffDialogueCatalogR24.speaker(TrainingPilotEntity.pilotName(variant) + " · 驾驶员通信"),
+                Component.translatable(line.key(), Component.translatable("radio.projectseele.unit." + variant)));
+        return true;
+    }
+
     /** An NPC pilot's tactic shout: the first approach and pick-up once, combat shouts now and then. */
     public static boolean tacticAllowed(EvaUnit01Entity eva, String topic)
     {
@@ -268,8 +287,12 @@ public final class CombatVoiceR66
     public static void death(LivingDeathEvent event)
     {
         if (event.isCanceled() || !(event.getEntity() instanceof Angel) || !(event.getEntity().level() instanceof ServerLevel level)) return;
+        // A chapter's own target is reported by its script (TvCampaignDirector.complete, Ritsuko's Yashima shot report)
+        // and every NPC pilot answers the return order; a line here would be the third in the same second.
+        var campaign = TvCampaignSavedData.peek(level);
+        if (campaign != null && !campaign.active.isEmpty() && event.getEntity().getUUID().equals(campaign.angel)) return;
         var eva = event.getSource().getEntity() instanceof EvaUnit01Entity killer ? killer : nearestEva(event.getEntity(), 160);
-        if (eva == null || !speak(eva, Moment.TARGET_DOWN, unit(eva))) CombatCommandBriefR47.targetDown(level, event.getEntity());
+        if (eva != null) speak(eva, Moment.TARGET_DOWN, unit(eva));
     }
 
     @SubscribeEvent
@@ -304,7 +327,8 @@ public final class CombatVoiceR66
                 if (eva.isUmbilicalConnected() || eva.getPowerTicks() > 2400) state.powerArmed = true;
                 else if (state.powerArmed && eva.getPowerTicks() > 0 && eva.getPowerTicks() < 1200 && eva.getPilotEntity() != null)
                 { state.powerArmed = false; speak(eva, Moment.POWER_LOW, unit(eva)); }
-                if (retreat && sortie) speak(eva, Moment.RETREAT, unit(eva));
+                // An NPC pilot's answer to the withdrawal comes through PilotReturnR39 (pilotRetreat): one line, not two.
+                if (retreat && sortie && !(eva.getPilotEntity() instanceof TrainingPilotEntity)) speak(eva, Moment.RETREAT, unit(eva));
             }
             for (var downed : fallen)
             {
