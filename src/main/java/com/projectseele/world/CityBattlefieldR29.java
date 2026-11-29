@@ -1,6 +1,7 @@
 package com.projectseele.world;
 
 import com.google.gson.JsonParser;
+import com.projectseele.ProjectSeele;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.LevelResource;
 import java.nio.file.Files;
@@ -11,6 +12,7 @@ import java.util.WeakHashMap;
 public final class CityBattlefieldR29
 {
     private static final Map<ServerLevel, Boolean> REQUIRED = new WeakHashMap<>();
+    private static final Map<ServerLevel, Integer> REPORTED_SKIPS = new WeakHashMap<>();
     public static boolean required(ServerLevel level)
     {
         return REQUIRED.computeIfAbsent(level, key ->
@@ -34,13 +36,29 @@ public final class CityBattlefieldR29
         if (!required(level)) return "";
         var origin = IntegratedNervMapBuilder.tokyo3Origin(level);
         var district = Tokyo3RetractionSavedData.get(level).get(origin).orElse(null);
-        if (district == null || district.depth() != ThirdTokyoSurfaceBuilder.maximumRetractionDepth(origin)
-                || district.targetDepth() != district.depth() || district.cursor() != 0 || district.voxelCursor() != 0)
-            return "请联系冬月降下城市，等待迎击区展开";
+        boolean lowered = district != null && district.depth() == ThirdTokyoSurfaceBuilder.maximumRetractionDepth(origin)
+                && district.targetDepth() == district.depth() && district.cursor() == 0 && district.voxelCursor() == 0;
         var floor = BattlefieldR21.state(level);
-        if (!floor.hidden || !floor.job.isEmpty()) return "正在清理地表设施，等待迎击区就绪";
-        if (floor.conflicts > 0) return "迎击区存在设施冲突，请先检查城市地表";
+        String blocker = fieldBlocker(lowered, floor.hidden, floor.job.isEmpty());
+        if (blocker.isEmpty()) reportSkippedCells(level, floor.conflicts);
+        return blocker;
+    }
+    /**
+     * Cells the cover skipped (in neither recorded state) do not hold the field. The count is only refreshed when the
+     * city moves, so two kerb wall posts that a later terrain write reconnected (11-28) held every NPC surface sortie
+     * at its launch exit while the player's mission ran.
+     */
+    static String fieldBlocker(boolean cityLowered, boolean coverHidden, boolean coverIdle)
+    {
+        if (!cityLowered) return "请联系冬月降下城市，等待迎击区展开";
+        if (!coverHidden || !coverIdle) return "正在清理地表设施，等待迎击区就绪";
         return "";
+    }
+    private static void reportSkippedCells(ServerLevel level, int skipped)
+    {
+        Integer previous = REPORTED_SKIPS.put(level, skipped);
+        if (skipped > 0 && (previous == null || previous != skipped))
+            ProjectSeele.LOGGER.warn("R29 battlefield ready with {} street-fixture cells the cover skipped", skipped);
     }
     public static boolean combatActive(ServerLevel level)
     {

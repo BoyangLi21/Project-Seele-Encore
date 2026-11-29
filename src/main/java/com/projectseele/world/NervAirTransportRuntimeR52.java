@@ -649,6 +649,7 @@ public final class NervAirTransportRuntimeR52
                 if(!ground().pool().retargetFlightSpaces(job.task(),job.spaces(),job.mechanisms(),access(job.original(),job.kind(),job.aircraft(),stationary,job.payloadTransferred()))){hold(job,"保存占域等待同机/同原载荷实际完整帧验证");return;}
             }
             String stage=data.getString("FlightStage");if(job.cancelRequested()&&!job.carrying()&&!job.payloadTransferred()&&stage.equals("OUTBOUND")){cancelUnladen(job,m,p,current,data);return;}
+            if(Set.of("EXTRACT","ALIGN","LOADED").contains(stage))job=prestageEmptyCarrierR66(job,m,data);
             if(stage.equals("PREFLIGHT")){preflight(job,m,p,current,data);return;}
             if((stage.equals("CLAMP")||stage.equals("RESELECT_CONTACT"))&&job.cancelRequested()&&!job.carrying()){data.putString("FlightStage","RETRACT_PICKUP");save(job.update(0,job.age(),Phase.RELEASE,false,false,job.spaces(),job.mechanisms(),data,"原夹具连续收回后沿实际航段返场"));return;}
             if(stage.equals("RETRACT_PICKUP")){retractPickup(job,m,p,current,data);return;}
@@ -1022,42 +1023,60 @@ public final class NervAirTransportRuntimeR52
             for(int i=passed-1;i>=0;i--){var reverse=manifest.reverse(manifest.corridor(m.outbound().get(i)));if(reverse==null){hold(j,"已走实际出站航段缺 Root 明确逆向链");return;}chain.add(reverse.id());}
             data.put("CancelChain",writeList(chain));data.putString("FlightStage","CANCEL");save(j.update(0,0,Phase.RETURN,false,false,j.spaces(),j.mechanisms(),data,"原夹具已实际收回；沿已走航段返场"));
         }
+        /** Air corridors keep the aircraft loaded, but the receiving carrier also
+         * needs the existing ground rail foundations. False when its support
+         * scope cannot be read; the reason is left in the flight data. */
+        boolean emptyCarrierTicketsR66(Job j,Mission m,CompoundTag data)
+        {
+            var directory=ground().directory();var port=directory.ports().get(m.receiver());
+            var reverse=directory.route(port.reverseRoutes().get(j.original().variant()));
+            var required=new HashSet<>(directory.leg(reverse.legs().get(0)).resources());
+            var empty=data.getCompound("EmptyCarrierTransferR52");var legs=empty.getList("Legs",Tag.TAG_STRING);
+            for(int i=Math.max(0,empty.getInt("Index"));i<Math.min(legs.size(),empty.getInt("Index")+2);i++)required.addAll(directory.leg(legs.getString(i)).resources());
+            tickets(required);
+            // Rear rail support anchors extend beyond the declared route
+            // boxes. Load the same next-step query used by carrier motion.
+            int index=empty.getInt("Index"),age=empty.getInt("Age");
+            if(index<0||index>=legs.size())return true;
+            var leg=directory.leg(legs.getString(index));var carrier=NervOriginalCarrierR52.controller(level,j.original());
+            if(carrier==null||leg==null||leg.centreCurve()==null||age<0||age>=leg.ticks())return true;
+            try
+            {
+                var binding=NervOriginalCarrierR52.nominalBinding(j.original().variant());
+                int nextAge=Math.min(leg.ticks(),age+1);
+                var path=new DirectoryTrajectoryR52(directory,leg,binding,NervMechanicalTravelR52.fraction(age,leg.ticks()),NervMechanicalTravelR52.fraction(nextAge,leg.ticks()));
+                var chunks=CarrierRearGuideMotionR53.continuousSupportChunks(List.of(path),CarrierRearGuideR53.actualLift(carrier,1),CarrierMountProfileR53.read(carrier,1));
+                long now=level.getGameTime();
+                for(var chunk:chunks)if(now-ticketRenewalsR53.getOrDefault(chunk,now-20)>=20)
+                {level.getChunkSource().addRegionTicket(TICKET,chunk,1,chunk);ticketRenewalsR53.put(chunk,now);}
+                return true;
+            }
+            catch(java.io.IOException unavailable)
+            {data.putString("EmptyCarrierWaitR53","support_scope:"+unavailable.getMessage());return false;}
+        }
+        /** R66: once the Unit hangs from the aircraft the flight cannot be called
+         * off, so its empty rack sets out then rather than at the handover point
+         * (the owner waited 53 s there). It runs every leg but the final approach,
+         * which still waits for the aircraft. */
+        Job prestageEmptyCarrierR66(Job j,Mission m,CompoundTag data)
+        {
+            if(manifest.receiver(m.receiver()).delivery()||!j.carrying()||j.payloadTransferred())return j;
+            var before=data.getCompound("EmptyCarrierTransferR52").copy();
+            if(level.getGameTime()%20==0)emptyCarrierTicketsR66(j,m,data);
+            NervEmptyCarrierTransferR52.prestageR66(level,j.original(),m.receiver(),j.task(),data);
+            if(before.equals(data.getCompound("EmptyCarrierTransferR52")))return j;
+            // The rack moved: its saved fraction must reach the job record now,
+            // because a later hold() saves the record's own copy of this data.
+            j=j.update(j.leg(),j.age(),j.phase(),j.carrying(),j.payloadTransferred(),j.spaces(),j.mechanisms(),data,j.waiting());save(j);return j;
+        }
         void unclamp(Job j,Mission m,NervFlightProofR52.FlightPickupPreview p,Frame current,CompoundTag data)
         {
             if(j.age()>20||!j.carrying()||current.rig().deployment()!=1||Math.abs(current.rig().jaws()-j.age()/20F)>1e-6){hold(j,"实际卸载夹具与保存时钟不同，原载荷保持承托");return;}
             var doorPreparation=prepareDoors(j,p,current,data,receiverDoors(m));j=doorPreparation.job();if(!doorPreparation.ready())return;
-            if(!manifest.receiver(m.receiver()).delivery()&&level.getGameTime()%20==0)
-            {
-                // Air corridors keep the aircraft loaded, but the receiving
-                // carrier also needs the existing ground rail foundations.
-                var directory=ground().directory();var port=directory.ports().get(m.receiver());
-                var reverse=directory.route(port.reverseRoutes().get(j.original().variant()));
-                var required=new HashSet<>(directory.leg(reverse.legs().get(0)).resources());
-                var empty=data.getCompound("EmptyCarrierTransferR52");var legs=empty.getList("Legs",Tag.TAG_STRING);
-                for(int i=Math.max(0,empty.getInt("Index"));i<Math.min(legs.size(),empty.getInt("Index")+2);i++)required.addAll(directory.leg(legs.getString(i)).resources());
-                tickets(required);
-                // Rear rail support anchors extend beyond the declared route
-                // boxes. Load the same next-step query used by carrier motion.
-                int index=empty.getInt("Index"),age=empty.getInt("Age");
-                if(index>=0&&index<legs.size())
-                {
-                    var leg=directory.leg(legs.getString(index));var carrier=NervOriginalCarrierR52.controller(level,j.original());
-                    if(carrier!=null&&leg!=null&&leg.centreCurve()!=null&&age>=0&&age<leg.ticks())try
-                    {
-                        var binding=NervOriginalCarrierR52.nominalBinding(j.original().variant());
-                        int nextAge=Math.min(leg.ticks(),age+1);
-                        var path=new DirectoryTrajectoryR52(directory,leg,binding,NervMechanicalTravelR52.fraction(age,leg.ticks()),NervMechanicalTravelR52.fraction(nextAge,leg.ticks()));
-                        var chunks=CarrierRearGuideMotionR53.continuousSupportChunks(List.of(path),CarrierRearGuideR53.actualLift(carrier,1),CarrierMountProfileR53.read(carrier,1));
-                        long now=level.getGameTime();
-                        for(var chunk:chunks)if(now-ticketRenewalsR53.getOrDefault(chunk,now-20)>=20)
-                        {level.getChunkSource().addRegionTicket(TICKET,chunk,1,chunk);ticketRenewalsR53.put(chunk,now);}
-                    }
-                    catch(java.io.IOException unavailable)
-                    {data.putString("EmptyCarrierWaitR53","support_scope:"+unavailable.getMessage());save(j.update(0,j.age(),Phase.RELEASE,true,false,j.spaces(),j.mechanisms(),data,"等待回收架轨道支承载入"));return;}
-                }
-            }
+            if(!manifest.receiver(m.receiver()).delivery()&&level.getGameTime()%20==0&&!emptyCarrierTicketsR66(j,m,data))
+            {save(j.update(0,j.age(),Phase.RELEASE,true,false,j.spaces(),j.mechanisms(),data,"等待回收架轨道支承载入"));return;}
             if(!manifest.receiver(m.receiver()).delivery()&&!NervEmptyCarrierTransferR52.ensure(level,j.original(),m.receiver(),j.task(),data))
-            {save(j.update(0,j.age(),Phase.RELEASE,true,false,j.spaces(),j.mechanisms(),data,"等待回收架到位"));return;}
+            {save(j.update(0,j.age(),Phase.RELEASE,true,false,j.spaces(),j.mechanisms(),data,NervEmptyCarrierTransferR52.progressR66(level,j.original(),data)));return;}
             if(j.kind()==Kind.OCCUPIED&&j.age()==0&&data.getInt("RescuePoseAgeR53")<60)
             {
                 boolean done=NervAirRescueApproachR53.posture(level,j.original(),j.aircraft(),data,geometry);

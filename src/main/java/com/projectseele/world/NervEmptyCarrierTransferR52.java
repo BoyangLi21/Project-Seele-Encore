@@ -75,7 +75,71 @@ public final class NervEmptyCarrierTransferR52
     /** Actual source actor/pose is read first. A failed proof leaves its last
      * accepted frame, saved fraction and physical leases untouched. */
     public static boolean ensure(ServerLevel level,Original original,String targetPort,UUID companionFlight,CompoundTag flightData)
-    {try{flightData.remove("EmptyCarrierWaitR53");return ensureSource(level,original,targetPort,companionFlight,flightData);}catch(java.io.IOException|IllegalArgumentException|IllegalStateException missing){flightData.putString("EmptyCarrierWaitR53",missing.getMessage()==null?missing.toString():missing.getMessage());return false;}}
+    {
+        var before=flightData.getCompound(KEY);int fromIndex=before.getInt("Index");String fromStage=before.getString("Stage");boolean fresh=before.isEmpty();
+        boolean ready;
+        try{flightData.remove("EmptyCarrierWaitR53");ready=ensureSource(level,original,targetPort,companionFlight,flightData);}
+        catch(java.io.IOException|IllegalArgumentException|IllegalStateException missing){flightData.putString("EmptyCarrierWaitR53",missing.getMessage()==null?missing.toString():missing.getMessage());ready=false;}
+        // R66: one line per leg or stage, so a long wait can be read back from the log.
+        var after=flightData.getCompound(KEY);
+        if(!after.isEmpty()&&(fresh||after.getInt("Index")!=fromIndex||!after.getString("Stage").equals(fromStage)))
+            com.projectseele.ProjectSeele.LOGGER.info("R66 empty rack unit={} port={} leg {}/{} stage={} wait={}",original.variant(),targetPort,
+                    after.getInt("Index"),after.getList("Legs",Tag.TAG_STRING).size(),after.getString("Stage"),flightData.getString("EmptyCarrierWaitR53"));
+        return ready;
+    }
+    /** R66: while the aircraft still carries the Unit, its empty rack runs every
+     * leg but the last. The final approach docks around the Unit and is left to
+     * the handover itself, as before. A path of one leg is not started early. */
+    public static boolean prestageR66(ServerLevel level,Original original,String targetPort,UUID companionFlight,CompoundTag flightData)
+    {
+        var state=flightData.getCompound(KEY);
+        if(state.isEmpty())
+        {
+            var context=NervRouteRuntimeR52.flightContext(level);var controller=NervOriginalCarrierR52.controller(level,original);if(context==null||controller==null)return false;
+            var directory=context.directory();var port=directory.ports().get(targetPort);if(port==null)return false;
+            try
+            {
+                var node=actualNode(directory,original.variant(),NervOriginalCarrierR52.actualRoot(controller,1),NervOriginalCarrierR52.nominalBinding(original.variant()));
+                var legs=node==null?null:existingPath(directory,original.variant(),node,port.node());
+                if(!prestageAllowedR66(0,legs==null?0:legs.size()))return false;
+            }
+            catch(java.io.IOException unavailable){return false;}
+        }
+        else if(!prestageAllowedR66(state.getInt("Index"),state.getList("Legs",Tag.TAG_STRING).size()))return false;
+        return ensure(level,original,targetPort,companionFlight,flightData);
+    }
+    /** Early running stops at the start of the final leg. */
+    static boolean prestageAllowedR66(int index,int legs){return legs>=2&&index>=0&&index<legs-1;}
+    /** R66: what the player is told while the aircraft waits for the rack. */
+    public static String progressR66(ServerLevel level,Original original,CompoundTag flightData)
+    {
+        String wait=flightData.getString("EmptyCarrierWaitR53");
+        if(wait.startsWith("opening:"))return "回收架等待沿途闸门开启";
+        if(wait.startsWith("resource:")||wait.startsWith("operating:"))return "回收架等待沿途设备让出通道";
+        if(wait.contains("lease"))return "回收架路径受阻，等待净空";
+        return progressTextR66(remainingTicksR66(level,original,flightData));
+    }
+    /** Rounded up to ten seconds: each figure reaches the chat once per flight. */
+    static String progressTextR66(long ticks)
+    {
+        if(ticks<=0||ticks>=Long.MAX_VALUE/16)return "等待回收架到位";
+        long seconds=(ticks+19)/20;
+        return "回收架正在就位，约"+Math.max(10,(seconds+9)/10*10)+"秒";
+    }
+    private static long remainingTicksR66(ServerLevel level,Original original,CompoundTag flightData)
+    {
+        var state=flightData.getCompound(KEY);var context=NervRouteRuntimeR52.flightContext(level);var controller=NervOriginalCarrierR52.controller(level,original);
+        if(state.isEmpty()||context==null||controller==null)return -1;
+        var directory=context.directory();var legs=readList(state,"Legs");int index=state.getInt("Index"),age=state.getInt("Age");
+        long ticks=(long)Math.ceil((1-NervOriginalCarrierR52.progress(controller,1))*80);
+        for(int i=Math.max(0,index);i<legs.size();i++)
+        {
+            var leg=directory.leg(legs.get(i));if(leg==null)return -1;
+            int step=leg.motion()==Motion.FOOT_BEARING_TURN&&!NervR50CarrierModeR53.enabled()?2:leg.centreCurve()!=null?1:4;
+            ticks+=(Math.max(0,leg.ticks()-(i==index?Math.max(0,age):0))+step-1)/step;
+        }
+        return ticks;
+    }
     private static boolean ensureSource(ServerLevel level,Original original,String targetPort,UUID companionFlight,CompoundTag flightData)throws java.io.IOException
     {
         var context=NervRouteRuntimeR52.flightContext(level);var controller=NervOriginalCarrierR52.controller(level,original);if(context==null||controller==null)return false;

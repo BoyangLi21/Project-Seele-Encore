@@ -22,7 +22,7 @@ public final class NervPilotCombatR30
     private static final class Brain
     {
         int age,retreat,gunTicks;long nextOrder,nextSteer,nextRadio;float health=-1;
-        Vec3 steer=Vec3.ZERO;String tactic="",spokenTopic="";UUID station;
+        Vec3 steer=Vec3.ZERO;String tactic="",spokenTopic="",held="";UUID station;
     }
     public static boolean controls(EvaUnit01Entity e)
     {
@@ -125,6 +125,8 @@ public final class NervPilotCombatR30
         if(!city.isEmpty())
         {
             eva.stopAutonomousR30();d.notice=city;
+            if(!city.equals(b.held))
+            {b.held=city;com.projectseele.ProjectSeele.LOGGER.info("NERV NPC battlefield hold unit={} chapter={} reason={}",sortie.unit,d.active,city);}
             if(l.getGameTime()>=b.nextOrder&&!CityBattlefieldR29.loweringRequested(l)
                     &&(!TvEncounterRulesR45.handles(d.active)||TvEncounterSitesR45.site(l,d.active).map(TvEncounterSitesR45.Site::cityInterlock).orElse(false)))
             {
@@ -136,6 +138,7 @@ public final class NervPilotCombatR30
             }
             return;
         }
+        if(!b.held.isEmpty()){b.held="";com.projectseele.ProjectSeele.LOGGER.info("NERV NPC battlefield clear unit={} chapter={}",sortie.unit,d.active);}
         var selectedEquipment=StaffOperationsR48.npcSelection(l,eva,pilot);
         if(selectedEquipment!=null)
         {
