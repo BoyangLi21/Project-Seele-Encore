@@ -32,6 +32,9 @@ public class ModCreativeTabs
                         output.accept(ModItems.EVA_POSITRON_CANNON.get());
                         output.accept(ModItems.EVA_N2_DEVICE.get());
                         output.accept(ModItems.POSITRON_RIFLE.get());
+                        output.accept(ModItems.SHAMSHEL_SPAWN_EGG.get());
+                        output.accept(ModItems.MATARAEL_SPAWN_EGG.get());
+                        output.accept(ModItems.SAHAQUIEL_SPAWN_EGG.get());
                         output.accept(ModItems.LANCE_OF_LONGINUS.get());
                         output.accept(ModItems.BETA_CAPSULE.get());
                         output.accept(ModItems.SACHIEL_SPAWN_EGG.get());

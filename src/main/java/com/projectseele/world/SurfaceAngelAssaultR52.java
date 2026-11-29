@@ -33,15 +33,29 @@ public final class SurfaceAngelAssaultR52
         String tag=TvEncounterDirectorR45.tag(data.active);
         if(!level.getEntitiesOfClass(Mob.class,new AABB(site.spawn(),site.spawn()).inflate(180),m->m.isAlive()&&m.getTags().contains(tag)).isEmpty())
         {data.notice="远端仍有未归档的原使徒，不重复生成。";data.setDirty();return null;}
-        Mob boss=data.active.equals("sachiel")?ModEntities.SACHIEL.get().create(level):ModEntities.SHAMSHEL.get().create(level);
+        Mob boss=data.active.equals("sachiel")?ModEntities.SACHIEL.get().create(level):data.active.equals("israfel")?ModEntities.ISRAFEL.get().create(level):data.active.equals("matarael")?ModEntities.MATARAEL.get().create(level):data.active.equals("sahaquiel")?ModEntities.SAHAQUIEL.get().create(level)
+                :ModEntities.SHAMSHEL.get().create(level);
         if(boss==null)return null;
         boss.moveTo(site.spawn().x,site.spawn().y,site.spawn().z,site.yaw(),0);boss.yBodyRot=boss.yHeadRot=site.yaw();
         boss.setPersistenceRequired();boss.setNoAi(true);boss.addTag(tag);
         boss.getPersistentData().putLong("TvGenerationR45",data.generationR43);boss.getPersistentData().putUUID("TvOwnerR45",data.owner);
         boss.getPersistentData().putString("SurfaceLayoutR52",data.encounterLayoutR45);
         if(boss instanceof SachielEntity){boss.addTag("seele_first_battle_mission");boss.addTag("seele_first_battle_replay");}
+        else if(boss instanceof IsrafelEntity)boss.addTag(IsrafelEntity.MISSION_TAG);
+        else if(boss instanceof MataraelEntity)boss.addTag(MataraelEntity.MISSION_TAG);
+        else if(boss instanceof SahaquielEntity)boss.addTag(SahaquielEntity.MISSION_TAG);
         else boss.addTag("seele_tv_shamshel_r24");
-        if(!level.noCollision(boss,boss.getBoundingBox())){data.notice="远端原使徒完整躯干净空受阻，未挪到旧近城出生点。";data.setDirty();return null;}
+        // R66: Shamshel hovers; when the measured spawn is blocked (the city has grown round it since), it appears
+        // higher up over the same point instead of not at all.
+        if(boss instanceof ShamshelEntity)
+        {
+            int lift=0;
+            while(lift<96&&!level.noCollision(boss,boss.getBoundingBox()))
+            {lift+=4;boss.moveTo(site.spawn().x,site.spawn().y+lift,site.spawn().z,site.yaw(),0);}
+            if(lift>0)ProjectSeele.LOGGER.info("R66 SHAMSHEL spawn raised {} blocks to clear the city",lift);
+        }
+        // Sahaquiel leaves for the sky on its first tick; its broad body never stands at the walkers' spawn.
+        if(!(boss instanceof SahaquielEntity)&&!level.noCollision(boss,boss.getBoundingBox())){data.notice="远端原使徒完整躯干净空受阻，未挪到旧近城出生点。";data.setDirty();return null;}
         if(!level.addFreshEntity(boss))return null;
         data.angel=boss.getUUID();data.lastPosition=boss.blockPosition();data.setDirty();
         if(boss instanceof SachielEntity)
@@ -68,6 +82,8 @@ public final class SurfaceAngelAssaultR52
         if(step.lengthSqr()<=1e-8)return null;
         Vec3 move=step.normalize().scale(Math.min(speed,step.length()));
         Vec3 before=boss.position();boss.move(MoverType.SELF,flies?move:move.add(0,-MARCH_PRESS,0));
+        // R66: a hovering Angel rises over what it runs into (street furniture, roofs) rather than stopping there
+        if(flies&&boss.horizontalCollision)boss.move(MoverType.SELF,new Vec3(0,Math.max(speed,.3),0));
         return boss.position().subtract(before);
     }
     private static void hold(Mob boss)
@@ -97,6 +113,26 @@ public final class SurfaceAngelAssaultR52
         retain(level,boss.position());for(double x:new double[]{boss.getBoundingBox().minX,boss.getBoundingBox().maxX})
             for(double z:new double[]{boss.getBoundingBox().minZ,boss.getBoundingBox().maxZ})retain(level,new Vec3(x,boss.getY(),z));
         if(data.phase.equals("alert")&&TvMissionAlertR30.tick(level,data,owner)){data.phase="approach";data.setDirty();}
+        // R66: Sahaquiel falls on NERV by itself; it has no route, no plate attack and no engagement range.
+        if(boss instanceof SahaquielEntity sky)
+        {Vec3 aim=NervArmorColumnR50.surfaceAimR52(level).orElse(site.intercept());retain(level,aim);sky.tickOperationR66(level,data,aim);return boss;}
+        // R66: Shamshel's and Israfel's fights can be lost: every assigned unit down or shut off for five seconds.
+        if((boss instanceof ShamshelEntity||boss instanceof IsrafelEntity||boss instanceof MataraelEntity)&&data.phase.equals("combat")&&!data.sorties.isEmpty())
+        {
+            long standing=data.sorties.values().stream().map(s->TvSortiesR32.unit(level,s.unit))
+                    .filter(e->e!=null&&e.isAlive()&&!EvaShutdownR30.disabled(e)&&(e.isBerserk()||!e.isPowerDepleted())).count();
+            // Israfel divided can only fall to two units striking together (episode 9): one unit left cannot win
+            boolean anyStanding=boss instanceof IsrafelEntity israfel&&israfel.splitR66()?standing>=2:standing>0;
+            var tag=boss.getPersistentData();int down=anyStanding?0:tag.getInt("R66AllDownTicks")+1;tag.putInt("R66AllDownTicks",down);
+            if(down>=100)
+            {
+                hold(boss);if(boss instanceof IsrafelEntity israfel)israfel.holdTwinR66();
+                data.phase="failure";data.notice=boss instanceof MataraelEntity?"全部机体失去战斗力，雨天使仍在溶蚀总部装甲。机体回收后可以重试。":boss instanceof IsrafelEntity?"能同时出击的机体不足两台，无法同时击倒两个分身。机体回收后可以重试。"
+                        :"全部机体失去战斗力，夏姆榭尔仍在进攻。机体回收后可以重试。";data.setDirty();
+                ProjectSeele.LOGGER.info("R66 {} mission failed: every unit down",boss.getType().toShortString().toUpperCase(java.util.Locale.ROOT));
+                return boss;
+            }
+        }
         final Mob original=boss;
         var defender=data.sorties.values().stream().filter(s->TvSortiesR32.readyAssigned(level,s)).map(s->TvSortiesR32.assignedUnit(level,s))
                 .filter(e->e.distanceToSqr(original)<=site.engagementRange()*site.engagementRange()&&original.hasLineOfSight(e))
@@ -141,7 +177,8 @@ public final class SurfaceAngelAssaultR52
         Vec3 toward=aim.subtract(boss.position());float yaw=(float)Math.toDegrees(Math.atan2(-toward.x,toward.z));
         boss.setYRot(net.minecraft.util.Mth.approachDegrees(boss.getYRot(),yaw,3));boss.yBodyRot=boss.yHeadRot=boss.getYRot();
         if(Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw-boss.getYRot()))>8)return boss;
-        boolean started=boss instanceof SachielEntity sachiel?sachiel.beginArmorBeamR52(aim):boss instanceof ShamshelEntity shamshel&&shamshel.beginArmorSweepR52(aim);
+        boolean started=boss instanceof SachielEntity sachiel?sachiel.beginArmorBeamR52(aim):boss instanceof MataraelEntity matarael?matarael.beginAcidOnArmorR66(aim,site.armorDamage())
+                :boss instanceof ShamshelEntity shamshel&&shamshel.beginArmorSweepR52(aim);
         if(started){tag.putBoolean("SurfaceArmorAttackR52",true);tag.putBoolean("SurfaceArmorHitR52",false);tag.putBoolean("SurfaceArmorBeamFiredR52",false);tag.putLong("SurfaceArmorNextAttackR52",level.getGameTime()+site.attackPeriod());}
         return boss;
     }
@@ -149,9 +186,13 @@ public final class SurfaceAngelAssaultR52
     static boolean beginsCombatR53(String phase,double distanceSquared,double engagementRange)
     {return phase.equals("approach")&&distanceSquared<=engagementRange*engagementRange;}
     private static boolean arrived(Mob boss,Vec3 point,double radius)
-    {return boss.position().subtract(point).horizontalDistance()<=radius&&Math.abs(boss.getY()-point.y)<=1.6;}
+    {
+        // R66: a hovering Angel that had to rise over the city counts a point by where it is over the ground
+        if(boss instanceof ShamshelEntity)return boss.position().subtract(point).horizontalDistance()<=radius;
+        return boss.position().subtract(point).horizontalDistance()<=radius&&Math.abs(boss.getY()-point.y)<=1.6;
+    }
     private static void cancelPlateAttack(Mob boss)
-    {if(boss instanceof SachielEntity s){s.cancelStrikeR31();s.cancelArmorBeamR52();}if(boss instanceof ShamshelEntity s)s.cancelSweepR31();boss.getPersistentData().putBoolean("SurfaceArmorAttackR52",false);}
+    {if(boss instanceof SachielEntity s){s.cancelStrikeR31();s.cancelArmorBeamR52();}if(boss instanceof ShamshelEntity s)s.cancelSweepR31();if(boss instanceof MataraelEntity m)m.stopAcidOnArmorR66();boss.getPersistentData().putBoolean("SurfaceArmorAttackR52",false);}
     private static void contact(ServerLevel level,Mob boss,SurfaceAngelPlanR52.Site site)
     {
         var tag=boss.getPersistentData();if(!tag.getBoolean("SurfaceArmorAttackR52")||tag.getBoolean("SurfaceArmorHitR52"))return;
