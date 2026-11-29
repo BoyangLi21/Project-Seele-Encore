@@ -42,7 +42,7 @@ public final class PilotRadioR28
         if(eva==null&&pilot.getPersistentData().getString("SeelePilotRouteR30").equals("hold"))return "route_blocked";
         if (eva == null) return switch (pilot.getTrainingStage())
         {
-            case TrainingPilotEntity.STAGE_WALKING -> pilot.getPersistentData().getString("SeelePilotRouteR30").equals("return") ? "disembark" : "boarding";
+            case TrainingPilotEntity.STAGE_WALKING -> walkingBack(pilot) ? "disembark" : "boarding";
             case TrainingPilotEntity.STAGE_IN_PLUG -> "plug";
             default -> "standby";
         };
@@ -51,6 +51,19 @@ public final class PilotRadioR28
         if (PilotReturnR39.controls(eva) && EvaLogisticsDirector.status((ServerLevel) pilot.level(),pilot.getAssignedVariant()).phase().equals("DEPLOYED")) return "returning";
         var phase = EvaLogisticsDirector.status((ServerLevel) pilot.level(), pilot.getAssignedVariant()).phase();
         return phaseTopic(phase, eva.isLaunchSequenceActive());
+    }
+
+    /**
+     * R66: in a world on the original R52 routes the walk is the "R52OriginalPilotOperation" (board, return or
+     * standby); "SeelePilotRouteR30" keeps the "board" it was given at boarding, so a pilot walking back from the
+     * hangar was heard saying a boarding line.
+     */
+    static boolean walkingBack(TrainingPilotEntity pilot)
+    {
+        var tag = pilot.getPersistentData();
+        String original = tag.getString("R52OriginalPilotOperation");
+        if (!original.isEmpty()) return !original.equals("board");
+        return tag.getString("SeelePilotRouteR30").equals("return");
     }
 
     public static String phaseTopic(String phase, boolean launching)

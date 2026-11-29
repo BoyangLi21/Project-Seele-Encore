@@ -34,6 +34,9 @@ public final class TvYashimaCombatCommsR54
         {tag.putLong("R54AtDeployment",data.generationR43);tag.remove("R54YashimaAtRecharge");}
     }
 
+    private record FieldReport(String mission, long time) {}
+    private static final java.util.Map<EvaUnit01Entity, FieldReport> FIELD_REPORTS = new java.util.WeakHashMap<>();
+
     /** Called only on a real off-to-on transition, shared by manual and NPC input. */
     public static void onAtFieldRaised(EvaUnit01Entity eva)
     {
@@ -49,14 +52,18 @@ public final class TvYashimaCombatCommsR54
         int variant = eva.getUnitVariant();
         Component unit = variant >= 0 && variant <= 2
                 ? Component.translatable("entity.projectseele.eva_unit0" + variant) : Component.literal("EVA");
-        Component speaker = eva.getPilotEntity() instanceof com.projectseele.entity.TrainingPilotEntity
-                ? variant >= 0 && variant <= 2 ? StaffDialogueCatalogR24.pilotName(variant)
-                        : Component.translatable("radio.projectseele.yashima.pilot")
-                : Component.translatable("hud.projectseele.chat.name.maya");
+        // R66: a unit-status report, so Maya gives it, and once per mission for each unit (an NPC raises and drops
+        // its field over and over); outside a mission at most once a minute.
+        String mission = data.active.isEmpty() ? "" : data.active + "#" + data.generationR43;
+        long now = level.getGameTime();
+        var last = FIELD_REPORTS.get(eva);
+        boolean report = last == null || (mission.isEmpty() ? now - last.time() >= 1200 : !mission.equals(last.mission()));
+        if (report) FIELD_REPORTS.put(eva, new FieldReport(mission, now));
+        Component speaker = Component.translatable("hud.projectseele.chat.name.maya");
         for(var id:recipients)
         {
             var player=level.getServer().getPlayerList().getPlayer(id);if(player==null||player.level()!=level)continue;
-            NervStaffDialogue.say(player,Component.translatable("radio.projectseele.yashima.combat_channel", speaker), Component.translatable("radio.projectseele.yashima.field_up", unit));
+            if(report)NervStaffDialogue.say(player,Component.translatable("radio.projectseele.yashima.combat_channel", speaker), Component.translatable("radio.projectseele.yashima.field_up", unit));
             if(player.getEyePosition().distanceToSqr(eva.position().add(0,eva.getBbHeight()*.55D,0))>40*40)
             {
                 var ear=player.getEyePosition();player.connection.send(new ClientboundSoundPacket(
