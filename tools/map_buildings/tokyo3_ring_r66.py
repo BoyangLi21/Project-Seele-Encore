@@ -35,7 +35,8 @@ AIR = ('minecraft:air', 'minecraft:cave_air')
 
 
 def natural(name): return any(k in name for k in NATURAL)
-def soft(name): return any(k in name for k in SOFT)
+PLANTS = ('minecraft:grass', 'minecraft:short_grass', 'minecraft:tall_grass')
+def soft(n): return n in PLANTS or any(k in n for k in SOFT if k != 'grass')   # grass_block is ground, not foliage
 
 
 def centre_line(poly):
