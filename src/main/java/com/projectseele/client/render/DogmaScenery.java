@@ -103,7 +103,9 @@ public final class DogmaScenery
                     colours[v] = input.readInt();
                 }
                 boolean outdoor = y > 0;
-                BufferBuilder builder = new BufferBuilder((outdoor ? 36 : 16) * indices);
+                // BufferBuilder(int) allocates six bytes for each unit of its argument (1.20.1): given the byte
+                // count it took six times the mesh, 113.6 MiB of native memory for 18.9 MiB of vertices on each load.
+                BufferBuilder builder = new BufferBuilder(((outdoor ? 36 : 16) * indices + 5) / 6);
                 builder.begin(VertexFormat.Mode.TRIANGLES, outdoor ? DefaultVertexFormat.NEW_ENTITY : DefaultVertexFormat.POSITION_COLOR);
                 int[] triangle = new int[3];
                 Vector3f a = new Vector3f(), b = new Vector3f();

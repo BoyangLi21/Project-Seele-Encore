@@ -1,5 +1,7 @@
 {
   "block.projectseele.rei_room_fixture": "Apartment 402 furnishings",
+  "block.projectseele.school_desk": "School Desk",
+  "block.projectseele.collector_structure": "Light Collector Structure",
   "entity.projectseele.nerv_16": "NERV-16 Special Fighter",
   "tooltip.projectseele.nerv_16_box": "Place on clear ground and open with a Superb Warfare crowbar.",
   "item.projectseele.nerv_16_box": "NERV-16 Special Fighter Crate",
@@ -2988,8 +2990,8 @@
   "message.projectseele.dogma_climb.grip": "Main shaft. Press %s beside the striped east wall to grip the rungs.",
   "message.projectseele.dogma_climb.controls": "Wall gripped. Hold %1$s to climb or %2$s to descend. Press %3$s to release.",
   "message.projectseele.heavens_door.hint": "Right-click a leaf, the frame or a plate to open or close Heaven's Door",
-  "screen.projectseele.dogma.open": "Open emergency shaft",
-  "screen.projectseele.dogma.close": "Seal emergency shaft",
+  "screen.projectseele.dogma.open": "Open the Lilith-level EVA passage",
+  "screen.projectseele.dogma.close": "Close the Lilith-level EVA passage",
   "ops.projectseele.dogma.open": "Authorized. Retract the walkway after the hangar and surface gates open.",
   "ops.projectseele.dogma.close": "Restore the pedestrian deck and seal both gates.",
   "ops.projectseele.dogma.unavailable": "This facility has no emergency shaft gates.",

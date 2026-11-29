@@ -68,6 +68,9 @@ public final class DogmaInterlocks extends SavedData
                 states[i]=BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(),names.getString(i),false).blockState();
             int[] rows = root.getIntArray("Cells");
             if (rows.length%5!=0 || cursor<0 || cursor>rows.length/5) throw new IllegalArgumentException("Invalid gate geometry");
+            for (int row=0;row<rows.length;row+=5)
+                if (rows[row+3]<0 || rows[row+3]>=states.length || rows[row+4]<0 || rows[row+4]>=states.length)
+                    throw new IllegalArgumentException("Gate cell names a block outside the palette");
             palette=states;
             cells=rows;
             return true;
@@ -98,16 +101,21 @@ public final class DogmaInterlocks extends SavedData
             int limit=data.cells.length/5;
             int target=data.opening ? limit : 0;
             var pos=new BlockPos.MutableBlockPos();
+            boolean moved=false;
             for(int budget=0;budget<180 && data.cursor!=target;budget++)
             {
                 int row=5*(data.opening ? data.cursor : data.cursor-1);
                 var p=pos.set(data.cells[row],data.cells[row+1],data.cells[row+2]);
+                // The order can be given by phone from anywhere. A cell whose chunk nobody holds waits: read here
+                // it was loaded on the server thread, one chunk after another for up to twenty seconds.
+                if (!level.hasChunkAt(p)) break;
                 var want=data.palette[data.cells[row+(data.opening?4:3)]];
                 if (level.getBlockState(p)!=want) level.setBlock(p,want,2);
                 data.cursor+=data.opening?1:-1;
-                data.setDirty();
+                moved=true;
                 if(data.cursor==limit && data.opening) HeavensDoor.alignLowerLeaves(level);
             }
+            if (moved) data.setDirty();
         }
         data.monitorTank(level);
     }

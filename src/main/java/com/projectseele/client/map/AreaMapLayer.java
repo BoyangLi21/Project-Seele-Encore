@@ -81,12 +81,6 @@ public record AreaMapLayer(String id, String label, Bounds bounds, int priority,
         return ceiling == null || y < ceiling.at(bounds, x, z);
     }
 
-    public boolean overlapsView(double cx, double cz, double halfWidth, double halfDepth)
-    {
-        return cx + halfWidth > bounds.minX && cx - halfWidth < bounds.maxX
-                && cz + halfDepth > bounds.minZ && cz - halfDepth < bounds.maxZ;
-    }
-
     /** Stay fixed over the authored area, then follow the player across its surveyed margin. */
     public Bounds hudView(double x, double z)
     {
