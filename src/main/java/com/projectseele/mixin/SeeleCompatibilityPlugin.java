@@ -23,6 +23,7 @@ public final class SeeleCompatibilityPlugin implements IMixinConfigPlugin
         if(mixin.endsWith("CreateContraptionFlagsMixin"))return createFlagsAbi();
         if(mixin.contains("client.YashimaBlackout"))return blackoutAbiR64(mixin);
         if(mixin.endsWith("client.DhGeoFrontFarViewR65Mixin"))return geofrontFarViewAbiR65();
+        if(mixin.endsWith("client.MtrBenchR65Mixin")||mixin.endsWith("client.AreaMapWriterMixin"))return shadowedFieldsR66(mixin);
         if (!mixin.endsWith("CityExactUnionCreateMixinR45") && !mixin.endsWith("CitySavedOwnerUnionMixinR45")) return true;
         if (!CityUnionPortableBootstrapR45.requested()) return false;
         if(cityAbiAccepted!=null)return cityAbiAccepted;
@@ -122,6 +123,27 @@ public final class SeeleCompatibilityPlugin implements IMixinConfigPlugin
                     // the queued GL work the skipped passes would have run (GeoFrontDomeFarViewR65.runDistantHorizonsTasks)
                     &&gl!=null&&method(gl,"getInstance","()Lcom/seibel/distanthorizons/core/render/glObject/GLProxy;")!=null
                     &&method(gl,"runRenderThreadTasks","()V")!=null;
+        }
+        catch(Exception unreadable){return false;}
+    }
+    /**
+     * R66: hooks that shadow another mod's fields fail the whole load when that mod renames one, which require = 0 does
+     * not cover. Apply them only where the installed MTR 4.0.5 and Xaero's World Map 1.47.0 have every member they name.
+     */
+    private boolean shadowedFieldsR66(String mixin)
+    {
+        try
+        {
+            if(mixin.endsWith("MtrBenchR65Mixin"))
+            {
+                ClassNode c=readClass("org/mtr/mod/client/VehicleRidingMovement");
+                return c==null||field(c,"ridingVehicleX","D")&&field(c,"ridingVehicleY","D")&&field(c,"ridingVehicleZ","D")
+                        &&field(c,"ridingVehicleId","J")&&field(c,"ridingVehicleCarNumber","I")&&field(c,"isOnGangway","Z")
+                        &&method(c,"sendUpdate","(Z)V")!=null;
+            }
+            ClassNode c=readClass("xaero/map/MapWriter");
+            return c==null||field(c,"writingLayer","I")&&field(c,"startTileChunkX","I")&&field(c,"startTileChunkZ","I")
+                    &&field(c,"X","I")&&field(c,"Z","I")&&field(c,"insideX","I")&&field(c,"insideZ","I");
         }
         catch(Exception unreadable){return false;}
     }

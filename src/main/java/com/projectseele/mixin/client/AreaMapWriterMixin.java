@@ -22,14 +22,14 @@ abstract class AreaMapWriterMixin
 
     // Keep Xaero's shared cave layer ID, but sample its floor instead of the surface.
     // Use primitive argument hooks: Forge cannot load Mixin's synthetic Args class here.
-    @ModifyArg(method = "writeMap", at = @At(value = "INVOKE", target = WRITE_CHUNK), index = 14)
+    @ModifyArg(method = "writeMap", at = @At(value = "INVOKE", target = WRITE_CHUNK), index = 14, require = 0)
     private int projectseele$surveyStart(int original)
     {
         int top = projectseele$surveyTop();
         return top == Integer.MIN_VALUE ? original : top;
     }
 
-    @ModifyArg(method = "writeMap", at = @At(value = "INVOKE", target = WRITE_CHUNK), index = 13)
+    @ModifyArg(method = "writeMap", at = @At(value = "INVOKE", target = WRITE_CHUNK), index = 13, require = 0)
     private int projectseele$surveyDepth(int original)
     {
         // Xaero keeps the depth a tile was written with in one byte and compares it with this argument to tell

@@ -13,7 +13,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 @Mixin(targets = "com.seibel.distanthorizons.core.util.threading.PriorityTaskPicker", remap = false)
 public abstract class DhDispatchQueueR65Mixin
 {
-    @ModifyArg(method = "<init>", index = 2, at = @At(value = "INVOKE",
+    @ModifyArg(method = "<init>", index = 2, require = 0, at = @At(value = "INVOKE",
             target = "Lcom/seibel/distanthorizons/core/util/threading/RateLimitedThreadPoolExecutor;<init>(ILjava/util/concurrent/ThreadFactory;Ljava/util/concurrent/BlockingQueue;)V"))
     private BlockingQueue<Runnable> projectSeele$acceptDispatchedTasks(BlockingQueue<Runnable> original)
     {

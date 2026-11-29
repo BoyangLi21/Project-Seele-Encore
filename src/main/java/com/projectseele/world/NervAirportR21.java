@@ -144,6 +144,7 @@ public final class NervAirportR21
      * never there. The hold is the vehicle's item handler; a full hold is left alone. The magazines are then loaded
      * from it, so the first sortie does not open with a reload (the J-16's missiles take 10 s).
      */
+    private static final java.util.Set<java.util.UUID> HOLD_FULL_WARNED=java.util.concurrent.ConcurrentHashMap.newKeySet();
     static boolean stockAmmunition(Entity aircraft)
     {
         var box=BuiltInRegistries.ITEM.get(new ResourceLocation("superbwarfare:creative_ammo_box"));
@@ -153,7 +154,7 @@ public final class NervAirportR21
         for(int slot=0;!held&&slot<handler.getSlots();slot++)held=handler.getStackInSlot(slot).is(box);
         for(int slot=0;!held&&slot<handler.getSlots();slot++)
             held=handler.getStackInSlot(slot).isEmpty()&&handler.insertItem(slot,new ItemStack(box),false).isEmpty();
-        if(!held){ProjectSeele.LOGGER.warn("R65 NERV aircraft {} hold is full; no ammunition box added",aircraft.getUUID());return false;}
+        if(!held){if(HOLD_FULL_WARNED.add(aircraft.getUUID()))ProjectSeele.LOGGER.warn("R65 NERV aircraft {} hold is full; no ammunition box added (retried quietly)",aircraft.getUUID());return false;}
         loadMagazines(aircraft);
         aircraft.addTag(AMMUNITION_TAG);
         return true;
