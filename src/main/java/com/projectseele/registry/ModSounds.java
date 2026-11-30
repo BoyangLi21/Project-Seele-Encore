@@ -59,6 +59,9 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> CANNON_SIGHT_LOCK=register("cannon_sight_lock");
     public static final RegistryObject<SoundEvent> CANNON_VENT=register("cannon_vent");
     public static final RegistryObject<SoundEvent> CANNON_FUSE=register("cannon_fuse");
+    // R66: the cannon's own charge (tools/build_cannon_charge_r66.py), no longer Ramiel's beam_charge. Same reach the
+    // cannon had on beam_charge, so who hears it does not change.
+    public static final RegistryObject<SoundEvent> CANNON_CHARGE=registerFixed("cannon_charge",384);
     public static final RegistryObject<SoundEvent> EVA_DRIVE_LOOP=register("eva_drive_loop");
     public static final RegistryObject<SoundEvent> EVA_RIFLE_FIRE=register("eva_rifle_fire");
     public static final RegistryObject<SoundEvent> SHAMSHEL_WHIP_CHARGE=register("shamshel_whip_charge");

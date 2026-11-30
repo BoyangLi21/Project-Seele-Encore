@@ -1159,6 +1159,16 @@
       }
     ]
   },
+  "cannon_charge": {
+    "subtitle": "subtitles.projectseele.cannon_charge",
+    "sounds": [
+      {
+        "name": "projectseele:cannon_charge",
+        "attenuation_distance": 128,
+        "stream": false
+      }
+    ]
+  },
   "alarm_city": {
     "subtitle": "subtitles.projectseele.alarm",
     "sounds": [
