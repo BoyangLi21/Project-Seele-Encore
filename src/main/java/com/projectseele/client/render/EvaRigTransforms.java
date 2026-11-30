@@ -65,6 +65,36 @@ final class EvaRigTransforms
         boolean anatomical=lower.getChildBones().stream().anyMatch(b->b.getName().equals("r30_elbow_socket_"+side));
         return solveChain(upper,lower,wrist,hand,elbow(lower,side),target,handRotation,pole,root,anatomical);
     }
+    /** The most a forearm is turned about its own length by {@link #pronate} (degrees). */
+    private static final float PRONATION_MOST=100;
+    /**
+     * The forearm's own turn about its length (the line from the elbow's hinge to the wrist), after an arm has been
+     * solved. The solve rolls the forearm by the elbow's hinge alone and gives the hand whatever turn was asked of
+     * it, so a palm asked to lie flat on something stands wrung round at the wrist. Here the forearm takes this
+     * share of the hand's turn about that length, at most PRONATION_MOST degrees; the elbow and the wrist stay
+     * where they are and the hand keeps its turn.
+     */
+    static void pronate(GeoBone lower,GeoBone hand,Vector3f centre,float share,Matrix4f root)
+    {
+        if(share<=0)return;
+        var elbow=parent(lower,root).transformPosition(new Vector3f(centre));
+        var axis=point(hand,pivot(hand),root).sub(elbow);
+        if(axis.lengthSquared()<1e-8F)return;
+        axis.normalize();
+        var fore=rotation(new Matrix4f(root).mul(model(lower)));var held=rotation(new Matrix4f(root).mul(model(hand)));
+        var between=new Quaternionf(held).mul(new Quaternionf(fore).invert());
+        float about=2*(float)Math.atan2(between.x*axis.x+between.y*axis.y+between.z*axis.z,between.w);
+        if(about>Math.PI)about-=(float)(2*Math.PI);
+        if(about<-Math.PI)about+=(float)(2*Math.PI);
+        // Towards a half turn there is no telling which way round it is: the forearm's share falls away to nothing
+        // there (from 165 degrees), so that it cannot flip from one frame to the next.
+        float sure=Math.min(1,Math.max(0,((float)Math.PI-Math.abs(about))/(float)Math.toRadians(15)));sure=sure*sure*(3-2*sure);
+        float most=(float)Math.toRadians(PRONATION_MOST);
+        about=Math.max(-most,Math.min(most,about*share))*sure;
+        rotate(lower,rotation(parent(lower,root)).invert().mul(new Quaternionf().rotationAxis(about,axis).mul(fore)));
+        hinge(lower,centre);
+        rotate(hand,rotation(parent(hand,root)).invert().mul(held));
+    }
     static double solveLeg(GeoBone upper,GeoBone lower,GeoBone ankle,GeoBone foot,Vector3f target,Quaternionf rotation,Vector3f pole,Matrix4f root)
     {
         return solveChain(upper,lower,ankle,foot,knee(lower),target,rotation,pole,root);

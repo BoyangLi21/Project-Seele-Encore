@@ -165,6 +165,17 @@ final class EvaClimbChoreographyR57
                 // three blocks into the wall.
                 var pole=new Vector3f(out*.6F,-.25F,1);
                 reach(pose,"arm_"+side,"forearm_"+side,"hand_"+side,target,pole,hands);
+                // The hand itself (R66; the owner, 2026-11-30: the hands and arms look awkward on a climb). Left
+                // as the forearm's end it pointed wherever the forearm did: straight up past the edge as the
+                // body hung, and straight down into the top, on its fingertips, as the body pressed up. It is
+                // flat to the face with its fingers up as it slides up it, and laid on the top with its fingers
+                // ahead once it has the edge. (The forearm takes most of the turn this asks of the wrist where the
+                // arm is drawn: EvaClimbHandsR66.)
+                float lead=side.equals("l")?-1:1;
+                var onFace=EvaDogmaClimbR66.palmTo(side,new Vector3f(-lead*.18F,1,0),new Vector3f(0,0,-1));
+                var onTop=EvaDogmaClimbR66.palmTo(side,new Vector3f(-lead*.12F,.05F,-1),new Vector3f(0,-1,0));
+                var keyed=pose.matrix("hand_"+side).getNormalizedRotation(new Quaternionf());
+                EvaDogmaClimbR66.turn(pose,"hand_"+side,keyed.slerp(onFace.slerp(onTop,over),hands));
             }
         }
         // The right foot follows its keys, knee up, kept out of the face below

@@ -441,11 +441,16 @@ final class EvaDogmaClimbR66
     private static Quaternionf palmOnWall(String side,float off)
     {
         float out=side.equals("l")?-1:1;
+        return palmTo(side,new Vector3f(-out*.18F,1,0),new Vector3f(0,0,-1)).rotateLocalX(-.5F*off);
+    }
+
+    /** A hand's turn (in the pose's space) with its fingers along one direction and its palm facing another. */
+    static Quaternionf palmTo(String side,Vector3f fingersTo,Vector3f palmTo)
+    {
+        float out=side.equals("l")?-1:1;
         // As the arm hangs the fingers point down and the palm faces in and a little forward (measured on the mesh).
         var fingers=new Vector3f(0,-1,0);var palm=new Vector3f(-out*.78F,0,-.63F).normalize();
-        var up=new Vector3f(-out*.18F,1,0).normalize();var wall=new Vector3f(0,0,-1);
-        var turned=new Quaternionf().setFromNormalized(frame(up,wall).mul(frame(fingers,palm).transpose()));
-        return turned.rotateLocalX(-.5F*off);
+        return new Quaternionf().setFromNormalized(frame(fingersTo,palmTo).mul(frame(fingers,palm).transpose()));
     }
 
     /**
