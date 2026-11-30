@@ -61,18 +61,20 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 /**
- * R66: the plug's display, in first person: the readouts are windows on the plug's wall, in its frame, not a flat
- * layer over the picture.
+ * R66: the plug's display, in first person: the readouts are screens on consoles in the cabin, in its cage, not a
+ * flat layer over the picture.
  * <p>
  * Up to R65 every readout of the plug (EvaPilotDisplayR45's power, Unit and weapon windows and its warnings, the
  * chat window, the eject question, the cabin sequence's line, the Angel alarm's red edges) was drawn on the screen
  * over the yokes. Here each is painted into a texture of its own (only when what it says changes, ten times a second
- * at most) and laid on the wall as a curved window, turning with the plug and the seat (PlugDisplayLayoutR66 places
- * them), lit by itself: NERV's amber and green on a dark ground, a scan line every other texel, a faint glow round its
+ * at most) and laid on its console's screen (PlugConsolesR66 has them: the Unit's state at the lower left, what is
+ * said at the upper right, the power overhead, the warnings low in the middle), turning with the plug and the seat,
+ * lit by itself: NERV's amber and green on a dark ground, a scan line every other texel, a faint glow round its
  * edge, the LCL's colour over it as over everything in the plug. Figures that run every frame (the countdown's
  * hundredths, the synchronisation's two waves, a voice's level) are drawn as shapes on the window, not painted.
- * Around the windows stands the frame the display's panes are held in (PlugFrameMeshR66), and on the forward pane
- * the aim (PlugAimScaleR66) in place of a cross on the screen.
+ * Around them stands the cage the display's panes are held in (PlugFrameMeshR66), which also builds the consoles'
+ * casings and arms; at the picture's middle is a small open cross and nothing else (the scale that stood there is
+ * gone: the owner, 2026-11-30).
  * <p>
  * Everything here is drawn in the cockpit's own pass (PilotCockpitR64.draw): after the world and whatever shader pack
  * has finished with it, with the cockpit's own projection, depth of its own, and only the game's own shaders
@@ -84,8 +86,8 @@ public final class PlugDisplayR66
 {
     private static final int AMBER = 0xFFE8A058, WHITE = 0xFFE2E7DF, MUTED = 0xFFBCC8C4, RED = 0xFFF16B51, GREEN = 0xFFA6C49A,
             ORANGE = 0xFFFF7A00, PALE = 0xFFE8D2B8, GREY = 0xFF8A8178, CYAN = 0xFF75D0DA, PLAIN = 0xFFC4CCC8;
-    /** A window's dark ground. */
-    private static final int GROUND = 0xC40A1012;
+    /** A window's dark ground, and writing on a block of colour. */
+    private static final int GROUND = 0xC40A1012, INK = 0xFF0A1012;
     /** At most so many windows are painted in one frame; the rest wait for the next. */
     private static final int PAINTS_PER_FRAME = 2;
 
@@ -116,7 +118,6 @@ public final class PlugDisplayR66
     private static final PlugFrameMeshR66 FRAME = new PlugFrameMeshR66();
     private static VertexBuffer frameSolid, frameGlow, frameBand;
     private static float[][] paneFills;
-    private static final PlugAimScaleR66 AIM = new PlugAimScaleR66();
 
     /** What this frame shows, worked out by {@link #prepare}. */
     private static boolean frameShown, aimShown, useVisor;
@@ -210,7 +211,7 @@ public final class PlugDisplayR66
      * they are due. Must run outside the cockpit's projection (it draws into the windows' own textures).
      *
      * @param wallOn the plug's wall carries the picture (the Unit is synchronised)
-     * @param pitch  the windows' pitch against the view (PlugDisplayLayoutR66.windowPitch), radians
+     * @param pitch  the plug's pitch against the view (the consoles are the cabin's), radians
      * @param yaw    the plug's yaw against the view, radians
      */
     static void prepare(Minecraft mc, LocalPlayer player, float partial, boolean wallOn, float pitch, float yaw)
@@ -226,7 +227,7 @@ public final class PlugDisplayR66
         if (wall == null || Math.abs(aspect - laidAspect) > 1e-3F)
         {
             laidAspect = aspect;
-            wall = PlugDisplayLayoutR66.layout(PilotCockpitR64.FOV, aspect);
+            wall = PlugConsolesR66.places();
             int[] sight = PlugCannonSightR64.window(1000, 1000);
             visor = PlugDisplayLayoutR66.visor(PilotCockpitR64.FOV, aspect, (sight[3] - sight[1]) / 1000F);
         }
@@ -279,8 +280,9 @@ public final class PlugDisplayR66
         boolean unitUp = eva != null && !activation && booted;
         WANT[POWER] = unitUp;
         WANT[UNIT] = unitUp && !useVisor;
-        WANT[COMMS] = booted && !said.isEmpty();
-        WANT[ALERTS] = booted && !alerts.isEmpty();
+        // (a console with nothing to say shows that it is on: its glass is never a black plate in the cabin)
+        WANT[COMMS] = booted && (unitUp || !said.isEmpty());
+        WANT[ALERTS] = booted && (unitUp || !alerts.isEmpty());
         WANT[EJECT] = PlugEjectConfirmR64.asking();
         float sequence = PilotCockpitR64.sequence(player, partial);
         boolean sealed = plug != null && plug.getCabinStage() == EntryPlugCarrierEntity.CABIN_SEALED_DARK;
@@ -461,7 +463,7 @@ public final class PlugDisplayR66
     private static void gauge(Canvas c, int x, int y, int width, float value, int colour)
     {
         int cells = 10, cell = Math.max(2, width / cells), lit = Math.round(Mth.clamp(value, 0, 1) * cells);
-        for (int i = 0; i < cells; i++) c.fill(x + i * cell, y, x + i * cell + cell - 1, y + 3, i < lit ? colour : 0x38BCC8C4);
+        for (int i = 0; i < cells; i++) c.fill(x + i * cell, y, x + i * cell + cell - 1, y + 4, i < lit ? colour : 0x38BCC8C4);
     }
 
     /** The battery's time left at the current drain, running on between ticks as EvaPilotDisplayR45 has it. */
@@ -577,26 +579,30 @@ public final class PlugDisplayR66
         int w = WIDE[UNIT];
         float hull = Mth.clamp(eva.getHealth() / Math.max(1, eva.getMaxHealth()), 0, 1);
         boolean field = eva.isAtFieldOn();
-        chrome(c, w, HIGH[UNIT], hull <= .34F ? RED : field ? GREEN : AMBER);
+        int accent = hull <= .34F ? RED : field ? GREEN : AMBER;
+        chrome(c, w, HIGH[UNIT], accent);
         String name = eva instanceof EvaPrototypeEntity un ? com.projectseele.entity.Unit03SourceRigR53.displayName(un.getUNSerial())
                 : String.format(Locale.ROOT, "EVA-%02d", eva.getUnitVariant());
         String ratio = eva.synchronizationText(partial).getString();
-        line(c, name, 5, 4, w - 14 - c.width(ratio), WHITE);
+        // The Unit's name on a block of the console's colour, as a plate; a rule over the weapon's rows.
+        int plate = Math.min(w - 16 - c.width(ratio), c.width(name) + 6);
+        c.fill(3, 2, 3 + plate, 13, accent);
+        line(c, name, 6, 4, plate - 4, INK);
+        c.fill(5, 48, w - 5, 49, 0x50BCC8C4);
         right(c, ratio, w - 5, 4, eva.getSynchronizationRatio(partial) < 25 ? RED : WHITE);
         // The two waves of the synchronisation run at 5..127 x 15..24, drawn every frame.
         line(c, I18n.get("hud.projectseele.cockpit.hull", String.format(Locale.ROOT, "%03d", Math.round(hull * 100))), 5, 27, 52, hull <= .34F ? RED : MUTED);
-        gauge(c, 58, 30, w - 63, hull, hull <= .34F ? RED : GREEN);
-        line(c, String.format(Locale.ROOT, "AT %03d", Math.round(eva.getAtFieldEnergy())), 5, 38, 52, field ? GREEN : MUTED);
-        gauge(c, 58, 41, w - 63, Mth.clamp(eva.getAtFieldEnergy() / Math.max(1, eva.getAtFieldCapacity()), 0, 1), field ? GREEN : AMBER);
+        gauge(c, 58, 29, w - 63, hull, hull <= .34F ? RED : GREEN);
+        line(c, String.format(Locale.ROOT, "AT %03d", Math.round(eva.getAtFieldEnergy())), 5, 37, 52, field ? GREEN : MUTED);
+        gauge(c, 58, 39, w - 63, Mth.clamp(eva.getAtFieldEnergy() / Math.max(1, eva.getAtFieldCapacity()), 0, 1), field ? GREEN : AMBER);
         String ready = readiness(eva);
-        line(c, Component.translatable(eva.getWeaponTranslationKey()).getString(), 5, 50, w - 14 - c.width(ready), WHITE);
-        if (!ready.isEmpty()) right(c, ready, w - 5, 50, ready.equals(I18n.get("hud.projectseele.display.ready")) ? GREEN : AMBER);
+        line(c, Component.translatable(eva.getWeaponTranslationKey()).getString(), 5, 52, w - 14 - c.width(ready), WHITE);
+        if (!ready.isEmpty()) right(c, ready, w - 5, 52, ready.equals(I18n.get("hud.projectseele.display.ready")) ? GREEN : AMBER);
         String held = restraint(eva);
         boolean locked = !held.isEmpty();
         String state = locked ? held : stance(eva);
-        String radio = I18n.get("hud.projectseele.radio_key", Keybinds.COMMAND_RADIO.getTranslatedKeyMessage().getString());
-        line(c, state, 5, 61, w - 14 - c.width(radio), locked ? RED : MUTED);
-        right(c, radio, w - 5, 61, MUTED);
+        // (the radio's key is on the comms console, where the radio is)
+        line(c, state, 5, 63, w - 10, locked ? RED : MUTED);
     }
 
     /** The weapon's state, where it has one: the cannon's charge or cooling, the UN unit's optic. */
@@ -647,7 +653,17 @@ public final class PlugDisplayR66
             total += parts.size();
             shown.add(0, entry); rows.add(0, parts); tags.add(0, tag);
         }
-        if (shown.isEmpty()) return;
+        if (shown.isEmpty())
+        {
+            // Nobody speaks: the console stands by, its channel open.
+            chrome(c, w, 25, 0xFF6E7A78);
+            c.text(I18n.get(PlugChatSourceR64.KEY_HEADER), 5, 3, 0xFF8E9A96);
+            c.fill(5, 13, w - 5, 14, 0x40BCC8C4);
+            String radio = I18n.get("hud.projectseele.radio_key", Keybinds.COMMAND_RADIO.getTranslatedKeyMessage().getString());
+            line(c, I18n.get("hud.projectseele.cockpit.comms_idle"), 5, 15, w - 14 - c.width(radio), 0xFF6E7A78);
+            right(c, radio, w - 5, 15, 0xFF8E9A96);
+            return;
+        }
         float strongest = 0;
         PilotChatPanelR64.Shown voice = null;
         for (PilotChatPanelR64.Shown entry : shown)
@@ -731,7 +747,12 @@ public final class PlugDisplayR66
     private static void alertsWindow(Canvas c, List<String[]> alerts)
     {
         int w = WIDE[ALERTS], h = HIGH[ALERTS];
-        if (alerts.isEmpty()) return;
+        if (alerts.isEmpty())
+        {
+            chrome(c, w, h, 0xFF5E8A66);
+            centred(c, I18n.get("hud.projectseele.cockpit.alerts_idle"), w, 11, 0xFF7FA486);
+            return;
+        }
         int edge = Integer.parseInt(alerts.get(0)[1]);
         chrome(c, w, h, edge);
         if (alerts.size() == 1) centred(c, alerts.get(0)[0], w, 11, Integer.parseInt(alerts.get(0)[1]));
@@ -805,7 +826,9 @@ public final class PlugDisplayR66
     /** The frame's beams, plates and struts: opaque, with depth, before the yokes. */
     static void drawSolid(Matrix4f plug, Matrix4f projection)
     {
-        if (!frameShown || GameRenderer.getPositionColorShader() == null) return;
+        // (Behind the cannon's sight nothing of the cabin is left in its window: the housing shuts the cabin out, and
+        // a console's casing an arm's length from the eye stood across a quarter of the sight's picture.)
+        if (!frameShown || useVisor || GameRenderer.getPositionColorShader() == null) return;
         built();
         RenderSystem.disableBlend();
         RenderSystem.depthMask(true);
@@ -821,7 +844,7 @@ public final class PlugDisplayR66
      */
     static void drawFar(Matrix4f plug, Matrix4f projection, float partial)
     {
-        if (!frameShown || GameRenderer.getPositionColorShader() == null) return;
+        if (!frameShown || useVisor || GameRenderer.getPositionColorShader() == null) return;
         built();
         BufferBuilder buffer = Tesselator.getInstance().getBuilder();
         RenderSystem.enableBlend();
@@ -832,7 +855,7 @@ public final class PlugDisplayR66
             if (paneFills == null)
             {
                 paneFills = new float[PlugFrameMeshR66.PANES.length][];
-                for (int i = 0; i < paneFills.length; i++) paneFills[i] = PlugFrameMeshR66.paneFill(i, PlugFrameMeshR66.RADIUS + .06F);
+                for (int i = 0; i < paneFills.length; i++) paneFills[i] = PlugFrameMeshR66.paneFill(i, .05F);
             }
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
@@ -922,7 +945,7 @@ public final class PlugDisplayR66
                 RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
                 RenderSystem.setShaderTexture(0, TARGETS[id].getColorTextureId());
                 buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-                int columns = place.flat() ? 1 : 6, rows = place.flat() ? 1 : 3;
+                int columns = 1, rows = 1;
                 Vector3f p = new Vector3f();
                 for (int i = 0; i < columns; i++)
                     for (int k = 0; k < rows; k++)
@@ -1015,8 +1038,8 @@ public final class PlugDisplayR66
     }
 
     /**
-     * A point of a window: s across (0 its left, 1 its right), t down (0 its top, 1 its bottom), so much nearer the
-     * eye than the window. On the wall it is turned with the plug; on the housing it is in the view's space.
+     * A point of a window: s across (0 its left, 1 its right), t down (0 its top, 1 its bottom), so far out of its
+     * screen towards the pilot. On a console it is turned with the plug; on the housing it is in the view's space.
      */
     private static void point(Place place, Matrix4f plug, float s, float t, float nearer, Vector3f out)
     {
@@ -1026,8 +1049,7 @@ public final class PlugDisplayR66
             out.set(Mth.lerp(s, place.left(), place.right()) * d, Mth.lerp(t, place.top(), place.bottom()) * d, -d);
             return;
         }
-        float yaw = Mth.lerp(s, place.left(), place.right()) + jitterYaw, elevation = Mth.lerp(t, place.top(), place.bottom()) + jitterElevation;
-        PlugFrameMeshR66.direction(yaw, elevation, out).mul(PlugDisplayLayoutR66.WINDOW_RADIUS - nearer);
+        PlugConsolesR66.point(place.id(), s, t, nearer, out).add(jitterYaw * .012F, jitterElevation * .012F, 0);
         plug.transformPosition(out);
     }
 
@@ -1116,22 +1138,30 @@ public final class PlugDisplayR66
         }
     }
 
-    /** The aim on the forward pane, in the view's own space; never hidden by anything in the plug. */
+    /**
+     * The aim: a small open cross at the picture's middle, in the view's own space, never hidden by anything in the
+     * plug. Four ticks, each half a degree long, a third of a degree from the middle.
+     */
     static void drawAim(int pixelsHigh)
     {
         if (!aimShown || aimAlpha <= .01F) return;
-        float tangent = (float) Math.tan(Math.toRadians(PilotCockpitR64.FOV / 2));
-        float pixel = PlugAimScaleR66.DISTANCE * 2 * tangent / Math.max(1, pixelsHigh);
-        AIM.build(pixel, Mth.clamp(pixelsHigh / 1080F, .7F, 2.5F), aimAlpha);
-        if (AIM.count == 0) return;
+        float pixel = 2 * (float) Math.tan(Math.toRadians(PilotCockpitR64.FOV / 2)) / Math.max(1, pixelsHigh);
+        float gap = .0058F, reach = .0145F, half = Math.max(.0006F, pixel * .75F), alpha = aimAlpha * .80F;
+        float r = (AMBER >> 16 & 255) / 255F, g = (AMBER >> 8 & 255) / 255F, b = (AMBER & 255) / 255F;
         RenderSystem.disableDepthTest();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder buffer = Tesselator.getInstance().getBuilder();
         buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        float[] v = AIM.quads;
-        for (int at = 0; at < AIM.count; at += 7) buffer.vertex(v[at], v[at + 1], v[at + 2]).color(v[at + 3], v[at + 4], v[at + 5], v[at + 6]).endVertex();
+        float[][] ticks = {{gap, -half, reach, half}, {-reach, -half, -gap, half}, {-half, gap, half, reach}, {-half, -reach, half, -gap}};
+        for (float[] tick : ticks)
+        {
+            buffer.vertex(tick[0], tick[1], -1).color(r, g, b, alpha).endVertex();
+            buffer.vertex(tick[0], tick[3], -1).color(r, g, b, alpha).endVertex();
+            buffer.vertex(tick[2], tick[3], -1).color(r, g, b, alpha).endVertex();
+            buffer.vertex(tick[2], tick[1], -1).color(r, g, b, alpha).endVertex();
+        }
         BufferUploader.drawWithShader(buffer.end());
         RenderSystem.enableDepthTest();
     }

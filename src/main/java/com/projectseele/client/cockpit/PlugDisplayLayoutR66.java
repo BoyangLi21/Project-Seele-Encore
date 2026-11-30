@@ -5,18 +5,13 @@ import java.util.function.IntUnaryOperator;
 /**
  * R66: where the plug's display puts its windows, and when it paints them again.
  * <p>
- * The windows are on the plug's wall, not on the screen: a sphere about the pilot's eye, in the plug's own space
- * (CockpitMeshR64's frame: the eye at the origin, looking down -Z, +Y up). The plug turns against the view as the
- * cockpit's parts do: its pitch is a share of the view's pitch (the seat comes up into the view as the pilot looks
- * down), its yaw a share of how far the Unit's body still lags the pilot's look. So a window is laid in the plug's
- * degrees (yaw to the right, elevation up) and seen wherever the plug is.
- * <p>
- * The windows ride the display at half the plug's pitch ({@link #WINDOW_FOLLOW}); the frame's beams and the yokes
- * take all of it. Three bands hold them. The power window, the Unit's window and the comms window stand side by side
- * above the aim: low enough to read at a level look, high enough that the crosshair stays clear of them however the
- * pilot looks from 25 degrees up to 35 degrees down. The warnings stand below the aim, between the yokes. With the cannon's sight
- * down they move onto its housing, above its window, in the view's own space (the housing is fixed to the head).
- * Beyond the ordinary look a window that comes over the aim fades nearly out ({@link #guard}).
+ * The windows are screens on consoles in the cabin (PlugConsolesR66), in the plug's own space (CockpitMeshR64's
+ * frame: the eye at the origin, looking down -Z, +Y up). The plug turns against the view as the cockpit's parts do:
+ * its pitch is a share of the view's pitch (the seat comes up into the view as the pilot looks down), its yaw a
+ * share of how far the Unit's body still lags the pilot's look. The consoles take all of that, as the cage and the
+ * yokes do: they are the cabin's. This class has the plug's turn, the rules that keep a readout off the aim (one
+ * that comes over it as the pilot looks far up or down fades nearly out, {@link #guard}), the windows on the
+ * cannon's sight housing (in the view's own space: the housing is fixed to the head), and when a window is painted.
  * <p>
  * Pure numbers: PlugDisplayLayoutR66Test lays the windows out at several fields of view and shapes of screen.
  */
@@ -26,38 +21,27 @@ public final class PlugDisplayLayoutR66
     public static final int POWER = 0, UNIT = 1, COMMS = 2, ALERTS = 3, EJECT = 4, SEQUENCE = 5, COUNT = 6;
     /** Each window's size in interface units (the font's pixels; a row of text is ten): its texture is this times the scale. */
     public static final int[] WIDE = {104, 132, 150, 120, 170, 150}, HIGH = {50, 74, 73, 30, 80, 36};
-    /** The degrees of wall one interface unit covers as designed: a row of text is 1.3 degrees, 17.5 pixels at 1080p. */
-    public static final float DEGREES_PER_UNIT = .13F;
-    /** The windows' sphere (blocks from the eye), in front of the frame's beams; the sight housing's face. */
-    public static final float WINDOW_RADIUS = 1.45F, VISOR_DISTANCE = 1.0F;
+    /** The degrees of the view one interface unit covers on a console as designed: a row of text is 2 degrees, 27 pixels at 1080p. */
+    public static final float DEGREES_PER_UNIT = .20F;
+    /** The sight housing's face (blocks from the eye). */
+    public static final float VISOR_DISTANCE = 1.0F;
     /** The aim zone about the crosshair, in the view: half its width and half its height, degrees. */
     public static final float AIM_HALF_WIDE = 13, AIM_HALF_HIGH = 10;
     /** The plug's pitch against the view (radians): REST + COUPLING x the view's pitch, within LOW..HIGH. */
     public static final float PITCH_REST = .10F, PITCH_COUPLING = .34F, PITCH_LOW = -.22F, PITCH_HIGH = .50F;
     /** The plug's yaw against the view: this share of the body's lag behind the pilot's look, at most YAW_MOST degrees. */
-    public static final float YAW_SHARE = .3F, YAW_MOST = 10;
-    /**
-     * How much of the plug's pitch (beyond its rest) the windows follow. They are the display's, not the frame's: they
-     * turn with the plug's yaw in full but ride the wall at half its pitch, so that a look at the ground does not push
-     * the power countdown off the top of the picture, nor a look at the sky bring it down over the aim so soon.
-     */
-    public static final float WINDOW_FOLLOW = .5F;
+    public static final float YAW_SHARE = .3F, YAW_MOST = 8;
     /** The ordinary look, for which no window may come over the aim: from this far up to this far down (degrees). */
     public static final float ORDINARY_UP = 25, ORDINARY_DOWN = 35;
     /** How little of a window is left over the aim beyond the ordinary look. */
     public static final float GHOST = .16F;
 
-    /** The gap between windows side by side, and the margin they keep from the picture's edges (degrees). */
-    private static final float GAP = 2.5F, EDGE = 2F;
-    /** The lower edge of the band above the aim and the upper edge of the band below it, as designed (degrees). */
-    private static final float ABOVE = 12F, BELOW = -22.5F;
-
     private PlugDisplayLayoutR66() {}
 
     /**
-     * Where a window is: its left, lower, right and upper edges. On the wall (flat false) they are degrees of the
-     * plug's yaw and elevation on the sphere of {@link #WINDOW_RADIUS}; on the sight's housing (flat true) they are
-     * tangents of the view's own angles on the plane {@link #VISOR_DISTANCE} ahead of the eye.
+     * Where a window is: its left, lower, right and upper edges. On a console (flat false) they are the degrees of
+     * the plug's yaw and elevation its screen lies within; on the sight's housing (flat true) they are tangents of
+     * the view's own angles on the plane {@link #VISOR_DISTANCE} ahead of the eye.
      */
     public record Place(int id, float left, float bottom, float right, float top, boolean flat)
     {
@@ -71,12 +55,6 @@ public final class PlugDisplayLayoutR66
         return Math.max(PITCH_LOW, Math.min(PITCH_HIGH, PITCH_REST + (float) Math.toRadians(viewPitch) * PITCH_COUPLING));
     }
 
-    /** The windows' pitch for the plug's (radians): {@link #WINDOW_FOLLOW} of the plug's beyond its rest. */
-    public static float windowPitch(float framePitch)
-    {
-        return PITCH_REST + (framePitch - PITCH_REST) * WINDOW_FOLLOW;
-    }
-
     /** The plug's yaw for the body's lag behind the look (degrees, the look minus the body), radians. */
     public static float frameYaw(float lag)
     {
@@ -87,45 +65,7 @@ public final class PlugDisplayLayoutR66
     }
 
     /**
-     * The windows on the wall for a picture of this vertical field of view (degrees) and shape (width over height).
-     * A window too wide for a narrow picture makes them all smaller, never off its edges.
-     */
-    public static Place[] layout(float fov, float aspect)
-    {
-        double tanHigh = Math.tan(Math.toRadians(fov / 2)), tanWide = tanHigh * aspect;
-        float wide = (float) Math.toDegrees(Math.atan(tanWide)) - EDGE;
-        float scale = DEGREES_PER_UNIT, gap = GAP;
-        float rest = (float) Math.toDegrees(framePitch(0));
-        Place[] places = new Place[COUNT];
-        for (int attempt = 0; attempt < 40; attempt++)
-        {
-            float half = WIDE[POWER] * scale / 2;
-            float left = -half - gap - WIDE[UNIT] * scale, right = half + gap + WIDE[COMMS] * scale;
-            float reach = Math.max(-left, right);
-            if (reach > wide) { float shrink = wide / reach; scale *= shrink; gap *= shrink; continue; }
-            // The band above the aim, as low as the aim allows; lower where the picture is too short for it.
-            float tallest = Math.max(HIGH[POWER], Math.max(HIGH[UNIT], HIGH[COMMS])) * scale;
-            float above = ABOVE;
-            float roof = (float) Math.toDegrees(Math.atan(tanHigh * .965 * Math.cos(Math.toRadians(reach)))) - rest;
-            if (above + tallest > roof) above = roof - tallest;
-            places[POWER] = new Place(POWER, -half, above, half, above + HIGH[POWER] * scale, false);
-            places[UNIT] = new Place(UNIT, left, above, left + WIDE[UNIT] * scale, above + HIGH[UNIT] * scale, false);
-            places[COMMS] = new Place(COMMS, half + gap, above, right, above + HIGH[COMMS] * scale, false);
-            places[EJECT] = new Place(EJECT, -WIDE[EJECT] * scale / 2, above, WIDE[EJECT] * scale / 2, above + HIGH[EJECT] * scale, false);
-            places[SEQUENCE] = new Place(SEQUENCE, -WIDE[SEQUENCE] * scale / 2, above + 2 * scale, WIDE[SEQUENCE] * scale / 2, above + (2 + HIGH[SEQUENCE]) * scale, false);
-            // The band below the aim, between the yokes; higher where the picture is too short for it.
-            float below = BELOW, floor = -(float) Math.toDegrees(Math.atan(tanHigh * .965)) - rest;
-            if (below - HIGH[ALERTS] * scale < floor) below = floor + HIGH[ALERTS] * scale;
-            places[ALERTS] = new Place(ALERTS, -WIDE[ALERTS] * scale / 2, below - HIGH[ALERTS] * scale, WIDE[ALERTS] * scale / 2, below, false);
-            // The roof can leave too little room in a very short picture: smaller again until the band is above its floor.
-            if (above < below + 4) { scale *= .95F; gap *= .95F; continue; }
-            return places;
-        }
-        return places;
-    }
-
-    /**
-     * The same windows on the cannon's sight housing, above its window: the power at the right, what is said at the
+     * The windows on the cannon's sight housing, above its window: the power at the right, what is said at the
      * left, the warnings between them. The sight's window is {@code sightHigh} of the picture's height high (its top
      * at half the rest of it), as PlugCannonSightR64.window lays it.
      */

@@ -8,12 +8,13 @@ import java.util.Map;
 import org.joml.Vector3f;
 
 /**
- * Run with AllChecks (R66): the plug display's frame and panes. No vertex of the frame (beams, plates, struts) ever
- * comes over the crosshair's zone, however the plug turns against the view within its limits; the panes tile the
- * wall (every beam between two panes but the outer rim's, which no picture up to 21:9 ever reaches); the forward
- * pane is the one ahead; the beams are thin near the middle and heavier towards the edges; the frame is a few
- * thousand vertices built once. The aim drawn on the forward pane stays inside the crosshair's zone; the boot's hook
- * is booted unless it is driven, and goes back by itself when it is no longer driven.
+ * Run with AllChecks (R66): the plug display's cage and its consoles' casings. The cage is the same left and right
+ * (every corner and every beam has its mirror); its panes tile the tube (every beam between two panes but the rear
+ * ring's); the first pane is the forward one and every other a hexagon; three beams meet at every corner ahead of
+ * the rear ring but the far ring's forward ones; no beam ahead of the second ring lies on the middle line; the beams
+ * are slighter far ahead than near the pilot. At a level look nothing that is built (beams, plates, casings, arms)
+ * comes into the crosshair's zone, nor into the half of it about the crosshair with the plug turned to its limit. It is a few thousand vertices built once. The boot's hook is
+ * booted unless it is driven, and goes back by itself when it is no longer driven.
  */
 public final class PlugFrameMeshR66Test
 {
@@ -29,110 +30,95 @@ public final class PlugFrameMeshR66Test
     {
         PlugFrameMeshR66 frame = new PlugFrameMeshR66();
         frame.build();
-        check(frame.solidCount > 0 && frame.clearCount > 0 && frame.bandCount > 0, "the frame, the panes' light and the rim's band are built");
+        check(frame.solidCount > 0 && frame.clearCount > 0 && frame.bandCount > 0, "the cage, the forward pane's light and the rim's band are built");
         int vertices = (frame.solidCount + frame.clearCount + frame.bandCount) / 7;
-        check(vertices < 20000, "the frame is a few thousand vertices, built once: " + vertices);
+        check(vertices < 20000, "the cage is a few thousand vertices, built once: " + vertices);
+        for (int at = 0; at < frame.solidCount; at++) check(Float.isFinite(frame.solid[at]), "every number of the cage is a number");
 
-        // No vertex of the frame over the aim, at any pitch and yaw the plug can take; the quads' edge midpoints too.
-        float aimU = (float) Math.tan(Math.toRadians(AIM_HALF_WIDE)), aimV = (float) Math.tan(Math.toRadians(AIM_HALF_HIGH));
-        float[] solid = frame.solid;
-        for (float pitch = PITCH_LOW; pitch <= PITCH_HIGH + 1e-4F; pitch += .04F)
-            for (float yaw = -YAW_MOST; yaw <= YAW_MOST + 1e-3F; yaw += 5F)
-            {
-                float turn = (float) Math.toRadians(yaw);
-                for (int q = 0; q + 28 <= frame.solidCount; q += 28)
-                    for (int i = 0; i < 4; i++)
-                    {
-                        int a = q + i * 7, b = q + (i + 1) % 4 * 7;
-                        for (float share : new float[]{0, .5F})
-                        {
-                            float x = solid[a] + (solid[b] - solid[a]) * share, y = solid[a + 1] + (solid[b + 1] - solid[a + 1]) * share,
-                                    z = solid[a + 2] + (solid[b + 2] - solid[a + 2]) * share;
-                            float[] at = seen((float) Math.toDegrees(Math.atan2(x, -z)), (float) Math.toDegrees(Math.atan2(y, Math.sqrt(x * x + z * z))), pitch, turn);
-                            if (at == null) continue;
-                            check(Math.abs(at[0]) > aimU || Math.abs(at[1]) > aimV,
-                                    "a frame vertex comes over the aim at pitch " + pitch + ", yaw " + yaw + ": " + x + " " + y + " " + z);
-                        }
-                    }
-            }
-
-        // The panes tile the wall: every beam is between two panes, but the outer rim's.
-        Map<Long, Integer> uses = new HashMap<>();
-        for (int[] pane : PlugFrameMeshR66.PANES)
+        // The same left and right.
+        Vector3f[] nodes = PlugFrameMeshR66.NODES;
+        int[] mirror = new int[nodes.length];
+        for (int i = 0; i < nodes.length; i++)
         {
-            check(pane.length >= 4 && pane.length <= 8, "a pane has four to eight sides: " + pane.length);
-            for (int i = 0; i < pane.length; i++)
-            {
-                int from = pane[i], to = pane[(i + 1) % pane.length];
-                check(from != to, "a pane's corners are distinct");
-                uses.merge((long) Math.min(from, to) << 32 | Math.max(from, to), 1, Integer::sum);
-            }
+            mirror[i] = -1;
+            for (int k = 0; k < nodes.length; k++)
+                if (Math.abs(nodes[i].x + nodes[k].x) < 1e-4F && Math.abs(nodes[i].y - nodes[k].y) < 1e-4F && Math.abs(nodes[i].z - nodes[k].z) < 1e-4F) mirror[i] = k;
+            check(mirror[i] >= 0, "corner " + i + " has its mirror");
         }
         List<int[]> edges = PlugFrameMeshR66.edges();
-        check(edges.size() == uses.size(), "every beam is built once");
-        int rim = 0;
+        Map<Long, Integer> uses = new HashMap<>();
+        for (int[] pane : PlugFrameMeshR66.PANES)
+            for (int i = 0; i < pane.length; i++)
+                uses.merge(key(pane[i], pane[(i + 1) % pane.length]), 1, Integer::sum);
+        int[] joined = new int[nodes.length];
+        int rear = 0;
         for (int[] edge : edges)
         {
-            int count = uses.get((long) Math.min(edge[0], edge[1]) << 32 | Math.max(edge[0], edge[1]));
-            check(count == 1 || count == 2, "a beam is between one or two panes");
-            if (count == 2) continue;
-            rim++;
-            // The outer rim is never on a picture up to 21:9, however the plug turns.
-            Vector3f p0 = PlugFrameMeshR66.direction(PlugFrameMeshR66.NODES[edge[0]][0], PlugFrameMeshR66.NODES[edge[0]][1], new Vector3f());
-            Vector3f p1 = PlugFrameMeshR66.direction(PlugFrameMeshR66.NODES[edge[1]][0], PlugFrameMeshR66.NODES[edge[1]][1], new Vector3f());
-            for (float t = 0; t <= 1.001F; t += .05F)
-            {
-                Vector3f p = new Vector3f(p0).lerp(p1, t).normalize();
-                float yawOf = (float) Math.toDegrees(Math.atan2(p.x, -p.z)), elevation = (float) Math.toDegrees(Math.asin(p.y));
-                for (float pitch = PITCH_LOW; pitch <= PITCH_HIGH + 1e-4F; pitch += .04F)
-                    for (float yaw : new float[]{-YAW_MOST, 0, YAW_MOST})
-                    {
-                        float[] at = seen(yawOf, elevation, pitch, (float) Math.toRadians(yaw));
-                        float tanHigh = (float) Math.tan(Math.toRadians(35)), tanWide = tanHigh * 21 / 9F;
-                        check(at == null || Math.abs(at[0]) > tanWide || Math.abs(at[1]) > tanHigh, "the outer rim is out of the picture: " + yawOf + ", " + elevation);
-                    }
-            }
+            check(uses.containsKey(key(mirror[edge[0]], mirror[edge[1]])), "beam " + edge[0] + "-" + edge[1] + " has its mirror");
+            int panes = uses.get(key(edge[0], edge[1]));
+            boolean rim = edge[0] >= 2 * PlugFrameMeshR66.ROUND && edge[1] >= 2 * PlugFrameMeshR66.ROUND;
+            check(panes == (rim ? 1 : 2), "beam " + edge[0] + "-" + edge[1] + " is between " + (rim ? "one pane and the tube's end" : "two panes") + ": " + panes);
+            if (rim) rear++;
+            joined[edge[0]]++;
+            joined[edge[1]]++;
+            // No beam ahead of the second ring on the middle line: looking down, the aim crosses the far ring and no more.
+            if (edge[0] < 2 * PlugFrameMeshR66.ROUND && edge[1] < 2 * PlugFrameMeshR66.ROUND)
+                check(Math.abs(nodes[edge[0]].x) > 1e-3F || Math.abs(nodes[edge[1]].x) > 1e-3F, "beam " + edge[0] + "-" + edge[1] + " is off the middle line");
         }
-        check(rim >= 6, "the panes have an outer rim: " + rim);
+        check(rear == PlugFrameMeshR66.ROUND, "the rear ring closes the tube: " + rear);
+        // Three beams meet at a corner; the far ring's forward corners, which nothing goes on from, have its two.
+        for (int i = 0; i < 2 * PlugFrameMeshR66.ROUND; i++)
+        {
+            boolean forward = i < PlugFrameMeshR66.ROUND && !PlugFrameMeshR66.near(0, i);
+            check(joined[i] == (forward ? 2 : 3), (forward ? "two" : "three") + " beams meet at corner " + i + ": " + joined[i]);
+        }
 
-        // The forward pane is the one ahead; the beams are thin there and heavy at the edges.
+        // The first pane is the forward one, the others hexagons; the beams are slighter far ahead.
+        check(PlugFrameMeshR66.PANES.length == 9 && PlugDisplayBootR66.panes() == 9, "nine panes");
         Vector3f ahead = PlugFrameMeshR66.paneMiddle(0);
-        check(ahead.z < -.9F, "the first pane is the forward one: " + ahead);
-        float near = PlugFrameMeshR66.halfWidth(PlugFrameMeshR66.direction(0, 0, new Vector3f()));
-        float far = PlugFrameMeshR66.halfWidth(PlugFrameMeshR66.direction(85, 10, new Vector3f()));
-        check(far > near * 2.5F, "the beams are heavier towards the edges: " + near + " / " + far);
+        check(ahead.z < -.99F && Math.abs(ahead.x) < 1e-4F, "the first pane is the forward one: " + ahead);
+        check(PlugFrameMeshR66.PANES[0].length == PlugFrameMeshR66.ROUND, "the forward pane has the far ring for its edge");
+        for (int pane = 1; pane < PlugFrameMeshR66.PANES.length; pane++) check(PlugFrameMeshR66.PANES[pane].length == 6, "pane " + pane + " is a hexagon");
+        check(PlugFrameMeshR66.halfWidth(nodes[0]) < PlugFrameMeshR66.halfWidth(nodes[2 * PlugFrameMeshR66.ROUND]) * .7F, "the beams are slighter far ahead");
         for (int pane = 0; pane < PlugFrameMeshR66.PANES.length; pane++)
         {
-            float[] fill = PlugFrameMeshR66.paneFill(pane, PlugFrameMeshR66.RADIUS);
-            check(fill.length > 0 && fill.length % 9 == 0, "a pane's cover is whole triangles");
+            float[] fill = PlugFrameMeshR66.paneFill(pane, .05F);
+            check(fill.length == PlugFrameMeshR66.PANES[pane].length * 9, "a pane's cover is a triangle to each of its edges");
             check(Math.abs(PlugDisplayBootR66.paneMiddle(pane).length() - 1) < 1e-4F, "a pane's middle is a direction");
+            check(PlugFrameMeshR66.panePoints(pane).length == PlugDisplayBootR66.paneCorners(pane).length, "a pane's corners, as places and as directions");
         }
-        // The rim's band runs under the seat and to its right, below the aim's reach.
-        check(PlugFrameMeshR66.rimElevation(43, 12, 74) < -30 && PlugFrameMeshR66.rimElevation(12, 12, 74) < PlugFrameMeshR66.rimElevation(43, 12, 74), "the band falls away from its middle");
 
-        aim();
+        // A level look: nothing built comes into the crosshair's zone with the plug straight, nor into the half of it
+        // about the crosshair with the plug turned either way to its limit (edge midpoints too).
+        float[] solid = frame.solid;
+        float pitch = framePitch(0);
+        for (float yaw : new float[]{-YAW_MOST, -YAW_MOST / 2, 0, YAW_MOST / 2, YAW_MOST})
+        {
+            float turn = (float) Math.toRadians(yaw), zone = yaw == 0 ? 1 : .5F;
+            float aimU = (float) Math.tan(Math.toRadians(AIM_HALF_WIDE * zone)), aimV = (float) Math.tan(Math.toRadians(AIM_HALF_HIGH * zone));
+            for (int q = 0; q + 28 <= frame.solidCount; q += 28)
+                for (int i = 0; i < 4; i++)
+                {
+                    int a = q + i * 7, b = q + (i + 1) % 4 * 7;
+                    for (float share : new float[]{0, .5F})
+                    {
+                        float x = solid[a] + (solid[b] - solid[a]) * share, y = solid[a + 1] + (solid[b + 1] - solid[a + 1]) * share,
+                                z = solid[a + 2] + (solid[b + 2] - solid[a + 2]) * share;
+                        float[] at = seen((float) Math.toDegrees(Math.atan2(x, -z)), (float) Math.toDegrees(Math.atan2(y, Math.sqrt(x * x + z * z))), pitch, turn);
+                        if (at == null) continue;
+                        check(Math.abs(at[0]) > aimU || Math.abs(at[1]) > aimV,
+                                "something of the cage comes over the aim at a level look, yaw " + yaw + ": " + x + " " + y + " " + z);
+                    }
+                }
+        }
+
         boot();
         System.out.println("PlugFrameMeshR66Test: " + checks + " checks passed.");
     }
 
-    /** The aim stays inside the crosshair's zone at every picture height, and its strokes are at least a pixel wide. */
-    private static void aim()
+    private static long key(int from, int to)
     {
-        PlugAimScaleR66 aim = new PlugAimScaleR66();
-        float aimU = (float) Math.tan(Math.toRadians(AIM_HALF_WIDE)), aimV = (float) Math.tan(Math.toRadians(AIM_HALF_HIGH));
-        for (int high : new int[]{720, 1080, 1440, 2160})
-        {
-            float pixel = PlugAimScaleR66.DISTANCE * 2 * (float) Math.tan(Math.toRadians(35)) / high;
-            aim.build(pixel, Math.max(.7F, Math.min(2.5F, high / 1080F)), 1);
-            check(aim.count > 0, "the aim is drawn at " + high);
-            for (int at = 0; at < aim.count; at += 7)
-            {
-                float u = aim.quads[at] / PlugAimScaleR66.DISTANCE, v = aim.quads[at + 1] / PlugAimScaleR66.DISTANCE;
-                check(Math.abs(u) < aimU && Math.abs(v) < aimV, "the aim stays in the crosshair's zone at " + high + ": " + u + ", " + v);
-            }
-        }
-        aim.build(.001F, 1, 0);
-        check(aim.count == 0, "an aim that does not show draws nothing");
+        return (long) Math.min(from, to) << 32 | Math.max(from, to);
     }
 
     private static void boot()

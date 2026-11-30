@@ -7,12 +7,13 @@ import java.util.function.IntUnaryOperator;
 import org.joml.Vector3f;
 
 /**
- * Run with AllChecks (R66): the plug display's windows. At several fields of view and shapes of picture they are
- * whole on the picture at a level look, off the crosshair's zone over the whole ordinary look (and nearly gone
- * beyond it), off the yokes, the hands and the knees (every vertex CockpitMeshR64 builds for them, the yokes at
- * their extremes), side by side without overlapping, large enough to read at 1080p; on the cannon sight's housing
- * they keep above its window. A window is painted again only when it changes, ten times a second at most; a line
- * too long for its window is cut, and what is said is laid on rows that fit it.
+ * Run with AllChecks (R66): the plug display's consoles. Each readout is a screen in the cabin, within an arm's
+ * reach of the pilot, turned to them, of its texture's shape; whole on a 16:10 to 21:9 picture and off the
+ * crosshair's zone at a level look (one that comes over the aim as the pilot looks far up or down is nearly gone);
+ * the Unit's state at the lower left, what is said at the upper right, the power overhead in the middle, none over
+ * another; large enough to read at 1080p. On the cannon sight's housing the windows keep above its window. A window
+ * is painted again only when it changes, ten times a second at most; a line too long for its window is cut, and
+ * what is said is laid on rows that fit it.
  */
 public final class PlugDisplayLayoutR66Test
 {
@@ -32,44 +33,48 @@ public final class PlugDisplayLayoutR66Test
     {
         float rest = framePitch(0);
         check(Math.abs(rest - .10F) < 1e-6F, "a level look keeps the cockpit's old pitch");
-        check(Math.abs(windowPitch(rest) - rest) < 1e-6F && windowPitch(PITCH_HIGH) < PITCH_HIGH && windowPitch(PITCH_HIGH) > rest, "the windows follow half the plug's pitch from its rest");
-        // A look 20 degrees down keeps the three windows above the aim whole on a 16:9 picture.
-        for (int id : new int[]{POWER, UNIT, COMMS})
-            check(onPicture(layout(70, 16 / 9F)[id], 70, 16 / 9F, windowPitch(framePitch(20)), 0), "window " + id + " stays on the picture looking 20 degrees down");
         check(Math.abs(framePitch(90) - PITCH_HIGH) < 1e-6F && Math.abs(framePitch(-90) - PITCH_LOW) < 1e-6F, "the pitch stops at its limits");
         check(Math.abs(frameYaw(0)) < 1e-6F && Math.abs(Math.toDegrees(frameYaw(200)) - -YAW_MOST) < 1e-3F, "the yaw wraps the lag and stops at its limit");
+
+        // The consoles: each readout a screen in the cabin.
+        Place[] consoles = PlugConsolesR66.places();
+        for (int id : ON_WALL)
+        {
+            Place place = consoles[id];
+            PlugConsolesR66.Console console = PlugConsolesR66.console(id);
+            check(place != null && place.wide() > 0 && place.high() > 0, "console " + id + " is laid");
+            check(Math.abs(console.high / console.wide - HIGH[id] / (float) WIDE[id]) < 1e-4F, "console " + id + " has its texture's shape");
+            check(console.centre.length() < 1F, "console " + id + " is within an arm's reach of the pilot: " + console.centre.length());
+            check(console.normal.dot(new Vector3f(console.centre).normalize().negate()) > .9F, "console " + id + " is turned to the pilot");
+            check(Math.abs(console.right.dot(console.up)) < 1e-4F && Math.abs(console.right.y) < 1e-4F, "console " + id + " stands level");
+            for (float aspect : new float[]{16 / 10F, 16 / 9F, 21 / 9F})
+                check(onPicture(place, 70, aspect, rest, 0), "console " + id + " is whole on the picture at a level look, aspect " + aspect);
+        }
+        for (int id : new int[]{POWER, UNIT, COMMS, ALERTS})
+        {
+            check(PlugConsolesR66.console(id).cased, "console " + id + " has a casing");
+            check(clearance(consoles[id], rest, 0) > 0, "console " + id + " keeps off the aim at a level look");
+            check(Math.abs(guard(consoles[id], rest, 0) - 1) < 1e-4F, "console " + id + " is whole at a level look");
+            // Looking far up or down the cabin turns against the view: a console that comes over the aim is nearly gone.
+            for (float look = -90; look <= 90; look += 5)
+                for (float yaw : new float[]{-YAW_MOST, 0, YAW_MOST})
+                {
+                    float pitch = framePitch(look), turn = (float) Math.toRadians(yaw);
+                    if (clearance(consoles[id], pitch, turn) <= 0) check(guard(consoles[id], pitch, turn) <= GHOST + 1e-4F, "console " + id + " over the aim fades");
+                }
+        }
+        // As the owner asked (2026-11-30): the Unit's state at the lower left, what is said at the upper right, the power overhead.
+        check(consoles[UNIT].right() < -AIM_HALF_WIDE && consoles[UNIT].top() < 0, "the Unit's console is at the lower left");
+        check(consoles[COMMS].left() > AIM_HALF_WIDE && consoles[COMMS].bottom() > 0, "the comms console is at the upper right");
+        check(Math.abs(consoles[POWER].left() + consoles[POWER].right()) < 1e-3F && consoles[POWER].bottom() > AIM_HALF_HIGH, "the power console is overhead, in the middle");
+        check(Math.abs(consoles[ALERTS].left() + consoles[ALERTS].right()) < 1e-3F && consoles[ALERTS].top() < -AIM_HALF_HIGH, "the warnings are low, in the middle");
+        check(apart(consoles[UNIT], consoles[POWER]) && apart(consoles[POWER], consoles[COMMS]) && apart(consoles[UNIT], consoles[COMMS])
+                && apart(consoles[ALERTS], consoles[UNIT]) && apart(consoles[ALERTS], consoles[POWER]), "no console over another");
 
         for (float fov : FOVS)
             for (float aspect : ASPECTS)
             {
-                Place[] places = layout(fov, aspect);
                 String at = " (fov " + fov + ", aspect " + aspect + ")";
-                for (int id : ON_WALL)
-                {
-                    Place place = places[id];
-                    check(place != null && place.wide() > 0 && place.high() > 0, "window " + id + " is laid" + at);
-                    check(onPicture(place, fov, aspect, rest, 0), "window " + id + " is whole on the picture at a level look" + at);
-                    check(clearOfParts(place), "window " + id + " is off the yokes, the hands and the knees" + at);
-                    check(clearance(place, rest, 0) > 0, "window " + id + " keeps off the aim at a level look" + at);
-                    check(Math.abs(guard(place, rest, 0) - 1) < 1e-4F, "window " + id + " is whole at a level look" + at);
-                    // The ordinary look: from 25 degrees up to 35 down, the plug turned by up to its limit either way.
-                    if (fov >= 70)
-                        for (float look = -ORDINARY_UP; look <= ORDINARY_DOWN; look += 2.5F)
-                            for (float yaw : new float[]{0, -YAW_MOST, YAW_MOST})
-                                check(clearance(place, windowPitch(framePitch(look)), (float) Math.toRadians(yaw)) > 0,
-                                        "window " + id + " keeps off the aim looking " + look + " with the plug turned " + yaw + at);
-                    // Beyond it a window that comes over the aim is nearly gone.
-                    for (float look = -90; look <= 90; look += 5)
-                        for (float yaw : new float[]{-YAW_MOST, 0, YAW_MOST})
-                        {
-                            float pitch = windowPitch(framePitch(look)), turn = (float) Math.toRadians(yaw);
-                            if (clearance(place, pitch, turn) <= 0) check(guard(place, pitch, turn) <= GHOST + 1e-4F, "window " + id + " over the aim fades" + at);
-                        }
-                }
-                // Side by side in the band above the aim, without overlapping.
-                check(apart(places[UNIT], places[POWER]) && apart(places[POWER], places[COMMS]) && apart(places[UNIT], places[COMMS]), "the three windows above the aim do not overlap" + at);
-                check(places[ALERTS].top() < places[POWER].bottom(), "the warnings are below the aim, the power above it" + at);
-
                 // The cannon's sight housing: above the sight's window, inside the picture, apart, clear of the aim.
                 Place[] visor = visor(fov, aspect, .60F);
                 float tanHigh = (float) Math.tan(Math.toRadians(fov / 2)), tanWide = tanHigh * aspect;
@@ -84,15 +89,15 @@ public final class PlugDisplayLayoutR66Test
                 check(visor[COMMS].right() <= visor[ALERTS].left() + 1e-4F && visor[ALERTS].right() <= visor[POWER].left() + 1e-4F, "the housing's windows do not overlap" + at);
             }
 
-        // Readable at 1080p: a row of text at least 17 pixels high where the picture is wide enough to keep the design.
-        for (float aspect : new float[]{4 / 3F, 16 / 10F, 16 / 9F, 21 / 9F})
+        // Readable at 1080p: a row of text at least 22 pixels high on every console (it was 17 on the wall).
+        double pixelsPerDegree = 1080 / 2.0 / Math.tan(Math.toRadians(35)) * Math.PI / 180;
+        for (int id : new int[]{POWER, UNIT, COMMS, ALERTS})
         {
-            Place[] places = layout(70, aspect);
-            float degreesPerUnit = places[POWER].wide() / WIDE[POWER];
-            double pixelsPerDegree = 1080 / 2.0 / Math.tan(Math.toRadians(35)) * Math.PI / 180;
-            check(degreesPerUnit * 10 * pixelsPerDegree >= 17, "a row of text is readable at 1080p, aspect " + aspect + ": " + degreesPerUnit * 10 * pixelsPerDegree + " px");
+            PlugConsolesR66.Console console = PlugConsolesR66.console(id);
+            double degreesPerUnit = Math.toDegrees(console.wide / console.centre.length()) / WIDE[id];
+            check(degreesPerUnit * 10 * pixelsPerDegree >= 22, "a row of text is readable at 1080p on console " + id + ": " + degreesPerUnit * 10 * pixelsPerDegree + " px");
         }
-        check(scale(1080, 70) == 2 && scale(1440, 70) == 3 && scale(2160, 70) == 4 && scale(480, 70) == 1, "the textures follow the picture's height");
+        check(scale(1080, 70) == 3 && scale(1440, 70) == 4 && scale(2160, 70) == 4 && scale(480, 70) == 2, "the textures follow the picture's height");
 
         parts();
         throttle();

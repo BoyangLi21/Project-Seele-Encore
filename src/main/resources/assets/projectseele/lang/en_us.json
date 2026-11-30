@@ -623,6 +623,8 @@
   "screen.projectseele.un.destination_x": "Destination X",
   "screen.projectseele.un.destination_z": "Destination Z",
   "hud.projectseele.radio_key": "%s Radio",
+  "hud.projectseele.cockpit.comms_idle": "STANDING BY · CHANNEL OPEN",
+  "hud.projectseele.cockpit.alerts_idle": "NO ALERTS",
   "hud.projectseele.cockpit.offline": "POWER OFFLINE",
   "hud.projectseele.cockpit.external": "EXTERNAL POWER",
   "hud.projectseele.cockpit.internal": "INTERNAL POWER",

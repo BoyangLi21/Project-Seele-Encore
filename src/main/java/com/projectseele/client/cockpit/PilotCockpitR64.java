@@ -153,7 +153,32 @@ public final class PilotCockpitR64
     }
     private static long lclFrame;
 
+    /**
+     * -Dprojectseele.cockpitCostR66=true: what the whole overlay costs a frame (the readouts' painting, the cage, the
+     * consoles, the yokes, the windows), written to the log every 600 frames as a mean and the longest frame.
+     */
+    private static final boolean COST = Boolean.getBoolean("projectseele.cockpitCostR66");
+    private static long costSum, costMost;
+    private static int costFrames;
+
     public static final IGuiOverlay OVERLAY = (gui, graphics, partial, width, height) ->
+    {
+        long began = COST ? System.nanoTime() : 0;
+        overlay(graphics, partial, width, height);
+        if (!COST || !seated) return;
+        // (the overlay's own draws are flushed inside it; what is still batched in the interface's buffer is not its)
+        long took = System.nanoTime() - began;
+        costSum += took;
+        costMost = Math.max(costMost, took);
+        if (++costFrames >= 600)
+        {
+            ProjectSeele.LOGGER.info("Cockpit overlay cost: mean {} us, longest {} us over {} frames", costSum / costFrames / 1000, costMost / 1000, costFrames);
+            costSum = costMost = 0;
+            costFrames = 0;
+        }
+    };
+
+    private static void overlay(GuiGraphics graphics, float partial, int width, int height)
     {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
@@ -170,7 +195,7 @@ public final class PilotCockpitR64
         if (display)
         {
             graphics.flush();
-            PlugDisplayR66.prepare(mc, player, partial, wallOn, PlugDisplayLayoutR66.windowPitch(STATE.pitch), STATE.yaw);
+            PlugDisplayR66.prepare(mc, player, partial, wallOn, STATE.pitch, STATE.yaw);
         }
         else PlugDisplayR66.off();
         float strength = PilotLclR64.strength(), under = PilotLclR64.under();
@@ -203,7 +228,7 @@ public final class PilotCockpitR64
         if (strength > 0 && under > 0) graphics.fill(0, 0, width, height, colour(CockpitMeshR64.LCL, under * strength * .16F));
         if (emergency && seated) graphics.fill(0, 0, width, height, airframe.isBerserk() ? 0x52220408 : 0x4422180B);
         if (display) PlugDisplayR66.flash(graphics, width, height);
-    };
+    }
 
     /** R66: the plug's wall carries the picture (the Unit is synchronised, its own lamps are not all there is). */
     public static boolean wallOn()
@@ -212,19 +237,21 @@ public final class PilotCockpitR64
     }
 
     /**
-     * R66: the plug's space in the view's, as the frame, the panes and the windows are drawn: the seat's sway and the
+     * R66: the plug's space in the view's, as the cage, the panes and the consoles are drawn: the seat's sway and the
      * plug's pitch and yaw against the view (the yokes have the same, and sink away behind a sight besides).
+     * <p>
+     * The eye is not on the neck it turns about: turning the head moves it, and what is near in the cabin (a
+     * console, an arm's length away) moves across what is far (the cage's forward ring, three times as far). The
+     * cabin is set aside by so much for the plug's turn against the view, and the sway is felt twice over.
      */
     public static Matrix4f plugFrame()
     {
-        return new Matrix4f().translate(STATE.swayX, STATE.swayY, 0).rotateZ(STATE.roll).rotateX(STATE.pitch).rotateY(STATE.yaw);
+        float aside = -STATE.yaw * HEAD_AHEAD, lifted = (STATE.pitch - PlugDisplayLayoutR66.PITCH_REST) * HEAD_AHEAD;
+        return new Matrix4f().translate(STATE.swayX * 2 + aside, STATE.swayY * 2 + lifted, 0).rotateZ(STATE.roll).rotateX(STATE.pitch).rotateY(STATE.yaw);
     }
 
-    /** R66: the same for the display's windows, which ride the wall at half the plug's pitch (PlugDisplayLayoutR66.WINDOW_FOLLOW). */
-    public static Matrix4f windowFrame()
-    {
-        return new Matrix4f().translate(STATE.swayX, STATE.swayY, 0).rotateZ(STATE.roll).rotateX(PlugDisplayLayoutR66.windowPitch(STATE.pitch)).rotateY(STATE.yaw);
-    }
+    /** How far ahead of the neck's joint the eye is (blocks): what turns a look round into a move of the eye. */
+    public static final float HEAD_AHEAD = .14F;
 
     /**
      * The picture is on the plug's round wall: two faint rings about the middle of the view, the outer one seen
@@ -386,7 +413,7 @@ public final class PilotCockpitR64
         {
             // What lies on the panes, then the windows: behind the LCL, in front of the frame.
             PlugDisplayR66.drawFar(plug, projection, partial);
-            PlugDisplayR66.drawWindows(windowFrame());
+            PlugDisplayR66.drawWindows(plug);
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             RenderSystem.disableBlend();
         }
