@@ -680,3 +680,20 @@ R66 起列车播报的日语、中文、英文三段都是预先合成的语音�
 
 - 发射音由 `world/LaunchAudioR66` 在机构实际动作的时刻各播一次；AT 两条只由 `world/AtFieldAudioR66` 播放，触发规则在 `combat/AtFieldCueRulesR66`。
 - 旧的 `eva_at_pressure`（`eva_at_pressure_r65_0..3`）从 R66 起不再有任何播放点，事件和文件暂时保留。
+
+## R66 朗基努斯之枪的持枪动作（Adobe Mixamo 动捕；重定向结果只在私有资源包）
+
+机体双手持朗基努斯之枪的站姿、行进、突刺和横扫改用真人动捕做底，替换 8 月手工摆的静态姿势。握法是长杆兵器的握法：右手近枪尾（离枪尾 5.5 格），左手在前约 17 格。
+
+- 来源：[Adobe Mixamo](https://www.mixamo.com/) 动作库，下表 5 段。按 Adobe 的 [Mixamo 常见问题](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)，动作可免费用于个人和商业项目，不得把原始动作文件单独再分发。本项目按更保守的做法处理：**原始 FBX 和重定向后的片段都不进仓库**，只放在私有资源包里。
+- 取得方式：制作时读的是负责人本机已有的整套 Mixamo 库（只读）；发布前由负责人用自己的 Adobe 账号从 mixamo.com 把下表 5 段重新下载一遍核对（Without Skin，FBX Binary，30 fps）。
+- 用法：`tools/motion3/mixamo_fbx_bake.py`（纯 Python 读二进制 FBX，逐帧算出关节世界位置，不需要 Blender）→ `tools/finale/lance_mocap.py`（把演员的躯干倾斜、扭转和四肢方向按 EVA 自己的骨长转到 EVA 骨架上；每帧另存枪所在的直线和演员两只手手背的朝向；演员的手肘位置会让 EVA 的上臂穿进胸口的帧，把手肘绕肩到腕的连线转开）→ 私有文件 `assets/projectseele/motion/eva_lance_hold_r66.json`。游戏里 `EvaBodyPose` 找到这个文件才启用（`EvaLanceHoldR66`），没有它时持枪和 R65 一样。
+- 库里没有持长矛行走的片段，行进、奔跑、后退用的是双手持大剑的步态，只取腿、骨盆和躯干，枪和双臂按站姿随胸口带着走。
+
+| 游戏里的片段 | Mixamo 动作名 | 库里的文件 | Mixamo 动作 ID |
+|---|---|---|---|
+| `lance_stance_r66` 站姿（取第 0 帧）、`lance_thrust_r66` 突刺 | Bayonet Stab（Advancing And Stabbing With Rifle Bayonet Or Spear） | `Bayonet_Stab.fbx` | `c9c6c767-b96c-11e4-a802-0aaa78deedf9` |
+| `lance_sweep_r66` 横扫 | Slash Advance（Slashing Forward With A Bayonet） | `Slash_Advance.fbx` | `c9c6c823-b96c-11e4-a802-0aaa78deedf9` |
+| `lance_walk_r66` 行进 | Great Sword Walk | `Great_Sword_Walk.fbx` | `c9cc7257-b96c-11e4-a802-0aaa78deedf9` |
+| `lance_run_r66` 奔跑 | Great Sword Run | `Great_Sword_Run_2.fbx` | `c9cce2a9-b96c-11e4-a802-0aaa78deedf9` |
+| `lance_back_r66` 后退 | Great Sword Walk（Great Sword Backward Walk） | `Great_Sword_Walk_2.fbx` | `c9cc73a7-b96c-11e4-a802-0aaa78deedf9` |

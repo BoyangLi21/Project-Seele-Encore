@@ -147,6 +147,17 @@ public final class EvaLanceDrawR66
         return over<REACH_LOW || over>REACH_HIGH || away<REACH_NEAR || away>REACH_FAR ? null : new Vec3(at.x,floor,at.z);
     }
 
+    /**
+     * Where a foot's ankle is in the stance the lance is held in afterwards, about the chassis (blocks, the pose's
+     * axes): the lance's own stance's (EvaLanceHoldR66), or without its clips the August stance's.
+     */
+    private static Vector3f ready(String side)
+    {
+        var own=EvaLanceHoldR66.stance();
+        if (own==null) return new Vector3f(side.equals("l")?READY_LEFT:READY_RIGHT);
+        return new Vector3f(side.equals("l")?own.ankleLeft():own.ankleRight()).mul(UNIT);
+    }
+
     /** The chassis' heading at a time: to the stance, held there, then round to her. */
     private static float yaw(LilithEntity lilith,float t)
     {
@@ -168,6 +179,25 @@ public final class EvaLanceDrawR66
      */
     public static void fist(EvaBodyPose.Sample pose,CombatBodyProfiles.Profile profile,String side,Vector3f on,Vector3f along,Vector3f over,float thick,float lifted,float come)
     {
+        fist(pose,profile,side,on,along,over,thick,lifted,come,new Vector3f((side.equals("l")?-1:1)*.5F,-.75F,.3F));
+    }
+
+    /**
+     * Where the middle of the shaft is in a fist whose wrist is at {@code wrist}: {@link #fist}'s own measures the
+     * other way round (the hand not lifted). {@code along} and {@code over} as there.
+     */
+    public static Vector3f palm(EvaBodyPose.Sample pose,String side,Vector3f wrist,Vector3f along,Vector3f over,float thick)
+    {
+        float under=FIST_UNDER+Math.max(0,HOLLOW-thick-.05F);
+        var fingers=new Vector3f(along).cross(over).normalize();
+        var shoulder=pose.matrix("arm_"+side).transformPosition(new Vector3f(pose.rig.get("arm_"+side).pivot()));
+        if (fingers.dot(new Vector3f(wrist).sub(shoulder))<0) fingers.negate();
+        return new Vector3f(wrist).fma(FIST_ALONG/UNIT,fingers).fma(-under/UNIT,over);
+    }
+
+    /** The same, with the way the elbow is to stand off the arm ({@code elbow}, in the pose's space). */
+    public static void fist(EvaBodyPose.Sample pose,CombatBodyProfiles.Profile profile,String side,Vector3f on,Vector3f along,Vector3f over,float thick,float lifted,float come,Vector3f elbow)
+    {
         float under=FIST_UNDER+Math.max(0,HOLLOW-thick-.05F);
         float out=side.equals("l")?-1:1;
         String hand="hand_"+side;
@@ -177,7 +207,7 @@ public final class EvaLanceDrawR66
         var wrist=new Vector3f(on).fma(-(FIST_ALONG+1.2F*lifted)/UNIT,fingers).fma((under+2.2F*lifted)/UNIT,over);
         var held=pose.matrix(hand).transformPosition(new Vector3f(pose.rig.get(hand).pivot()));
         var was=pose.matrix(hand).getNormalizedRotation(new Quaternionf());
-        AnatomicalLimbConstraints.reachHand(pose,profile,side,held.lerp(wrist,come),new Vector3f(out*.5F,-.75F,.3F));
+        AnatomicalLimbConstraints.reachHand(pose,profile,side,held.lerp(wrist,come),new Vector3f(elbow));
         var closed=new Quaternionf().setFromNormalized(EvaDogmaClimbR66.frame(fingers,new Vector3f(over).negate())
                 .mul(EvaDogmaClimbR66.frame(new Vector3f(0,-1,0),new Vector3f(-out*.78F,0,-.63F)).transpose()));
         EvaDogmaClimbR66.turn(pose,hand,was.slerp(closed,come));
@@ -428,10 +458,24 @@ public final class EvaLanceDrawR66
         // Its heading and its point are led separately (FREE_HEADING), in her frame, by the action's own clock.
         Vec3 stance=stance(lilith);
         float turn=Mth.lerp(EvaKeyPosesR57.ease((t-TURN_AT-2)/12),STANCE_YAW,HELD_YAW);
+        var kept=EvaLanceHoldR66.stance();
         var at=EvaRifleKinematics.frameWorldR52(stance==null ? eva.position() : stance,Mth.wrapDegrees(lilith.getYRot()+turn))
-                .transformPosition(new Vector3f(HELD_AT));
+                .transformPosition(new Vector3f(kept==null ? HELD_AT : kept.grip()));
         Vec3 line=along.yRot(lilith.getYRot()*Mth.DEG_TO_RAD);
         double from=Math.toDegrees(Math.atan2(-line.x,line.z)),level=-Math.toDegrees(Math.asin(line.y));
+        if (kept!=null)
+        {
+            // R66: the lance's own stance (EvaLanceHoldR66) carries it across the body, its point up and to the left
+            // of where the Unit faces: from the line it left her on it goes straight to that one, heading and point
+            // together (43 degrees of heading and 48 of pitch, where the August stance asked for 72 and a way
+            // round the gallery's deck).
+            var end=new Vec3(EvaRifleKinematics.frameWorldR52(Vec3.ZERO,HELD_YAW).transformDirection(new Vector3f(kept.along())).normalize());
+            double to=Math.toDegrees(Math.atan2(-end.x,end.z)),toLevel=-Math.toDegrees(Math.asin(end.y));
+            float led=EvaKeyPosesR57.ease((t-TURN_AT-FREE_ROUND_AT)/FREE_ROUND_FOR);
+            double h=Math.toRadians(from+Mth.wrapDegrees((float)(to-from))*led),d=Math.toRadians(level+(toLevel-level)*led);
+            Vec3 led_along=turned(lilith,new Vec3(-Math.sin(h)*Math.cos(d),-Math.sin(d),Math.cos(h)*Math.cos(d)));
+            return new Lance(grip.lerp(new Vec3(at.x,at.y,at.z),EvaKeyPosesR57.ease((t-TURN_AT)/14)),led_along,square(new Vec3(0,1,0),led_along),drawnIn(t,full));
+        }
         double heading=from+(turn-from)*EvaKeyPosesR57.ease((t-TURN_AT-FREE_ROUND_AT)/FREE_ROUND_FOR);
         double down=level+(FREE_DOWN[0]-level)*EvaKeyPosesR57.ease((t-TURN_AT)/FREE_DOWN_FOR);
         if (heading>from+.01) down=Math.max(down,downAt(heading,from,level));
@@ -496,7 +540,7 @@ public final class EvaLanceDrawR66
         // The stance it turns to at the end has one foot lower down the ramp than the leg reaches: the hips come
         // down for it as the feet step there (as EvaLanceRigR66.held has them afterwards).
         double lowest=0;
-        for (Vector3f at : new Vector3f[]{READY_LEFT,READY_RIGHT})
+        for (Vector3f at : new Vector3f[]{ready("l"),ready("r")})
         {
             var ready=EvaRifleKinematics.frameWorldR52(stance,Mth.wrapDegrees(lilith.getYRot()+HELD_YAW)).transformPosition(new Vector3f(at).div(UNIT));
             double[] spot=within(eva.level(),stance,ready.x,ready.z);
@@ -530,13 +574,14 @@ public final class EvaLanceDrawR66
             // Where it stands afterwards: the held stance's place for it about the chassis as it will face her,
             // on the floor that is there (the left one comes down on the ramp's steps).
             var ready=EvaRifleKinematics.frameWorldR52(stance,Mth.wrapDegrees(lilith.getYRot()+HELD_YAW))
-                    .transformPosition(new Vector3f(side.equals("l")?READY_LEFT:READY_RIGHT).div(UNIT));
+                    .transformPosition(ready(side).div(UNIT));
             double[] stands=within(eva.level(),stance,ready.x,ready.z);
             ready.x=(float)stands[0];
             ready.z=(float)stands[1];
-            // The left foot is flat there, laid on the floor; the right is up on its toes, which are what bear.
+            // The left foot is flat there, laid on the floor; the right is up on its toes, which are what bear
+            // (in the August stance: the lance's own stance has both feet flat).
             float held=Mth.wrapDegrees(lilith.getYRot()+HELD_YAW);
-            if (side.equals("l"))
+            if (side.equals("l") || EvaLanceHoldR66.stance()!=null)
             {
                 double[] laid=seat(eva.level(),ready.x,ready.z,Vec3.directionFromRotation(0,held),stance.y+6);
                 if (!Double.isNaN(laid[0])) ready.y=(float)laid[0];

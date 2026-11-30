@@ -28,7 +28,7 @@ final class EvaStrideHeadingR59
     /** Slowest travel that counts (blocks per tick). */
     private static final double MOVING=.04D;
 
-    private static final class State {double x,z;float heading,previous;boolean seen;}
+    private static final class State {double x,z;float heading,previous,back,backPrevious;boolean seen;}
     private static final WeakIdentityMap<EvaUnit01Entity,State> STATES=new WeakIdentityMap<>();
 
     /** Once per tick on either side, from the entity's own travel. */
@@ -46,6 +46,15 @@ final class EvaStrideHeadingR59
             wanted=Math.abs(across)>REVERSE_FROM?Mth.wrapDegrees(across-180):across;
         }
         s.heading+=(wanted-s.heading)*(wanted==0?RELEASE:FOLLOW);
+        s.backPrevious=s.back;
+        s.back+=((distance>MOVING&&distance<32&&backward(e,dx,dz)?1:0)-s.back)*FOLLOW;
+    }
+
+    /** How far this body's travel is walked backward (0 to 1), eased as the hips' turn is. */
+    static float backward(EvaUnit01Entity e,float partial)
+    {
+        var s=STATES.get(e);
+        return s==null?0:Mth.clamp(Mth.lerp(partial,s.backPrevious,s.back),0,1);
     }
 
     /** Whether this travel is walked backward. */

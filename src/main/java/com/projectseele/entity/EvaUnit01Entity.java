@@ -1566,6 +1566,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public float rifleCrouchBlend(float p){return rifleSignal(0,DATA_RIFLE_CROUCH,p);}
     public float rifleProneBlend(float p){return rifleSignal(1,DATA_RIFLE_PRONE,p);}
     public float rifleReadyBlend(float p){return rifleSignal(2,DATA_RIFLE_READY,p);}
+    /** The counters of light and of heavy attacks asked for, as every client has them (EvaLanceHoldR66 times its strikes by them). */
+    public int meleeSequenceR66(){return this.entityData.get(DATA_MELEE_SEQUENCE);}
+    public int smashSequenceR66(){return this.entityData.get(DATA_SMASH_SEQUENCE);}
     public float rifleRecoilBlend(float p){return rifleSignal(3,DATA_RIFLE_RECOIL,p);}
     public static final float RIFLE_READY_FOR_FIRE_R45=.9F;
     public float rifleHeldPoseReadinessR45(float partial)
@@ -3618,6 +3621,20 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                     this.getStringUUID(), this.getWeapon(), animation);
         }
         if (liveKnife) return;
+        // R66: the lance's own thrust (EvaLanceHoldR66) lands when its point arrives, some ticks into the clip;
+        // the August thrust and every other light attack land as they are asked for.
+        if (lance && EvaLanceHoldR66.holds(this))
+        {
+            this.lanceThrustLandsR66 = EvaLanceHoldR66.contactTicks(EvaLanceHoldR66.THRUST);
+            if (this.getTags().contains("seele_motion_lab")) ProjectSeele.LOGGER.info("EVA motion-lab lance thrust begun: tick={} lands in {}", this.tickCount, this.lanceThrustLandsR66);
+            return;
+        }
+        this.landLightStrikeR66(pilot, lance, knife, prone);
+    }
+
+    /** What a light attack hits: the zone ahead of the Unit, as the attack is asked for (or, the lance's own thrust, as its point arrives). */
+    private void landLightStrikeR66(LivingEntity pilot, boolean lance, boolean knife, boolean prone)
+    {
         float baseDamage = lance ? MELEE_LANCE_DAMAGE : knife ? MELEE_KNIFE_DAMAGE : MELEE_FIST_DAMAGE;
         float damage = baseDamage * this.getMeleeMultiplier();
         Vec3 forward = this.getForward().multiply(1.0D, 0.0D, 1.0D).normalize();
@@ -3627,6 +3644,23 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 .add(0.0D, strikeHeight, 0.0D);
         AABB zone = new AABB(center, center).inflate(MELEE_RADIUS, verticalRadius, MELEE_RADIUS);
         this.strikeZone(pilot, zone, damage, 1.1D, center);
+    }
+
+    /** R66: ticks until the lance's own thrust, and its own sweep, land; -1 with none on its way. */
+    private int lanceThrustLandsR66 = -1, lanceSweepLandsR66 = -1;
+
+    /** Server, once a tick: a strike of the lance by its own clips lands when its clip's point arrives. */
+    private void tickLanceStrikesR66()
+    {
+        if (this.level().isClientSide) return;
+        boolean thrust = this.lanceThrustLandsR66 >= 0 && this.lanceThrustLandsR66-- == 0;
+        boolean sweep = this.lanceSweepLandsR66 >= 0 && this.lanceSweepLandsR66-- == 0;
+        if (!thrust && !sweep) return;
+        LivingEntity pilot = this.getPilotEntity();
+        if (pilot == null || this.getWeapon() != WEAPON_LANCE || !this.isPoweredOn()) return;
+        if (this.getTags().contains("seele_motion_lab")) ProjectSeele.LOGGER.info("EVA motion-lab lance {} landed: tick={}", thrust ? "thrust" : "sweep", this.tickCount);
+        if (thrust) this.landLightStrikeR66(pilot, true, false, false);
+        if (sweep) this.resolveHeavyContact(pilot);
     }
 
     public boolean isKickMotionActive(float partialTick)
@@ -3846,6 +3880,13 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                         : this.isPilotCrouching() ? "crouch_smash" : "smash";
         if (liveKnife) return;
         this.triggerAnim("strike", animation);
+        // (R66: the lance's own sweep lands when its point comes across, as its thrust does.)
+        if (lance && EvaLanceHoldR66.holds(this))
+        {
+            this.lanceSweepLandsR66 = EvaLanceHoldR66.contactTicks(EvaLanceHoldR66.SWEEP);
+            if (this.getTags().contains("seele_motion_lab")) ProjectSeele.LOGGER.info("EVA motion-lab lance sweep begun: tick={} lands in {}", this.tickCount, this.lanceSweepLandsR66);
+            return;
+        }
         this.resolveHeavyContact(pilot);
     }
 
@@ -6531,6 +6572,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 this.entityData.set(DATA_KNIFE_TYPE, -1);
             }
         }
+        this.tickLanceStrikesR66();
         if (this.meleeCooldown > 0)
         {
             this.meleeCooldown--;

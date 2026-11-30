@@ -19,7 +19,8 @@ public final class EvaHandsR41
         float transitionSupport=stance>1&&stance<3?(float)Math.pow(Math.sin((stance-1)*Math.PI/2),2):0;
         for(String side:new String[]{"l","r"})
         {
-            boolean gripping=rifle||weapon&&side.equals("r");
+            // (R66: the Lance of Longinus held by its own clips is held in both hands.)
+            boolean gripping=rifle||weapon&&side.equals("r")||EvaLanceHoldR66.holds(eva);
             Vector3f along=longitudinal(body,side);
             Vector3f palmar=palmar(body,side,along);
             Quaternionf extended=new Quaternionf().setFromNormalized(new Matrix3f()
