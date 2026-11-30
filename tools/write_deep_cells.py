@@ -64,6 +64,53 @@ ITEM42_BLOCKS = {'minecraft:' + n for n in ('light_gray_concrete', 'gray_stained
                                             'smooth_stone', 'oak_stairs', 'stone_brick_stairs')}
 
 
+# R66 episode 1 street markings (DANGER / ELEVATOR, striped frame, red lamps) at the three surface launch exits
+# (--allow-launch-street-paint). Inside the launch space only the street's top layer may change: y 80, the layer the
+# closed hatch leaves lie flush with (LaunchSurfacingTimelineR66.HATCH_Y 80.02), from the lawn and paving found there
+# to a marking block of the same shape (full block for full block, a bottom slab for a bottom slab).
+STREET_PAINT_Y = 80
+STREET_PAINT_FROM = {'minecraft:grass_block', 'minecraft:smooth_stone', 'minecraft:smooth_stone_slab',
+                     'projectseele:nerv_structural_panel'}
+STREET_PAINT_TO = {'minecraft:red_concrete', 'minecraft:black_concrete', 'minecraft:white_concrete', 'minecraft:yellow_concrete',
+                   'projectseele:nerv_warning_beacon', 'projectseele:road_marking_slab', 'projectseele:road_asphalt_slab'}
+# The road plates of each half slide sideways out to POCKET + one plate width (16.4 + 15.5 / 4) from the hatch centre
+# (LaunchSurfacingTimelineR66.strip); along the seam they span the opening's half length.
+STREET_PLATE_REACH = 16.4 + 15.5 / 4
+
+
+def street_hatches(world):
+    """(centre x, centre z, half length along z) of the street exit hatches: the SILO gates at street height."""
+    from map_pipeline.launch_protection import read_json
+    owner = read_json(Path(world) / 'ROOT_MECHANICAL_OWNER.json')
+    hatches = [(g['frame']['position'][0], g['frame']['position'][2], g['silo_hatch']['opening_z'] / 2)
+               for g in owner['gates'] if g.get('kind') == 'SILO' and abs(g['frame']['position'][1] - 80.02) < .1]
+    if len(hatches) != 3:
+        raise SystemExit(f'Expected the three street exit hatches in the launch authority, found {len(hatches)}')
+    return hatches
+
+
+def street_paint_refusal(rows, inside, mechanical, hatches):
+    """The first row inside the launch space that the street paint switch does not allow, as a message; None if all pass."""
+    def is_slab(state):
+        return state.split('[')[0].endswith('_slab')
+
+    for x, y, z, before, after in rows:
+        if (x, y, z) not in inside:
+            continue
+        if y != STREET_PAINT_Y:
+            return f'{(x, y, z)}: street paint changes only the street surface layer y {STREET_PAINT_Y}'
+        if before.split('[')[0] not in STREET_PAINT_FROM or after.split('[')[0] not in STREET_PAINT_TO:
+            return f'{(x, y, z)}: street paint must turn lawn or paving into a marking block ({before} -> {after})'
+        if is_slab(before) != is_slab(after) or (is_slab(before) and not ('type=bottom' in before and 'type=bottom' in after)):
+            return f'{(x, y, z)}: street paint keeps the block shape ({before} -> {after})'
+        for hx, hz, half in hatches:
+            if x + 1 > hx - STREET_PLATE_REACH and x < hx + STREET_PLATE_REACH and z + 1 > hz - half and z < hz + half:
+                return f'{(x, y, z)}: on a street exit opening or the slots its road plates slide into'
+        if any((x + dx, y + dy, z + dz) in mechanical for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)):
+            return f'{(x, y, z)}: on or next to a machinery-owned cell'
+    return None
+
+
 def item42_refusal(rows, inside):
     """The first row inside a city lift space that the item 42 switch does not allow, as a message; None if all pass."""
     for x, y, z, before, after in rows:
@@ -330,6 +377,20 @@ def apply(a):
             if before.split('[')[0] not in allowed or after.split('[')[0] not in allowed:
                 raise SystemExit(f'{(x, y, z)}: launch space repaint must stay wall block to wall block ({before} -> {after})')
         positions = [p for p in positions if p not in inside]
+    if getattr(a, 'allow_launch_street_paint', False):
+        # Street markings around the three surface exits lie inside the launch space volumes: only the street's top
+        # layer, lawn or paving to a marking block of the same shape, never on an opening or a plate slot, never on or
+        # next to a machinery-owned cell. Every row outside the launch space is checked as usual below.
+        if a.allow_launch_repaint:
+            raise SystemExit('--allow-launch-street-paint and --allow-launch-repaint are separate writes')
+        if signs or given:
+            raise SystemExit('--allow-launch-street-paint writes blocks only, no signs or block entities')
+        inside = launch.inside(positions)
+        mechanical = {tuple(box[:3]) for name, box in launch.boxes if name == 'mechanical-cell'}
+        refusal = street_paint_refusal(rows, inside, mechanical, street_hatches(a.world))
+        if refusal:
+            raise SystemExit(refusal)
+        positions = [p for p in positions if p not in inside]
     if getattr(a, 'bank2_exterior', False):
         from plan_r64_silo_exterior import on_facade, BLACK
         from query_blocks import AIR
@@ -528,6 +589,10 @@ if __name__ == '__main__':
     parser.add_argument('--campfire-entities', action='store_true', help='give every campfire a row places its (empty) block entity, so it smokes')
     parser.add_argument('--allow-launch-repaint', action='store_true',
                         help='launch tunnel walls: rows inside the launch space may only turn one wall block into another (no air, seals or rail anchors)')
+    parser.add_argument('--allow-launch-street-paint', action='store_true',
+                        help='street markings at the three surface exits: rows inside the launch space may only turn the lawn or paving '
+                             'of the street layer y 80 into a marking block of the same shape, off the openings and plate slots, '
+                             'never on or next to a machinery-owned cell')
     parser.add_argument('--bank2-exterior', action='store_true', help='install the measured exterior cladding of the second launch bank')
     parser.add_argument('--dogma-hall-doorway', action='store_true',
                         help='open the declared EVA doorway to the Central Dogma shaft in the hangar hall (plan_r66_dogma_doorway); nothing else in the launch reservation')
