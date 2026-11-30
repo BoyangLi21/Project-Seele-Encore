@@ -101,7 +101,7 @@ public class IsrafelEntity extends Monster implements Angel, GeoEntity
                 CombatFoleyR36.fieldBroken(this,fieldBefore,this.atField);
                 if (this.level() instanceof ServerLevel server)
                 {
-                    AtFieldFX.ripple(server, this.getBoundingBox().getCenter(), eva.getForward());
+                    AtFieldFX.ripple(server, this, this.getBoundingBox().getCenter(), eva.getForward());
                 }
                 return true;
             }

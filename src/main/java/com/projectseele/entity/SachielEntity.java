@@ -421,7 +421,7 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
                 this.entityData.set(FIELD,this.atField);
                 if (this.level() instanceof ServerLevel server)
                 {
-                    AtFieldFX.ripple(server, this.getBoundingBox().getCenter(), eva.getForward());
+                    AtFieldFX.ripple(server, this, this.getBoundingBox().getCenter(), eva.getForward());
                 }
                 return true;
             }

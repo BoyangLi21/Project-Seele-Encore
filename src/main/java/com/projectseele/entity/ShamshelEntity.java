@@ -242,7 +242,7 @@ public class ShamshelEntity extends Monster implements Angel, SiegeAnchorAware, 
                 CombatFoleyR36.fieldBroken(this,fieldBefore,this.getAtField());
                 if (this.level() instanceof ServerLevel server)
                 {
-                    AtFieldFX.ripple(server, this.getBoundingBox().getCenter(), eva.getForward());
+                    AtFieldFX.ripple(server, this, this.getBoundingBox().getCenter(), eva.getForward());
                 }
                 return true;
             }

@@ -95,13 +95,12 @@ public final class FacilityAudioR21
                 ||!CHARGED_R48.add(unit))return;
         play(level,unit.position().add(0,2,0),ModSounds.FACILITY.get("facility_hydraulic_charge_r48").get(),1.0F);
     }
-    /** The native ascent start owns both distinct mechanical layers, once per launch. */
+    /** The native ascent start, once per launch: R66's catapult cue (it replaced the hydraulic launch and catapult layers). */
     public static void beginCatapultR48(EvaUnit01Entity unit)
     {
-        if(!(unit.level() instanceof ServerLevel level)||!unit.isLaunchCommandReleased()
+        if(!(unit.level() instanceof ServerLevel)||!unit.isLaunchCommandReleased()
                 ||unit.getLaunchPhase()!=EvaUnit01Entity.LAUNCH_ASCENT||!ASCENT_SOUNDED_R48.add(unit))return;
-        play(level,unit.position().add(0,2,0),ModSounds.FACILITY.get("facility_hydraulic_launch").get(),1.8F);
-        if(TvLaunchFacility.enabled(level))play(level,unit.position().add(0,25,0),ModSounds.FACILITY.get("facility_catapult").get(),1.0F);
+        LaunchAudioR66.legacyCatapult(unit);
     }
     private static void play(ServerLevel level,Vec3 pos,SoundEvent sound,float volume)
     {

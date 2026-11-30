@@ -1021,6 +1021,94 @@
       }
     ]
   },
+  "launch_catapult": {
+    "subtitle": "subtitles.projectseele.launch_catapult",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_catapult_b",
+        "volume": 1.0,
+        "attenuation_distance": 192,
+        "stream": false
+      }
+    ]
+  },
+  "launch_hatch_slide": {
+    "subtitle": "subtitles.projectseele.launch_hatch_slide",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_hatch_slide_c",
+        "volume": 0.85,
+        "attenuation_distance": 128,
+        "stream": false
+      }
+    ]
+  },
+  "launch_rail_extend": {
+    "subtitle": "subtitles.projectseele.launch_rail_extend",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_rail_extend_c",
+        "volume": 0.8,
+        "attenuation_distance": 112,
+        "stream": false
+      }
+    ]
+  },
+  "launch_rush": {
+    "subtitle": "subtitles.projectseele.launch_rush",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_rush_b",
+        "volume": 0.85,
+        "attenuation_distance": 128,
+        "stream": false
+      }
+    ]
+  },
+  "launch_stop": {
+    "subtitle": "subtitles.projectseele.launch_stop",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_stop_b",
+        "volume": 1.0,
+        "attenuation_distance": 192,
+        "stream": false
+      }
+    ]
+  },
+  "launch_restraint_release": {
+    "subtitle": "subtitles.projectseele.launch_restraint_release",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_restraint_release_b",
+        "volume": 0.75,
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "at_deploy": {
+    "subtitle": "subtitles.projectseele.at_deploy",
+    "sounds": [
+      {
+        "name": "projectseele:at/eva_at_pressure_v5_c",
+        "volume": 0.85,
+        "attenuation_distance": 192,
+        "stream": false
+      }
+    ]
+  },
+  "at_heavy_hit": {
+    "subtitle": "subtitles.projectseele.at_heavy_hit",
+    "sounds": [
+      {
+        "name": "projectseele:at/eva_at_pressure_v5_b",
+        "volume": 0.85,
+        "attenuation_distance": 192,
+        "stream": false
+      }
+    ]
+  },
   "cannon_visor": {
     "subtitle": "subtitles.projectseele.cannon_visor",
     "sounds": [

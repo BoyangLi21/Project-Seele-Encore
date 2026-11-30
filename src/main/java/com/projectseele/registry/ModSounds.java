@@ -40,6 +40,7 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> EVA_ARMOR_IMPACT=register("eva_armor_impact");
     public static final RegistryObject<SoundEvent> EVA_KNIFE_CUT=register("eva_knife_cut");
     public static final RegistryObject<SoundEvent> EVA_CORE_BREAK=register("eva_core_break");
+    /** Played by nothing since R66: a field is heard only through AtFieldAudioR66 (AT_DEPLOY, AT_HEAVY_HIT). */
     public static final RegistryObject<SoundEvent> EVA_AT_PRESSURE=register("eva_at_pressure");
     public static final RegistryObject<SoundEvent> EVA_AT_TEAR=register("eva_at_tear");
     public static final RegistryObject<SoundEvent> EVA_BERSERK_ROAR=register("eva_berserk_roar");
@@ -67,6 +68,18 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> STAFF_RADIO_ACK=register("staff_radio_ack");
     public static final RegistryObject<SoundEvent> LAUNCH_ELECTRIC_BURST_R53=registerFixed("launch_electric_burst_r53",192);
     public static final RegistryObject<SoundEvent> LAUNCH_RAIL_FRICTION_R53=registerFixed("launch_rail_friction_r53",128);
+    // R66, owner-selected 2026-11-30 (Codex original synthesis): the six surfacing cues (LaunchAudioR66) and the
+    // A.T. Field's deploy and heavy hit (AtFieldAudioR66), the only two field sounds. Level, reach and subtitle are
+    // set in sounds.json; the files are the masters, never re-encoded.
+    public static final java.util.Map<com.projectseele.world.LaunchAudioR66.Cue,RegistryObject<SoundEvent>> LAUNCH=launchCues();
+    private static java.util.Map<com.projectseele.world.LaunchAudioR66.Cue,RegistryObject<SoundEvent>> launchCues()
+    {
+        var result=new java.util.EnumMap<com.projectseele.world.LaunchAudioR66.Cue,RegistryObject<SoundEvent>>(com.projectseele.world.LaunchAudioR66.Cue.class);
+        for(var cue:com.projectseele.world.LaunchAudioR66.Cue.values())result.put(cue,registerFixed(cue.event,cue.reach));
+        return java.util.Collections.unmodifiableMap(result);
+    }
+    public static final RegistryObject<SoundEvent> AT_DEPLOY=registerFixed("at_deploy",com.projectseele.combat.AtFieldCueRulesR66.DEPLOY_REACH);
+    public static final RegistryObject<SoundEvent> AT_HEAVY_HIT=registerFixed("at_heavy_hit",com.projectseele.combat.AtFieldCueRulesR66.HIT_REACH);
 
     public static final java.util.Map<String,RegistryObject<SoundEvent>> FACILITY=facilitySounds();
     private static java.util.Map<String,RegistryObject<SoundEvent>> facilitySounds()

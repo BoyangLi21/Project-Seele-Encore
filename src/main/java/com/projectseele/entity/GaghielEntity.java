@@ -247,7 +247,7 @@ public final class GaghielEntity extends Mob implements Enemy, Angel, software.b
                 float fieldBefore=getAtField();
                 entityData.set(FIELD,Math.max(0,fieldBefore-amount));
                 CombatFoleyR36.fieldBroken(this,fieldBefore,getAtField());
-                if(level() instanceof ServerLevel server)com.projectseele.fx.AtFieldFX.ripple(server,damagePoint==null?mouthWorldPos(1):damagePoint,eva.getForward());
+                if(level() instanceof ServerLevel server)com.projectseele.fx.AtFieldFX.ripple(server,this,damagePoint==null?mouthWorldPos(1):damagePoint,eva.getForward());
                 return true;
             }
             if(amount>0&&level() instanceof ServerLevel server)com.projectseele.fx.AtFieldFX.blocked(server,this,source);

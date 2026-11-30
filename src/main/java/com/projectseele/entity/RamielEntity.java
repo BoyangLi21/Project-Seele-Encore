@@ -653,6 +653,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
 
     private void deflect(DamageSource source, float strength)
     {
+        AtFieldFX.touched(this);
         if (this.rippleCooldown > 0)
         {
             return;
@@ -811,6 +812,8 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
         }
         else if (bodyHit != null && bodyHit.getEntity() instanceof LivingEntity victim)
         {
+            // R66: the beam on a Unit's field is the field's heavy hit (AtFieldAudioR66), heard once for the beam.
+            var field = com.projectseele.world.AtFieldAudioR66.probe(victim);
             com.projectseele.world.ShieldCoverR48.hurtDirect(victim, source,
                     SeeleConfig.BEAM_DAMAGE.get().floatValue(), from, impact, () ->
             {
@@ -820,6 +823,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
                 }
                 return victim.hurt(source, yashima ? Float.MAX_VALUE : SeeleConfig.BEAM_DAMAGE.get().floatValue());
             });
+            com.projectseele.world.AtFieldAudioR66.heavyContact(field, com.projectseele.world.AtFieldAudioR66.ramielBeam(this), impact);
         }
 
         // A stopped ray has no damaging explosion on the rear of the shield.

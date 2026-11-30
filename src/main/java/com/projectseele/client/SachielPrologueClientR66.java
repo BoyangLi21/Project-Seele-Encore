@@ -202,7 +202,7 @@ public final class SachielPrologueClientR66
                 (float) normal.x, (float) normal.y, (float) normal.z, 24));
         particle(mc, ParticleTypes.EXPLOSION, missile.to(), .5);
         sound(mc, missile.to(), SoundEvents.GENERIC_EXPLODE, 5, 1.3F);
-        if (RANDOM.nextInt(3) == 0) sound(mc, missile.to(), ModSounds.EVA_AT_PRESSURE.get(), 4, 1);
+        // R66: the UN's missiles are ordinary shots: the barrier shows, the field is not heard (AtFieldCueRulesR66).
     }
 
     private static void particle(Minecraft mc, ParticleOptions type, Vec3 at, double spread)

@@ -1473,7 +1473,11 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         if(open&&actual==0&&proposed>0)
         {
             var at=g.frame().translation();
-            l.playSound(null,at.x,at.y,at.z,com.projectseele.registry.ModSounds.FACILITY.get("facility_hydraulic").get(),net.minecraft.sounds.SoundSource.BLOCKS,4F,.8F);
+            // R66: the road hatch a launch leaves through splits and slides with the owner's hatch cue, once per
+            // opening: its first leaf plays it (the file has both leaves' end stops), its other layers stay quiet.
+            var leaves=launchGateLayersR54.values().stream().filter(group->group.contains(g)).findFirst().orElse(List.of(g));
+            if(surfaceOutletHatchR66(leaves.get(0))){if(leaves.get(0)==g)LaunchAudioR66.play(LaunchAudioR66.Cue.HATCH_SLIDE,l,null,at,null,null);}
+            else l.playSound(null,at.x,at.y,at.z,com.projectseele.registry.ModSounds.FACILITY.get("facility_hydraulic").get(),net.minecraft.sounds.SoundSource.BLOCKS,4F,.8F);
         }
         gateTicks.put(g.resource(),l.getGameTime());return gateLeafAtRestR54(l,g,open);
     }
@@ -1755,6 +1759,17 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         var routes=directory.routes().values().stream().filter(r->!r.recovery()&&r.port().equals(portId)).toList();if(routes.size()!=1)return null;var route=routes.get(0);var port=directory.ports().get(portId);if(port==null||!directory.leg(route.legs().get(route.legs().size()-1)).to().equals(port.node()))return null;
         String id="bank_"+route.bank()+"_surface_lane_"+route.lane();return receiverGates.contains(id)&&directory.leg(route.legs().get(route.legs().size()-1)).doors().contains(id)?id:null;
     }
+    /** R66: a street hatch some deployment receiver's launch leaves through (as deploymentHatch picks it). */
+    private boolean surfaceOutletHatchR66(Gate g)
+    {
+        if(g.kind()!=GateKind.SILO)return false;
+        for(var receiver:receivers.values())
+        {
+            if(directory.schemaVersionR52()>=2?g.resource().equals(deploymentGateResourceR53(directory,receiver.port(),receiver.gates()))
+                    :receiver.gates().contains(g.resource())&&Math.abs(g.frame().translation().y-receiver.stoppedFrame().translation().y+3.98)<.002)return true;
+        }
+        return false;
+    }
     private Gate deploymentHatch(Receiver receiver,RigidTransform stop)
     {
         if(directory.schemaVersionR52()>=2)
@@ -1860,7 +1875,9 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         var proof=ballisticProof(l,o,e,data,hatch);if(proof==null)return hold(o,"actual_ballistic_payload_or_saved_landing_profile_changed");
         switch(phase)
         {
-            case RECEIVE -> {for(String id:receiver.gates())if(!gateAtRest(l,gates.get(id),true))return hold(o,"deployment_hatch_must_be_physically_open");if(!carrierSupportReadyR53(l,e)||((!EvaMechanicalFrameR52.beginControlledBallisticR53(e,o,proof))))return hold(o,"actual_full_payload_carrier_and_hatch_ballistic_sweep_blocked");data.putString("Finish",Finish.EJECT_LOWER.name());data.putInt("FinishTicks",0);}
+            case RECEIVE -> {for(String id:receiver.gates())if(!gateAtRest(l,gates.get(id),true))return hold(o,"deployment_hatch_must_be_physically_open");if(!carrierSupportReadyR53(l,e)||((!EvaMechanicalFrameR52.beginControlledBallisticR53(e,o,proof))))return hold(o,"actual_full_payload_carrier_and_hatch_ballistic_sweep_blocked");data.putString("Finish",Finish.EJECT_LOWER.name());data.putInt("FinishTicks",0);
+                // R66: the rack's shoulder jaws let go here (EJECT_LOWER's first half), once per deployment.
+                LaunchAudioR66.play(LaunchAudioR66.Cue.RESTRAINT_RELEASE,l,e,LaunchAudioR66.shoulders(e),null,null);}
             case EJECT_LOWER -> {
                 float next=Math.max(0,1-age/(float)NervBallisticHandoffR52.CARRIER_TICKS);
                 // The jaws let go under an open hatch. Once the deck drops (the second half) the hatch closes with it.

@@ -64,12 +64,10 @@ public final class TvYashimaCombatCommsR54
         {
             var player=level.getServer().getPlayerList().getPlayer(id);if(player==null||player.level()!=level)continue;
             if(report)NervStaffDialogue.say(player,Component.translatable("radio.projectseele.yashima.combat_channel", speaker), Component.translatable("radio.projectseele.yashima.field_up", unit));
-            if(player.getEyePosition().distanceToSqr(eva.position().add(0,eva.getBbHeight()*.55D,0))>40*40)
-            {
-                var ear=player.getEyePosition();player.connection.send(new ClientboundSoundPacket(
-                        Holder.direct(ModSounds.EVA_AT_PRESSURE.get()),SoundSource.BLOCKS,ear.x,ear.y,ear.z,.45F,1F,level.getRandom().nextLong()));
-            }
         }
+        // R66: the deploy cue at the ears of those beyond its reach; within it they hear the positional cue only
+        // (the old 40-block test let the band 40..192 hear the raise twice).
+        AtFieldAudioR66.alsoAtEars(eva, recipients);
     }
 
     enum ShotResult

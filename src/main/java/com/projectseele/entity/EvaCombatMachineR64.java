@@ -60,6 +60,9 @@ public final class EvaCombatMachineR64
     public boolean busy(){return row!=null;}
     /** Goes up by one with every blow begun: what Sachiel watches for a new blow in a string. */
     public int serial(){return serial;}
+    /** R66: the row in hand was begun by a heavy press (the right click), which is what makes a knife row the knife's heavy strike. */
+    public boolean heavyPress(){return row!=null&&heavyPress;}
+    private boolean heavyPress;
 
     /** The machine takes this Unit's presses now: on the frames core, standing, with bare hands or the knife. */
     public boolean owns()
@@ -207,7 +210,7 @@ public final class EvaCombatMachineR64
         curve=EvaCombatModelR64.flowCurve(e);
         float seconds=curve?e.rowClipSecondsR64(next):0;
         if(seconds>0)recovery=Math.max(recovery,(int)Math.ceil((1-close)*seconds*20/(EvaMoveTableR64.RECOVERY_PACE*rate)));
-        row=next;last=null;hit=false;whiffed=false;serial++;target=lock();
+        row=next;last=null;hit=false;whiffed=false;serial++;target=lock();heavyPress=button==HEAVY;
         e.beginRowR64(next,startup+active+recovery);
         // R64 (flow): the row's clock, for the clients that play it themselves (nothing is told where they do not).
         if(EvaCombatModelR64.flowClock(e))EvaRowClockR64.begin(e,serial,next.name(),EvaUnit01Entity.rowClipR64(next),startup,active,recovery,open,close,curve,

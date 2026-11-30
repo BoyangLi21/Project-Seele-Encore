@@ -3488,10 +3488,11 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
         boolean on = !this.isAtFieldOn();
         if(on&&!this.raiseAtFieldR54())return;
-        if(!on){this.entityData.set(DATA_AT_ON,false);this.getPersistentData().remove("R54YashimaAtRecharge");}
+        if(!on){this.entityData.set(DATA_AT_ON,false);this.getPersistentData().remove("R54YashimaAtRecharge");
+            // R66, owner: switching the field off by hand is silent (it played the crystal hit).
+            com.projectseele.world.AtFieldAudioR66.switched(this,true,false);}
         pilot.displayClientMessage(Component.translatable(
                 on ? "msg.projectseele.at_field_on" : "msg.projectseele.at_field_off"), true);
-        if(!on)this.playSound(ModSounds.CRYSTAL_HIT.get(),2F,.5F);
     }
 
     public boolean raiseAtFieldR54()
@@ -3499,10 +3500,10 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         if(!(this.level() instanceof ServerLevel serverLevel)||this.isAtFieldOn()||this.isPilotControlLocked()
                 ||EvaShutdownR30.disabled(this)||!this.isPoweredOn()||this.getAtFieldEnergy()<AT_FIELD_MIN_TO_RAISE)return false;
         this.entityData.set(DATA_AT_ON,true);
-        serverLevel.playSound(null,this.getX(),this.getY()+this.getBbHeight()*.55D,this.getZ(),
-                ModSounds.EVA_AT_PRESSURE.get(),SoundSource.HOSTILE,2.5F,1F);
+        // R66, owner: switching the field on is its deploy cue, once (AtFieldAudioR66; a heavy hit in the same tick wins).
+        com.projectseele.world.AtFieldAudioR66.switched(this,false,true);
         {
-            Vec3 front = this.position().add(this.getForward().scale(Math.max(7.5D,this.getBbWidth()))).add(0.0D,this.getBbHeight()*.55D,0.0D);
+            Vec3 front = com.projectseele.world.AtFieldAudioR66.fieldPoint(this);
             AtFieldFX.ripple(serverLevel,front,this.getForward(),Math.max(10.5F,this.getBbHeight()*.58F));
         }
         com.projectseele.world.TvYashimaCombatCommsR54.onAtFieldRaised(this);
@@ -3936,7 +3937,48 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.queuedKickAfterHeavy = false;
         this.entityData.set(DATA_HEAVY_ACTIVE, false);
     }
+
+    // ---- R66: which blow a contact belongs to, for the A.T. Field's cue (AtFieldCueRulesR66) ----------------------
+    /** The blow whose contact is being resolved, by the action that began it, and its instance; null outside one. */
+    private com.projectseele.combat.AtFieldCueRulesR66.Blow strikeBlowR66;
+    private long strikeBlowIdR66;
+    private long knifeBeganAtR66;
+    /** The outermost caller names the blow: a frames-core row outranks the old core's knife it plays through. */
+    private <T> T strikingR66(com.projectseele.combat.AtFieldCueRulesR66.Blow blow,long id,java.util.function.Supplier<T> contact)
+    {
+        if(this.strikeBlowR66!=null)return contact.get();
+        this.strikeBlowR66=blow;this.strikeBlowIdR66=id;
+        try{return contact.get();}
+        finally{this.strikeBlowR66=null;this.strikeBlowIdR66=0;}
+    }
+    private void strikingR66(com.projectseele.combat.AtFieldCueRulesR66.Blow blow,long id,Runnable contact)
+    {this.strikingR66(blow,id,()->{contact.run();return null;});}
+    /** The heavy attack being resolved, or null for an ordinary blow. */
+    private com.projectseele.combat.AtFieldCueRulesR66.Attack strikeAttackR66()
+    {
+        var heavy=com.projectseele.combat.AtFieldCueRulesR66.heavy(this.strikeBlowR66);
+        return heavy==null?null:new com.projectseele.combat.AtFieldCueRulesR66.Attack(this.getUUID(),heavy,this.strikeBlowIdR66);
+    }
+    boolean rowContactR64(EvaMoveTableR64.Row row,LivingEntity pilot,boolean first)
+    {
+        return this.strikingR66(com.projectseele.combat.AtFieldCueRulesR66.row(row.kind(),this.combatR64().heavyPress()),
+                this.combatR64().serial(),()->this.rowContactBodyR66(row,pilot,first));
+    }
+    /** The old core's right-click blow: with the knife it is the knife's heavy strike; bare-handed and the lance are not heavy attacks. */
     private void resolveHeavyContact(LivingEntity pilot)
+    {
+        var blow=this.getWeapon()==WEAPON_KNIFE&&!this.isHeavyMotionActive()?com.projectseele.combat.AtFieldCueRulesR66.Blow.KNIFE_HEAVY
+                :this.getWeapon()==WEAPON_LANCE?com.projectseele.combat.AtFieldCueRulesR66.Blow.LANCE:com.projectseele.combat.AtFieldCueRulesR66.Blow.CROUCH_SMASH;
+        this.strikingR66(blow,this.entityData.get(DATA_SMASH_SEQUENCE),()->this.resolveHeavyContactBodyR66(pilot));
+    }
+    private void resolveSideKickContact(LivingEntity pilot)
+    {this.strikingR66(com.projectseele.combat.AtFieldCueRulesR66.Blow.KICK,this.entityData.get(DATA_KICK_SEQUENCE),()->this.resolveSideKickContactBodyR66(pilot));}
+    private boolean sideKickContactR60(LivingEntity pilot)
+    {return this.strikingR66(com.projectseele.combat.AtFieldCueRulesR66.Blow.KICK,this.entityData.get(DATA_KICK_SEQUENCE),()->this.sideKickContactBodyR66(pilot));}
+    private void resolveKnifeContact(LivingEntity pilot)
+    {this.strikingR66(com.projectseele.combat.AtFieldCueRulesR66.legacyKnife(this.knifeReverseMotion?1:0),this.knifeBeganAtR66,()->this.resolveKnifeContactBodyR66(pilot));}
+
+    private void resolveHeavyContactBodyR66(LivingEntity pilot)
     {
         if(EvaGameplayMotionR32.ready(this)&&this.isHeavyMotionActive())
         {
@@ -4043,7 +4085,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
     }
 
-    private void resolveSideKickContact(LivingEntity pilot)
+    private void resolveSideKickContactBodyR66(LivingEntity pilot)
     {
         if(EvaGameplayMotionR32.kickReady(this))
         {
@@ -4070,7 +4112,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
      * its full reach, and whatever the foot's height left out. Empty ticks stay quiet; the whiff
      * belongs to the authored contact below.
      */
-    private boolean sideKickContactR60(LivingEntity pilot)
+    private boolean sideKickContactBodyR66(LivingEntity pilot)
     {
         Vec3[] leg=EvaGameplayMotionR32.kickingLeg(this,EvaGameplayMotionR32.kickReady(this)?EvaGameplayMotionR32.side(this,"kick"):"l",1);
         Vec3 hip=leg[0],foot=leg[1],previous=this.kickPreviousFootR60==null?foot:this.kickPreviousFootR60;
@@ -4116,6 +4158,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         EvaGameplayMotionR32.beginAction(this);
         this.entityData.set(DATA_KNIFE_TYPE, kind);
         this.knifeKindR64=kind;
+        this.knifeBeganAtR66=this.level().getGameTime();
         this.entityData.set(DATA_LIVE_ACTION_PHASE, 0.0F);
         this.queuedKnifeInput = -1;
         this.knifeReverseMotion = reverse;
@@ -4147,7 +4190,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.knifeDurationAtStart = 0.0F;
     }
 
-    private void resolveKnifeContact(LivingEntity pilot)
+    private void resolveKnifeContactBodyR66(LivingEntity pilot)
     {
         boolean reverse = this.knifeReverseMotion;
         if(EvaGameplayMotionR32.knifeReady(this))
@@ -4316,7 +4359,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
      * meets none. The kick tests the whole leg against Angels (its longer reach must not catch a friendly Unit
      * standing beside it) and the foot's sweep against anything.
      */
-    boolean rowContactR64(EvaMoveTableR64.Row row,LivingEntity pilot,boolean first)
+    private boolean rowContactBodyR66(EvaMoveTableR64.Row row,LivingEntity pilot,boolean first)
     {
         float damage=row.damage()*this.getMeleeMultiplier();double radius=row.radius();
         if(row.kind()==EvaMoveTableR64.KICK)
@@ -4896,6 +4939,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             if(!admission.allowsDamage())
             {anyHit|=admission.countsAsAcceptedContact();continue;}
             this.combatR64().meets(from,fxCenter,hitPoint);
+            var fieldProbe=com.projectseele.world.AtFieldAudioR66.probe(target);
             long actualStartedAt=this.ordinaryAcceptedTargetsR45.startedAt();boolean accepted=false,fieldAbsorbed=false;
             try
             {
@@ -4911,19 +4955,22 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 }
                 finally{if(ordinary)this.ordinaryAcceptedTargetsR45.finishAttempt(actualSequence,actualStartedAt,target.getUUID(),accepted||fieldAbsorbed);}
             }
+            // R66: a heavy blow (the right-click kick or knife strike) its field took is the field's cue, even fully
+            // absorbed; an ordinary blow on a field keeps its own contact sound and is not heard on the field.
+            boolean fieldCue=com.projectseele.world.AtFieldAudioR66.heavyContact(fieldProbe,this.strikeAttackR66(),hitPoint);
             if(!accepted&&!field&&!fieldAbsorbed)continue;
             this.combatR64().toldLanded(target,hitPoint,fxCenter,accepted&&!field&&!fieldAbsorbed);
             if(!anyHit)
             {
                 if(knife)EvaMovementSounds.play(this,hitPoint,ModSounds.EVA_KNIFE_CUT.get(),3.8F,1);
-                else if(target instanceof LivingEntity living)CombatFoleyR36.impact(this,living,hitPoint,field||fieldAbsorbed,this.isHeavyMotionActive());
+                else if(target instanceof LivingEntity living)CombatFoleyR36.impact(this,living,hitPoint,fieldCue,this.isHeavyMotionActive());
                 else EvaMovementSounds.play(this,hitPoint,ModSounds.EVA_LAND.get(),1.5F,1.08F);
             }
             if(!accepted){anyHit=true;continue;}
             if(target instanceof LivingEntity living)living.knockback(knockback, this.getX() - target.getX(), this.getZ() - target.getZ());
             anyHit = true;
             // Impact burst on the body actually struck.
-            if(field)com.projectseele.fx.AtFieldFX.ripple(serverLevel,fxCenter,this.getForward());
+            if(field)com.projectseele.fx.AtFieldFX.ripple(serverLevel,target,fxCenter,this.getForward());
         }
         if(!anyHit&&quietMiss)return false;
         // The swing arc itself: a fan of sweep across the strike front.
@@ -7045,6 +7092,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 return;
             }
             this.entityData.set(DATA_LAUNCH_TICKS, remainingTicks);
+            com.projectseele.world.LaunchAudioR66.legacyAscent(this, targetY);
             if (remainingTicks <= 0)
             {
                 this.setPos(this.launchBedPos.getX() + 0.5D, targetY,
@@ -7079,7 +7127,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                     pilot.displayClientMessage(Component.translatable(
                             "message.projectseele.launch_surface_clear"), true);
                 }
-                this.playSound(SoundEvents.PISTON_CONTRACT, 2.8F, 0.72F);
+                // R66: the owner's stop cue (it replaced the piston sound) as the rack halts at the deck.
+                com.projectseele.world.LaunchAudioR66.legacyStop(this);
                 if (this.level() instanceof ServerLevel serverLevel)
                 {
                     serverLevel.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ(),
@@ -7924,6 +7973,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 &&com.projectseele.world.TvEncounterRulesR45.missionRamielAnchor(ramiel)!=null;
     }
 
+    private static com.projectseele.combat.AtFieldCueRulesR66.Attack ramielBeamR66(DamageSource source)
+    {return com.projectseele.world.AtFieldAudioR66.ramielBeam(source.getEntity());}
+
     /** Called only after the real shield surface intercepted one accepted mission shot. */
     public boolean receiveYashimaShieldHitR48(DamageSource source,boolean third)
     {
@@ -7932,6 +7984,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                    ||com.projectseele.world.EquipmentVaultsR47.physicalShieldLoanAuthorizedR48(this)))return false;
         float before=getHealth();
         boolean fieldRaised=isAtFieldOn()&&getAtFieldEnergy()>0;
+        // R66: Ramiel's beam on the shielding Unit's raised field is the field's heavy hit, once per beam.
+        if(fieldRaised)com.projectseele.world.AtFieldAudioR66.heavyContact(this,ramielBeamR66(source),com.projectseele.world.AtFieldAudioR66.fieldPoint(this),true);
         entityData.set(DATA_AT_ON,false);entityData.set(DATA_AT_ENERGY,0F);
         getPersistentData().remove("R48YashimaFieldBurnout");
         getPersistentData().putBoolean("R54YashimaAtRecharge",true);atRegenDelay=AT_FIELD_REGEN_DELAY;
@@ -7948,6 +8002,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     {
         if(!actualYashimaRayR48(source))return false;
         if(this.isBerserk())return true;
+        // R66: a raised field the beam burns through still takes its heavy hit first.
+        if(isAtFieldOn()&&getAtFieldEnergy()>0)com.projectseele.world.AtFieldAudioR66.heavyContact(this,ramielBeamR66(source),com.projectseele.world.AtFieldAudioR66.fieldPoint(this),true);
         entityData.set(DATA_AT_ON,false);entityData.set(DATA_AT_ENERGY,0F);
         getPersistentData().putBoolean("R48YashimaFieldBurnout",true);
         EvaShutdownR30.fail(this);
@@ -7957,6 +8013,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
 
     private void rippleAt(DamageSource source)
     {
+        AtFieldFX.touched(this);
         // Damage nobody dealt (a wall at the head, fire) is absorbed without showing the field.
         if (!(this.level() instanceof ServerLevel serverLevel) || source.getEntity() == null && source.getDirectEntity() == null)
         {

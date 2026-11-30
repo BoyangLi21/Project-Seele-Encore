@@ -662,3 +662,21 @@ R66 起列车播报的日语、中文、英文三段都是预先合成的语音�
 - 机库里播放的带混响版本 `sounds/hangar_pa_*_r46.ogg` 用 R47 的同一个机库房间响应（`tools/build_audio_r47.py` 的早期反射加种子 4705 的扩散尾）重新烘焙。
 - 服务端排队用的时长写回 `audio/facility_voice_r45.json` 和 `audio/hangar_pa_reverb_r46.json`。有几段比 R45 长约 1 秒（pa_lock、pa_transfer、pa_ready），发射机械不等广播，广播重叠时后一段会像以前一样被跳过。
 - 生成器 `tools/build_facility_voice_r66.py --voice nanami`（环境变量 `EDGE_TTS_PATH` 指向 7.3.1），只依赖 numpy 和 soundfile，不需要 ffmpeg；联网不可用时 `--voice mei` 可用离线 Open JTalk "Mei"（CC BY 3.0）生成同样 18 段。原文、声音、时长、响度和 SHA-256 写在 `audio/facility_voice_r45.json`。
+
+## R66 发射与 AT 力场音效（Codex 原创合成，负责人 2026-11-30 选定）
+
+八条音效由 Codex 用数学合成制作（发射试听页、"薰的 AT 力场受击 · 完整回弹"第五版），负责人试听后于 2026-11-30 选定，交接包 `R66_Launch_AT_Audio_Claude_20261130`（`manifest.json` 记录角色、原文件名、SHA-256 和响度）。不含任何录音、采样或官方音频；发射音按负责人要求不含钟、竖琴、马林巴类有音高的鸣响。文件原样入库，没有重新编码或剪辑（SHA-256 与交接清单一致，`LaunchAtAudioAssetsR66Test` 逐个核对）。全部为 48 kHz 单声道 Ogg Vorbis。电平只通过 `sounds.json` 的事件音量和衰减距离调整，次低频保持干声，没有加进 `VenueReverbR61` 的空间混响。
+
+| 事件 | 文件（`sounds/`） | 选定版本 | 时长 | 响度 | 音量 / 衰减距离 | SHA-256 |
+|---|---|---|---|---|---|---|
+| `launch_catapult` 竖井弹射 | `launch/launch_catapult_b.ogg` | B 井底蓄压 | 3.75 s | −17.05 LUFS，峰值 −6.32 dBTP | 1.0 / 192 | `9334a0b8b345aed6f27b772a96cafa858be71a3b226f8686828e482d19b5326e` |
+| `launch_hatch_slide` 路面双扇闸门 | `launch/launch_hatch_slide_c.ogg` | C 短轨粗滑 | 2.85 s | −19.15 LUFS，−7.14 dBTP | 0.85 / 128 | `662ae465d823efd365b996b5ecbea7dd28a1079c6521635bfa590cdbd3e85c3d` |
+| `launch_rail_extend` 双导轨伸出 | `launch/launch_rail_extend_c.ogg` | C 伸轨卡位 | 1.35 s | −18.54 LUFS，−4.24 dBTP | 0.8 / 112 | `d3eef3226d24157a2cb0287cdd3f81bb0c23dd6c317ff1ed571c7f30fdd88ee6` |
+| `launch_rush` 出井掠过 | `launch/launch_rush_b.ogg` | B 擦身而过 | 1.90 s | −18.65 LUFS，−8.35 dBTP | 0.85 / 128 | `40f811c3f6364f502e45cb123e3ca38fd2f717850dcfb7ddf3b97ae81ef60d8b` |
+| `launch_stop` 肩架急停 | `launch/launch_stop_b.ogg` | B 缓冲缸到底 | 2.50 s | −17.88 LUFS，−6.19 dBTP | 1.0 / 192 | `89f020ddc44924cb2235213f11471d7570899df35b4667ab7846beaa60453dd1` |
+| `launch_restraint_release` 肩部解锁 | `launch/launch_restraint_release_b.ogg` | B 主副锁扣 | 1.50 s | −18.68 LUFS，−7.02 dBTP | 0.75 / 64 | `dc42cdac6799e40b8b3b90ce05cd570efdea493ac2d729129b509c51b24dc4c7` |
+| `at_deploy` AT 力场展开 | `at/eva_at_pressure_v5_c.ogg` | C 余振稍长 | 0.93 s | 最大瞬时 −16.51 LUFS，−5.64 dBTP | 0.85 / 192 | `2185fc603d5b971d8609277e7e291f3b3cc551ee43538746336106dc251f0217` |
+| `at_heavy_hit` AT 力场重大受击 | `at/eva_at_pressure_v5_b.ogg` | B 紧凑 | 0.70 s | 最大瞬时 −16.51 LUFS，−5.64 dBTP | 0.85 / 192 | `c0dc044137b4f37821b61385f392232ecd5477ae24f248a73a28b38c665848c4` |
+
+- 发射音由 `world/LaunchAudioR66` 在机构实际动作的时刻各播一次；AT 两条只由 `world/AtFieldAudioR66` 播放，触发规则在 `combat/AtFieldCueRulesR66`。
+- 旧的 `eva_at_pressure`（`eva_at_pressure_r65_0..3`）从 R66 起不再有任何播放点，事件和文件暂时保留。

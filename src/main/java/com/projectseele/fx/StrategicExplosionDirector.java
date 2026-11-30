@@ -43,7 +43,7 @@ public final class StrategicExplosionDirector
         int radius = SeeleConfig.CANNON_TERRAIN_RADIUS.get();
         int depth = SeeleConfig.CANNON_CRATER_DEPTH.get();
         applyBlast(level, impact, source, SeeleConfig.CANNON_EXPLOSION_RADIUS.get(),
-                SeeleConfig.CANNON_BLAST_DAMAGE.get().floatValue());
+                SeeleConfig.CANNON_BLAST_DAMAGE.get().floatValue(), null);
         ACTIVE.add(new CraterTask("POSITRON", level.dimension(), BlockPos.containing(impact),
                 radius, depth));
         ProjectSeele.LOGGER.info("Strategic POSITRON crater queued at {} radius={} depth={}",
@@ -57,16 +57,21 @@ public final class StrategicExplosionDirector
         // than threefold, which is why the same staged edit budget is vital.
         int radius = SeeleConfig.CANNON_TERRAIN_RADIUS.get() * 3;
         int depth = SeeleConfig.CANNON_CRATER_DEPTH.get() * 3;
+        // R66: the N2 is a heavy attack: a field it meets is heard once for the blast (AtFieldAudioR66).
         applyBlast(level, impact, source, SeeleConfig.CANNON_EXPLOSION_RADIUS.get() * 3.0D,
-                SeeleConfig.CANNON_BLAST_DAMAGE.get().floatValue() * 3.0F);
+                SeeleConfig.CANNON_BLAST_DAMAGE.get().floatValue() * 3.0F,
+                new com.projectseele.combat.AtFieldCueRulesR66.Attack(source.getUUID(),
+                        com.projectseele.combat.AtFieldCueRulesR66.Heavy.N2, level.getGameTime()));
         ACTIVE.add(new CraterTask("N2", level.dimension(), BlockPos.containing(impact),
                 radius, depth));
         ProjectSeele.LOGGER.warn("Strategic N2 crater queued at {} radius={} depth={}",
                 BlockPos.containing(impact).toShortString(), radius, depth);
     }
 
+    /** fieldCue: the heavy attack this blast is for the A.T. Fields it meets, or null when it is not one (the cannon). */
     private static void applyBlast(ServerLevel level, Vec3 impact, Entity source,
-                                   double radius, float maximumDamage)
+                                   double radius, float maximumDamage,
+                                   com.projectseele.combat.AtFieldCueRulesR66.Attack fieldCue)
     {
         if (radius <= 0.0D || maximumDamage <= 0.0F)
         {
@@ -84,7 +89,9 @@ public final class StrategicExplosionDirector
             }
             float exposure = (float) (1.0D - distance / radius);
             float dealt = Math.max(1.0F, maximumDamage * exposure * exposure);
+            var field = com.projectseele.world.AtFieldAudioR66.probe(target);
             target.hurt(damage, dealt);
+            com.projectseele.world.AtFieldAudioR66.heavyContact(field, fieldCue, centre);
             Vec3 away = centre.subtract(impact);
             if (target instanceof LivingEntity && away.lengthSqr() > 1.0E-4D)
             {

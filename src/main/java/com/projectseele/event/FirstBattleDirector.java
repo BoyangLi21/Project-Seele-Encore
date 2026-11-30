@@ -335,7 +335,8 @@ public final class FirstBattleDirector
                 Vec3 field=FirstBattleClip.world(record.spec,new Vec3(0,40,21));
                 if(record.age==FirstBattleClip.eventTick(19)||record.age==FirstBattleClip.eventTick(122)||record.age==FirstBattleClip.eventTick(410)||record.age==FirstBattleClip.eventTick(428))
                     sound(level,FirstBattleClip.point(record.spec,true,record.age==FirstBattleClip.eventTick(19)||record.age==FirstBattleClip.eventTick(410)?"foot_l_blocks":"foot_r_blocks",seconds),ModSounds.EVA_FOOT_CONCRETE.get(),1.5F);
-                if(record.age==FirstBattleClip.eventTick(28)||record.age==FirstBattleClip.eventTick(53)||record.age==FirstBattleClip.eventTick(75))sound(level,field,ModSounds.EVA_AT_PRESSURE.get(),1.3F);
+                // R66 (AtFieldCueRulesR66): the hands driven into Sachiel's field and prying it open (beats 28, 53, 75)
+                // are none of the heavy attacks, so the field is not heard; it tears at 99 with its own sound.
                 if(record.age==FirstBattleClip.eventTick(99))sound(level,field,ModSounds.EVA_AT_TEAR.get(),1.8F);
                 // Field rupture is a tear/contact cue. The cross belongs only
                 // to Sachiel's final self-destruction, not this earlier hit.
@@ -349,7 +350,7 @@ public final class FirstBattleDirector
                     Vec3 p=FirstBattleClip.poundCore(record.spec,seconds);sound(level,p,record.age==FirstBattleClip.eventTick(321)?ModSounds.EVA_CORE_BREAK.get():ModSounds.EVA_IMPACT.get(),1.8F);chips(level,p,record.age==FirstBattleClip.eventTick(321));
                     if(angel!=null)angel.setHealth(Math.max(1,record.originalHealth*(record.age==FirstBattleClip.eventTick(255)?.6F:record.age==FirstBattleClip.eventTick(283)?.25F:.05F)));
                 }
-                if(record.age==FirstBattleClip.eventTick(354))sound(level,FirstBattleClip.point(record.spec,false,"core_blocks",seconds),ModSounds.EVA_AT_PRESSURE.get(),1.6F);
+                // R66: beat 354 (the core in Sachiel's embrace before it destroys itself) met no field with an attack; silent.
                 if(record.age>=FirstBattleClip.DEATH_TICK&&!record.deathResolved)finishAngel(level,data,eva,angel,pilot);
                 if(record.age>=FirstBattleClip.DURATION_TICKS)
                 {

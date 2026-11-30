@@ -82,6 +82,8 @@ public final class EvaCombatR31
             boolean kick=a==AIR_SLAM&&motion;
             boolean window=motion?stroke>=0&&(kick||stroke<=9):a==AIR_STRIKE&&age>=6&&age<=18;
             boolean hadContact=s.contact;
+            // R66: the slam after a jump is a heavy attack: the field it meets is heard (AtFieldAudioR66); the strike is not.
+            var heavy=heavyAttack(e,a);boolean fieldCue=false;
             if(window&&!s.contact)
             {
                 Vec3 hand=aerialHand(e,1),previous=s.previousContact==null?hand:s.previousContact;
@@ -98,11 +100,17 @@ public final class EvaCombatR31
                     if(clipped.isEmpty())continue;
                     Vec3 hit=clipped.orElse(previous);
                     if(e.distanceTo(t)<45&&visible(e,previous,hit))
-                    {Vec3 impulse=hand.subtract(previous).normalize().scale(.35).add(forward(e).scale(.65)).normalize();s.contact=EvaHitFeedback.hurt(t,e.damageSources().mobAttack(e),35,hit,impulse);if(s.contact)break;}
+                    {
+                        Vec3 impulse=hand.subtract(previous).normalize().scale(.35).add(forward(e).scale(.65)).normalize();
+                        var field=com.projectseele.world.AtFieldAudioR66.probe(t);
+                        s.contact=EvaHitFeedback.hurt(t,e.damageSources().mobAttack(e),35,hit,impulse);
+                        fieldCue|=com.projectseele.world.AtFieldAudioR66.heavyContact(field,heavy,hit);
+                        if(s.contact)break;
+                    }
                 }
                 s.previousContact=hand;
             }
-            if(s.contact&&!hadContact)CombatFoleyR36.impact(e,victim,aerialHand(e,1),victim instanceof Angel angel&&angel.getAtField()>0,true);
+            if(s.contact&&!hadContact)CombatFoleyR36.impact(e,victim,aerialHand(e,1),fieldCue,true);
             if(e.onGround()&&s.airborne&&age>0)
             {
                 if(a==AIR_SLAM){if(motion)landingDust(e);else slam(e);}
@@ -117,12 +125,24 @@ public final class EvaCombatR31
     private static final double AIR_KICK_RADIUS=4;
     private static boolean visible(EvaUnit01Entity e,Vec3 a,Vec3 b)
     {return e.level().clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,e)).getType()==HitResult.Type.MISS;}
+    /** R66: the aerial action as the A.T. Field hears it: the heavy press (the slam after a jump) is a heavy attack, one per jump. */
+    private static com.projectseele.combat.AtFieldCueRulesR66.Attack heavyAttack(EvaUnit01Entity e,int action)
+    {
+        var heavy=com.projectseele.combat.AtFieldCueRulesR66.heavy(com.projectseele.combat.AtFieldCueRulesR66.aerial(action));
+        return heavy==null?null:new com.projectseele.combat.AtFieldCueRulesR66.Attack(e.getUUID(),heavy,e.getEntityData().get(SINCE));
+    }
     private static void slam(EvaUnit01Entity e)
     {
         var l=(ServerLevel)e.level();Vec3 centre=e.position().add(forward(e).scale(7));
+        var heavy=heavyAttack(e,AIR_SLAM);
         for(var t:com.projectseele.physics.CombatEntityQueryR44.overlap(l,new AABB(centre,centre).inflate(18,60,18),t->t instanceof Angel&&t.isAlive()))
             if(visible(e,centre.add(0,4,0),t.position().add(0,5,0)))
-            {var d=t.position().subtract(centre).multiply(1,0,1).normalize();float hp=t.getHealth();if(EvaHitFeedback.hurt(t,e.damageSources().mobAttack(e),35,t.position().add(0,5,0),d)&&t.getHealth()<hp)CombatFeelR31.send(t,CombatFeelR31.DOWN,d,1.2F,56,3);}
+            {
+                var d=t.position().subtract(centre).multiply(1,0,1).normalize();float hp=t.getHealth();
+                var field=com.projectseele.world.AtFieldAudioR66.probe(t);
+                if(EvaHitFeedback.hurt(t,e.damageSources().mobAttack(e),35,t.position().add(0,5,0),d)&&t.getHealth()<hp)CombatFeelR31.send(t,CombatFeelR31.DOWN,d,1.2F,56,3);
+                com.projectseele.world.AtFieldAudioR66.heavyContact(field,heavy,t.position().add(0,5,0));
+            }
         var floor=l.getBlockState(e.blockPosition().below());
         l.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,floor),centre.x,centre.y+.3,centre.z,80,8,.4,8,.18);
         l.sendParticles(ParticleTypes.POOF,centre.x,centre.y+1,centre.z,30,7,.5,7,.2);
