@@ -261,31 +261,6 @@
       }
     ]
   },
-  "eva_at_pressure": {
-    "subtitle": "subtitles.projectseele.eva_at_pressure",
-    "sounds": [
-      {
-        "name": "projectseele:eva_at_pressure_r65_0",
-        "attenuation_distance": 384,
-        "volume": 0.65
-      },
-      {
-        "name": "projectseele:eva_at_pressure_r65_1",
-        "attenuation_distance": 384,
-        "volume": 0.65
-      },
-      {
-        "name": "projectseele:eva_at_pressure_r65_2",
-        "attenuation_distance": 384,
-        "volume": 0.65
-      },
-      {
-        "name": "projectseele:eva_at_pressure_r65_3",
-        "attenuation_distance": 384,
-        "volume": 0.65
-      }
-    ]
-  },
   "eva_at_tear": {
     "subtitle": "subtitles.projectseele.eva_at_tear",
     "sounds": [

@@ -594,7 +594,7 @@ GeoFront 倒挂城市的楼群布局，以及后续的湖面和螺旋路线，�
 
 - `eva_foot_concrete_r65_0..5`、`eva_foot_soil_r65_0..5`：EVA 落脚。低频冲击、脚和地面的低共振、混凝土碎裂或泥土砂石的颗粒声、装甲脚底的短促金属声、腿部作动器的微弱回落声和泄压声，最后加城市回响。替换 `eva_foot_*_r47_*`（混凝土那 6 个文件其实是 3 段，每段用了两次；尾音在 1.07 秒被硬切掉）。
 - `eva_joint_load_r65_0..3`：关节受力。作动器的低沉负载声、金属摩擦的吱嘎声和泄压声。替换 `eva_joint_load_r47_*`（三段 98% 相同）。
-- `eva_at_pressure_r65_0..3`、`eva_at_tear_r65_0..1`：AT 力场受击和破裂。受击是硬冲击加一圈非谐和的玻璃质共鸣，受压时音高略降并带闪烁；破裂是共鸣被向下扯断、碎成碎片，下面压着低沉的塌陷声。替换原来借用的沙袋击打声 `eva_contact_body_r36_*` 和 `eva_at_tear`。
+- `eva_at_tear_r65_0..1`：AT 力场破裂（同批的受击 `eva_at_pressure_r65_0..3` 已在 R66 删除，由 `at_deploy` / `at_heavy_hit` 取代）。破裂是共鸣被向下扯断、碎成碎片，下面压着低沉的塌陷声。替换原来借用的沙袋击打声 `eva_contact_body_r36_*` 和 `eva_at_tear`。
 - `facility_alarm_loop_r65`（循环警报）、`facility_siren_r65`（单次）：双转子防空警报经号角扬声器，加全城多处喇叭的迟到回声。循环版 8 秒两次升降，相位连续、回声按循环卷积，接缝无跳变；单次版是同一音色的一次升降，带自然收尾。替换 `facility_siren`（2.6 秒的号声衰减到 −55 dB 后循环，每 2.6 秒跳回满音量）。
 
 被替换的 23 个旧文件（`eva_contact_body_r36_0..5`、`eva_foot_concrete_r47_0..5`、`eva_foot_soil_r47_0..5`、`eva_joint_load_r47_0..2`、`eva_at_tear`、`facility_siren`）已从仓库删除，需要回退时从 git 历史取回并改回 `sounds.json`。改前改后的对照、频谱图和测量见交审说明。
@@ -680,7 +680,7 @@ R66 起列车播报的日语、中文、英文三段都是预先合成的语音�
 | `at_heavy_hit` AT 力场重大受击 | `at/eva_at_pressure_v5_b.ogg` | B 紧凑 | 0.70 s | 最大瞬时 −16.51 LUFS，−5.64 dBTP | 0.85 / 192 | `c0dc044137b4f37821b61385f392232ecd5477ae24f248a73a28b38c665848c4` |
 
 - 发射音由 `world/LaunchAudioR66` 在机构实际动作的时刻各播一次；AT 两条只由 `world/AtFieldAudioR66` 播放，触发规则在 `combat/AtFieldCueRulesR66`。
-- 旧的 `eva_at_pressure`（`eva_at_pressure_r65_0..3`）从 R66 起不再有任何播放点，事件和文件暂时保留。
+- 旧的 `eva_at_pressure` 事件和文件（`eva_at_pressure.ogg`、`eva_at_pressure_r65_0..3`）已于 R66 删除。
 
 ## R66 朗基努斯之枪的持枪动作（Adobe Mixamo 动捕；重定向结果只在私有资源包）
 

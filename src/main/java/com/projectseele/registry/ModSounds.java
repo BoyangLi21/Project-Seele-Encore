@@ -41,7 +41,6 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> EVA_KNIFE_CUT=register("eva_knife_cut");
     public static final RegistryObject<SoundEvent> EVA_CORE_BREAK=register("eva_core_break");
     /** Played by nothing since R66: a field is heard only through AtFieldAudioR66 (AT_DEPLOY, AT_HEAVY_HIT). */
-    public static final RegistryObject<SoundEvent> EVA_AT_PRESSURE=register("eva_at_pressure");
     public static final RegistryObject<SoundEvent> EVA_AT_TEAR=register("eva_at_tear");
     public static final RegistryObject<SoundEvent> EVA_BERSERK_ROAR=register("eva_berserk_roar");
     public static final RegistryObject<SoundEvent> EVA_ATTACK_ROAR=register("eva_attack_roar");
