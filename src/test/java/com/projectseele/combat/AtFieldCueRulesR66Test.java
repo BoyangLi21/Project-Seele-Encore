@@ -28,6 +28,7 @@ public final class AtFieldCueRulesR66Test
         switching();
         dedupe();
         ramielBeam();
+        firstBattlePry();
         sources();
         System.out.println("R66 AT Field cues: classification, deploy/hit choice, switching, dedupe windows, Ramiel's beam ("+checked+" checks) passed");
     }
@@ -176,6 +177,18 @@ public final class AtFieldCueRulesR66Test
      * The sources: nothing plays the old field sound, the two cues go through the one field audio class, and the
      * hand switch-off no longer plays a sound.
      */
+    /** Owner 2026-11-30 ("算，要出声"): the first battle's three shoves into Sachiel's field are heavy attacks. */
+    private static void firstBattlePry() throws Exception
+    {
+        UUID unit=UUID.randomUUID(),angel=UUID.randomUUID();
+        var ledger=new Ledger();
+        for(int beat:new int[]{28,53,75})that(ledger.admit(angel,new Attack(unit,Heavy.FIRST_BATTLE_PRY,beat),1000+beat*3),"shove "+beat+" is its own heavy hit");
+        that(AtFieldCueRulesR66.choose(false)==Cue.DEPLOY,"the first shove meets the field as it deploys");
+        that(AtFieldCueRulesR66.choose(true)==Cue.HIT,"the next shoves hit the deployed field");
+        String director=Files.readString(Path.of("src/main/java/com/projectseele/event/FirstBattleDirector.java"),StandardCharsets.UTF_8);
+        that(director.contains("new int[]{28,53,75}")&&director.contains("Heavy.FIRST_BATTLE_PRY")&&director.contains("beat!=28"),"the first battle plays the three shoves through the rules");
+    }
+
     private static void sources() throws Exception
     {
         Path root=Path.of("src/main/java");

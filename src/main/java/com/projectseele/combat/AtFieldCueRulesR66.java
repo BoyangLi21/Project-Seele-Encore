@@ -18,7 +18,8 @@ import java.util.UUID;
  */
 public final class AtFieldCueRulesR66
 {
-    public enum Heavy { N2, KNIFE_HEAVY, KICK, JUMP_SLAM, RAMIEL_BEAM }
+    /** FIRST_BATTLE_PRY: Unit-01's hands driven into Sachiel's field in the scripted first battle (owner 2026-11-30: "算，要出声"). */
+    public enum Heavy { N2, KNIFE_HEAVY, KICK, JUMP_SLAM, RAMIEL_BEAM, FIRST_BATTLE_PRY }
     public enum Cue { DEPLOY, HIT }
     /** A Unit's blow by the action that began it. */
     public enum Blow { PUNCH, FINISHER_SLAM, CROUCH_SMASH, KICK, STOMP, KNIFE_LIGHT, KNIFE_HEAVY, LANCE, SWORD, AIR_STRIKE, AIR_SLAM }

@@ -335,8 +335,11 @@ public final class FirstBattleDirector
                 Vec3 field=FirstBattleClip.world(record.spec,new Vec3(0,40,21));
                 if(record.age==FirstBattleClip.eventTick(19)||record.age==FirstBattleClip.eventTick(122)||record.age==FirstBattleClip.eventTick(410)||record.age==FirstBattleClip.eventTick(428))
                     sound(level,FirstBattleClip.point(record.spec,true,record.age==FirstBattleClip.eventTick(19)||record.age==FirstBattleClip.eventTick(410)?"foot_l_blocks":"foot_r_blocks",seconds),ModSounds.EVA_FOOT_CONCRETE.get(),1.5F);
-                // R66 (AtFieldCueRulesR66): the hands driven into Sachiel's field and prying it open (beats 28, 53, 75)
-                // are none of the heavy attacks, so the field is not heard; it tears at 99 with its own sound.
+                // R66 (AtFieldCueRulesR66, owner 2026-11-30): the hands driven into Sachiel's field and prying it open
+                // (beats 28, 53, 75) count as heavy attacks: the first meets the field as it deploys, the next two hit it.
+                for(int beat:new int[]{28,53,75})if(angel!=null&&record.age==FirstBattleClip.eventTick(beat))
+                    com.projectseele.world.AtFieldAudioR66.heavyContact(angel,new com.projectseele.combat.AtFieldCueRulesR66.Attack(
+                            eva.getUUID(),com.projectseele.combat.AtFieldCueRulesR66.Heavy.FIRST_BATTLE_PRY,beat),field,beat!=28);
                 if(record.age==FirstBattleClip.eventTick(99))sound(level,field,ModSounds.EVA_AT_TEAR.get(),1.8F);
                 // Field rupture is a tear/contact cue. The cross belongs only
                 // to Sachiel's final self-destruction, not this earlier hit.
