@@ -404,6 +404,8 @@ public final class EvaCommandFeedClient
         CameraType originalCamera = minecraft.options.getCameraType();
         boolean bob = minecraft.options.bobView().get();
         double tilt = minecraft.options.damageTiltStrength().get();
+        // A helicopter shot can stand above the cloud layer, which would lay a grey sheet over the whole frame.
+        net.minecraft.client.CloudStatus clouds = minecraft.options.cloudStatus().get();
         var modelView = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
         var projection = new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
         var sorting = com.mojang.blaze3d.systems.RenderSystem.getVertexSorting();
@@ -417,6 +419,7 @@ public final class EvaCommandFeedClient
             minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             minecraft.options.bobView().set(false);
             minecraft.options.damageTiltStrength().set(0.0D);
+            minecraft.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
             captureTargetOverride = broadcastTarget;
             broadcastRenderPass = true;
             broadcastTarget.setClearColor(0.0F, 0.0F, 0.0F, 1.0F);
@@ -432,6 +435,7 @@ public final class EvaCommandFeedClient
             minecraft.options.setCameraType(originalCamera);
             minecraft.options.bobView().set(bob);
             minecraft.options.damageTiltStrength().set(tilt);
+            minecraft.options.cloudStatus().set(clouds);
             modelView.popPose();
             com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
             com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(projection, sorting);
