@@ -918,9 +918,9 @@ public final class PlugDisplayR66
         frameGlow.bind();
         frameGlow.drawWithShader(plug, projection, GameRenderer.getPositionColorShader());
         RenderSystem.defaultBlendFunc();
-        // (The band of colours along the lower rim belongs to the boot alone: it is not part of the cabin as it stands
-        // while the Unit is driven. The owner, 2026-11-30.)
-        float rim = PlugDisplayBootR66.driven() ? PlugDisplayBootR66.rimAmount() : 0;
+        // (The band of colours along the lower rim is not drawn at all, not even in the boot: the owner, 2026-11-30,
+        // "你发我的这个图怎么又有彩虹了". The boot may still drive rim(); it shows nothing.)
+        float rim = 0;
         if (rim > .01F)
         {
             RenderSystem.setShaderColor(1, 1, 1, rim);
