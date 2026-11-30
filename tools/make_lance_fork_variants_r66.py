@@ -1,4 +1,4 @@
-"""make_lance_fork_variants_r66.py <private assets/projectseele folder> [share ...]
+"""make_lance_fork_variants_r66.py <private assets/projectseele folder> <output assets/projectseele folder> [share ...]
 
 Owner 2026-11-30: the 68-block lance's head takes too large a share. tools/make_longinus_lance.py scales Kiki's spear
 uniformly, so the two-pronged fork keeps the source model's share, 34.5% of the length from the point. This writes
@@ -13,11 +13,12 @@ stretched to fill the length; across it the fork narrows from its root (unchange
 the point (by the same ratio as the length), so it does not turn stubby. Normals are kept.
 They go into the private asset pack with the two meshes they are made from, never into git.
 """
-import json, sys
+import json, os, sys
 import numpy as np
 
 ROOT = sys.argv[1].rstrip('/')
-SHARES = [float(s) / 100 for s in sys.argv[2:]] or [.25, .20, .15]
+OUT = sys.argv[2].rstrip('/')
+SHARES = [float(s) / 100 for s in sys.argv[3:]] or [.25, .20, .15]
 FORK = .345                                  # the source fork's share, point to collar (measured on the held mesh)
 PER_BLOCK = 16.0 / 5.0
 HELD, GRIP = 68.0, 5.5
@@ -52,7 +53,8 @@ def variant(name, part, tip, butt, share, absolute):
     j['parts'][part] = p
     j['fork_share'] = share
     j['source'] = j.get('source', '') + f'; fork pressed to {share:.0%} of the length (R66, owner pick to come)'
-    out = f'{ROOT}/mesh/{name}_f{round(share * 100):02d}.mesh.json'
+    os.makedirs(f'{OUT}/mesh', exist_ok=True)
+    out = f'{OUT}/mesh/{name}_f{round(share * 100):02d}.mesh.json'
     json.dump(j, open(out, 'w', encoding='utf8'), separators=(',', ':'))
     return out, len(v)
 
