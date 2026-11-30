@@ -1,5 +1,6 @@
 package com.projectseele.mixin.client;
 
+import com.projectseele.client.cockpit.PlugDisplayR66;
 import com.projectseele.client.map.AreaMapDisplay;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceKey;
@@ -18,8 +19,17 @@ abstract class AreaMapMinimapMixin
 {
     @Shadow private ResourceKey<Level> lastMapDimension;
 
-    @Inject(method = "onRender", at = @At("HEAD"))
-    private void projectseele$startAreaMap(CallbackInfo ci) { AreaMapDisplay.startMinimap(); }
+    @Inject(method = "onRender", at = @At("HEAD"), cancellable = true)
+    private void projectseele$startAreaMap(CallbackInfo ci)
+    {
+        // In the plug's first person the map is on a console of the cabin (PlugMapR66): none over the picture.
+        if (PlugDisplayR66.mapInCabin())
+        {
+            ci.cancel();
+            return;
+        }
+        AreaMapDisplay.startMinimap();
+    }
 
     @Inject(method = "onRender", at = @At("RETURN"))
     private void projectseele$finishAreaMap(GuiGraphics graphics, int x, int y, int width, int height, double scale,

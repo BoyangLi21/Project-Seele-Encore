@@ -27,7 +27,7 @@ public final class PlugDisplayLayoutR66Test
 
     private static final float[] FOVS = {60, 70, 80, 90};
     private static final float[] ASPECTS = {1.0F, 1.25F, 4 / 3F, 16 / 10F, 16 / 9F, 21 / 9F, 32 / 9F, 9 / 16F};
-    private static final int[] ON_WALL = {POWER, UNIT, COMMS, ALERTS, EJECT, SEQUENCE};
+    private static final int[] ON_WALL = {POWER, UNIT, COMMS, ALERTS, EJECT, SEQUENCE, MAP};
 
     public static void main(String[] args)
     {
@@ -50,7 +50,7 @@ public final class PlugDisplayLayoutR66Test
             for (float aspect : new float[]{16 / 10F, 16 / 9F, 21 / 9F})
                 check(onPicture(place, 70, aspect, rest, 0), "console " + id + " is whole on the picture at a level look, aspect " + aspect);
         }
-        for (int id : new int[]{POWER, UNIT, COMMS, ALERTS})
+        for (int id : new int[]{POWER, UNIT, COMMS, ALERTS, MAP})
         {
             check(PlugConsolesR66.console(id).cased, "console " + id + " has a casing");
             check(clearance(consoles[id], rest, 0) > 0, "console " + id + " keeps off the aim at a level look");
@@ -70,6 +70,10 @@ public final class PlugDisplayLayoutR66Test
         check(Math.abs(consoles[ALERTS].left() + consoles[ALERTS].right()) < 1e-3F && consoles[ALERTS].top() < -AIM_HALF_HIGH, "the warnings are low, in the middle");
         check(apart(consoles[UNIT], consoles[POWER]) && apart(consoles[POWER], consoles[COMMS]) && apart(consoles[UNIT], consoles[COMMS])
                 && apart(consoles[ALERTS], consoles[UNIT]) && apart(consoles[ALERTS], consoles[POWER]), "no console over another");
+        // The map in the cabin (the owner, 2026-11-30): at the upper left, the comms console's fellow.
+        check(consoles[MAP].right() < -AIM_HALF_WIDE && consoles[MAP].bottom() > 0, "the map's console is at the upper left");
+        check(Math.abs(consoles[MAP].top() - consoles[COMMS].top()) < 1F, "the map's top edge is level with the comms console's");
+        check(apart(consoles[MAP], consoles[POWER]) && apart(consoles[MAP], consoles[UNIT]) && apart(consoles[MAP], consoles[ALERTS]), "the map's console over no other");
 
         for (float fov : FOVS)
             for (float aspect : ASPECTS)
@@ -91,7 +95,7 @@ public final class PlugDisplayLayoutR66Test
 
         // Readable at 1080p: a row of text at least 22 pixels high on every console (it was 17 on the wall).
         double pixelsPerDegree = 1080 / 2.0 / Math.tan(Math.toRadians(35)) * Math.PI / 180;
-        for (int id : new int[]{POWER, UNIT, COMMS, ALERTS})
+        for (int id : new int[]{POWER, UNIT, COMMS, ALERTS, MAP})
         {
             PlugConsolesR66.Console console = PlugConsolesR66.console(id);
             double degreesPerUnit = Math.toDegrees(console.wide / console.centre.length()) / WIDE[id];

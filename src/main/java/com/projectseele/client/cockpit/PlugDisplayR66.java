@@ -5,6 +5,7 @@ import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.COMMS;
 import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.COUNT;
 import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.EJECT;
 import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.HIGH;
+import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.MAP;
 import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.POWER;
 import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.SEQUENCE;
 import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.UNIT;
@@ -68,7 +69,8 @@ import org.lwjgl.opengl.GL11;
  * chat window, the eject question, the cabin sequence's line, the Angel alarm's red edges) was drawn on the screen
  * over the yokes. Here each is painted into a texture of its own (only when what it says changes, ten times a second
  * at most) and laid on its console's screen (PlugConsolesR66 has them: the Unit's state at the lower left, what is
- * said at the upper right, the power overhead, the warnings low in the middle), turning with the plug and the seat,
+ * said at the upper right, the map at the upper left, the power overhead, the warnings low in the middle), turning
+ * with the plug and the seat,
  * lit by itself: NERV's amber and green on a dark ground, a scan line every other texel, a faint glow round its
  * edge, the LCL's colour over it as over everything in the plug. Figures that run every frame (the countdown's
  * hundredths, the synchronisation's two waves, a voice's level) are drawn as shapes on the window, not painted.
@@ -158,6 +160,15 @@ public final class PlugDisplayR66
         if (!enabled() || mc.player == null || mc.level == null) return false;
         if (!mc.options.getCameraType().isFirstPerson() || mc.getCameraEntity() != mc.player || FirstBattleClient.active()) return false;
         return mc.player.getVehicle() instanceof EntryPlugCarrierEntity || EvaPilotResolver.controlTarget(mc.player) != null;
+    }
+
+    /**
+     * The map is on its console in the cabin (or the plug has not come up yet): the minimap over the picture is not
+     * drawn (AreaMapMinimapMixin). Out of the plug, or in an outside view, it is back.
+     */
+    public static boolean mapInCabin()
+    {
+        return replacesOverlays(Minecraft.getInstance());
     }
 
     /** The frame of beams and panes is drawn this frame (PilotCockpitR64 leaves its old rings out then). */
@@ -284,6 +295,8 @@ public final class PlugDisplayR66
         WANT[COMMS] = booted && (unitUp || !said.isEmpty());
         WANT[ALERTS] = booted && (unitUp || !alerts.isEmpty());
         WANT[EJECT] = PlugEjectConfirmR64.asking();
+        WANT[MAP] = unitUp && !useVisor && mc.level != null;
+        if (WANT[MAP]) PlugMapR66.prepare(mc.level, eva, partial);
         float sequence = PilotCockpitR64.sequence(player, partial);
         boolean sealed = plug != null && plug.getCabinStage() == EntryPlugCarrierEntity.CABIN_SEALED_DARK;
         boolean released = plug != null && PilotSequenceDisplayR64.leaving(plug) && PilotLclR64.fill() > 0;
@@ -297,6 +310,7 @@ public final class PlugDisplayR66
         PAINTERS[ALERTS] = c -> alertsWindow(c, alerts);
         PAINTERS[EJECT] = PlugDisplayR66::eject;
         PAINTERS[SEQUENCE] = c -> sequence(c, plug, sequence, sealed, released, sequenceFade);
+        PAINTERS[MAP] = eva == null || !PlugMapR66.ready() ? null : c -> map(c, eva);
         if (eva != null) live(eva, partial);
         voiceBorn = -1;
         for (PilotChatPanelR64.Shown line : said)
@@ -763,6 +777,21 @@ public final class PlugDisplayR66
         }
     }
 
+    /**
+     * The map's window: the place's name (an area map's own, or just "map"), north, the dark the picture lies on
+     * (PlugMapR66's, drawn over this window every frame), the Unit's coordinates under it.
+     */
+    private static void map(Canvas c, EvaUnit01Entity eva)
+    {
+        int w = WIDE[MAP], h = HIGH[MAP], under = PlugMapR66.TOP + PlugMapR66.SIDE;
+        chrome(c, w, h, CYAN);
+        String label = PlugMapR66.label();
+        line(c, label.isEmpty() ? I18n.get("hud.projectseele.cockpit.map") : label, 5, 2, w - 22, AMBER);
+        right(c, "N", w - 4, 2, MUTED);
+        c.fill(PlugMapR66.LEFT, PlugMapR66.TOP, PlugMapR66.LEFT + PlugMapR66.SIDE, under, 0xFF05090B);
+        centred(c, String.format(Locale.ROOT, "%d %d %d", eva.getBlockX(), eva.getBlockY(), eva.getBlockZ()), w, under + 2, PLAIN);
+    }
+
     /** The eject question, as PlugEjectConfirmR64 put it on the screen: the same words, on the wall. */
     private static void eject(Canvas c)
     {
@@ -889,7 +918,9 @@ public final class PlugDisplayR66
         frameGlow.bind();
         frameGlow.drawWithShader(plug, projection, GameRenderer.getPositionColorShader());
         RenderSystem.defaultBlendFunc();
-        float rim = PlugDisplayBootR66.rimAmount();
+        // (The band of colours along the lower rim belongs to the boot alone: it is not part of the cabin as it stands
+        // while the Unit is driven. The owner, 2026-11-30.)
+        float rim = PlugDisplayBootR66.driven() ? PlugDisplayBootR66.rimAmount() : 0;
         if (rim > .01F)
         {
             RenderSystem.setShaderColor(1, 1, 1, rim);
@@ -961,6 +992,26 @@ public final class PlugDisplayR66
                 BufferUploader.drawWithShader(buffer.end());
                 if (id == EJECT) RenderSystem.enableDepthTest();
             }
+        // The map's picture, on its window.
+        float map = alpha(MAP, false, now);
+        boolean mapShown = map > .01F && wall != null && TARGETS[MAP] != null && PlugMapR66.ready();
+        if (mapShown)
+        {
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            PlugMapR66.bind();
+            buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            float x0 = PlugMapR66.left(), y0 = PlugMapR66.top(), x1 = x0 + PlugMapR66.wide(), y1 = y0 + PlugMapR66.high();
+            float[][] corners = {{x0, y0, PlugMapR66.u0(), PlugMapR66.v0()}, {x0, y1, PlugMapR66.u0(), PlugMapR66.v1()},
+                    {x1, y1, PlugMapR66.u1(), PlugMapR66.v1()}, {x1, y0, PlugMapR66.u1(), PlugMapR66.v0()}};
+            Vector3f p = new Vector3f();
+            for (float[] corner : corners)
+            {
+                point(wall[MAP], plug, corner[0] / WIDE[MAP], corner[1] / HIGH[MAP], .002F, p);
+                buffer.vertex(p.x, p.y, p.z).uv(corner[2], corner[3]).color(r * map, g * map, b * map, map).endVertex();
+            }
+            BufferUploader.drawWithShader(buffer.end());
+        }
         RenderSystem.defaultBlendFunc();
         RenderSystem.depthMask(false);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
@@ -1013,6 +1064,7 @@ public final class PlugDisplayR66
             harmonics(buffer, wall[UNIT], plug, 5, 15, WIDE[UNIT] - 10, 9, liveSynchro, eva.tickCount + partialTick, unit);
             shapes++;
         }
+        if (mapShown) mapMarks(buffer, plug, map, now);
         BufferUploader.drawWithShader(buffer.end());
         RenderSystem.depthMask(true);
     }
@@ -1087,6 +1139,51 @@ public final class PlugDisplayR66
             {
                 point(place, plug, quad[k][0] / w, quad[k][1] / HIGH[id], .002F, p);
                 buffer.vertex(p.x, p.y, p.z).color(r, g, b, k < 2 ? alpha : 0).endVertex();
+            }
+        }
+    }
+
+    /**
+     * Over the map's picture: north's tick, the free socket (green), the other Units (blue), the Angels (red,
+     * blinking; one beyond the picture is held at its edge, so that its bearing is still read), and the Unit's own
+     * mark, pointing where the pilot looks.
+     */
+    private static void mapMarks(BufferBuilder buffer, Matrix4f plug, float alpha, long now)
+    {
+        Place place = wall[MAP];
+        float left = PlugMapR66.left(), top = PlugMapR66.top(), right = left + PlugMapR66.wide(), bottom = top + PlugMapR66.high();
+        rect(buffer, place, plug, (left + right) / 2 - 1, top, (left + right) / 2 + 1, top + 3, AMBER, alpha);
+        for (double[] mark : PlugMapR66.marks())
+        {
+            float x = PlugMapR66.x(mark[0]), y = PlugMapR66.y(mark[1]);
+            boolean beyond = x < left + 2 || x > right - 2 || y < top + 2 || y > bottom - 2;
+            int kind = (int) mark[2];
+            if (beyond && kind != PlugMapR66.ANGEL) continue;
+            x = Mth.clamp(x, left + 2, right - 2);
+            y = Mth.clamp(y, top + 2, bottom - 2);
+            float half = kind == PlugMapR66.ANGEL ? (beyond ? 1.5F : 2.5F) : 1.8F;
+            float lit = kind == PlugMapR66.ANGEL && now / 300 % 2 == 0 ? .55F : 1;
+            int colour = kind == PlugMapR66.ANGEL ? RED : kind == PlugMapR66.UNIT ? CYAN : GREEN;
+            rect(buffer, place, plug, x - half - .8F, y - half - .8F, x + half + .8F, y + half + .8F, INK, alpha);
+            rect(buffer, place, plug, x - half, y - half, x + half, y + half, colour, alpha * lit);
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (eva == null || player == null) return;
+        float x = PlugMapR66.x(Mth.lerp(partialTick, eva.xo, eva.getX())), y = PlugMapR66.y(Mth.lerp(partialTick, eva.zo, eva.getZ()));
+        if (x < left || x > right || y < top || y > bottom) return;
+        float yaw = (float) Math.toRadians(player.getViewYRot(partialTick)), ax = -Mth.sin(yaw), ay = Mth.cos(yaw);
+        for (int layer = 0; layer < 2; layer++)
+        {
+            float k = layer == 0 ? 1.45F : 1;
+            float[][] head = {{x + ax * 5.5F * k, y + ay * 5.5F * k}, {x - ax * 3.5F * k - ay * 3.6F * k, y - ay * 3.5F * k + ax * 3.6F * k},
+                    {x - ax * 1.4F * k, y - ay * 1.4F * k}, {x - ax * 3.5F * k + ay * 3.6F * k, y - ay * 3.5F * k - ax * 3.6F * k}};
+            int argb = layer == 0 ? INK : WHITE;
+            float a = (argb >>> 24) / 255F * alpha, cr = (argb >> 16 & 255) / 255F, cg = (argb >> 8 & 255) / 255F, cb = (argb & 255) / 255F;
+            Vector3f p = new Vector3f();
+            for (float[] xy : head)
+            {
+                point(place, plug, xy[0] / WIDE[MAP], xy[1] / HIGH[MAP], layer == 0 ? .004F : .005F, p);
+                buffer.vertex(p.x, p.y, p.z).color(cr, cg, cb, a).endVertex();
             }
         }
     }

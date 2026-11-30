@@ -276,7 +276,7 @@ public final class PlugFrameMeshR66
 
     private void consoles()
     {
-        for (int id : new int[]{POWER, UNIT, COMMS, ALERTS}) casing(PlugConsolesR66.console(id));
+        for (int id : new int[]{POWER, UNIT, COMMS, ALERTS, MAP}) casing(PlugConsolesR66.console(id));
         Vector3f from = new Vector3f();
         // The power hangs from the second ring's top corner, the warnings stand on its bottom corner: two rods each.
         for (float s : new float[]{.22F, .78F})
@@ -289,6 +289,9 @@ public final class PlugFrameMeshR66
         strut(PlugConsolesR66.point(UNIT, .10F, .4F, -.05F, from), NODES[node(1, 6)], .013F);
         strut(PlugConsolesR66.point(COMMS, .65F, .5F, -.05F, from), NODES[node(1, 1)], .016F);
         strut(PlugConsolesR66.point(COMMS, .90F, .6F, -.05F, from), NODES[node(1, 2)], .013F);
+        // The map as the comms, mirrored: on the upper left and left corners.
+        strut(PlugConsolesR66.point(MAP, .35F, .5F, -.05F, from), NODES[node(1, 7)], .016F);
+        strut(PlugConsolesR66.point(MAP, .10F, .6F, -.05F, from), NODES[node(1, 6)], .013F);
     }
 
     private void casing(PlugConsolesR66.Console console)

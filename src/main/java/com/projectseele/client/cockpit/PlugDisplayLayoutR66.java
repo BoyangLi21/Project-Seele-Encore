@@ -18,9 +18,9 @@ import java.util.function.IntUnaryOperator;
 public final class PlugDisplayLayoutR66
 {
     /** The windows. */
-    public static final int POWER = 0, UNIT = 1, COMMS = 2, ALERTS = 3, EJECT = 4, SEQUENCE = 5, COUNT = 6;
+    public static final int POWER = 0, UNIT = 1, COMMS = 2, ALERTS = 3, EJECT = 4, SEQUENCE = 5, MAP = 6, COUNT = 7;
     /** Each window's size in interface units (the font's pixels; a row of text is ten): its texture is this times the scale. */
-    public static final int[] WIDE = {104, 132, 150, 120, 170, 150}, HIGH = {50, 74, 73, 30, 80, 36};
+    public static final int[] WIDE = {104, 132, 150, 120, 170, 150, 100}, HIGH = {50, 74, 73, 30, 80, 36, 120};
     /** The degrees of the view one interface unit covers on a console as designed: a row of text is 2 degrees, 27 pixels at 1080p. */
     public static final float DEGREES_PER_UNIT = .20F;
     /** The sight housing's face (blocks from the eye). */

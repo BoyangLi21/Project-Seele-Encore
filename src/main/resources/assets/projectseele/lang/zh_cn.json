@@ -626,6 +626,7 @@
   "screen.projectseele.un.destination_z": "目的地 Z",
   "hud.projectseele.radio_key": "%s 指挥通信",
   "hud.projectseele.cockpit.comms_idle": "通信待机 · 频道开放",
+  "hud.projectseele.cockpit.map": "地图 MAP",
   "hud.projectseele.cockpit.alerts_idle": "无警报",
   "hud.projectseele.cockpit.offline": "电源停止  OFFLINE",
   "hud.projectseele.cockpit.external": "外部电源  EXTERNAL",
