@@ -158,6 +158,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
             this.getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
 
     private int beamCooldown = 60;
+    private final AngelCableCutsR66 beamCableCuts = new AngelCableCutsR66("Ramiel"), drillCableCuts = new AngelCableCutsR66("Ramiel");
     private long beamCooldownReadyAtR54;
     private long beamEndsAtR54;
     private int rippleCooldown;
@@ -829,8 +830,17 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
         // A stopped ray has no damaging explosion on the rear of the shield.
         // Yashima applies its explicit chassis hit only, never blast damage to
         // the protected plug/pilot. Ordinary unshielded beams retain their blast.
-        if (!stoppedByShield && !yashima && (terrain.complete()||bodyHit!=null||blockHit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK)) this.level().explode(this, end.x, end.y, end.z,
+        boolean blast = !stoppedByShield && !yashima && (terrain.complete()||bodyHit!=null||blockHit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK);
+        if (blast) this.level().explode(this, end.x, end.y, end.z,
                 SeeleConfig.BEAM_EXPLOSION_RADIUS.get().floatValue(), Level.ExplosionInteraction.MOB);
+        // R66 phase F: the beam's path to where it ends, and its blast, cut a plugged cable they cross.
+        if (this.level() instanceof ServerLevel cableLevel)
+        {
+            var cuts = this.beamCableCuts.attack(cableLevel.getGameTime());
+            cuts.beam(cableLevel, "beam", from, end, AngelCableCutsR66.RAMIEL_BEAM_RADIUS);
+            double radius = SeeleConfig.BEAM_EXPLOSION_RADIUS.get();
+            if (blast) cuts.box(cableLevel, "beam blast", AABB.ofSize(end, radius * 2, radius * 2, radius * 2));
+        }
         // Yashima sustains a visible cutting beam; a nuclear flash and hundreds
         // of smoke particles would hide its sniping window and shield contact.
         this.entityData.set(DATA_BEAM_END, new Vector3f((float) end.x, (float) end.y, (float) end.z));
@@ -1162,6 +1172,8 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
         private int approachTicks;
         private int drillTicks;
         private boolean drilling;
+        /** Counts the drills begun: each one is one attack for the cable cuts. */
+        private int drillCount;
         private Vec3 anchor = Vec3.ZERO;
 
         DrillAttackGoal(RamielEntity ramiel)
@@ -1248,6 +1260,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
                 if (horizontalSqr < 4.0D * 4.0D && this.ramiel.getY() > target.getY() + 12.0D)
                 {
                     this.drilling = true;
+                    this.drillCount++;
                     this.anchor = this.ramiel.position();
                     this.ramiel.entityData.set(DATA_DRILLING, true);
                 }
@@ -1274,12 +1287,14 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
 
             double coreY = this.ramiel.getY() + this.ramiel.getBbHeight() * 0.5D;
             double floorY = coreY - depth;
+            AABB column = new AABB(
+                    this.ramiel.getX() - DRILL_RADIUS, floorY, this.ramiel.getZ() - DRILL_RADIUS,
+                    this.ramiel.getX() + DRILL_RADIUS, coreY, this.ramiel.getZ() + DRILL_RADIUS);
+            // R66 phase F: the column grinds every tick it drills, so a plugged cable through it is cut then.
+            this.ramiel.drillCableCuts.attack(this.drillCount).box(serverLevel, "drill", column);
 
             if (this.drillTicks % DRILL_HIT_INTERVAL == 0)
             {
-                AABB column = new AABB(
-                        this.ramiel.getX() - DRILL_RADIUS, floorY, this.ramiel.getZ() - DRILL_RADIUS,
-                        this.ramiel.getX() + DRILL_RADIUS, coreY, this.ramiel.getZ() + DRILL_RADIUS);
                 for (LivingEntity victim : com.projectseele.physics.CombatEntityQueryR44.overlap(serverLevel,column,
                         e -> e != this.ramiel && e.isAlive()))
                 {

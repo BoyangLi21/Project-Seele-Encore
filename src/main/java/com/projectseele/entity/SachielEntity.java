@@ -53,6 +53,13 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     private float committedStrikeYaw;
     private int strikeChoice,meleeRecovery;
     private float strikeAdvance;
+    /** R66 phase F: the strike's contact radius, and how far from the body a hand or arm lance can reach (shoulder 54 up, hand 26.5 out, lance 38 on). */
+    private static final double STRIKE_RADIUS=1.1,STRIKE_REACH=80;
+    private final AngelCableCutsR66 cableCuts=new AngelCableCutsR66("Sachiel");
+    /** The Angel's cable cuts, for the plate attack's armour beam (SurfaceAngelAssaultR52). */
+    public AngelCableCutsR66 cableCutsR66(){return cableCuts;}
+    private static String strikeName(int mode)
+    {return switch(mode){case SachielStrike.JAB->"jab";case SachielStrike.PILE->"arm lance";case SachielStrike.HOOK->"hook";case SachielStrike.OVERHEAD->"overhead";case SachielStrike.SHOVE->"shove";case SachielStrike.STOMP->"stomp";default->"strike";};}
     public boolean isStrikeActive(){return entityData.get(STRIKE_AGE)>=0;}
     public boolean isSelfDestructing(){return selfDestructTicks>=0;}
     public int strikeMode(){return entityData.get(STRIKE_MODE);}
@@ -206,17 +213,23 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
         }
         else if(step>0){double yaw=Math.toRadians(committedStrikeYaw);move(net.minecraft.world.entity.MoverType.SELF,new Vec3(-Math.sin(yaw)*step,0,Math.cos(yaw)*step));}
         if(age==SachielStrike.windup(mode))CombatFoleyR36.swing(this);
-        if(age>=(SachielGameplayMotionR32.ready()?SachielStrike.windup(mode):SachielStrike.contactStart(mode))&&age<=SachielStrike.contactEnd(mode)&&!strikeHit&&strikeTarget!=null&&strikeTarget.isAlive())
+        boolean strikeLive=age>=(SachielGameplayMotionR32.ready()?SachielStrike.windup(mode):SachielStrike.contactStart(mode))&&age<=SachielStrike.contactEnd(mode);
+        boolean striking=strikeLive&&!strikeHit&&strikeTarget!=null&&strikeTarget.isAlive();
+        // R66 phase F: the live hand or arm lance cuts a plugged cable it passes through, hit or miss, on a plate too.
+        ServerLevel cableLevel=strikeLive&&level() instanceof ServerLevel server&&AngelCableCutsR66.armed(server,getBoundingBox().inflate(STRIKE_REACH))?server:null;
+        if(striking||cableLevel!=null)
         {
-            for(int sample=0;sample<=4&&!strikeHit;sample++)
+            for(int sample=0;sample<=4&&(cableLevel!=null||!strikeHit);sample++)
             {
-            for(int hand=0;hand<(SachielStrike.bothHands(mode)?2:1)&&!strikeHit;hand++)
+            for(int hand=0;hand<(SachielStrike.bothHands(mode)?2:1)&&(cableLevel!=null||!strikeHit);hand++)
             {
             boolean left=SachielStrike.bothHands(mode)?hand==1:SachielStrike.strikingLeft(mode);
             float time=age-1+sample/4F;var f=SachielStrike.sample(this,time,1,left);
             var prior=SachielStrike.sample(this,time-.25F,1,left);
             Vec3 start=mode==SachielStrike.PILE?f.hand():prior.hand().subtract(f.direction().scale(1.4));Vec3 tip=mode==SachielStrike.PILE?f.tip():f.hand().add(f.direction().scale(1.4));
             var wall=level().clip(new net.minecraft.world.level.ClipContext(start,tip,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,this));
+            if(cableLevel!=null)cableCuts.attack(strikeChoice).beam(cableLevel,strikeName(mode),start,wall.getLocation(),STRIKE_RADIUS);
+            if(!striking||strikeHit)continue;
             var contact=com.projectseele.physics.CombatBodyContacts.clip(strikeTarget,start,wall.getLocation(),1.1);
             if(contact.isPresent())
             {

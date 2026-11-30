@@ -167,6 +167,8 @@ public final class SurfaceAngelAssaultR52
                 var ray=level.clip(new net.minecraft.world.level.ClipContext(from,to,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,s));
                 Vec3 visibleEnd=ray.getLocation();
                 com.projectseele.network.SeeleNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->s),new com.projectseele.network.ClientboundCannonBeamPacket(from.x,from.y,from.z,visibleEnd.x,visibleEnd.y,visibleEnd.z));
+                // R66 phase F: the beam's drawn path cuts a plugged cable it crosses.
+                s.cableCutsR66().attack(level.getGameTime()).beam(level,"armour beam",from,visibleEnd,AngelCableCutsR66.CANNON_BEAM_RADIUS);
                 tag.putBoolean("SurfaceArmorBeamFiredR52",true);
                 if(NervArmorColumnR50.surfaceImpactR52(level,s,from,to,site.armorDamage()))tag.putBoolean("SurfaceArmorHitR52",true);
                 return;

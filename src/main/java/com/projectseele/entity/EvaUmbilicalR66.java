@@ -2,9 +2,15 @@ package com.projectseele.entity;
 
 import static com.projectseele.entity.UmbilicalRulesR66.*;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
 
+import com.projectseele.ProjectSeele;
 import com.projectseele.config.SeeleConfig;
 import com.projectseele.network.ClientboundUmbilicalTrailR66;
 import com.projectseele.network.SeeleNetwork;
@@ -39,11 +45,19 @@ import org.jetbrains.annotations.Nullable;
 public final class EvaUmbilicalR66
 {
     private static final int HINT_RANGE = 512, HINT_PERIOD = 40;
+    /**
+     * The server's plugged cables (phase F), so an Angel's attack tests a handful of cables rather than the level's
+     * entities. Weak: a Unit unloaded with its chunk drops out on its own, and {@link #plugged} skips removed ones.
+     */
+    private static final Set<EvaUmbilicalR66> PLUGGED = Collections.newSetFromMap(new WeakHashMap<>());
 
     private final EvaUnit01Entity eva;
     private final UmbilicalTrailR66 trail = new UmbilicalTrailR66();
     private final DrainWindow window = new DrainWindow();
     private final double[] cutAt = new double[3];
+    private long cutGroundTick = Long.MIN_VALUE;
+    @Nullable
+    private Vec3 cutGround;
     private byte kind = KIND_SOCKET;
     private String dimension = "";
     private boolean warnArmed = true, migratedCheck, launchArmed;
@@ -93,6 +107,11 @@ public final class EvaUmbilicalR66
         eva.getEntityData().set(EvaUnit01Entity.DATA_UMBILICAL_STATE_R66, state);
         eva.getEntityData().set(EvaUnit01Entity.DATA_UMBILICAL_SOCKET_R66, Optional.ofNullable(socket == null ? null : socket.immutable()));
         if (state != CONNECTED) eva.getEntityData().set(EvaUnit01Entity.DATA_CABLE_USED_R66, 0);
+        if (!eva.level().isClientSide)
+        {
+            if (state == CONNECTED) PLUGGED.add(this);
+            else PLUGGED.remove(this);
+        }
     }
 
     // ----- plugging in and out -----
@@ -508,39 +527,101 @@ public final class EvaUmbilicalR66
     }
 
     /**
-     * Whether an attack box crosses this Unit's cable, from the socket along its path up to the plug; where it
-     * crosses is left in {@link #cutAt}.
+     * Whether an attack box crosses this Unit's cable, from the socket along its path up to the plug, outside the
+     * Unit's own hull; where it crosses is left in {@link #cutAt}. A Unit the logistics system holds is not cut, as
+     * by a hull hit.
      */
     boolean crosses(ServerLevel level, AABB box)
     {
-        if (state() != CONNECTED) return false;
-        Vec3 at = plugGround(level);
-        double plugHeight = at.y + EvaScale.UMBILICAL_SOCKET_HEIGHT;
-        return trail.crossing(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, at.x, at.y, at.z, at.x, plugHeight, at.z, cutAt);
+        if (state() != CONNECTED || eva.isNervLogisticsLocked()) return false;
+        AABB hull = eva.getBoundingBox();
+        if (!near(trail, box, hull)) return false;
+        // One ground read a tick, however many boxes an attack tests this tick.
+        if (cutGroundTick != level.getGameTime() || cutGround == null)
+        {
+            cutGroundTick = level.getGameTime();
+            cutGround = plugGround(level);
+        }
+        return crosses(trail, box, cutGround, hull, cutAt);
     }
 
     /**
-     * Cuts the cable of every Unit an Angel's attack box lies across (a whip or blade through the street), at the
-     * point where the box crosses it. The Angels' own attacks call this in phase F. Returns how many cables were cut.
+     * The cheap first test, before any ground read: the box meets the box round the trail's points, or the Unit's
+     * own footprint from its top down (the stretch to the plug and the plug's drop lie there or below it).
+     */
+    static boolean near(UmbilicalTrailR66 trail, AABB box, AABB hull)
+    {
+        if (trail.near(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) return true;
+        double[] b = trail.bounds();
+        // The last stretch runs from the newest point to under the plug: inside the box round both.
+        return box.maxX >= Math.min(b[0], hull.minX) && box.minX <= Math.max(b[3], hull.maxX)
+                && box.maxZ >= Math.min(b[2], hull.minZ) && box.minZ <= Math.max(b[5], hull.maxZ)
+                && box.minY <= Math.max(b[4], hull.maxY);
+    }
+
+    /**
+     * The cut decision: the box crosses the cable (its points, the stretch to the ground under the plug, the drop up
+     * to the plug at most to the hull's top) somewhere outside the hull. A blow that meets only the body, or the part
+     * of the cable against it, leaves the cable to the hull rules ({@link #hullHit}).
+     */
+    static boolean crosses(UmbilicalTrailR66 trail, AABB box, Vec3 plugGround, AABB hull, double[] at)
+    {
+        double plugHeight = Math.max(plugGround.y, Math.min(plugGround.y + EvaScale.UMBILICAL_SOCKET_HEIGHT, hull.maxY));
+        return trail.crossing(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ,
+                plugGround.x, plugGround.y, plugGround.z, plugGround.x, plugHeight, plugGround.z,
+                new double[] {hull.minX, hull.minY, hull.minZ, hull.maxX, hull.maxY, hull.maxZ}, at);
+    }
+
+    /** The plugged cables in this level, as a copy: a cut takes a cable off the set. */
+    static List<EvaUmbilicalR66> plugged(ServerLevel level)
+    {
+        if (PLUGGED.isEmpty()) return List.of();
+        List<EvaUmbilicalR66> links = new ArrayList<>(PLUGGED.size());
+        for (EvaUmbilicalR66 link : PLUGGED)
+            if (link.eva.level() == level && !link.eva.isRemoved() && link.state() == CONNECTED) links.add(link);
+        return links;
+    }
+
+    /** Whether any plugged cable in this level can touch the box: an Angel samples an attack for cables only then. */
+    static boolean anyNear(ServerLevel level, AABB box)
+    {
+        for (EvaUmbilicalR66 link : PLUGGED)
+            if (link.eva.level() == level && !link.eva.isRemoved() && near(link.trail, box, link.eva.getBoundingBox())) return true;
+        return false;
+    }
+
+    /**
+     * Cuts this cable where an Angel's attack box crosses it, once per attack: {@code done} holds the Units this
+     * attack has cut already. One log line a cut.
+     */
+    boolean cutBy(ServerLevel level, AABB box, String angel, String attack, @Nullable Set<UUID> done)
+    {
+        if (done != null && done.contains(eva.getUUID())) return false;
+        if (!crosses(level, box)) return false;
+        Vec3 at = new Vec3(cutAt[0], cutAt[1], cutAt[2]);
+        cut(level, at, "msg.projectseele.power_cable_severed");
+        if (done != null) done.add(eva.getUUID());
+        ProjectSeele.LOGGER.info("R66 cable cut by {} {}: unit {} (Unit-0{}) at {} {} {}", angel, attack, eva.getUUID(),
+                eva.getUnitVariant(), Math.round(at.x), Math.round(at.y), Math.round(at.z));
+        return true;
+    }
+
+    /**
+     * Cuts the cable of every plugged Unit an attack box lies across, at the point where the box crosses it. The
+     * Angels go through {@link AngelCableCutsR66}, which names the attack and cuts once per attack. Returns how many
+     * cables were cut.
      */
     public static int cutIfIntersects(ServerLevel level, AABB box)
     {
         int count = 0;
-        for (var unit : level.getEntitiesOfClass(EvaUnit01Entity.class, box.inflate(cableLength())))
-        {
-            var link = unit.umbilicalR66();
-            if (link.crosses(level, box))
-            {
-                link.cut(level, new Vec3(link.cutAt[0], link.cutAt[1], link.cutAt[2]), "msg.projectseele.power_cable_severed");
-                count++;
-            }
-        }
+        for (EvaUmbilicalR66 link : plugged(level)) if (link.cutBy(level, box, "an Angel", "attack", null)) count++;
         return count;
     }
 
     /** The Unit leaves the world (killed, discarded or another dimension): its socket is free. */
     void removed()
     {
+        PLUGGED.remove(this);
         if (eva.level() instanceof ServerLevel level) UmbilicalPylonBlockEntity.release(level, socket(), eva.getUUID());
     }
 

@@ -50,6 +50,7 @@ public final class GaghielEntity extends Mob implements Enemy, Angel, software.b
     private float strikeYaw;
     private UUID heldBy;
     private final Set<UUID> hit=new HashSet<>();
+    private final AngelCableCutsR66 cableCuts=new AngelCableCutsR66("Gaghiel");
     private Vec3 damagePoint;
     private boolean navalCoreHit;
     private boolean nativeProjectileProcessing;
@@ -345,6 +346,9 @@ public final class GaghielEntity extends Mob implements Enemy, Angel, software.b
     {
         var wall=level().clip(new net.minecraft.world.level.ClipContext(from,to,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,this));
         if(wall.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)to=wall.getLocation();
+        // R66 phase F: the jaws or fins sweeping this tick cut a plugged cable they pass through.
+        if(level() instanceof ServerLevel server)cableCuts.attack(server.getGameTime()-entityData.get(AGE))
+                .beam(server,attackKind()==BREACH?"breach":attackKind()==FIN_SWEEP?"fin sweep":"bite",from,to,radius*modelScaleR50());
         AABB swept=new AABB(from,to).inflate((radius+2)*modelScaleR50());
         for(LivingEntity victim:com.projectseele.physics.CombatEntityQueryR44.candidates(level(),swept,
                 e->e.isAlive()&&(e instanceof EvaUnit01Entity||e instanceof net.minecraft.world.entity.player.Player&&!e.isPassenger())))

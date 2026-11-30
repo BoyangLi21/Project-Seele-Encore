@@ -32,6 +32,9 @@ public final class UmbilicalTrailR66
 
     private final double[] x = new double[CAP], y = new double[CAP], z = new double[CAP];
     private final double[] range = new double[2];
+    /** The box round every point (min x, y, z, max x, y, z), worked out again after a point comes or goes. */
+    private final double[] bounds = new double[6];
+    private boolean boundsValid;
     private int size, cursor = 1, revision;
 
     /** Starts the trail at the socket's ground point. */
@@ -41,6 +44,7 @@ public final class UmbilicalTrailR66
         size = 1;
         cursor = 1;
         revision++;
+        boundsValid = false;
     }
 
     public int size() { return size; }
@@ -64,6 +68,7 @@ public final class UmbilicalTrailR66
         x[size] = px; y[size] = py; z[size] = pz;
         size++;
         revision++;
+        boundsValid = false;
         return true;
     }
 
@@ -95,6 +100,7 @@ public final class UmbilicalTrailR66
         System.arraycopy(z, index + 1, z, index, size - index - 1);
         size--;
         revision++;
+        boundsValid = false;
     }
 
     /**
@@ -113,6 +119,7 @@ public final class UmbilicalTrailR66
             if (!clear(x[i], y[i], z[i], unitX, unitY, unitZ, ground)) break;
             size--;
             revision++;
+            boundsValid = false;
             removed++;
         }
         if (size >= 3)
@@ -187,24 +194,80 @@ public final class UmbilicalTrailR66
     public boolean crossing(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
             double groundX, double groundY, double groundZ, double plugX, double plugY, double plugZ, double[] at)
     {
+        return crossing(minX, minY, minZ, maxX, maxY, maxZ, groundX, groundY, groundZ, plugX, plugY, plugZ, null, at);
+    }
+
+    /**
+     * As above, leaving out the cable inside {@code skip} (min x, y, z, max x, y, z; null for none): the Unit's own
+     * hull, where an attack box meets the body rather than the cable. The cut is the middle of the first run inside
+     * the box and outside {@code skip}.
+     */
+    public boolean crossing(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+            double groundX, double groundY, double groundZ, double plugX, double plugY, double plugZ,
+            double[] skip, double[] at)
+    {
         if (size == 0) return false;
         for (int i = 1; i < size; i++)
-            if (hit(x[i - 1], y[i - 1], z[i - 1], x[i], y[i], z[i], minX, minY, minZ, maxX, maxY, maxZ, at)) return true;
+            if (hit(x[i - 1], y[i - 1], z[i - 1], x[i], y[i], z[i], minX, minY, minZ, maxX, maxY, maxZ, skip, at)) return true;
         int last = size - 1;
-        return hit(x[last], y[last], z[last], groundX, groundY, groundZ, minX, minY, minZ, maxX, maxY, maxZ, at)
-                || hit(groundX, groundY, groundZ, plugX, plugY, plugZ, minX, minY, minZ, maxX, maxY, maxZ, at);
+        return hit(x[last], y[last], z[last], groundX, groundY, groundZ, minX, minY, minZ, maxX, maxY, maxZ, skip, at)
+                || hit(groundX, groundY, groundZ, plugX, plugY, plugZ, minX, minY, minZ, maxX, maxY, maxZ, skip, at);
+    }
+
+    /**
+     * Whether a box can touch the stretches between the points at all: it meets the box round every point. The
+     * stretch on to the Unit and the drop to its plug are not in it; the caller adds the Unit's own box.
+     */
+    public boolean near(double minX, double minY, double minZ, double maxX, double maxY, double maxZ)
+    {
+        if (size == 0) return false;
+        double[] b = bounds();
+        return maxX >= b[0] && minX <= b[3] && maxY >= b[1] && minY <= b[4] && maxZ >= b[2] && minZ <= b[5];
+    }
+
+    /** The box round every point, min x, y, z, max x, y, z; worked out again only after a point came or went. */
+    double[] bounds()
+    {
+        if (!boundsValid && size > 0)
+        {
+            bounds[0] = bounds[3] = x[0];
+            bounds[1] = bounds[4] = y[0];
+            bounds[2] = bounds[5] = z[0];
+            for (int i = 1; i < size; i++)
+            {
+                bounds[0] = Math.min(bounds[0], x[i]); bounds[3] = Math.max(bounds[3], x[i]);
+                bounds[1] = Math.min(bounds[1], y[i]); bounds[4] = Math.max(bounds[4], y[i]);
+                bounds[2] = Math.min(bounds[2], z[i]); bounds[5] = Math.max(bounds[5], z[i]);
+            }
+            boundsValid = true;
+        }
+        return bounds;
     }
 
     private boolean hit(double ax, double ay, double az, double bx, double by, double bz,
-            double minX, double minY, double minZ, double maxX, double maxY, double maxZ, double[] at)
+            double minX, double minY, double minZ, double maxX, double maxY, double maxZ, double[] skip, double[] at)
     {
         range[0] = 0;
         range[1] = 1;
         if (!(slab(ax, bx - ax, minX, maxX, range) && slab(ay, by - ay, minY, maxY, range) && slab(az, bz - az, minZ, maxZ, range)))
             return false;
+        double t0 = range[0], t1 = range[1];
+        if (skip != null)
+        {
+            range[0] = 0;
+            range[1] = 1;
+            if (slab(ax, bx - ax, skip[0], skip[3], range) && slab(ay, by - ay, skip[1], skip[4], range)
+                    && slab(az, bz - az, skip[2], skip[5], range))
+            {
+                // What is left of the run with the hull's part taken out: the piece before the hull, else the one after.
+                if (Math.min(t1, range[0]) - t0 > 1e-6) t1 = Math.min(t1, range[0]);
+                else if (t1 - Math.max(t0, range[1]) > 1e-6) t0 = Math.max(t0, range[1]);
+                else return false;
+            }
+        }
         if (at != null)
         {
-            double t = (range[0] + range[1]) * .5;
+            double t = (t0 + t1) * .5;
             at[0] = ax + (bx - ax) * t;
             at[1] = ay + (by - ay) * t;
             at[2] = az + (bz - az) * t;
@@ -244,6 +307,7 @@ public final class UmbilicalTrailR66
             z[size] = socketZ + packed[i + 2] / 2.0;
             size++;
         }
+        boundsValid = false;
     }
 
     @Override
