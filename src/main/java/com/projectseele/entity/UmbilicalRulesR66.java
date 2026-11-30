@@ -23,8 +23,12 @@ public final class UmbilicalRulesR66
     /** A rear hit cuts only within this far of the plug and inside this half-angle of the Unit's back (120 deg cone). */
     public static final double REAR_RANGE = 8, REAR_HALF_ANGLE = 60;
     public static final double WARN = .85, REARM = .80;
-    /** The launch exit plugs a released Unit into a free socket this near, during this many ticks after release. */
-    public static final double LAUNCH_REACH = 32;
+    /**
+     * The launch exit plugs a released Unit into a free socket this near, during this many ticks after release. 40, not
+     * 32: Tokyo-3's three exit sockets stand 39.2 blocks from the exits (r28_surface_power.json), and nothing may be
+     * placed nearer inside the launch protection (R66 phase E survey).
+     */
+    public static final double LAUNCH_REACH = 40;
     public static final int LAUNCH_WINDOW = 200;
     /** Ticks the plug key is held before it jettisons the cable (0.4 s). */
     public static final int HOLD_TICKS = 8;
