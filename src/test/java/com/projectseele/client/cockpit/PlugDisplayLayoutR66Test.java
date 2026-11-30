@@ -101,8 +101,8 @@ public final class PlugDisplayLayoutR66Test
         {
             PlugConsolesR66.Console console = PlugConsolesR66.console(id);
             double degreesPerUnit = Math.toDegrees(console.wide / console.centre.length()) / WIDE[id];
-            // (the map is a picture with a caption: the owner asked for it small, 2026-11-30)
-            check(degreesPerUnit * 10 * pixelsPerDegree >= (id == MAP ? 17 : 22), "a row of text is readable at 1080p on console " + id + ": " + degreesPerUnit * 10 * pixelsPerDegree + " px");
+            // (the map is a picture with a caption, and the Unit's console: the owner asked for both small, 2026-11-30)
+            check(degreesPerUnit * 10 * pixelsPerDegree >= (id == MAP ? 17 : id == UNIT ? 19 : 22), "a row of text is readable at 1080p on console " + id + ": " + degreesPerUnit * 10 * pixelsPerDegree + " px");
         }
         check(scale(1080, 70) == 3 && scale(1440, 70) == 4 && scale(2160, 70) == 4 && scale(480, 70) == 2, "the textures follow the picture's height");
 

@@ -55,7 +55,8 @@ public final class PlugConsolesR66
     {
         // (yaw to the right and elevation, degrees in the plug; distance from the eye and width, blocks; the lean)
         ALL[POWER] = new Console(POWER, 0, 20, .85F, .34F, 0, -.32F, true);
-        ALL[UNIT] = new Console(UNIT, -34, -18, .80F, .36F, .08F, .30F, true);
+        // The Unit's console smaller (owner 2026-11-30: "这个再小一点"), its outer corner about where it was.
+        ALL[UNIT] = new Console(UNIT, -35.5F, -19.5F, .80F, .28F, .08F, .30F, true);
         ALL[COMMS] = new Console(COMMS, 32, 15, .85F, .38F, -.08F, -.28F, true);
         ALL[ALERTS] = new Console(ALERTS, 0, -37, .80F, .34F, 0, .36F, true);
         ALL[EJECT] = new Console(EJECT, 0, -4, .78F, .44F, 0, 0, false);
