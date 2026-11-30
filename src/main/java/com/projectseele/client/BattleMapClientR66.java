@@ -88,6 +88,20 @@ public final class BattleMapClientR66
         contacts = List.of();
         packetNanos = 0L;
         shownFrame = null;
+        BattleHologramClientR66.reset();
+    }
+
+    /** The last reported Angels and Units. */
+    public static List<BattleBroadcastR66.Contact> contacts()
+    {
+        return contacts;
+    }
+
+    /** "LIVE HELI-1" while the broadcast arrives, "NO SIGNAL" in a battle without it, null with no Angel. */
+    public static String broadcastCaption()
+    {
+        if (BattleBroadcastR66.primary(contacts) == null) return null;
+        return liveReported() && shot != null ? "LIVE " + shot.label() : "NO SIGNAL";
     }
 
     private static boolean fresh(long staleNanos)
@@ -223,7 +237,7 @@ public final class BattleMapClientR66
         frameNanos = now;
         BattleMapViewR66.Frame frame = shownFrame;
         boolean battle = BattleBroadcastR66.primary(snapshot) != null;
-        String broadcast = !battle ? null : liveReported() && shot != null ? "LIVE " + shot.label() : "NO SIGNAL";
+        String broadcast = broadcastCaption();
         BattleMapViewR66.Caption caption = new BattleMapViewR66.Caption(battle, broadcast);
         long millis = System.currentTimeMillis();
         Util.backgroundExecutor().execute(() ->

@@ -15,6 +15,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projectseele.ProjectSeele;
+import com.projectseele.client.map.BattleHologramR66;
 import com.projectseele.client.map.CommandScreensR66;
 import com.projectseele.config.SeeleConfig;
 import com.projectseele.entity.EvaUnit01Entity;
@@ -180,6 +181,9 @@ public final class EvaCommandFeedClient
                     "dynamic/eva_command_standby_02")
     };
     private static DynamicTexture tacticalTexture;
+    private static DynamicTexture tacticalTableTexture;
+    private static final ResourceLocation TACTICAL_TABLE_ID =
+            new ResourceLocation(ProjectSeele.MODID, "dynamic/nerv_tactical_table_r66");
     private static final ResourceLocation TACTICAL_TEXTURE_ID =
             new ResourceLocation(ProjectSeele.MODID,
                     "dynamic/nerv_tactical_overview");
@@ -893,7 +897,18 @@ public final class EvaCommandFeedClient
                         0.0F, 0.0F, 1.0F, rows[0], rows[1]);
             }
         }
-        if (s20 && tacticalTexture != null)
+        if (s20 && battle && tacticalTexture != null)
+        {
+            // Owner 2026-11-30: the long pilot board lies flat, a table under the MAGI hologram.
+            Vec3 table = FacilityFrameClientR52.headquarters(level, new Vec3(CommandScreensR66.TABLE_X,
+                    CommandScreensR66.TABLE_Y, CommandScreensR66.TABLE_Z));
+            ensureTacticalTableTexture(minecraft);
+            renderScreen(event.getPoseStack(), camera, table, TACTICAL_TABLE_ID, minecraft,
+                    CommandScreensR66.TABLE_WIDTH, CommandScreensR66.TABLE_LENGTH, S20_SCREEN_YAW, -90.0F,
+                    SCREEN_VISIBILITY[3]);
+            renderPilotStatusBoard(event.getPoseStack(), camera, minecraft, SCREEN_VISIBILITY[3], table, 0.0F, 90.0F, 1.0F);
+        }
+        else if (s20 && tacticalTexture != null)
         {
             renderScreen(event.getPoseStack(), camera, FacilityFrameClientR52.headquarters(level,new Vec3(
                             S20CommandPresentationDirector.LOWER_SCREEN_X,
@@ -918,6 +933,14 @@ public final class EvaCommandFeedClient
                     CITY_TEXTURE_ID, minecraft, 38.0F, 12.5F,
                     180.0F, 0.0F, SCREEN_VISIBILITY[4]);
         }
+        if (s20 && battle)
+        {
+            // Last, so its lines blend over the board and the city wall behind it.
+            BattleHologramClientR66.render(event.getPoseStack(), event.getCamera(),
+                    position -> FacilityFrameClientR52.headquarters(level, position), minecraft,
+                    BattleMapClientR66.contacts(), SCREEN_VISIBILITY[1], SCREEN_VISIBILITY[2],
+                    BattleMapClientR66.broadcastCaption());
+        }
     }
 
     private static ResourceLocation feedTexture(int variant,long now)
@@ -940,31 +963,19 @@ public final class EvaCommandFeedClient
     }
 
     /**
-     * The S20 main screen with the battle screens on: the upper two slots become one tall panel for the
-     * wireframe map, split at its middle so each slot's switch still powers its half; the lowest slot, nearest
-     * the operators, carries the live broadcast, or a plan of the map while no broadcast arrives.
+     * The S20 main screen with the battle screens on (owner's layout of 2026-11-30): the live broadcast hangs at the
+     * top, 24 blocks wide on the old slots' slope, or the plan map while no broadcast arrives. Screen 0's button
+     * powers it; the MAGI hologram (screens 1 and 2) and the flat board are drawn after the other screens.
      */
     private static void renderS20BattleScreens(RenderLevelStageEvent event, ClientLevel level, Minecraft minecraft,
                                                Vec3 camera, boolean live, long now)
     {
-        Vec3 top = FacilityFrameClientR52.headquarters(level, new Vec3(S20_SCREEN_X[0], S20_SCREEN_Y[0], S20_SCREEN_Z[0]));
-        Vec3 middle = FacilityFrameClientR52.headquarters(level, new Vec3(S20_SCREEN_X[1], S20_SCREEN_Y[1], S20_SCREEN_Z[1]));
-        Vec3 bottom = FacilityFrameClientR52.headquarters(level, new Vec3(S20_SCREEN_X[2], S20_SCREEN_Y[2], S20_SCREEN_Z[2]));
-        float slotHeight = 15.0F * ServerboundEvaVideoFramePacket.FRAME_HEIGHT / ServerboundEvaVideoFramePacket.FRAME_WIDTH;
-        Vec3 up = top.subtract(middle).normalize();
-        double panel = top.distanceTo(middle) + slotHeight;
-        Vec3 centre = top.add(middle).scale(0.5D);
-        for (int half = 0; half < 2; half++)
-        {
-            int content = half == 0 ? CommandScreensR66.MAP_UPPER : CommandScreensR66.MAP_LOWER;
-            float[] rows = CommandScreensR66.rows(content, BattleMapClientR66.OBLIQUE_ASPECT);
-            renderScreen(event.getPoseStack(), camera, centre.add(up.scale((half == 0 ? 0.25D : -0.25D) * panel)),
-                    BattleMapClientR66.OBLIQUE_ID, minecraft, 15.0F, (float) (panel * 0.5D),
-                    S20_SCREEN_YAW, S20_UPPER_SCREEN_PITCH, SCREEN_VISIBILITY[half], rows[0], rows[1]);
-        }
-        int content = CommandScreensR66.content(CommandScreensR66.LAYOUT_S20, 2, true, live);
-        renderScreen(event.getPoseStack(), camera, bottom, slotTexture(content, 2, now), minecraft, 15.0F, slotHeight,
-                S20_SCREEN_YAW, S20_UPPER_SCREEN_PITCH, SCREEN_VISIBILITY[2]);
+        Vec3 centre = FacilityFrameClientR52.headquarters(level, new Vec3(CommandScreensR66.BROADCAST_X,
+                CommandScreensR66.BROADCAST_Y, CommandScreensR66.BROADCAST_Z));
+        int content = CommandScreensR66.content(CommandScreensR66.LAYOUT_S20, 0, true, live);
+        renderScreen(event.getPoseStack(), camera, centre, slotTexture(content, 0, now), minecraft,
+                CommandScreensR66.BROADCAST_WIDTH, CommandScreensR66.BROADCAST_HEIGHT, S20_SCREEN_YAW,
+                CommandScreensR66.SLOPE_PITCH, SCREEN_VISIBILITY[0]);
     }
 
     private static void renderReserveHall(RenderLevelStageEvent event,Minecraft minecraft)
@@ -1190,6 +1201,47 @@ public final class EvaCommandFeedClient
         int seconds = Math.max(0, unit.powerTicks()) / 20;
         return String.format(Locale.ROOT, "INTERNAL %02d:%02d",
                 seconds / 60, seconds % 60);
+    }
+
+    /**
+     * The flat board's raster: the same frame, bands and grid as the standing board on a dark glass plate, a little
+     * of the well's lit floor showing through it, so it reads as a table under the hologram. The plate stays dark
+     * enough for the pilot rows over the green-lit glass below.
+     */
+    private static void ensureTacticalTableTexture(Minecraft minecraft)
+    {
+        if (tacticalTableTexture != null)
+        {
+            return;
+        }
+        NativeImage image = new NativeImage(192, 384, false);
+        int plate = rgba(4, 6, 8, 210);
+        int grid = rgba(110, 55, 24, 235);
+        int amber = rgba(246, 150, 32, 255);
+        int red = rgba(215, 45, 42, 255);
+        int dim = rgba(110, 55, 24, 200);
+        for (int y = 0; y < image.getHeight(); y++)
+        {
+            for (int x = 0; x < image.getWidth(); x++)
+            {
+                image.setPixelRGBA(x, y, x % 24 == 0 || y % 24 == 0 ? grid : plate);
+            }
+        }
+        fillRect(image, 0, 0, 192, 4, amber);
+        fillRect(image, 0, 380, 192, 4, amber);
+        fillRect(image, 0, 0, 4, 384, amber);
+        fillRect(image, 188, 0, 4, 384, amber);
+        fillRect(image, 14, 30, 164, 2, red);
+        for (int unit = 0; unit < 3; unit++)
+        {
+            int top = 52 + unit * 104;
+            fillRect(image, 14, top, 164, 1, dim);
+            fillRect(image, 14, top + 96, 164, 1, dim);
+        }
+        fillRect(image, 14, 356, 164, 2, red);
+        tacticalTableTexture = new DynamicTexture(image);
+        tacticalTableTexture.setFilter(true, false);
+        minecraft.getTextureManager().register(TACTICAL_TABLE_ID, tacticalTableTexture);
     }
 
     private static void ensureTacticalTexture(Minecraft minecraft)

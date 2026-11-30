@@ -189,16 +189,20 @@ public final class BattleMapViewR66Test
         check(CommandScreensR66.content(s20, 0, false, true) == CommandScreensR66.PILOT_FEED
                 && CommandScreensR66.content(small3, 2, false, false) == CommandScreensR66.PILOT_FEED,
                 "Battle screens off: the pilot feeds as before");
-        check(CommandScreensR66.content(s20, 0, true, false) == CommandScreensR66.MAP_UPPER
-                && CommandScreensR66.content(s20, 1, true, false) == CommandScreensR66.MAP_LOWER,
-                "The S20 main screen's upper two slots carry the map");
-        check(CommandScreensR66.content(s20, 2, true, true) == CommandScreensR66.BROADCAST, "Live: the broadcast");
-        check(CommandScreensR66.content(s20, 2, true, false) == CommandScreensR66.MAP_PLAN, "No broadcast: the plan map");
-        check(CommandScreensR66.content(small3, 0, true, true) == CommandScreensR66.MAP_CROP
-                && CommandScreensR66.content(small3, 1, true, true) == CommandScreensR66.BROADCAST
-                && CommandScreensR66.content(small3, 1, true, false) == CommandScreensR66.MAP_PLAN
+        check(CommandScreensR66.content(s20, 0, true, true) == CommandScreensR66.BROADCAST,
+                "S20 screen 0: the live broadcast at the top");
+        check(CommandScreensR66.content(s20, 0, true, false) == CommandScreensR66.MAP_PLAN,
+                "S20 screen 0 without a broadcast: the plan map");
+        check(CommandScreensR66.content(s20, 1, true, false) == CommandScreensR66.HOLOGRAM
+                && CommandScreensR66.content(s20, 2, true, true) == CommandScreensR66.HOLOGRAM_TAGS,
+                "S20 screens 1 and 2: the hologram and its names");
+        check(CommandScreensR66.content(small3, 0, true, true) == CommandScreensR66.BROADCAST
+                && CommandScreensR66.content(small3, 0, true, false) == CommandScreensR66.MAP_PLAN
+                && CommandScreensR66.content(small3, 1, true, true) == CommandScreensR66.MAP_CROP
                 && CommandScreensR66.content(small3, 2, true, true) == CommandScreensR66.MAP_PLAN,
-                "Small rooms: map, broadcast (or plan), plan");
+                "Small rooms: broadcast (or plan), map, plan; screen 0 is the broadcast everywhere");
+        check(Math.abs(CommandScreensR66.BROADCAST_HEIGHT * 16 - CommandScreensR66.BROADCAST_WIDTH * 9) < 1e-4
+                && CommandScreensR66.BROADCAST_WIDTH > 15, "The broadcast is 16:9 and wider than the old slots");
         long now = 10_000_000_000L;
         check(CommandScreensR66.live(true, now - 2_000_000_000L, now), "A frame two seconds old is live");
         check(!CommandScreensR66.live(true, now - 3_000_000_000L, now), "Three seconds without a frame is lost");

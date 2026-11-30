@@ -685,10 +685,10 @@ public final class NervOperationsConsole
             boolean battle = com.projectseele.config.SeeleConfig.battleScreensEnabled();
             String label = switch (screen)
             {
-                case 0 -> battle ? "Battle map, upper half" : "EVA-00 cockpit screen";
-                case 1 -> battle ? "Battle map, lower half" : "EVA-01 cockpit screen";
-                case 2 -> battle ? "Live broadcast screen" : "EVA-02 cockpit screen";
-                case 3 -> "lower tactical screen";
+                case 0 -> battle ? "Live broadcast screen" : "EVA-00 cockpit screen";
+                case 1 -> battle ? "MAGI tactical hologram" : "EVA-01 cockpit screen";
+                case 2 -> battle ? "MAGI hologram names and captions" : "EVA-02 cockpit screen";
+                case 3 -> battle ? "Pilot status table" : "lower tactical screen";
                 default -> "Tokyo-3 city status wall";
             };
             result = new ActionResult(true,

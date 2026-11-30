@@ -1,20 +1,34 @@
 package com.projectseele.client.map;
 
 /**
- * What each of the command room's three video screens shows (R66).
+ * What each command-room screen shows, and where the S20 room puts them (R66).
  *
- * <p>With the battle screens on, the S20 main screen's upper two slots join into one tall panel carrying the
- * wireframe battle map (each slot's own power switch still opens and closes its half) and the third slot carries
- * the live broadcast of the Angel. The smaller rooms (reserve hall and the older layouts) show the map, the
- * broadcast and a plan map side by side. A broadcast that stops arriving gives its screen back to the plan map.
- * With the battle screens off every screen carries its pilot's first-person feed as before.</p>
+ * <p>With the battle screens on, the S20 room follows the owner's layout of 2026-11-30: the live broadcast hangs
+ * at the top of the main screen, 16:9 and larger than the old slots; the long pilot-status board lies flat; the
+ * MAGI tactical map stands over it as a hologram. The three video power buttons become: screen 0 the broadcast,
+ * screen 1 the hologram, screen 2 the hologram's names and captions. The smaller rooms (reserve hall and the older
+ * layouts) keep three 16:9 screens: broadcast, map, plan. A broadcast that stops arriving gives its screen to the
+ * plan map. With the battle screens off every screen carries its pilot's first-person feed as before.</p>
  */
 public final class CommandScreensR66
 {
-    public static final int PILOT_FEED = 0, MAP_UPPER = 1, MAP_LOWER = 2, BROADCAST = 3, MAP_PLAN = 4, MAP_CROP = 5;
+    public static final int PILOT_FEED = 0, MAP_UPPER = 1, MAP_LOWER = 2, BROADCAST = 3, MAP_PLAN = 4, MAP_CROP = 5,
+            HOLOGRAM = 6, HOLOGRAM_TAGS = 7;
     public static final int LAYOUT_S20 = 0, LAYOUT_SMALL = 1;
     /** A broadcast frame older than this no longer counts as live. */
     public static final long BROADCAST_STALE_NANOS = 2_500_000_000L;
+
+    /*
+     * S20 positions, in the S20 frame before the headquarters offset (this save adds (0,-93,0)). The broadcast stays
+     * on the old slots' 27.3 degree plane, centred on the old top slot and widened from 15 to 24 blocks; the hall is
+     * open from x 7 to 49 at that height. The board keeps its centre column and lies flat a fifth of a block over
+     * the lit glass floor of the well (whose top is at y -437), a table for the hologram above it.
+     */
+    public static final double BROADCAST_X = 28.0D, BROADCAST_Y = -407.0D, BROADCAST_Z = 327.33D;
+    public static final float BROADCAST_WIDTH = 24.0F, BROADCAST_HEIGHT = BROADCAST_WIDTH * 9.0F / 16.0F;
+    public static final float SLOPE_PITCH = -27.3F;
+    public static final double TABLE_X = 28.0D, TABLE_Y = -436.8D, TABLE_Z = 331.623D;
+    public static final float TABLE_WIDTH = 15.0F, TABLE_LENGTH = 40.5F;
 
     private CommandScreensR66() {}
 
@@ -22,8 +36,8 @@ public final class CommandScreensR66
     {
         if (!battleScreens) return PILOT_FEED;
         int broadcast = broadcastLive ? BROADCAST : MAP_PLAN;
-        if (layout == LAYOUT_S20) return slot == 0 ? MAP_UPPER : slot == 1 ? MAP_LOWER : broadcast;
-        return slot == 0 ? MAP_CROP : slot == 1 ? broadcast : MAP_PLAN;
+        if (layout == LAYOUT_S20) return slot == 0 ? broadcast : slot == 1 ? HOLOGRAM : HOLOGRAM_TAGS;
+        return slot == 0 ? broadcast : slot == 1 ? MAP_CROP : MAP_PLAN;
     }
 
     public static boolean live(boolean hasTexture, long lastFrameNanos, long nowNanos)
@@ -31,10 +45,7 @@ public final class CommandScreensR66
         return hasTexture && lastFrameNanos != 0L && nowNanos - lastFrameNanos <= BROADCAST_STALE_NANOS;
     }
 
-    /**
-     * The texture rows a screen shows: the joined panel's halves split the tall map at its middle, and a small
-     * 16:9 screen shows the middle band of it.
-     */
+    /** The texture rows a screen shows: a small 16:9 screen shows the middle band of the tall map. */
     public static float[] rows(int content, float panelAspect)
     {
         return switch (content)
