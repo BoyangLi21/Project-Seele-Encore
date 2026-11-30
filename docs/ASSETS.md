@@ -45,7 +45,7 @@ R10 负责人授权下载的九份 Battle Orchestra 模型与纹理仅放在 `ex
 | `sounds/cannon_sight_lock.ogg` | 三个瞄准标记重合的确认音 | 原创：`tools/build_cannon_sight_audio_r64.py` 固定种子数学合成（1568 Hz 和 2093 Hz 的四度双音，带慢颤），无采样、无原作旋律 |
 | `sounds/cannon_vent.ogg` | 开火后炮身冷却排气 | 原创：`tools/build_cannon_sight_audio_r64.py` 固定种子数学合成（阀门低频一响，随后是音高和响度一起下降的高频噪声），无采样 |
 | `sounds/cannon_fuse.ogg` | 熔断器弹出、推入 | 原创：`tools/build_cannon_sight_audio_r64.py` 固定种子数学合成（相隔 0.09 秒的两下低频撞击，各带一小段金属泛音），无采样 |
-| `sounds/cannon_charge.ogg` | 阳电子炮蓄力（手持炮和八岛固定炮位，此前借用拉米尔的 `beam_charge`） | R66 原创：`tools/build_cannon_charge_r66.py` 候选 C `arc_overload` 固定种子数学合成（150 Hz 以下爬升的 50 Hz 电网哼声和 100 Hz 线，其上全是噪声：随电压峰值打出的电弧嘶响、放电爆裂、上升的压力噪声和接触器闷响），无采样、无振铃/拨弦/槌击类音色；3.0 秒，默认 60 tick 蓄力时以原速播放 |
+| `sounds/cannon_charge.ogg` | 阳电子炮蓄力（手持炮和八岛固定炮位，此前借用拉米尔的 `beam_charge`） | R66 原创：`tools/build_cannon_charge_r66.py` 候选 A `transformer_yard` 固定种子数学合成（负责人 2026-11-30 选定：七组变压器接入、接触器闷响，50 Hz 电网哼声升到 66 Hz 并随铁芯饱和变厚，电弧从零星爆裂长到密集嘶响），无采样、无振铃/拨弦/槌击类音色；3.0 秒，默认 60 tick 蓄力时以原速播放 |
 
 全部由脚本以固定随机种子生成，可复现；无采样、无原作旋律。许可随仓库 MIT。`tools/gen_sounds.ps1` 已在 c0ffbb9e 清理时移出工作树，取用见 git 历史；上表其余未标 R61 的文件仍由它生成。
 
