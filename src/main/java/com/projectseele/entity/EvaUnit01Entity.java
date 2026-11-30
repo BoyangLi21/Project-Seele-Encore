@@ -3637,6 +3637,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     {
         float baseDamage = lance ? MELEE_LANCE_DAMAGE : knife ? MELEE_KNIFE_DAMAGE : MELEE_FIST_DAMAGE;
         float damage = baseDamage * this.getMeleeMultiplier();
+        if (lance && !prone && this.strikeAlongLanceR66(pilot, EvaLanceHoldR66.THRUST, LANCE_THRUST_RADIUS_R66, damage, 1.1D)) return;
         Vec3 forward = this.getForward().multiply(1.0D, 0.0D, 1.0D).normalize();
         double strikeHeight = prone ? 3.2D : this.isPilotCrouching() ? 8.0D : 14.0D;
         double verticalRadius = prone ? 3.2D : this.isPilotCrouching() ? 6.0D : 10.0D;
@@ -3648,6 +3649,24 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
 
     /** R66: ticks until the lance's own thrust, and its own sweep, land; -1 with none on its way. */
     private int lanceThrustLandsR66 = -1, lanceSweepLandsR66 = -1;
+    /** Blocks around the shaft a lance strike reaches: the thrust's fork, and the sweep's shaft moving across. */
+    private static final double LANCE_THRUST_RADIUS_R66 = 4.0D, LANCE_SWEEP_RADIUS_R66 = 6.0D;
+
+    /**
+     * R66 (owner 2026-11-30, "改，沿枪身"): a lance strike by its own clips lands along the shaft as its clip has it at
+     * contact, front hand to point (the thrust reaches 57 blocks, where the lance is drawn), instead of the shared
+     * melee box 5-35 blocks ahead. False without the clips or held otherwise: the caller then uses the box.
+     */
+    private boolean strikeAlongLanceR66(LivingEntity pilot, String clip, double radius, float damage, double knockback)
+    {
+        if (!EvaLanceHoldR66.holds(this)) return false;
+        float[] row = EvaLanceHoldR66.contactRow(clip);
+        if (row == null) return false;
+        Vec3[] shaft = EvaLanceHoldR66.shaft(EvaRifleKinematics.world(this, 1F), row, EvaLanceDrawR66.HELD, EvaLanceDrawR66.GRIP);
+        if (this.getTags().contains("seele_motion_lab")) ProjectSeele.LOGGER.info("EVA lance {} along the shaft {} -> {}", clip, shaft[0], shaft[1]);
+        this.strikeSweepR32(pilot, shaft[0], shaft[1], radius, damage, knockback);
+        return true;
+    }
 
     /** Server, once a tick: a strike of the lance by its own clips lands when its clip's point arrives. */
     private void tickLanceStrikesR66()
@@ -4029,6 +4048,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         boolean knife = this.getWeapon() == WEAPON_KNIFE, lance = this.getWeapon() == WEAPON_LANCE;
         float baseDamage = lance ? SMASH_LANCE_DAMAGE : knife ? SMASH_KNIFE_DAMAGE : SMASH_FIST_DAMAGE;
         float damage = baseDamage * this.getMeleeMultiplier();
+        if (lance && this.strikeAlongLanceR66(pilot, EvaLanceHoldR66.SWEEP, LANCE_SWEEP_RADIUS_R66, damage, 2.0D)) return;
         Vec3 forward = this.getForward().multiply(1.0D, 0.0D, 1.0D).normalize();
         Vec3 center = this.position().add(forward.scale(
                 MELEE_REACH + EvaScale.fromLegacy(1.0D)))

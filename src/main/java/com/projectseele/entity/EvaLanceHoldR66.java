@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.projectseele.util.WeakIdentityMap;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -238,6 +239,32 @@ public final class EvaLanceHoldR66
             elbow(pose,"l",elbowLeft,w);
         }
         return new Line(grip,along,ahead,backRight,backLeft,elbowRight,elbowLeft);
+    }
+
+    /**
+     * The lance at a strike's contact, from its clip's own row in the pose's space: grip xyz, along xyz, and how far
+     * ahead of the grip the front hand is (blocks). Null without the clips. The server lands the strike along this
+     * shaft (owner 2026-11-30, "改，沿枪身"), so the hit is where the lance is drawn.
+     */
+    public static float[] contactRow(String clip)
+    {
+        Lines lines=ENABLED ? STRIKES.get(clip) : null;
+        if (lines==null) return null;
+        float[][] rows=lines.rows();
+        float at=Mth.clamp(lines.contact(),0,1)*(rows.length-1);
+        int a=(int)at,b=Math.min(a+1,rows.length-1);
+        float part=at-a;
+        Vector3f grip=row(rows,a,b,part,0),along=row(rows,a,b,part,3).normalize();
+        return new float[]{grip.x,grip.y,grip.z,along.x,along.y,along.z,Mth.lerp(part,rows[a][6],rows[b][6])};
+    }
+
+    /** The struck stretch of the shaft in the world, front hand to point: a contact row through the Unit's frame. */
+    public static Vec3[] shaft(Matrix4f world,float[] row,float held,float grip)
+    {
+        Vector3f at=new Vector3f(row[0],row[1],row[2]),along=new Vector3f(row[3],row[4],row[5]).normalize();
+        Vector3f front=world.transformPosition(new Vector3f(along).mul(row[6]/EvaScale.RENDER_SCALE).add(at));
+        Vector3f point=world.transformPosition(new Vector3f(along).mul((held-grip)/EvaScale.RENDER_SCALE).add(at));
+        return new Vec3[]{new Vec3(front.x,front.y,front.z),new Vec3(point.x,point.y,point.z)};
     }
 
     private static Vector3f row(float[][] rows,int a,int b,float part,int from)
