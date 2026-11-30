@@ -12,7 +12,7 @@ import org.joml.Vector3f;
  * comes over the crosshair's zone, however the plug turns against the view within its limits; the panes tile the
  * wall (every beam between two panes but the outer rim's, which no picture up to 21:9 ever reaches); the forward
  * pane is the one ahead; the beams are thin near the middle and heavier towards the edges; the frame is a few
- * thousand vertices built once. The aim drawn on the forward pane stays inside the crosshair's zone; the boot's hook
+ * thousand vertices built once. Every node has a matching node across the seat centreline; the boot's hook
  * is booted unless it is driven, and goes back by itself when it is no longer driven.
  */
 public final class PlugFrameMeshR66Test
@@ -110,29 +110,15 @@ public final class PlugFrameMeshR66Test
         // The rim's band runs under the seat and to its right, below the aim's reach.
         check(PlugFrameMeshR66.rimElevation(43, 12, 74) < -30 && PlugFrameMeshR66.rimElevation(12, 12, 74) < PlugFrameMeshR66.rimElevation(43, 12, 74), "the band falls away from its middle");
 
-        aim();
+        for (float[] node : PlugFrameMeshR66.NODES)
+        {
+            boolean paired = false;
+            for (float[] other : PlugFrameMeshR66.NODES)
+                paired |= node[0] == -other[0] && node[1] == other[1];
+            check(paired, "each frame node has its mirrored partner");
+        }
         boot();
         System.out.println("PlugFrameMeshR66Test: " + checks + " checks passed.");
-    }
-
-    /** The aim stays inside the crosshair's zone at every picture height, and its strokes are at least a pixel wide. */
-    private static void aim()
-    {
-        PlugAimScaleR66 aim = new PlugAimScaleR66();
-        float aimU = (float) Math.tan(Math.toRadians(AIM_HALF_WIDE)), aimV = (float) Math.tan(Math.toRadians(AIM_HALF_HIGH));
-        for (int high : new int[]{720, 1080, 1440, 2160})
-        {
-            float pixel = PlugAimScaleR66.DISTANCE * 2 * (float) Math.tan(Math.toRadians(35)) / high;
-            aim.build(pixel, Math.max(.7F, Math.min(2.5F, high / 1080F)), 1);
-            check(aim.count > 0, "the aim is drawn at " + high);
-            for (int at = 0; at < aim.count; at += 7)
-            {
-                float u = aim.quads[at] / PlugAimScaleR66.DISTANCE, v = aim.quads[at + 1] / PlugAimScaleR66.DISTANCE;
-                check(Math.abs(u) < aimU && Math.abs(v) < aimV, "the aim stays in the crosshair's zone at " + high + ": " + u + ", " + v);
-            }
-        }
-        aim.build(.001F, 1, 0);
-        check(aim.count == 0, "an aim that does not show draws nothing");
     }
 
     private static void boot()

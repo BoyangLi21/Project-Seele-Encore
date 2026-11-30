@@ -92,6 +92,22 @@ public final class PilotCockpitR64
     private static final CockpitMeshR64.State STATE = new CockpitMeshR64.State();
     private static long frame;
     private static float seconds, shown, light = 1, lastYaw, lastPitch, lagX, lagY;
+    // Opt-in review timing. Count only the display preparation and its draw submissions.
+    private static final boolean TIME_DISPLAY = Boolean.getBoolean("projectseele.cockpitTiming");
+    private static final long[] displayNanos = TIME_DISPLAY ? new long[240] : null;
+    private static long frameCost;
+    private static int timingIndex;
+
+    private static void recordDisplayTime()
+    {
+        displayNanos[timingIndex++] = frameCost;
+        if (timingIndex < displayNanos.length) return;
+        java.util.Arrays.sort(displayNanos);
+        com.projectseele.ProjectSeele.LOGGER.info("Cockpit display CPU (240 frames) median={} us p95={} us",
+                displayNanos[120] / 1000, displayNanos[227] / 1000);
+        timingIndex = 0;
+    }
+
     private static float leftPush, rightPush, tilt, leftTrigger, rightTrigger, swayX, swayY, roll, plugYaw;
     private static boolean seated, hadLook, wallOn;
     private static float[] far = new float[256];
@@ -170,7 +186,9 @@ public final class PilotCockpitR64
         if (display)
         {
             graphics.flush();
-            PlugDisplayR66.prepare(mc, player, partial, wallOn, PlugDisplayLayoutR66.windowPitch(STATE.pitch), STATE.yaw);
+            long start = TIME_DISPLAY ? System.nanoTime() : 0;
+            PlugDisplayR66.prepare(mc, player, partial, wallOn);
+            if (TIME_DISPLAY) frameCost = System.nanoTime() - start;
         }
         else PlugDisplayR66.off();
         float strength = PilotLclR64.strength(), under = PilotLclR64.under();
@@ -218,12 +236,6 @@ public final class PilotCockpitR64
     public static Matrix4f plugFrame()
     {
         return new Matrix4f().translate(STATE.swayX, STATE.swayY, 0).rotateZ(STATE.roll).rotateX(STATE.pitch).rotateY(STATE.yaw);
-    }
-
-    /** R66: the same for the display's windows, which ride the wall at half the plug's pitch (PlugDisplayLayoutR66.WINDOW_FOLLOW). */
-    public static Matrix4f windowFrame()
-    {
-        return new Matrix4f().translate(STATE.swayX, STATE.swayY, 0).rotateZ(STATE.roll).rotateX(PlugDisplayLayoutR66.windowPitch(STATE.pitch)).rotateY(STATE.yaw);
     }
 
     /**
@@ -373,7 +385,12 @@ public final class PilotCockpitR64
         RenderSystem.setShaderColor(1, 1, 1, 1);
         // R66: the display's frame first (opaque, with depth), so that the yokes stand in front of it.
         Matrix4f plug = display ? plugFrame() : null;
-        if (display) PlugDisplayR66.drawSolid(plug, projection);
+        if (display)
+        {
+            long start = TIME_DISPLAY ? System.nanoTime() : 0;
+            PlugDisplayR66.drawSolid(plug, projection);
+            if (TIME_DISPLAY) frameCost += System.nanoTime() - start;
+        }
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder buffer = Tesselator.getInstance().getBuilder();
         if (MESH.solidCount > 0)
@@ -385,8 +402,14 @@ public final class PilotCockpitR64
         if (display)
         {
             // What lies on the panes, then the windows: behind the LCL, in front of the frame.
+            long start = TIME_DISPLAY ? System.nanoTime() : 0;
             PlugDisplayR66.drawFar(plug, projection, partial);
-            PlugDisplayR66.drawWindows(windowFrame());
+            PlugDisplayR66.drawWindows(plug);
+            if (TIME_DISPLAY)
+            {
+                frameCost += System.nanoTime() - start;
+                recordDisplayTime();
+            }
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             RenderSystem.disableBlend();
         }
@@ -411,8 +434,6 @@ public final class PilotCockpitR64
             BufferUploader.drawWithShader(buffer.end());
             RenderSystem.depthMask(true);
         }
-        // The aim on the forward pane: last, over everything in the plug.
-        if (display) PlugDisplayR66.drawAim(window.getHeight());
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.enableCull();

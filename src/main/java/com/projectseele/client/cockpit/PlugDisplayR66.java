@@ -61,23 +61,8 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 /**
- * R66: the plug's display, in first person: the readouts are windows on the plug's wall, in its frame, not a flat
- * layer over the picture.
- * <p>
- * Up to R65 every readout of the plug (EvaPilotDisplayR45's power, Unit and weapon windows and its warnings, the
- * chat window, the eject question, the cabin sequence's line, the Angel alarm's red edges) was drawn on the screen
- * over the yokes. Here each is painted into a texture of its own (only when what it says changes, ten times a second
- * at most) and laid on the wall as a curved window, turning with the plug and the seat (PlugDisplayLayoutR66 places
- * them), lit by itself: NERV's amber and green on a dark ground, a scan line every other texel, a faint glow round its
- * edge, the LCL's colour over it as over everything in the plug. Figures that run every frame (the countdown's
- * hundredths, the synchronisation's two waves, a voice's level) are drawn as shapes on the window, not painted.
- * Around the windows stands the frame the display's panes are held in (PlugFrameMeshR66), and on the forward pane
- * the aim (PlugAimScaleR66) in place of a cross on the screen.
- * <p>
- * Everything here is drawn in the cockpit's own pass (PilotCockpitR64.draw): after the world and whatever shader pack
- * has finished with it, with the cockpit's own projection, depth of its own, and only the game's own shaders
- * (position-colour and position-texture-colour), the same way the yokes have been drawn since R64. Off with
- * screen_effects.diegeticCockpitHud in the client config: the flat overlays come back, the frame goes.
+ * The plug's close, angled instruments. Each display is repainted only when its readout changes.
+ * The glass, housings and yokes share a depth buffer in the vanilla GUI render pass after Oculus.
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID, value = Dist.CLIENT)
 public final class PlugDisplayR66
@@ -85,7 +70,7 @@ public final class PlugDisplayR66
     private static final int AMBER = 0xFFE8A058, WHITE = 0xFFE2E7DF, MUTED = 0xFFBCC8C4, RED = 0xFFF16B51, GREEN = 0xFFA6C49A,
             ORANGE = 0xFFFF7A00, PALE = 0xFFE8D2B8, GREY = 0xFF8A8178, CYAN = 0xFF75D0DA, PLAIN = 0xFFC4CCC8;
     /** A window's dark ground. */
-    private static final int GROUND = 0xC40A1012;
+    private static final int GROUND = 0xF2101919;
     /** At most so many windows are painted in one frame; the rest wait for the next. */
     private static final int PAINTS_PER_FRAME = 2;
 
@@ -105,7 +90,7 @@ public final class PlugDisplayR66
     private static final TextureTarget[] TARGETS = new TextureTarget[COUNT];
     private static final Throttle[] THROTTLES = new Throttle[COUNT];
     private static final int[] ACCENT = new int[COUNT], GROUNDED = new int[COUNT];
-    private static final float[] SHOWN = new float[COUNT], GUARD = new float[COUNT];
+    private static final float[] SHOWN = new float[COUNT];
     private static final boolean[] WANT = new boolean[COUNT];
     private static final Painter[] PAINTERS = new Painter[COUNT];
     private static int scale;
@@ -116,11 +101,12 @@ public final class PlugDisplayR66
     private static final PlugFrameMeshR66 FRAME = new PlugFrameMeshR66();
     private static VertexBuffer frameSolid, frameGlow, frameBand;
     private static float[][] paneFills;
-    private static final PlugAimScaleR66 AIM = new PlugAimScaleR66();
+    private static VertexBuffer instrumentMounts, instrumentGlass;
+    private static final Vector3f FACE_POINT = new Vector3f();
 
     /** What this frame shows, worked out by {@link #prepare}. */
-    private static boolean frameShown, aimShown, useVisor;
-    private static float aimAlpha, wallAlpha = 1, visorAlpha, jitterYaw, jitterElevation, blink = 1, damage;
+    private static boolean frameShown, useVisor;
+    private static float wallAlpha = 1, visorAlpha, jitterYaw, jitterElevation, blink = 1, damage;
     private static EvaUnit01Entity eva;
     private static float partialTick;
     /** The countdown's figures (minutes, seconds, hundredths; -1 dashes), whether they show, their colour. */
@@ -138,7 +124,7 @@ public final class PlugDisplayR66
 
     static
     {
-        for (int i = 0; i < COUNT; i++) THROTTLES[i] = new Throttle(100, 125);
+        for (int i = 0; i < COUNT; i++) THROTTLES[i] = new Throttle();
     }
 
     private PlugDisplayR66() {}
@@ -168,7 +154,7 @@ public final class PlugDisplayR66
     /** Something of the display is drawn this frame: the cockpit's pass must run. */
     static boolean anything()
     {
-        if (frameShown || aimShown) return true;
+        if (frameShown) return true;
         for (int i = 0; i < COUNT; i++) if (SHOWN[i] > .01F) return true;
         return false;
     }
@@ -198,8 +184,7 @@ public final class PlugDisplayR66
     /** Not in the plug's first person (or the display is off): nothing of it is drawn, and it comes back faded in. */
     static void off()
     {
-        frameShown = aimShown = false;
-        aimAlpha = 0;
+        frameShown = false;
         java.util.Arrays.fill(SHOWN, 0);
         lastFrame = 0;
         eva = null;
@@ -210,10 +195,8 @@ public final class PlugDisplayR66
      * they are due. Must run outside the cockpit's projection (it draws into the windows' own textures).
      *
      * @param wallOn the plug's wall carries the picture (the Unit is synchronised)
-     * @param pitch  the windows' pitch against the view (PlugDisplayLayoutR66.windowPitch), radians
-     * @param yaw    the plug's yaw against the view, radians
      */
-    static void prepare(Minecraft mc, LocalPlayer player, float partial, boolean wallOn, float pitch, float yaw)
+    static void prepare(Minecraft mc, LocalPlayer player, float partial, boolean wallOn)
     {
         long nanos = AircraftRenderClockR21.frameNanos();
         float dt = lastFrame == 0 ? 0 : Mth.clamp((nanos - lastFrame) / 1e9F, 0, .1F);
@@ -225,6 +208,9 @@ public final class PlugDisplayR66
         float aspect = window.getWidth() / (float) pixelsHigh;
         if (wall == null || Math.abs(aspect - laidAspect) > 1e-3F)
         {
+            if (instrumentMounts != null) instrumentMounts.close();
+            if (instrumentGlass != null) instrumentGlass.close();
+            instrumentMounts = instrumentGlass = null;
             laidAspect = aspect;
             wall = PlugDisplayLayoutR66.layout(PilotCockpitR64.FOV, aspect);
             int[] sight = PlugCannonSightR64.window(1000, 1000);
@@ -251,17 +237,13 @@ public final class PlugDisplayR66
         wallAlpha = 1 - smooth(Mth.clamp(down / PlugCannonSightR64.COVERING, 0, 1));
         visorAlpha = smooth(Mth.clamp((down - PlugCannonSightR64.SETTLING) / (1 - PlugCannonSightR64.SETTLING), 0, 1));
         frameShown = PilotCockpitR64.interior() && (wallOn || !booted);
-        boolean sighted = eva != null && ClientForgeEvents.isRifleSightActive(eva);
-        aimShown = wallOn && booted && eva != null && !activation && !sighted && wallAlpha > .01F;
-        aimAlpha += ((aimShown ? wallAlpha : 0) - aimAlpha) * ease(dt, .12F);
-        aimShown |= aimAlpha > .01F;
         damage = ClientForgeEvents.damageFlash(partial);
         boolean berserk = eva != null && PilotBerserkViewR64.active(eva);
         if (berserk && eva.isBerserk() && (eva.berserkPhaseAge(partial) < 60 || (int) (eva.berserkPhaseAge(partial) / 2) % 49 < 2))
         {
             int frame = (int) (eva.berserkPhaseAge(partial) / 2);
-            jitterYaw = (frame % 7 - 3) * .12F;
-            jitterElevation = (frame % 5 - 2) * .08F;
+            jitterYaw = (frame % 7 - 3) * .002F;
+            jitterElevation = (frame % 5 - 2) * .002F;
         }
         else jitterYaw = jitterElevation = 0;
 
@@ -289,6 +271,9 @@ public final class PlugDisplayR66
         boolean leaving = plug != null && PilotSequenceDisplayR64.leaving(plug);
         WANT[SEQUENCE] = booted && sequence >= 0 && (sealed || released || !leaving && sequenceFade > .05F);
 
+        WANT[SEQUENCE] &= !WANT[EJECT];
+        WANT[POWER] &= !WANT[EJECT] && !WANT[SEQUENCE];
+
         PAINTERS[POWER] = eva == null ? null : c -> power(c, eva, partial);
         PAINTERS[UNIT] = eva == null ? null : c -> unit(c, eva, partial);
         PAINTERS[COMMS] = c -> comms(c, said, now);
@@ -306,27 +291,20 @@ public final class PlugDisplayR66
         for (int id = 0; id < COUNT; id++)
         {
             SHOWN[id] += ((WANT[id] ? 1 : 0) - SHOWN[id]) * ease(dt, id == EJECT || id == ALERTS ? .06F : .14F);
+            if ((id == POWER || id == EJECT || id == SEQUENCE) && !WANT[id] && (WANT[POWER] || WANT[SEQUENCE] || WANT[EJECT]))
+                SHOWN[id] = 0;
             if (SHOWN[id] < .01F || PAINTERS[id] == null) continue;
-            Place place = wall[id];
-            GUARD[id] += (PlugDisplayLayoutR66.guard(place, pitch, yaw) - GUARD[id]) * ease(dt, .10F);
-            if (painted >= PAINTS_PER_FRAME) continue;
+            if (painted >= PAINTS_PER_FRAME || !THROTTLES[id].sample(now)) continue;
             Keys keys = new Keys(mc.font);
             PAINTERS[id].paint(keys);
             int key = keys.key * 31 + scale;
-            boolean moving = id == COMMS && fading(said, now);
-            if (!THROTTLES[id].due(now, key, moving)) continue;
+            if (!THROTTLES[id].changed(key)) continue;
             paint(mc, id, PAINTERS[id]);
             ACCENT[id] = keys.accent;
             GROUNDED[id] = keys.grounded;
-            THROTTLES[id].painted(now, key);
+            THROTTLES[id].painted(key);
             painted++;
         }
-    }
-
-    private static boolean fading(List<PilotChatPanelR64.Shown> said, long now)
-    {
-        for (PilotChatPanelR64.Shown line : said) if (PilotChatPanelR64.strength(line, now) < 1) return true;
-        return false;
     }
 
     private static float ease(float dt, float time)
@@ -419,7 +397,7 @@ public final class PlugDisplayR66
         {
             g.pose().pushPose();
             g.pose().scale(1F / scale, 1F / scale, 1);
-            for (int y = 1; y < texels; y += 2) g.fill(0, y, WIDE[id] * scale, y + 1, 0x24000000);
+            for (int y = 1; y < texels; y += 2) g.fill(0, y, WIDE[id] * scale, y + 1, 0x10000000);
             g.pose().popPose();
             g.flush();
         }
@@ -812,6 +790,13 @@ public final class PlugDisplayR66
         RenderSystem.setShaderColor(1, 1, 1, 1);
         frameSolid.bind();
         frameSolid.drawWithShader(plug, projection, GameRenderer.getPositionColorShader());
+        if (instrumentMounts == null)
+        {
+            instrumentMounts = PlugInstrumentMountR66.build(wall, false);
+            instrumentGlass = PlugInstrumentMountR66.build(wall, true);
+        }
+        instrumentMounts.bind();
+        instrumentMounts.drawWithShader(plug, projection, GameRenderer.getPositionColorShader());
         VertexBuffer.unbind();
     }
 
@@ -874,6 +859,11 @@ public final class PlugDisplayR66
             frameBand.drawWithShader(plug, projection, GameRenderer.getPositionColorShader());
             RenderSystem.setShaderColor(1, 1, 1, 1);
         }
+        if (instrumentGlass != null)
+        {
+            instrumentGlass.bind();
+            instrumentGlass.drawWithShader(plug, projection, GameRenderer.getPositionColorShader());
+        }
         VertexBuffer.unbind();
         RenderSystem.depthMask(true);
     }
@@ -916,27 +906,18 @@ public final class PlugDisplayR66
                 Place place = place(id, onVisor);
                 float alpha = alpha(id, onVisor, now);
                 if (place == null || alpha <= .01F || TARGETS[id] == null) continue;
-                // The eject question is never hidden behind the sight's housing or the hands.
-                if (id == EJECT) RenderSystem.disableDepthTest();
                 RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
                 RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
                 RenderSystem.setShaderTexture(0, TARGETS[id].getColorTextureId());
                 buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-                int columns = place.flat() ? 1 : 6, rows = place.flat() ? 1 : 3;
                 Vector3f p = new Vector3f();
-                for (int i = 0; i < columns; i++)
-                    for (int k = 0; k < rows; k++)
-                    {
-                        float s0 = (float) i / columns, s1 = (float) (i + 1) / columns, t0 = (float) k / rows, t1 = (float) (k + 1) / rows;
-                        float[][] corners = {{s0, t0}, {s0, t1}, {s1, t1}, {s1, t0}};
-                        for (float[] st : corners)
-                        {
-                            point(place, plug, st[0], st[1], 0, p);
-                            buffer.vertex(p.x, p.y, p.z).uv(st[0], 1 - st[1]).color(r * alpha, g * alpha, b * alpha, alpha).endVertex();
-                        }
-                    }
+                for (int i = 0; i < 4; i++)
+                {
+                    float s = i >= 2 ? 1 : 0, t = i == 1 || i == 2 ? 1 : 0;
+                    point(place, plug, s, t, 0, p);
+                    buffer.vertex(p.x, p.y, p.z).uv(s, 1 - t).color(r * alpha, g * alpha, b * alpha, alpha).endVertex();
+                }
                 BufferUploader.drawWithShader(buffer.end());
-                if (id == EJECT) RenderSystem.enableDepthTest();
             }
         RenderSystem.defaultBlendFunc();
         RenderSystem.depthMask(false);
@@ -999,16 +980,16 @@ public final class PlugDisplayR66
     {
         if (wall == null) return null;
         if (!onVisor) return wall[id];
-        return id == POWER || id == COMMS || id == ALERTS ? visor[id] : null;
+        return visor[id];
     }
 
     /** How much of a window shows where it is drawn. */
     private static float alpha(int id, boolean onVisor, long now)
     {
         float alpha = SHOWN[id];
-        if (id == EJECT || id == SEQUENCE) return onVisor ? 0 : alpha;
+        if (id == SEQUENCE) return onVisor ? 0 : alpha;
         if (onVisor) alpha *= visorAlpha;
-        else alpha *= wallAlpha * GUARD[id];
+        else alpha *= wallAlpha;
         if (id == ALERTS) alpha *= blink;
         // The display's own faint flicker.
         return alpha * (.97F + .03F * Mth.sin(now * .011F + id * 1.3F));
@@ -1020,15 +1001,8 @@ public final class PlugDisplayR66
      */
     private static void point(Place place, Matrix4f plug, float s, float t, float nearer, Vector3f out)
     {
-        if (place.flat())
-        {
-            float d = PlugDisplayLayoutR66.VISOR_DISTANCE - nearer;
-            out.set(Mth.lerp(s, place.left(), place.right()) * d, Mth.lerp(t, place.top(), place.bottom()) * d, -d);
-            return;
-        }
-        float yaw = Mth.lerp(s, place.left(), place.right()) + jitterYaw, elevation = Mth.lerp(t, place.top(), place.bottom()) + jitterElevation;
-        PlugFrameMeshR66.direction(yaw, elevation, out).mul(PlugDisplayLayoutR66.WINDOW_RADIUS - nearer);
-        plug.transformPosition(out);
+        place.point(s + jitterYaw, t + jitterElevation, nearer, out);
+        if (!place.flat()) plug.transformPosition(out);
     }
 
     /** A rectangle on a window, in the window's interface units. */
@@ -1036,11 +1010,11 @@ public final class PlugDisplayR66
     {
         float w = WIDE[id], h = HIGH[id];
         float a = (argb >>> 24) / 255F * alpha, r = (argb >> 16 & 255) / 255F, g = (argb >> 8 & 255) / 255F, b = (argb & 255) / 255F;
-        Vector3f p = new Vector3f();
-        float[][] corners = {{x0, y0}, {x0, y1}, {x1, y1}, {x1, y0}};
-        for (float[] xy : corners)
+        Vector3f p = FACE_POINT;
+        for (int i = 0; i < 4; i++)
         {
-            point(place, plug, xy[0] / w, xy[1] / h, .004F, p);
+            float x = i >= 2 ? x1 : x0, y = i == 1 || i == 2 ? y1 : y0;
+            point(place, plug, x / w, y / h, .004F, p);
             buffer.vertex(p.x, p.y, p.z).color(r, g, b, a).endVertex();
         }
     }
@@ -1114,26 +1088,6 @@ public final class PlugDisplayR66
             rect(buffer, place, plug, x + i, b, x + i + 2, b + 1, 0xB0A6C49A, alpha);
             rect(buffer, place, plug, x + i, a, x + i + 2, a + 1, 0xFFE8A058, alpha);
         }
-    }
-
-    /** The aim on the forward pane, in the view's own space; never hidden by anything in the plug. */
-    static void drawAim(int pixelsHigh)
-    {
-        if (!aimShown || aimAlpha <= .01F) return;
-        float tangent = (float) Math.tan(Math.toRadians(PilotCockpitR64.FOV / 2));
-        float pixel = PlugAimScaleR66.DISTANCE * 2 * tangent / Math.max(1, pixelsHigh);
-        AIM.build(pixel, Mth.clamp(pixelsHigh / 1080F, .7F, 2.5F), aimAlpha);
-        if (AIM.count == 0) return;
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        float[] v = AIM.quads;
-        for (int at = 0; at < AIM.count; at += 7) buffer.vertex(v[at], v[at + 1], v[at + 2]).color(v[at + 3], v[at + 4], v[at + 5], v[at + 6]).endVertex();
-        BufferUploader.drawWithShader(buffer.end());
-        RenderSystem.enableDepthTest();
     }
 
     /** The boot's wall colour and flash, on the screen: the colour under the cockpit's pass, the flash over everything. */

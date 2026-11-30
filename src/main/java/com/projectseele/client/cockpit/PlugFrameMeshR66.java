@@ -11,7 +11,7 @@ import org.joml.Vector3f;
 /**
  * R66: the plug's display and the frame it is held in, as the pilot sees them once the wall is on.
  * <p>
- * The display is not one smooth wall: it is a set of irregular panes about the seat, five to eight sides each, and
+ * The display is not one smooth wall: it is a set of irregular panes about the seat, four to eight sides each, and
  * between them the structure that holds them, beams with depth (a face, two bevels catching the light of the picture,
  * their sides receding), plates and bolts where they meet, and struts from the seat's side consoles out to the
  * frame that carry the yokes. Through every pane the outside is seen; that is the game's own picture, the panes are
@@ -30,39 +30,20 @@ public final class PlugFrameMeshR66
     public static final float RADIUS = 1.6F;
 
     /** The corners of the panes, in the plug's degrees: yaw to the right, elevation up. */
+    // Three rings share the clipped corners of the forward aperture. Node 24 is shared by both crown panes.
     static final float[][] NODES = {
-            // The forward pane: A B D E F G I J.
-            {-36, 10}, {-33, 35}, {18, 37}, {38, 27}, {37, -14}, {33, -45}, {-26, -46}, {-39, -37},
-            // The ring about it: K L M N O P Q QR R S T U V W.
-            {-62, 14}, {-57, 40}, {-40, 60}, {-10, 66}, {20, 63}, {48, 50}, {64, 22}, {68, 0}, {62, -18}, {55, -50},
-            {25, -66}, {-15, -68}, {-45, -60}, {-63, -28},
-            // The outer ring and the two poles: X Y Z AA BB2 BB CC DD EE FF.
-            {-90, 35}, {-92, -8}, {-85, -48}, {-75, 68}, {70, 68}, {90, 30}, {92, -12}, {86, -50}, {0, 88}, {0, -88},
+            {-34, 12}, {-24, 32}, {24, 32}, {34, 12}, {34, -17}, {31, -51}, {-31, -51}, {-34, -17},
+            {-60, 19}, {-41, 51}, {41, 51}, {60, 19}, {60, -23}, {42, -62}, {-42, -62}, {-60, -23},
+            {-96, 30}, {-69, 74}, {69, 74}, {96, 30}, {96, -30}, {75, -76}, {-75, -76}, {-96, -30},
+            {0, 61}, {0, 84},
     };
-    private static final int A = 0, B = 1, D = 2, E = 3, F = 4, G = 5, I = 6, J = 7, K = 8, L = 9, M = 10, N = 11, O = 12,
-            P = 13, Q = 14, QR = 15, R = 16, S = 17, T = 18, U = 19, V = 20, W = 21, X = 22, Y = 23, Z = 24, AA = 25,
-            BB2 = 26, BB = 27, CC = 28, DD = 29, EE = 30, FF = 31;
 
-    /** The panes, each its corners in order. The first is the forward pane. */
     public static final int[][] PANES = {
-            {A, B, D, E, F, G, I, J},
-            {A, K, L, M, B},
-            {B, M, N, O, D},
-            {D, O, P, Q, E},
-            {E, Q, QR, R, F},
-            {F, R, S, T, G},
-            {G, T, U, V, I},
-            {I, V, W, K, A, J},
-            {K, Y, X, L},
-            {L, X, AA, M},
-            {M, AA, EE, N},
-            {N, EE, BB2, P, O},
-            {P, BB2, BB, Q},
-            {Q, BB, CC, R, QR},
-            {R, CC, DD, S},
-            {S, DD, FF, U, T},
-            {U, FF, Z, V},
-            {V, Z, Y, K, W},
+            {0, 1, 2, 3, 4, 5, 6, 7},
+            {0, 8, 9, 1}, {1, 9, 24, 10, 2}, {2, 10, 11, 3}, {3, 11, 12, 4},
+            {4, 12, 13, 5}, {5, 13, 14, 6}, {6, 14, 15, 7}, {7, 15, 8, 0},
+            {8, 16, 17, 9}, {9, 17, 25, 24}, {24, 25, 18, 10}, {10, 18, 19, 11},
+            {11, 19, 20, 12}, {12, 20, 21, 13}, {13, 21, 22, 14}, {14, 22, 23, 15}, {15, 23, 16, 8},
     };
 
     /** Colours: the beams' metal, their bevels, the plates, the bolts, the seams on a face, the light at a pane's edge. */
@@ -115,7 +96,7 @@ public final class PlugFrameMeshR66
     {
         float t = Math.max(0, Math.min(1, (offAxis(direction) - 25) / 50));
         t = t * t * (3 - 2 * t);
-        return .017F + (.062F - .017F) * t;
+        return .025F + (.077F - .025F) * t;
     }
 
     /** The frame: build once. */
@@ -126,7 +107,8 @@ public final class PlugFrameMeshR66
         for (int node = 0; node < NODES.length; node++) plate(node);
         for (int side = -1; side <= 1; side += 2) struts(side);
         for (int[] pane : PANES) rim(pane);
-        rainbow();
+        rainbow(-1);
+        rainbow(1);
     }
 
     // ----- beams -----
@@ -211,8 +193,8 @@ public final class PlugFrameMeshR66
         Vector3f middle = new Vector3f(at).mul(radius);
         for (int i = 0; i < sides; i++)
         {
-            // An irregular hexagon: every other corner drawn in, turned by the node's own number.
-            float t0 = (float) (Math.PI * 2 * i / sides + node * .7), t1 = (float) (Math.PI * 2 * (i + 1) / sides + node * .7);
+            // The plate has three short corners, with a vertical symmetry axis at each joint.
+            float t0 = (float) (Math.PI * 2 * i / sides + Math.PI / 2), t1 = (float) (Math.PI * 2 * (i + 1) / sides + Math.PI / 2);
             float r0 = size * ((i & 1) == 0 ? 1 : .82F), r1 = size * (((i + 1) & 1) == 0 ? 1 : .82F);
             on(a, middle, east, north, r0 * (float) Math.cos(t0), r0 * (float) Math.sin(t0));
             on(b, middle, east, north, r1 * (float) Math.cos(t1), r1 * (float) Math.sin(t1));
@@ -312,9 +294,9 @@ public final class PlugFrameMeshR66
 
     // ----- the band along the lower rim -----
 
-    private void rainbow()
+    private void rainbow(int side)
     {
-        // Under the seat, to the right of it and round towards the side: its upper edge orange, its lower green,
+        // Under the seat, from the middle toward each side: its upper edge orange, its lower green,
         // fading out at both ends. Behind the beams' faces, so that they pass in front of it.
         int steps = 28, bands = SPECTRUM.length;
         float from = 12, to = 74, thick = 3.4F, r = RADIUS + .04F;
@@ -326,8 +308,8 @@ public final class PlugFrameMeshR66
             for (int k = 0; k < bands; k++)
             {
                 float top = thick * k / bands, bottom = thick * (k + 1) / bands;
-                direction(y0, e0 - top, a).mul(r); direction(y1, e1 - top, b).mul(r);
-                direction(y1, e1 - bottom, c).mul(r); direction(y0, e0 - bottom, d).mul(r);
+                direction(side * y0, e0 - top, a).mul(r); direction(side * y1, e1 - top, b).mul(r);
+                direction(side * y1, e1 - bottom, c).mul(r); direction(side * y0, e0 - bottom, d).mul(r);
                 float[] colour = SPECTRUM[k];
                 float alpha = .78F * Math.min(f0, f1);
                 if (bandCount + 28 > band.length) band = Arrays.copyOf(band, band.length * 2);
