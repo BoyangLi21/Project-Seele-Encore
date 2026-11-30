@@ -283,15 +283,20 @@ def flight(eva, ang):
     ang.key(10.6, hip=(0, 6.0, LIE_Z + 0.6), pelvis_rot=(180, -85, 0), chest=(0, 3, 0), head=(0, 5, 0))
     ang.key(10.9, hip=(0, 4.6, LIE_Z + 0.8), pelvis_rot=(180, -90, 0), chest=(0, 0, 0), head=(0, -6, 0),
             hand_l=(-24, 3.5, 76), hand_r=(24, 3.5, 74), elbow_l=(-0.8, 1.0, 0.2), elbow_r=(0.8, 1.0, 0.2))
-    # legs: the planted feet leave the ground, swing up, then slap down straight out along the ground
-    ang.key(9.25, foot_l=(-6.8, 0, SACH_Z - 4.5), foot_r=(7.6, 0, SACH_Z + 1.5), foot_l_rot=(188, 0, 0), foot_r_rot=(180, 0, 0))
-    ang.key(9.55, foot_l=(-7.0, 8.0, 44.0), foot_r=(8.0, 10.0, 47.0), foot_l_rot=(186, -40, 0), foot_r_rot=(176, -40, 0))
-    ang.key(10.1, foot_l=(-8.0, 26.0, 46.0), foot_r=(8.5, 30.0, 48.0), foot_l_rot=(186, -80, 0), foot_r_rot=(176, -80, 0),
-            knee_l_down=-1.0, knee_r_down=-1.0)
-    ang.key(10.42, foot_l=(-7.0, 8.0, 39.0), foot_r=(7.5, 10.0, 40.0), foot_l_rot=(186, -70, 0), foot_r_rot=(176, -70, 0),
-            knee_l_down=-2.5, knee_r_down=-2.5)
-    ang.key(10.7, foot_l=(-6.5, 3.4, 37.5), foot_r=(6.5, 3.4, 38.0), foot_l_rot=(186, -86, 0), foot_r_rot=(176, -86, 0),
-            knee_l_down=-3.0, knee_r_down=-3.0, ease='flat')
+    # legs: the planted feet leave the ground, swing up, then slap down straight out along the ground.
+    # (R66: the feet had been pitched with the pelvis's sign, which for a foot is toes down, and the knees were sent
+    # down with them: on its back Sachiel's feet stood turned right round against its shins, 174 degrees from their
+    # rest. The ankles go where they went; each foot is pitched to its shin's rest there (toes up as it lies), the
+    # sole placed for that, and the knees point up. On the ground the knees are 45 degrees bent, the feet drawn in.
+    ang.key(9.25, foot_l=(-6.8, 0, SACH_Z - 4.5), foot_r=(7.6, 0, SACH_Z + 1.5), foot_l_rot=(188, 0, 0), foot_r_rot=(180, 0, 0),
+            knee_l_down=-1.0, knee_r_down=-1.0)   # as it stood all the way to here: the knees turn up only as it falls
+    ang.key(9.55, foot_l=(-7.2, 7.2, 41.6), foot_r=(8.1, 9.3, 45.6), foot_l_rot=(186, 2, 0), foot_r_rot=(176, -14, 0))
+    ang.key(10.1, foot_l=(-8.7, 24.6, 39.7), foot_r=(9.0, 29.0, 41.5), foot_l_rot=(186, 55, 0), foot_r_rot=(176, 63, 0),
+            knee_l_down=1.0, knee_r_down=1.0)
+    ang.key(10.42, foot_l=(-7.7, 8.8, 32.3), foot_r=(8.0, 10.8, 33.3), foot_l_rot=(186, 84, 0), foot_r_rot=(176, 83, 0),
+            knee_l_down=2.5, knee_r_down=2.5)
+    ang.key(10.7, foot_l=(-7.7, 1.9, 34.4), foot_r=(7.6, 1.9, 34.4), foot_l_rot=(186, 61, 0), foot_r_rot=(176, 61, 0),
+            knee_l_down=3.0, knee_r_down=3.0, ease='flat')
 
 
 # --------------------------------------------------------------- 9.8 - 12.4 leap and mount
