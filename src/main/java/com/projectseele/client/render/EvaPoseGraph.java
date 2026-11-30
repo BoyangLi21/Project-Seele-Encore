@@ -439,7 +439,7 @@ public final class EvaPoseGraph
         else if(entity.getWeapon()==EvaUnit01Entity.WEAPON_LANCE&&!entity.isPilotProne()&&armsControllerActive(entity))
             EvaLanceRigR66.held(entity,model,partialTick);
         EvaGroundContactR56.witnessLowestR63(entity,model,modelToWorld);
-        EvaPowerAttachmentR25.capture(entity,model,modelToWorld);
+        EvaPowerAttachmentR25.capture(entity,model,modelToWorld,partialTick);
         EvaPoseTransition.recordFinal(entity,model);
         EvaShutdownPoseR30.rememberFinalLiveR45(entity,model);
         Snapshot committed = snapshot(

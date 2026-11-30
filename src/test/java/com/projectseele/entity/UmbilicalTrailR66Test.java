@@ -1,5 +1,7 @@
 package com.projectseele.entity;
 
+import java.util.Arrays;
+
 /** Run with AllChecks: the umbilical's path, its length, pulling taut, the cap and the cut box (R66). */
 public final class UmbilicalTrailR66Test
 {
@@ -91,6 +93,37 @@ public final class UmbilicalTrailR66Test
         var copy = new UmbilicalTrailR66();
         copy.unpack(10.5, 70, -4.5, trail.pack());
         check(copy.size() == 3 && copy.x(2) == 30 && copy.y(2) == 72.5 && copy.z(2) == 3, "The trail survives a save");
+
+        // Phase D: the server sends the trail again only when a point came or went.
+        trail.reset(0, 64, 0);
+        int revision = trail.revision();
+        trail.offer(2, 64, 0);
+        check(trail.revision() == revision, "A point not dropped changes nothing to send");
+        trail.offer(8, 64, 0);
+        check(trail.revision() != revision, "A dropped point is sent");
+        revision = trail.revision();
+        trail.pull(9, 64, 0, BUILDING);
+        trail.pull(30, 64, 30, (x, z) -> 200);
+        check(trail.revision() == revision, "A pull that removes nothing changes nothing to send");
+        trail.pull(9, 64, 0, FLAT);
+        check(trail.revision() != revision && trail.size() == 1, "A pull that removes a point is sent");
+
+        // Ground in chunks the server has not loaded is unknown: the cable is held, never pulled through it.
+        UmbilicalTrailR66.Ground unloaded = (x, z) -> x > 20 && x < 40 ? Double.NaN : 64;
+        trail.reset(0, 64, 0);
+        trail.offer(30, 64, 10);
+        for (int pass = 0; pass < 5; pass++) trail.pull(60, 64, 0, unloaded);
+        check(trail.size() == 2, "A point across unloaded ground stays");
+        check(!UmbilicalTrailR66.clear(0, 64, 0, 60, 64, 0, unloaded), "Unknown ground is never clear");
+
+        // Where an attack box cuts the cable: on the stretch it crosses, inside the box.
+        trail.reset(0, 64, 0);
+        trail.offer(40, 64, 0);
+        double[] at = new double[3];
+        check(trail.crossing(18, 60, -3, 22, 70, 3, 40, 64, 30, 40, 111, 30, at), "The blade across the street cuts");
+        check(at[0] >= 18 && at[0] <= 22 && Math.abs(at[1] - 64) < 1e-9 && Math.abs(at[2]) < 1e-9, "at the street: " + Arrays.toString(at));
+        check(trail.crossing(38, 90, 28, 42, 95, 32, 40, 64, 30, 40, 111, 30, at) && at[1] >= 90 && at[1] <= 95,
+                "A sweep through the hanging part cuts it where it passes: " + Arrays.toString(at));
         System.out.println("UmbilicalTrailR66Test: " + checks + " checks passed.");
     }
 }

@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Optional;
 
 import com.projectseele.config.SeeleConfig;
+import com.projectseele.network.ClientboundUmbilicalTrailR66;
+import com.projectseele.network.SeeleNetwork;
 import com.projectseele.world.UmbilicalPylonBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -17,10 +19,12 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -39,10 +43,15 @@ public final class EvaUmbilicalR66
     private final EvaUnit01Entity eva;
     private final UmbilicalTrailR66 trail = new UmbilicalTrailR66();
     private final DrainWindow window = new DrainWindow();
+    private final double[] cutAt = new double[3];
     private byte kind = KIND_SOCKET;
     private String dimension = "";
     private boolean warnArmed = true, migratedCheck, launchArmed;
-    private int launchWindow, hintCooldown, pilotCooldown;
+    private int launchWindow, hintCooldown, pilotCooldown, sentRevision = -1;
+    @Nullable
+    private ServerLevel groundLevel;
+    @Nullable
+    private UmbilicalTrailR66.Ground groundReader;
 
     EvaUmbilicalR66(EvaUnit01Entity eva)
     {
@@ -99,9 +108,57 @@ public final class EvaUmbilicalR66
         return new Vec3(x, Math.min(eva.getY(), top), z);
     }
 
-    private static UmbilicalTrailR66.Ground ground(ServerLevel level)
+    /** Heightmap reads that never load a chunk: a column in an unloaded chunk is unknown, so the cable holds there. */
+    private UmbilicalTrailR66.Ground ground(ServerLevel level)
     {
-        return (x, z) -> level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        if (groundLevel != level || groundReader == null)
+        {
+            groundLevel = level;
+            groundReader = (x, z) ->
+            {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+                return chunk == null ? Double.NaN : chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+            };
+        }
+        return groundReader;
+    }
+
+    // ----- what the clients draw (ClientboundUmbilicalTrailR66) -----
+
+    /** Sends the cable's path as it lies now to everyone who sees the Unit, or to one player only. */
+    private void sendTrail(@Nullable ServerPlayer only)
+    {
+        BlockPos socket = socket();
+        if (socket == null) return;
+        if (only == null) sentRevision = trail.revision();
+        send(new ClientboundUmbilicalTrailR66(eva.getId(), ClientboundUmbilicalTrailR66.LIVE, socket, trail.pack(), null), only);
+    }
+
+    /** The cable left the Unit: clients keep it lying where it was, falling and fading, sparking where it was cut. */
+    private void sendDead(BlockPos socket, @Nullable Vec3 cut)
+    {
+        int[] at = null;
+        if (cut != null)
+        {
+            Vec3 start = socketGround(socket);
+            at = new int[] {(int) Math.round((cut.x - start.x) * 2), (int) Math.round((cut.y - start.y) * 2),
+                    (int) Math.round((cut.z - start.z) * 2)};
+        }
+        send(new ClientboundUmbilicalTrailR66(eva.getId(), cut != null ? ClientboundUmbilicalTrailR66.CUT : ClientboundUmbilicalTrailR66.PURGED,
+                socket, trail.pack(), at), null);
+        sentRevision = -1;
+    }
+
+    private void send(ClientboundUmbilicalTrailR66 packet, @Nullable ServerPlayer only)
+    {
+        if (only != null) SeeleNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> only), packet);
+        else SeeleNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> eva), packet);
+    }
+
+    /** A player starts seeing the Unit: it is told where the cable lies. */
+    void seenBy(ServerPlayer player)
+    {
+        if (state() == CONNECTED) sendTrail(player);
     }
 
     private boolean plug(ServerLevel level, BlockPos socket, byte kind, boolean announce)
@@ -116,6 +173,7 @@ public final class EvaUmbilicalR66
         migratedCheck = false;
         launchWindow = 0;
         set(CONNECTED, socket);
+        sendTrail(null);
         eva.getEntityData().set(EvaUnit01Entity.DATA_UMBILICAL_HINT_R66, Optional.empty());
         measure(level);
         eva.playSound(SoundEvents.PISTON_EXTEND, 2.2F, .62F);
@@ -124,16 +182,19 @@ public final class EvaUmbilicalR66
         return true;
     }
 
-    private void unplug(ServerLevel level, byte next)
+    /** @param cut where the cable parted, or null when the plug came off the Unit's back whole */
+    private void unplug(ServerLevel level, byte next, @Nullable Vec3 cut)
     {
-        UmbilicalPylonBlockEntity.release(level, socket(), eva.getUUID());
+        BlockPos socket = socket();
+        UmbilicalPylonBlockEntity.release(level, socket, eva.getUUID());
+        if (socket != null) sendDead(socket, cut);
         set(next, null);
     }
 
-    /** Silently takes the cable out: transport, the cage, berserk or a reset. Nothing is said or shown. */
+    /** Silently takes the cable out: transport, the cage, berserk or a reset. Nothing is said; the cable drops. */
     void release(byte next)
     {
-        if (eva.level() instanceof ServerLevel level && state() == CONNECTED) unplug(level, next);
+        if (eva.level() instanceof ServerLevel level && state() == CONNECTED) unplug(level, next, null);
         else if (state() != next) set(next, null);
         migratedCheck = false;
     }
@@ -141,7 +202,7 @@ public final class EvaUmbilicalR66
     /** The plug is jettisoned or pulled out: internal power, and any free socket takes it again. */
     private void purge(ServerLevel level, String key)
     {
-        unplug(level, PURGED);
+        unplug(level, PURGED, null);
         eva.playSound(SoundEvents.PISTON_CONTRACT, 2.6F, .55F);
         tell(key);
         onPurged();
@@ -151,7 +212,7 @@ public final class EvaUmbilicalR66
     void cut(ServerLevel level, Vec3 at, String key)
     {
         if (state() != CONNECTED) return;
-        unplug(level, CUT);
+        unplug(level, CUT, at);
         tell(key);
         eva.playSound(SoundEvents.LIGHTNING_BOLT_IMPACT, 2.8F, 1.35F);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 28, 1.2D, 1.4D, 1.2D, .16D);
@@ -320,6 +381,8 @@ public final class EvaUmbilicalR66
                 onLimitWarning();
             }
             else if (state == 0 && cableUsed() < REARM) warnArmed = true;
+            // At most twice a second, and only when a point came or went: clients draw the last leg to the Unit themselves.
+            if (t % 10 == 0 && trail.revision() != sentRevision) sendTrail(null);
         }
         return true;
     }
@@ -444,18 +507,21 @@ public final class EvaUmbilicalR66
         return plug != null ? plug : eva.getUmbilicalSocketPosition();
     }
 
-    /** Whether an attack box crosses this Unit's cable, from the socket along its path up to the plug. */
+    /**
+     * Whether an attack box crosses this Unit's cable, from the socket along its path up to the plug; where it
+     * crosses is left in {@link #cutAt}.
+     */
     boolean crosses(ServerLevel level, AABB box)
     {
         if (state() != CONNECTED) return false;
         Vec3 at = plugGround(level);
         double plugHeight = at.y + EvaScale.UMBILICAL_SOCKET_HEIGHT;
-        return trail.crosses(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, at.x, at.y, at.z, at.x, plugHeight, at.z);
+        return trail.crossing(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, at.x, at.y, at.z, at.x, plugHeight, at.z, cutAt);
     }
 
     /**
-     * Cuts the cable of every Unit an Angel's attack box lies across (a whip or blade through the street). The
-     * Angels' own attacks call this in phase F. Returns how many cables were cut.
+     * Cuts the cable of every Unit an Angel's attack box lies across (a whip or blade through the street), at the
+     * point where the box crosses it. The Angels' own attacks call this in phase F. Returns how many cables were cut.
      */
     public static int cutIfIntersects(ServerLevel level, AABB box)
     {
@@ -465,7 +531,7 @@ public final class EvaUmbilicalR66
             var link = unit.umbilicalR66();
             if (link.crosses(level, box))
             {
-                link.cut(level, box.getCenter(), "msg.projectseele.power_cable_severed");
+                link.cut(level, new Vec3(link.cutAt[0], link.cutAt[1], link.cutAt[2]), "msg.projectseele.power_cable_severed");
                 count++;
             }
         }

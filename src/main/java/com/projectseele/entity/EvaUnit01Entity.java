@@ -7827,6 +7827,14 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         super.remove(reason);
     }
 
+    @Override
+    public void startSeenByPlayer(ServerPlayer player)
+    {
+        super.startSeenByPlayer(player);
+        // R66: the cable's path is not synchronized data; a new viewer is sent it once, then its changes.
+        this.umbilicalR66.seenBy(player);
+    }
+
     /**
      * The EVA A.T. Field: while raised it nullifies ordinary damage outright;
      * Angel attacks tear chunks out of the field energy instead, spilling

@@ -11,7 +11,10 @@ import java.util.Arrays;
  */
 public final class UmbilicalTrailR66
 {
-    /** The top of the ground at a column: the first free block over the highest one that blocks motion. */
+    /**
+     * The top of the ground at a column: the first free block over the highest one that blocks motion. NaN when the
+     * column is not known (its chunk is not loaded): the cable is then held where it lies, never pulled through it.
+     */
     @FunctionalInterface
     public interface Ground
     {
@@ -26,11 +29,10 @@ public final class UmbilicalTrailR66
     /** Ground is sampled every this many blocks along a stretch, more coarsely on stretches too long for the budget. */
     public static final double STEP = 2;
     public static final int READS = 16;
-    /** The drawn cable (phase D): ground nodes at most, plus the hanging span from the plug and the span up to the socket. */
-    public static final int GROUND_NODES = 40, HANGING_NODES = 8, SOCKET_NODES = 4, SIDES = 8;
 
     private final double[] x = new double[CAP], y = new double[CAP], z = new double[CAP];
-    private int size, cursor = 1;
+    private final double[] range = new double[2];
+    private int size, cursor = 1, revision;
 
     /** Starts the trail at the socket's ground point. */
     public void reset(double socketX, double socketY, double socketZ)
@@ -38,12 +40,16 @@ public final class UmbilicalTrailR66
         x[0] = socketX; y[0] = socketY; z[0] = socketZ;
         size = 1;
         cursor = 1;
+        revision++;
     }
 
     public int size() { return size; }
     public double x(int i) { return x[i]; }
     public double y(int i) { return y[i]; }
     public double z(int i) { return z[i]; }
+
+    /** Changes whenever a point is added, removed or the trail restarts: the server sends the trail again then. */
+    public int revision() { return revision; }
 
     /** Appends the plug's ground point once it is more than {@link #APPEND} from the last point; true if appended. */
     public boolean offer(double px, double py, double pz)
@@ -57,6 +63,7 @@ public final class UmbilicalTrailR66
         if (size == CAP) removeFlattest(px, py, pz);
         x[size] = px; y[size] = py; z[size] = pz;
         size++;
+        revision++;
         return true;
     }
 
@@ -87,6 +94,7 @@ public final class UmbilicalTrailR66
         System.arraycopy(y, index + 1, y, index, size - index - 1);
         System.arraycopy(z, index + 1, z, index, size - index - 1);
         size--;
+        revision++;
     }
 
     /**
@@ -104,6 +112,7 @@ public final class UmbilicalTrailR66
             budget -= cost;
             if (!clear(x[i], y[i], z[i], unitX, unitY, unitZ, ground)) break;
             size--;
+            revision++;
             removed++;
         }
         if (size >= 3)
@@ -141,7 +150,7 @@ public final class UmbilicalTrailR66
         {
             double t = k / (double) n;
             double px = ax + (bx - ax) * t, py = ay + (by - ay) * t, pz = az + (bz - az) * t;
-            if (ground.top((int) Math.floor(px), (int) Math.floor(pz)) > py + RISE) return false;
+            if (!(ground.top((int) Math.floor(px), (int) Math.floor(pz)) <= py + RISE)) return false;
         }
         return true;
     }
@@ -168,19 +177,39 @@ public final class UmbilicalTrailR66
     public boolean crosses(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
             double groundX, double groundY, double groundZ, double plugX, double plugY, double plugZ)
     {
-        if (size == 0) return false;
-        for (int i = 1; i < size; i++)
-            if (segmentHitsBox(x[i - 1], y[i - 1], z[i - 1], x[i], y[i], z[i], minX, minY, minZ, maxX, maxY, maxZ)) return true;
-        int last = size - 1;
-        return segmentHitsBox(x[last], y[last], z[last], groundX, groundY, groundZ, minX, minY, minZ, maxX, maxY, maxZ)
-                || segmentHitsBox(groundX, groundY, groundZ, plugX, plugY, plugZ, minX, minY, minZ, maxX, maxY, maxZ);
+        return crossing(minX, minY, minZ, maxX, maxY, maxZ, groundX, groundY, groundZ, plugX, plugY, plugZ, null);
     }
 
-    static boolean segmentHitsBox(double ax, double ay, double az, double bx, double by, double bz,
-            double minX, double minY, double minZ, double maxX, double maxY, double maxZ)
+    /**
+     * As {@link #crosses}, and writes where the cable parts into {@code at} (x, y, z): the middle of the first
+     * stretch's run inside the box, counted from the socket.
+     */
+    public boolean crossing(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+            double groundX, double groundY, double groundZ, double plugX, double plugY, double plugZ, double[] at)
     {
-        double[] range = {0, 1};
-        return slab(ax, bx - ax, minX, maxX, range) && slab(ay, by - ay, minY, maxY, range) && slab(az, bz - az, minZ, maxZ, range);
+        if (size == 0) return false;
+        for (int i = 1; i < size; i++)
+            if (hit(x[i - 1], y[i - 1], z[i - 1], x[i], y[i], z[i], minX, minY, minZ, maxX, maxY, maxZ, at)) return true;
+        int last = size - 1;
+        return hit(x[last], y[last], z[last], groundX, groundY, groundZ, minX, minY, minZ, maxX, maxY, maxZ, at)
+                || hit(groundX, groundY, groundZ, plugX, plugY, plugZ, minX, minY, minZ, maxX, maxY, maxZ, at);
+    }
+
+    private boolean hit(double ax, double ay, double az, double bx, double by, double bz,
+            double minX, double minY, double minZ, double maxX, double maxY, double maxZ, double[] at)
+    {
+        range[0] = 0;
+        range[1] = 1;
+        if (!(slab(ax, bx - ax, minX, maxX, range) && slab(ay, by - ay, minY, maxY, range) && slab(az, bz - az, minZ, maxZ, range)))
+            return false;
+        if (at != null)
+        {
+            double t = (range[0] + range[1]) * .5;
+            at[0] = ax + (bx - ax) * t;
+            at[1] = ay + (by - ay) * t;
+            at[2] = az + (bz - az) * t;
+        }
+        return true;
     }
 
     private static boolean slab(double origin, double delta, double min, double max, double[] range)
@@ -215,48 +244,6 @@ public final class UmbilicalTrailR66
             z[size] = socketZ + packed[i + 2] / 2.0;
             size++;
         }
-    }
-
-    /**
-     * The ground part of the drawn cable: nodes along the trail and on to the Unit's ground point, at least
-     * {@code spacing} apart and at most {@code max} of them, each set half a block over the ground. Writes x, y, z
-     * triples into {@code out} and returns the node count. The renderer of phase D builds on this.
-     */
-    public int groundNodes(double unitX, double unitY, double unitZ, Ground ground, double spacing, int max, double[] out)
-    {
-        if (size == 0 || max < 2) return 0;
-        double total = length(unitX, unitY, unitZ);
-        double step = Math.max(spacing, total / (max - 2));
-        int count = 0;
-        double along = 0, next = 0;
-        for (int i = 0; i < size && count < max - 1; i++)
-        {
-            double ax = x[i], ay = y[i], az = z[i];
-            double bx = i + 1 < size ? x[i + 1] : unitX, by = i + 1 < size ? y[i + 1] : unitY, bz = i + 1 < size ? z[i + 1] : unitZ;
-            double piece = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
-            while (next <= along + piece && count < max - 1)
-            {
-                double t = piece < 1e-9 ? 0 : (next - along) / piece;
-                count = node(out, count, ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t, ground);
-                next += step;
-            }
-            along += piece;
-        }
-        return node(out, count, unitX, unitY, unitZ, ground);
-    }
-
-    private static int node(double[] out, int count, double px, double py, double pz, Ground ground)
-    {
-        out[count * 3] = px;
-        out[count * 3 + 1] = Math.max(py, ground.top((int) Math.floor(px), (int) Math.floor(pz))) + .5;
-        out[count * 3 + 2] = pz;
-        return count + 1;
-    }
-
-    /** Vertices of a drawn cable of the given node count: single-sided quads around each span. */
-    public static int vertices(int nodes)
-    {
-        return nodes * SIDES * 4;
     }
 
     @Override
