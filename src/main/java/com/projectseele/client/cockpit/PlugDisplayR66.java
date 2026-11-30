@@ -184,6 +184,7 @@ public final class PlugDisplayR66
     /** Not in the plug's first person (or the display is off): nothing of it is drawn, and it comes back faded in. */
     static void off()
     {
+        CockpitMinimapR66.release();
         frameShown = false;
         java.util.Arrays.fill(SHOWN, 0);
         lastFrame = 0;
@@ -272,7 +273,8 @@ public final class PlugDisplayR66
         WANT[SEQUENCE] = booted && sequence >= 0 && (sealed || released || !leaving && sequenceFade > .05F);
 
         WANT[SEQUENCE] &= !WANT[EJECT];
-        WANT[POWER] &= !WANT[EJECT] && !WANT[SEQUENCE];
+        WANT[ALERTS] &= !WANT[EJECT] && !WANT[SEQUENCE];
+        if (useVisor && WANT[EJECT]) WANT[POWER] = false;
 
         PAINTERS[POWER] = eva == null ? null : c -> power(c, eva, partial);
         PAINTERS[UNIT] = eva == null ? null : c -> unit(c, eva, partial);
@@ -291,7 +293,7 @@ public final class PlugDisplayR66
         for (int id = 0; id < COUNT; id++)
         {
             SHOWN[id] += ((WANT[id] ? 1 : 0) - SHOWN[id]) * ease(dt, id == EJECT || id == ALERTS ? .06F : .14F);
-            if ((id == POWER || id == EJECT || id == SEQUENCE) && !WANT[id] && (WANT[POWER] || WANT[SEQUENCE] || WANT[EJECT]))
+            if (!WANT[id] && (id == ALERTS || id == EJECT || id == SEQUENCE || id == POWER && useVisor))
                 SHOWN[id] = 0;
             if (SHOWN[id] < .01F || PAINTERS[id] == null) continue;
             if (painted >= PAINTS_PER_FRAME || !THROTTLES[id].sample(now)) continue;
@@ -851,7 +853,7 @@ public final class PlugDisplayR66
         frameGlow.bind();
         frameGlow.drawWithShader(plug, projection, GameRenderer.getPositionColorShader());
         RenderSystem.defaultBlendFunc();
-        float rim = PlugDisplayBootR66.rimAmount();
+        float rim = PlugDisplayBootR66.driven() ? PlugDisplayBootR66.rimAmount() : 0;
         if (rim > .01F)
         {
             RenderSystem.setShaderColor(1, 1, 1, rim);
@@ -919,6 +921,7 @@ public final class PlugDisplayR66
                 }
                 BufferUploader.drawWithShader(buffer.end());
             }
+        if (frameShown && wallAlpha > .01F && PlugDisplayBootR66.booted()) CockpitMinimapR66.draw(wall[PlugDisplayLayoutR66.MAP], plug, wallAlpha);
         RenderSystem.defaultBlendFunc();
         RenderSystem.depthMask(false);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);

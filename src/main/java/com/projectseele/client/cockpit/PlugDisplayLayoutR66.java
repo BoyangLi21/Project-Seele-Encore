@@ -11,6 +11,8 @@ public final class PlugDisplayLayoutR66
     public static final int POWER = 0, UNIT = 1, COMMS = 2, ALERTS = 3, EJECT = 4, SEQUENCE = 5, COUNT = 6;
     /** Each window's size in interface units (the font's pixels; a row of text is ten): its texture is this times the scale. */
     public static final int[] WIDE = {104, 132, 150, 120, 170, 150}, HIGH = {50, 74, 73, 30, 80, 36};
+    /** The native minimap has its own live texture, outside the six readout painters. */
+    static final int MAP = COUNT;
     public static final float VISOR_DISTANCE = 1F;
     /** The aim zone about the crosshair, in the view: half its width and half its height, degrees. */
     public static final float AIM_HALF_WIDE = 13, AIM_HALF_HIGH = 10;
@@ -37,12 +39,12 @@ public final class PlugDisplayLayoutR66
             this.top = top;
             this.flat = flat;
             float cx = (left + right) * .5F, cy = (bottom + top) * .5F;
-            float depth = flat ? VISOR_DISTANCE : id == POWER || id == SEQUENCE || id == EJECT ? .93F : .82F;
-            float bank = flat ? 0 : Math.signum(cx) * .31F;
-            float tilt = flat ? 0 : Math.signum(cy) * .32F;
-            float roll = flat ? 0 : Math.signum(cx * cy) * .075F;
-            across = new Vector3f(1, roll, bank).normalize().mul(wide() * depth);
-            down = new Vector3f(0, -1, -tilt).normalize().mul(high() * depth);
+            float depth = flat ? VISOR_DISTANCE : cy < 0 ? .66F : .81F;
+            float bank = flat ? 0 : Math.signum(cx) * .145F;
+            float tilt = flat ? 0 : Math.signum(cy) * .085F;
+            // Both edges belong to one rigid rectangle. No independent roll or skew of its text.
+            across = new Vector3f(wide() * depth, 0, 0).rotateY(-bank);
+            down = new Vector3f(0, -high() * depth, 0).rotateX(tilt).rotateY(-bank);
             origin = new Vector3f(cx * depth, cy * depth, -depth).fma(-.5F, across).fma(-.5F, down);
             if (!flat)
             {
@@ -51,6 +53,21 @@ public final class PlugDisplayLayoutR66
                 down.rotateX(-PITCH_REST);
             }
             normal = new Vector3f(down).cross(across).normalize();
+        }
+
+        /** A display cut from a bay inherits the complete plane, including its depth and normal. */
+        private Place(Place bay, int id, float x, float y, float w, float h)
+        {
+            this.id = id;
+            flat = bay.flat;
+            left = bay.left + x * bay.wide();
+            top = bay.top - y * bay.high();
+            right = left + w * bay.wide();
+            bottom = top - h * bay.high();
+            origin = bay.point(x, y, 0, new Vector3f());
+            across = new Vector3f(bay.across).mul(w);
+            down = new Vector3f(bay.down).mul(h);
+            normal = new Vector3f(bay.normal);
         }
 
         public int id() { return id; }
@@ -94,26 +111,38 @@ public final class PlugDisplayLayoutR66
      */
     public static Place[] layout(float fov, float aspect)
     {
-        float h = (float) Math.tan(Math.toRadians(fov / 2)), w = h * Math.min(aspect, 2.1F);
-        float unit = Math.min(h * .0057F, w * .0038F);
-        Place[] result = new Place[COUNT];
-        // Reserve the projected outer corner of the canted glass, including its cast rim.
-        float halfWide = WIDE[COMMS] * unit * .5F, halfHigh = HIGH[UNIT] * unit * .5F;
-        float closest = 1 - .45F * halfWide - .32F * halfHigh;
-        float side = Math.min(w * .65F, w * .94F * closest - halfWide);
-        result[POWER] = centered(POWER, 0, h * .715F, unit);
-        result[UNIT] = centered(UNIT, -side, -h * .385F, unit);
-        result[COMMS] = centered(COMMS, side, h * .50F, unit * .90F);
-        result[ALERTS] = centered(ALERTS, side, -h * .385F, unit);
-        // Insertion and ejection use the crown display in place of its power page.
-        for (int id : new int[]{EJECT, SEQUENCE})
-            result[id] = centered(id, 0, h * .715F, unit * Math.min((float) WIDE[POWER] / WIDE[id], (float) HIGH[POWER] / HIGH[id]));
-        return result;
+        float h = (float) Math.tan(Math.toRadians(fov / 2)), w = h * aspect;
+        float unit = Math.min(h * .00475F, w * .0033F);
+        Place[] wall = new Place[COUNT + 1];
+        Place radio = corner(COMMS, w, h, 174 * unit, 80 * unit, 1, 1);
+        Place navigation = radio.mirror();
+        Place status = corner(UNIT, w, h, WIDE[UNIT] * unit, HIGH[UNIT] * unit, -1, -1);
+        Place warning = status.mirror();
+        wall[COMMS] = radio;
+        wall[UNIT] = status;
+        // A square map plus space for Xaero's native information line, next to the electrical display.
+        wall[MAP] = new Place(navigation, MAP, .012F, .015F, .38F, .97F);
+        wall[POWER] = fit(navigation, POWER, .40F, .60F);
+        wall[ALERTS] = fit(warning, ALERTS, .015F, .97F);
+        wall[EJECT] = fit(warning, EJECT, .015F, .97F);
+        wall[SEQUENCE] = fit(warning, SEQUENCE, .015F, .97F);
+        return wall;
     }
 
-    private static Place centered(int id, float x, float y, float unit)
+    private static Place corner(int id, float w, float h, float width, float height, int side, int row)
     {
-        return new Place(id, x - WIDE[id] * unit / 2, y - HIGH[id] * unit / 2, x + WIDE[id] * unit / 2, y + HIGH[id] * unit / 2, false);
+        // Anchor the outer lip after perspective division, including the nearer outboard corner.
+        float near = 1 - .15F * width / 2 - .09F * height / 2;
+        float x = side * (.946F * w * near - width / 2);
+        float y = row * ((row > 0 ? .935F : .75F) * h * near - height / 2);
+        return new Place(id, x - width / 2, y - height / 2, x + width / 2, y + height / 2, false);
+    }
+
+    private static Place fit(Place bay, int id, float x, float width)
+    {
+        float scale = Math.min(width * bay.wide() / WIDE[id], .94F * bay.high() / HIGH[id]);
+        float sx = scale * WIDE[id] / bay.wide(), sy = scale * HIGH[id] / bay.high();
+        return new Place(bay, id, x + (width - sx) / 2, (1 - sy) / 2, sx, sy);
     }
 
     /**

@@ -100,7 +100,7 @@ public final class PilotCockpitR64
 
     private static void recordDisplayTime()
     {
-        displayNanos[timingIndex++] = frameCost;
+        displayNanos[timingIndex++] = frameCost + CockpitMinimapR66.takeCaptureCost();
         if (timingIndex < displayNanos.length) return;
         java.util.Arrays.sort(displayNanos);
         com.projectseele.ProjectSeele.LOGGER.info("Cockpit display CPU (240 frames) median={} us p95={} us",
@@ -235,7 +235,7 @@ public final class PilotCockpitR64
      */
     public static Matrix4f plugFrame()
     {
-        return new Matrix4f().translate(STATE.swayX, STATE.swayY, 0).rotateZ(STATE.roll).rotateX(STATE.pitch).rotateY(STATE.yaw);
+        return new Matrix4f().translate(STATE.swayX, STATE.swayY, STATE.swayZ).rotateZ(STATE.roll).rotateX(STATE.pitch).rotateY(STATE.yaw);
     }
 
     /**
@@ -351,8 +351,15 @@ public final class PilotCockpitR64
         // Looking down brings the seat up into the view by a third of the angle; looking up leaves the sky clear.
         STATE.pitch = PlugDisplayLayoutR66.framePitch(pitch);
         STATE.yaw = plugYaw;
-        STATE.swayX = swayX + lagX; STATE.swayY = swayY + lagY; STATE.roll = roll;
-        STATE.drop = (1 - shown) * .55F;
+        // The eye sits ahead of the neck pivot. A head turn translates it relative to the
+        // seat as well as rotating it; the near displays move more than the distant canopy.
+        float pivot = PlugDisplayR66.enabled() ? .20F : 0;
+        float nodAngle = STATE.pitch - PlugDisplayLayoutR66.PITCH_REST;
+        STATE.swayX = swayX + lagX - pivot * Mth.sin(plugYaw);
+        STATE.swayY = swayY + lagY + pivot * Mth.sin(nodAngle);
+        STATE.swayZ = pivot * (Mth.cos(nodAngle) * Mth.cos(plugYaw) - 1);
+        STATE.roll = roll;
+        STATE.drop = (1 - shown) * .55F + (PlugDisplayR66.enabled() ? .068F : 0);
         STATE.lclLevel = PilotLclR64.level(); STATE.lclAlpha = PilotLclR64.strength(); STATE.bubbles = PilotLclR64.bubbles();
         STATE.light = light;
     }

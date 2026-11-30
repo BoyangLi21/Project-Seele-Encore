@@ -8,21 +8,18 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import org.joml.Vector3f;
 
 import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.COMMS;
-import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.POWER;
 import static com.projectseele.client.cockpit.PlugDisplayLayoutR66.UNIT;
 import com.projectseele.client.cockpit.PlugDisplayLayoutR66.Place;
 
-/** Bevelled castings around the five instrument bays. Their glass and cases share a physical plane. */
+/** Bevelled castings around the four corner instruments. Their glass and cases share a physical plane. */
 final class PlugInstrumentMountR66
 {
-    private static final float[][] OUTLINE = {{.05F, 0}, {.95F, 0}, {1, .08F}, {1, .92F},
-            {.95F, 1}, {.05F, 1}, {0, .92F}, {0, .08F}};
+    private static final float[][] OUTLINE = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
 
     static VertexBuffer build(Place[] wall, boolean glass)
     {
         BufferBuilder b = Tesselator.getInstance().getBuilder();
         b.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        bay(b, wall[POWER], 0, glass);
         bay(b, wall[UNIT], -1, glass);
         bay(b, wall[UNIT].mirror(), 1, glass);
         bay(b, wall[COMMS], 1, glass);
@@ -52,26 +49,26 @@ final class PlugInstrumentMountR66
             return;
         }
         // Outer edges project toward the seat; the glass sits down in the chamfer.
-        band(b, p, .985F, .002F, 1.07F, .012F, 0x596562, 0x242e31);
-        band(b, p, 1.07F, .012F, 1.14F, .006F, 0x424c4a, 0x323a39);
-        band(b, p, 1.14F, .006F, 1.19F, -.057F, 0x283130, 0x161e20);
-        // Two ribs connect the casting to the canopy. The upper mount hangs from its crown.
-        for (float along : new float[]{.19F, .81F})
+        band(b, p, .997F, .001F, 1.018F, .005F, 0x79807b, 0x394343);
+        band(b, p, 1.018F, .005F, 1.042F, .002F, 0x384341, 0x263030);
+        band(b, p, 1.042F, .002F, 1.042F, -.045F, 0x242c2c, 0x171f20);
+        // Short outboard mounting ears leave the inner edge of each console free.
+        for (float t : new float[]{.22F, .78F})
         {
-            float s = side == 0 ? along : side < 0 ? -.04F : 1.04F;
-            float t = side == 0 ? -.04F : along;
-            float outerS = s + side * .64F, outerT = side == 0 ? t - .88F : t;
-            float ds = side == 0 ? .037F : 0, dt = side == 0 ? 0 : .055F;
-            Vector3f a = p.point(s - ds, t - dt, -.030F, new Vector3f()), c = p.point(s + ds, t + dt, -.030F, new Vector3f());
-            Vector3f e = p.point(outerS - ds, outerT - dt, -.26F, new Vector3f()), f = p.point(outerS + ds, outerT + dt, -.26F, new Vector3f());
-            quad(b, a, c, f, e, 0x404a48);
-            quad(b, c, p.point(s + ds, t + dt, -.061F, new Vector3f()), p.point(outerS + ds, outerT + dt, -.30F, new Vector3f()), f, 0x202829);
+            float s = side < 0 ? -.012F : 1.012F, outer = s + side * .23F;
+            Vector3f a = p.point(s, t - .032F, -.018F, new Vector3f());
+            Vector3f c = p.point(s, t + .032F, -.018F, new Vector3f());
+            Vector3f e = p.point(outer, t - .032F, -.11F, new Vector3f());
+            Vector3f f = p.point(outer, t + .032F, -.11F, new Vector3f());
+            quad(b, a, c, f, e, 0x343c3c);
+            quad(b, c, p.point(s, t + .032F, -.038F, new Vector3f()),
+                    p.point(outer, t + .032F, -.13F, new Vector3f()), f, 0x202828);
         }
     }
 
     private static void glassVertex(BufferBuilder b, Vector3f v, float down)
     {
-        b.vertex(v.x, v.y, v.z).color(20, 39, 39, Math.round(58 + down * 66)).endVertex();
+        b.vertex(v.x, v.y, v.z).color(20, 39, 39, Math.round(22 + down * 30)).endVertex();
     }
 
     private static void band(BufferBuilder b, Place p, float inner, float innerZ, float outer, float outerZ, int bright, int shade)
@@ -80,7 +77,7 @@ final class PlugInstrumentMountR66
         {
             float[] a = OUTLINE[i], c = OUTLINE[(i + 1) % OUTLINE.length];
             quad(b, corner(p, a, inner,innerZ), corner(p, c, inner,innerZ),
-                    corner(p, c, outer,outerZ), corner(p, a, outer,outerZ), i == 0 || i == 1 || i == 7 ? bright : shade);
+                    corner(p, c, outer,outerZ), corner(p, a, outer,outerZ), i == 0 || i == 3 ? bright : shade);
         }
     }
 

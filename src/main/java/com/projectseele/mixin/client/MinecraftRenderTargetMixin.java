@@ -33,4 +33,12 @@ public abstract class MinecraftRenderTargetMixin
             callback.setReturnValue(target);
         }
     }
+
+    @Inject(method = "getMainRenderTarget", at = @At("RETURN"), cancellable = true)
+    private void projectseele$navigationScreen(CallbackInfoReturnable<RenderTarget> callback)
+    {
+        RenderTarget actual = callback.getReturnValue();
+        RenderTarget destination = com.projectseele.client.cockpit.CockpitMinimapR66.destination(actual);
+        if (destination != actual) callback.setReturnValue(destination);
+    }
 }

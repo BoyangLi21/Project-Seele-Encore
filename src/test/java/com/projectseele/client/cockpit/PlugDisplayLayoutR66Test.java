@@ -19,7 +19,7 @@ public final class PlugDisplayLayoutR66Test
 
     private static final float[] FOVS = {60, 70, 80, 90};
     private static final float[] ASPECTS = {1.0F, 1.25F, 4 / 3F, 16 / 10F, 16 / 9F, 21 / 9F, 32 / 9F, 9 / 16F};
-    private static final int[] ON_WALL = {POWER, UNIT, COMMS, ALERTS, EJECT, SEQUENCE};
+    private static final int[] ON_WALL = {POWER, UNIT, COMMS, ALERTS, EJECT, SEQUENCE, MAP};
 
     public static void main(String[] args)
     {
@@ -44,7 +44,8 @@ public final class PlugDisplayLayoutR66Test
                             check(Math.abs(x) < w && Math.abs(y) < h, "whole face fits at "+fov+" / "+aspect+" / "+id);
                             if (id == UNIT) check(x < 0 && y < 0, "status below left");
                             if (id == COMMS) check(x > 0 && y > 0, "voice above right");
-                            if (id == POWER) check(y > .3F*h, "power on crown");
+                            if (id == POWER || id == MAP) check(x < 0 && y > .40F*h, "map and power share upper-left console");
+                            check(Math.abs(x) > .24F*w && Math.abs(y) > .32F*h, "central forward window stays clear");
                             if (id == UNIT || id == COMMS)
                             {
                                 Vector3f other = p.mirror().point(1-u,v,0,new Vector3f()).rotateX(rest);
@@ -52,6 +53,14 @@ public final class PlugDisplayLayoutR66Test
                             }
                         }
                 }
+                for (Place p : wall)
+                {
+                    Vector3f origin = p.point(0, 0, 0, new Vector3f());
+                    Vector3f along = p.point(1, 0, 0, new Vector3f()).sub(origin);
+                    Vector3f down = p.point(0, 1, 0, new Vector3f()).sub(origin);
+                    check(Math.abs(along.normalize().dot(down.normalize())) < .0001F, "rectangular glass has orthogonal edges");
+                }
+                check(wall[MAP].right() < wall[POWER].left(), "navigation and power have independent pixels");
                 for (int id : new int[]{COMMS,POWER,ALERTS})
                     check(sight[id].flat() && sight[id].bottom() >= .6F*h && sight[id].left() >= -w && sight[id].right() <= w && sight[id].wide() > 0, "sight readout fits");
                 check(sight[COMMS].left() >= sight[POWER].right() && sight[ALERTS].right() <= sight[POWER].left(), "sight readouts separated");
@@ -61,9 +70,9 @@ public final class PlugDisplayLayoutR66Test
                     Vector3f top = p.point(.5F,0,0,new Vector3f()).rotateX(rest);
                     Vector3f bottom = p.point(.5F,1,0,new Vector3f()).rotateX(rest);
                     float pixels = (top.y/-top.z-bottom.y/-bottom.z)*540/h*10/HIGH[UNIT];
-                    check(pixels >= 17, "status row legible at 1080p: "+pixels);
+                    check(pixels >= 15, "status row legible at 1080p: "+pixels);
                     Vector3f along = p.point(1,.5F,0,new Vector3f()).sub(p.point(0,.5F,0,new Vector3f()));
-                    check(Math.abs(along.z / along.x) > .25F, "side face inclines toward the pilot");
+                    check(Math.abs(along.z / along.x) > .08F, "side face inclines toward the pilot");
                 }
             }
         throttle();

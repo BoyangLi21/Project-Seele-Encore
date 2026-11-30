@@ -32,7 +32,7 @@ public final class PlugFrameMeshR66
     /** The corners of the panes, in the plug's degrees: yaw to the right, elevation up. */
     // Three rings share the clipped corners of the forward aperture. Node 24 is shared by both crown panes.
     static final float[][] NODES = {
-            {-34, 12}, {-24, 32}, {24, 32}, {34, 12}, {34, -17}, {31, -51}, {-31, -51}, {-34, -17},
+            {-46, 17}, {-34, 42}, {34, 42}, {46, 17}, {46, -21}, {35, -55}, {-35, -55}, {-46, -21},
             {-60, 19}, {-41, 51}, {41, 51}, {60, 19}, {60, -23}, {42, -62}, {-42, -62}, {-60, -23},
             {-96, 30}, {-69, 74}, {69, 74}, {96, 30}, {96, -30}, {75, -76}, {-75, -76}, {-96, -30},
             {0, 61}, {0, 84},
@@ -96,7 +96,7 @@ public final class PlugFrameMeshR66
     {
         float t = Math.max(0, Math.min(1, (offAxis(direction) - 25) / 50));
         t = t * t * (3 - 2 * t);
-        return .025F + (.077F - .025F) * t;
+        return .010F + (.038F - .010F) * t;
     }
 
     /** The frame: build once. */

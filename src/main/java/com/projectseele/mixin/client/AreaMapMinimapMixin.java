@@ -1,5 +1,6 @@
 package com.projectseele.mixin.client;
 
+import com.projectseele.client.cockpit.CockpitMinimapR66;
 import com.projectseele.client.map.AreaMapDisplay;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceKey;
@@ -19,13 +20,25 @@ abstract class AreaMapMinimapMixin
     @Shadow private ResourceKey<Level> lastMapDimension;
 
     @Inject(method = "onRender", at = @At("HEAD"))
-    private void projectseele$startAreaMap(CallbackInfo ci) { AreaMapDisplay.startMinimap(); }
+    private void projectseele$startAreaMap(GuiGraphics graphics, int x, int y, int width, int height, double scale,
+            int size, int boxSize, float partial, @Coerce Object buffers, CallbackInfo ci)
+    {
+        CockpitMinimapR66.begin(graphics);
+        AreaMapDisplay.startMinimap();
+    }
 
     @Inject(method = "onRender", at = @At("RETURN"))
     private void projectseele$finishAreaMap(GuiGraphics graphics, int x, int y, int width, int height, double scale,
             int size, int boxSize, float partial, @Coerce Object buffers, CallbackInfo ci)
     {
         // Xaero has already applied its centred-enlargement adjustment to the x and y argument slots.
-        AreaMapDisplay.finishMinimap(graphics, x, y, boxSize, partial, lastMapDimension);
+        try
+        {
+            AreaMapDisplay.finishMinimap(graphics, x, y, boxSize, partial, lastMapDimension);
+        }
+        finally
+        {
+            CockpitMinimapR66.finish(graphics, x, y, width, height, boxSize);
+        }
     }
 }
