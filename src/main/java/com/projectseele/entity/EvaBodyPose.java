@@ -702,7 +702,48 @@ public final class EvaBodyPose
         EvaProneArmSupportR53.apply(variant,body,input.stance,input.terrain);return body;
     }
     public static Sample ordinaryReleaseTargetR52(EvaUnit01Entity e,float partial){return ordinaryReleaseTargetR52(e,ordinaryReleaseInputsR52(e,partial),e.level().getGameTime()+partial);}
+    /**
+     * R66: how far the launch rack's hard stop at a street exit sinks this Unit just now, as a share of its
+     * height (0 nearly always). The client's staging of the surfacing answers (LaunchSurfacingClientR66); on a
+     * server nothing does.
+     */
+    public static java.util.function.ToDoubleBiFunction<EvaUnit01Entity,Float> rackSettleR66=(unit,partial)->0;
+
     public static Sample sample(EvaUnit01Entity entity,float partial)
+    {
+        var pose=sampleStandingR66(entity,partial);
+        double sink=rackSettleR66.applyAsDouble(entity,partial);
+        return sink==0?pose:sunkR66(entity,pose,(float)sink);
+    }
+
+    /**
+     * The rack has stopped dead and the body has not: it sinks into its knees, comes back a little past where it
+     * stood and rests (LaunchSurfacingTimelineR66.settle). The pelvis goes down by that much, the feet stay on
+     * the rack's deck where they were and each leg is solved to them again, so the knees take it. (The stand-in
+     * for this squashed the whole drawn body by the same share.)
+     */
+    private static Sample sunkR66(EvaUnit01Entity entity,Sample stood,float sink)
+    {
+        var pose=copy(stood);
+        if(!pose.positions.containsKey("root")||!pose.rig.containsKey("foot_l")||!pose.rig.containsKey("foot_r"))return stood;
+        var profile=com.projectseele.physics.CombatBodyProfiles.get(entity);
+        String[] sides={"l","r"};
+        Vector3f[] ankles=new Vector3f[2];Quaternionf[] soles=new Quaternionf[2];
+        for(int i=0;i<2;i++)
+        {
+            var foot=pose.matrix("foot_"+sides[i]);
+            ankles[i]=foot.transformPosition(new Vector3f(pose.rig.get("foot_"+sides[i]).pivot()));
+            soles[i]=foot.getNormalizedRotation(new Quaternionf());
+        }
+        // The Unit stands twelve of the pose's units (five blocks each) tall.
+        pose.positions.get("root").y-=sink*12F;
+        pose.dirty();
+        for(int i=0;i<2;i++)com.projectseele.physics.AnatomicalLimbConstraints.reachFoot(pose,profile,sides[i],ankles[i],soles[i]);
+        preserveJointCentres(pose);
+        return pose;
+    }
+
+    private static Sample sampleStandingR66(EvaUnit01Entity entity,float partial)
     {
         if (EvaDogmaClimbR66.active(entity))
             return EvaDogmaClimbR66.pose(entity,neutralForTransportR32(entity),partial);

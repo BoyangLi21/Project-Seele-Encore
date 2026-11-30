@@ -207,6 +207,17 @@ public final class TvFacilityMeshes
             poses.pushPose();var p=piece.local().translation();poses.translate(p.x,p.y,p.z);poses.mulPose(piece.local().rotation());mesh.draw(poses,currentBuffers(),light);poses.popPose();
         }
     }
+    /** The fixed frame and bearing beams only: a street exit draws its own road plates and has no raised side cassettes (R66). */
+    public static void shaftHatchDeclaredFrame(PoseStack poses,int light,float open,SiloHatchMechanism.Spec spec,com.projectseele.world.NervSiloHatchGeometryR52 geometry)
+    {
+        var baked=DECLARED_HATCH_PARTS.computeIfAbsent(spec,k->new HashMap<>());
+        for(var piece:geometry.pieces(open))
+        {
+            if(piece.moving()||piece.part().name().startsWith("cassette"))continue;
+            var mesh=baked.computeIfAbsent(piece.part().name(),name->{var a=new com.google.gson.JsonArray();for(double value:piece.part().vertices())a.add(value);return RigidMachineryPartR44.triangles(a);});
+            poses.pushPose();var p=piece.local().translation();poses.translate(p.x,p.y,p.z);poses.mulPose(piece.local().rotation());mesh.draw(poses,currentBuffers(),light);poses.popPose();
+        }
+    }
     public static void hangarStackDeclared(PoseStack poses,int light,float open,com.projectseele.world.NervHangarGateGeometryR52.Spec spec)
     {
         var baked=DECLARED_STACK_PARTS.computeIfAbsent(spec,k->new HashMap<>());com.projectseele.world.NervHangarGateGeometryR52 geometry;try{geometry=com.projectseele.world.NervHangarGateGeometryR52.loadClasspath(spec);}catch(java.io.IOException missing){throw new IllegalStateException("Declared side-stack source missing",missing);}

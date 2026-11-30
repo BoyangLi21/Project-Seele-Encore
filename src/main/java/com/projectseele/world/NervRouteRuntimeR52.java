@@ -774,6 +774,9 @@ public final class NervRouteRuntimeR52
                             && unit.getPilotEntity() instanceof net.minecraft.server.level.ServerPlayer pilot)
                         com.projectseele.network.ClientboundLaunchRideR65.send(pilot, unit.getId(), directory, route, next.distance());
                     NervLaunchFeedbackR53.afterCommittedMotion(level,data,snapshot.task(),true,first,(next.distance()-at)*20,contacts);
+                    // Presentation only, after the commit: a fault here must not reach the commit's fault handler.
+                    try{LaunchSurfacingR66.afterLaunchStep(level,directory,route,snapshot.original().eva(),next,first,data.contains("ContinuousBrakeR52"),data,snapshot.task());}
+                    catch(RuntimeException presentation){com.projectseele.ProjectSeele.LOGGER.warn("R66 surfacing cue skipped: {}",presentation.toString());}
                     if(level.getEntity(snapshot.original().eva()) instanceof EvaUnit01Entity rising)
                         LaunchAudioR66.ascent(level,rising,data,snapshot.task(),directory.centrePoint(directory.leg(route.legs().get(route.legs().size()-1)),1).y,
                                 result.state().stage()==Stage.COMPLETE);

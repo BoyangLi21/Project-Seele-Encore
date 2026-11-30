@@ -77,6 +77,11 @@ final class CarrierRearGuideRendererR53
             members.computeIfAbsent(key,k->new ArrayList<>()).add(piece);
             memberships.computeIfAbsent(key,k->new HashSet<>()).add(piece.leg());
         }
+        // R66: the upright rails are drawn as heavy rails (HeavyGuideRailProfileR66). A web is drawn from its
+        // own head, which may fall in the next cell; only references are kept, the section is built per upload.
+        var heads=new HashMap<String,CarrierRearGuideR53.Fixed>();
+        for(var piece:source.pieces())if(piece.name().startsWith("upright_rail/")&&piece.name().endsWith("/head"))
+            heads.put(piece.name().substring(0,piece.name().length()-"head".length()),piece);
         var cells=new ArrayList<Cell>();
         members.forEach((key,pieces)->
         {
@@ -86,7 +91,14 @@ final class CarrierRearGuideRendererR53
             var mesh=RigidMachineryPartR44.deferredR64(()->
             {
                 var builder=new RigidMachineryPartR44.Builder();
-                for(var piece:steel){var rgb=piece.steel().rgb();for(int i=0;i<rgb.length;i+=18)builder.triangleNormalizedR52(rgb,i,piece.steel().frame(),key.origin());}
+                for(var piece:steel)
+                {
+                    var heavy=heavyRailR66(piece,heads);
+                    boolean worldSpace=heavy!=null&&piece.name().endsWith("/web");
+                    var rgb=heavy==null?piece.steel().rgb():heavy;
+                    var frame=worldSpace?RigidTransform.identity():piece.steel().frame();
+                    for(int i=0;i<rgb.length;i+=18)builder.triangleNormalizedR52(rgb,i,frame,key.origin());
+                }
                 return builder;
             });
             var box=mesh.bounds();var centre=key.origin().add((box[0]+box[3])/2,(box[1]+box[4])/2,(box[2]+box[5])/2);
@@ -103,6 +115,22 @@ final class CarrierRearGuideRendererR53
         });
         return new Loaded(List.copyOf(cells),new NervStaticSpatialIndexR52<>(cells,c->c.bounds),source.legacySource());
     }
+
+    /** Heavy-rail triangles for an upright rail head (declared facets, light steel, in its own frame) or web
+     *  (web and back flange, world space); null keeps the declared piece as it is. */
+    private static double[] heavyRailR66(CarrierRearGuideR53.Fixed piece,Map<String,CarrierRearGuideR53.Fixed> heads)
+    {
+        String name=piece.name();
+        if(!name.startsWith("upright_rail/"))return null;
+        if(name.endsWith("/head"))return HeavyGuideRailProfileR66.recolour(piece.steel().rgb(),HeavyGuideRailProfileR66.HEAD_RGB);
+        if(!name.endsWith("/web"))return null;
+        var head=heads.get(name.substring(0,name.length()-"web".length()));
+        if(head==null)return null;
+        return HeavyGuideRailProfileR66.section(head.steel().rgb(),head.steel().frame(),piece.steel().rgb(),piece.steel().frame());
+    }
+
+    /** The rails sit in floodlit shafts: never darker than this block light, so they read as lit steel. */
+    private static final int RAIL_MIN_BLOCK_LIGHT_R66=11;
 
     static void drawFixed(RenderLevelStageEvent event,ClientLevel level)
     {
@@ -128,7 +156,9 @@ final class CarrierRearGuideRendererR53
             if(!cell.ready||!RigidMachineryGpuR44.cachedR52(cell.mesh)&&budget--<=0)continue;
             RigidMachineryGpuR44.stateLimitR52(cell.mesh,4);var poses=event.getPoseStack();var p=cell.key.origin().subtract(camera);
             poses.pushPose();poses.translate(p.x,p.y,p.z);
-            if(cell.mesh.drawWithProofR52(poses,TvFacilityMeshes.currentBuffers(),LevelRenderer.getLightColor(level,BlockPos.containing(cell.bounds.getCenter()))))drawn++;
+            int light=LevelRenderer.getLightColor(level,BlockPos.containing(cell.bounds.getCenter()));
+            light=LightTexture.pack(Math.max(LightTexture.block(light),RAIL_MIN_BLOCK_LIGHT_R66),LightTexture.sky(light));
+            if(cell.mesh.drawWithProofR52(poses,TvFacilityMeshes.currentBuffers(),light))drawn++;
             poses.popPose();
         }
         diagnostic=Map.of("status","LOADED","cells",loaded.cells().size(),"visible",visible,"drawn",drawn,"render_nanos",now);

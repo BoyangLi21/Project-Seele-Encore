@@ -53,6 +53,17 @@ public final class NervSiloDoorRenderer
         // tops, and at a distance would fight them for depth. Seen from above there is nothing else of it.
         if(declared!=null&&declared.groundFlush()&&GroundHatchTurfR64.covered(open)
                 &&this.entityRenderDispatcher.camera.getPosition().y>door.getY()+1)return;
+        // The three Tokyo-3 street exits: the road splits and slides under the street, rails and shaft light (R66).
+        if(declared!=null&&declared.uprightGuidePorts()
+                &&com.projectseele.world.LaunchSurfacingTimelineR66.streetHatch(door.getX(),door.getY(),door.getZ()))
+        {
+            poses.pushPose();poses.mulPose(door.actualFrameR52().rotation());
+            TvFacilityMeshes.withBuffers(buffers,()->TvFacilityMeshes.shaftHatchDeclaredFrame(poses,packedLight,open,declared,geometry));
+            LaunchStreetExitRendererR66.render(door,partialTick,poses,buffers,packedLight,open);
+            poses.popPose();
+            super.render(door, yaw, partialTick, poses, buffers, packedLight);
+            return;
+        }
         poses.pushPose();
         var spec=door.declaredSpecR52();if(spec!=null)poses.mulPose(door.actualFrameR52().rotation());
         TvFacilityMeshes.withBuffers(buffers,()->{if(spec==null)TvFacilityMeshes.shaftHatch(poses,packedLight,open);else TvFacilityMeshes.shaftHatchDeclared(poses,packedLight,open,spec,geometry);});

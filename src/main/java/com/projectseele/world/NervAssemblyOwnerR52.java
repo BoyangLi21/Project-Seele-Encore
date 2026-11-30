@@ -1108,7 +1108,8 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         }
         var leaves=members.stream().sorted(Comparator.comparingDouble(g->g.frame().translation().y)).toList();
         double bank=directory.readyDistanceR53(route),end=directory.routeLength(route);
-        var speed=route.motionProfile().launch();
+        // The staged ascent runs on its phase clock; its harder stop reaches the top leaves sooner.
+        var speed=route.phased()?NervLaunchPhasesR53.ascentSpeed(route):route.motionProfile().launch();
         double step=speed.cruiseMps()/20;
         var profile=new NervMechanicalTravelR52.ContinuousProfile(bank,end,speed.cruiseMps(),speed.accelerationMps2(),speed.decelerationMps2());
         var start=directory.routeSlices(route,bank,bank,binding);
@@ -1875,7 +1876,12 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         var proof=ballisticProof(l,o,e,data,hatch);if(proof==null)return hold(o,"actual_ballistic_payload_or_saved_landing_profile_changed");
         switch(phase)
         {
-            case RECEIVE -> {for(String id:receiver.gates())if(!gateAtRest(l,gates.get(id),true))return hold(o,"deployment_hatch_must_be_physically_open");if(!carrierSupportReadyR53(l,e)||((!EvaMechanicalFrameR52.beginControlledBallisticR53(e,o,proof))))return hold(o,"actual_full_payload_carrier_and_hatch_ballistic_sweep_blocked");data.putString("Finish",Finish.EJECT_LOWER.name());data.putInt("FinishTicks",0);
+            case RECEIVE -> {
+                // R66: at a street exit the Unit stands clamped for a moment after the stop (LaunchSurfacingTimelineR66)
+                // before the jaws let go: the release is its own moment.
+                if(age<LaunchSurfacingTimelineR66.RELEASE_HOLD_TICKS&&LaunchSurfacingTimelineR66.streetExit(stop.translation().x,stop.translation().z)>=0)
+                {data.putInt("FinishTicks",age);return false;}
+                for(String id:receiver.gates())if(!gateAtRest(l,gates.get(id),true))return hold(o,"deployment_hatch_must_be_physically_open");if(!carrierSupportReadyR53(l,e)||((!EvaMechanicalFrameR52.beginControlledBallisticR53(e,o,proof))))return hold(o,"actual_full_payload_carrier_and_hatch_ballistic_sweep_blocked");data.putString("Finish",Finish.EJECT_LOWER.name());data.putInt("FinishTicks",0);
                 // R66: the rack's shoulder jaws let go here (EJECT_LOWER's first half), once per deployment.
                 LaunchAudioR66.play(LaunchAudioR66.Cue.RESTRAINT_RELEASE,l,e,LaunchAudioR66.shoulders(e),null,null);}
             case EJECT_LOWER -> {

@@ -33,7 +33,9 @@ public final class SeeleNetwork
     // 92 adds the command room's battle map and broadcast camera (ClientboundBattleMapR66), and a fourth video
     // channel (the broadcast) on the frame packets, which a 91 peer drops.
     // 93 adds the umbilical cable's path (ClientboundUmbilicalTrailR66), which a 92 peer has no packet for.
-    private static final String PROTOCOL_VERSION = "93";
+    // 94 adds when a launch will stop at a street exit (ClientboundLaunchSurfacingR66), which a 93 peer has no
+    // packet for.
+    private static final String PROTOCOL_VERSION = "94";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
@@ -229,6 +231,9 @@ public final class SeeleNetwork
         CHANNEL.messageBuilder(ClientboundUmbilicalTrailR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ClientboundUmbilicalTrailR66::encode).decoder(ClientboundUmbilicalTrailR66::new)
                 .consumerMainThread(ClientboundUmbilicalTrailR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundLaunchSurfacingR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundLaunchSurfacingR66::encode).decoder(ClientboundLaunchSurfacingR66::new)
+                .consumerMainThread(ClientboundLaunchSurfacingR66::handle).add();
         com.projectseele.world.DeadSeaReadingR45.installBridge((player,challenge)->CHANNEL.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),new ClientboundDeadSeaReadChallengeR45(
                         challenge.nonce(),challenge.revision(),challenge.pages())));

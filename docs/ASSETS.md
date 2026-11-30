@@ -64,6 +64,7 @@ R63（2026-11-10）负责人试听后重做蓄力、落点爆炸和钻击：`too
 | `textures/entity/ramiel.png` | 32×32 | 同上（渐变+棱面纹理） |
 | `textures/entity/car_train_r66.png` | 64×32 | 原创：`tools/gen_car_train_texture_r66.py` 用代码逐像素绘制（红色双人字箭头侧板、花纹钢板、白色底、灯罩、黄黑警示条），未使用任何图片素材；R66 车载列车平台用 |
 | `textures/entity/umbilical_cable_r66.png` | 1×16 | 原创：`tools/gen_umbilical_cable_texture_r66.py` 用代码逐像素写出（黑色橡胶、一道深色槽和槽后的浅色棱边，沿电缆每 1.5 格重复一次），未使用任何图片素材；R66 脐带电缆用 |
+| `textures/entity/launch_surfacing_r66.png` | 128×256 | 原创：`tools/gen_launch_surfacing_texture_r66.py` 用代码逐像素绘制（出地面复原用：路面沥青、红黑警示斜纹、导轨钢板和铆钉、白色发光区、竖排和横排的"CAUTION"字样、红色灯罩；字是脚本里自带的 5×7 点阵），未使用任何外部素材 |
 | 资源包 `SEELE_GreenGrassSide.zip`：`minecraft:block/grass_block_side_overlay` 及其 `_n`、`_s`（R63r 起，负责人批准） | 128×128，LabPBR 1.3 | 原创：`tools/gen_green_grass_side.py` 程序生成（固定种子的可平铺噪声，亮度按 SEELE 地形包草顶面的平均值对齐，未复制任何像素），不含 Mojang 或其他资源包的贴图；随项目按 MIT 发布 |
 
 欢迎社区高清重绘（资源包可直接覆盖）。

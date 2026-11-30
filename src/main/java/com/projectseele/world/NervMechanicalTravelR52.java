@@ -44,7 +44,9 @@ public final class NervMechanicalTravelR52
         // and velocity, including a trip saved before the update.
         if(stored.getString("Route").equals(route)&&stored.getDouble("TotalMetres")==totalMetres&&stored.getDouble("ToMetres")==stopMetres
                 &&((cruise==stored.getDouble("CruiseMps")*2&&acceleration==stored.getDouble("AccelerationMps2")*4&&deceleration==stored.getDouble("DecelerationMps2")*4)
-                    ||(cruise==stored.getDouble("CruiseMps")*4&&acceleration==stored.getDouble("AccelerationMps2")*16&&deceleration==stored.getDouble("DecelerationMps2")*16))
+                    ||(cruise==stored.getDouble("CruiseMps")*4&&acceleration==stored.getDouble("AccelerationMps2")*16&&deceleration==stored.getDouble("DecelerationMps2")*16)
+                    // An ascent saved before its harder stop (R66) continues from where and how fast it was.
+                    ||(cruise==stored.getDouble("CruiseMps")&&acceleration==stored.getDouble("AccelerationMps2")&&deceleration==stored.getDouble("DecelerationMps2")*LaunchSurfacingTimelineR66.STOP_DECELERATION_FACTOR))
                 &&!data.contains("ContinuousBrakeR52"))
         {
             var before=new ContinuousClock(new ContinuousProfile(stored.getDouble("FromMetres"),stopMetres,stored.getDouble("CruiseMps"),stored.getDouble("AccelerationMps2"),stored.getDouble("DecelerationMps2"),stored.getDouble("InitialMps")),stored.getLong("Ticks"));
