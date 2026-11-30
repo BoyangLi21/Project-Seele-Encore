@@ -611,7 +611,16 @@ public class EvaUnit01Renderer extends GeoEntityRenderer<EvaUnit01Entity>
         // three pilotable EVAs use the same Longinus geometry and two-hand
         // spear contract.  The old rebuild sword occupied this socket like a
         // chest-mounted blade instead of a polearm.
-        return LONGINUS_MESH;
+        return lanceForkVariantR66("mesh/longinus_lance", LONGINUS_MESH, "lance");
+    }
+
+    /** R66: the owner's pick of the lance head's share (client lance.forkShare); the base mesh when the variant is missing. */
+    public static ResourceLocation lanceForkVariantR66(String base, ResourceLocation fallback, String part)
+    {
+        String share = com.projectseele.config.SeeleConfig.LANCE_FORK_SHARE.get();
+        if ("original".equals(share)) return fallback;
+        ResourceLocation variant = new ResourceLocation(ProjectSeele.MODID, base + "_f" + share + ".mesh.json");
+        return LocalTriangleMeshLayer.hasPart(variant, part) ? variant : fallback;
     }
 
     private static ResourceLocation lanceTextureResource(EvaUnit01Entity entity)

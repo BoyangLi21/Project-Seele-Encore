@@ -56,9 +56,10 @@ public final class LilithRenderer extends GeoEntityRenderer<LilithEntity>
             ResourceLocation mesh = meshResource("lilith_spear".equals(layer) ? "lilith_spear_r66" : layer);
             ResourceLocation texture =
                     resource("textures/entity/" + layer + ".png");
-            boolean body = "lilith_body".equals(layer);
+            boolean body = "lilith_body".equals(layer), spear = "lilith_spear".equals(layer);
             this.addRenderLayer(new LocalTriangleMeshLayer<>(this,
-                    entity -> body && grown(entity, 0) >= 0 ? REGROWN_MESH : mesh, entity -> texture,
+                    entity -> body && grown(entity, 0) >= 0 ? REGROWN_MESH
+                            : spear ? EvaUnit01Renderer.lanceForkVariantR66("mesh/lilith_spear_r66", mesh, "root") : mesh, entity -> texture,
                     (entity, bone) -> !"lilith_spear".equals(layer) || entity.isSpearShown()));
         }
         this.shadowRadius = 0.0F;

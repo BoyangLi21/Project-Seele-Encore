@@ -21,6 +21,7 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.IntValue BROADCAST_FPS;
     public static final ForgeConfigSpec.IntValue BROADCAST_WIDTH;
     public static final ForgeConfigSpec.IntValue BATTLE_MAP_FPS;
+    public static final ForgeConfigSpec.ConfigValue<String> LANCE_FORK_SHARE;
 
     // ----- common: performance rescue -----
     public static final ForgeConfigSpec.BooleanValue RESCUE_MODE;
@@ -625,6 +626,14 @@ public final class SeeleConfig
         BATTLE_MAP_FPS = client
                 .comment("How often the command room's wireframe battle map is redrawn (on a background thread) while it is on screen.")
                 .defineInRange("mapFps", 4, 1, 10);
+        client.pop();
+
+        client.push("lance");
+        LANCE_FORK_SHARE = client
+                .comment("Share of the Lance of Longinus taken by its two-pronged head, held and in Lilith (owner's choice, R66):",
+                        "original (the model's own, 34%), 25, 20 or 15. The point, the butt and the length (68 blocks) stay; only the",
+                        "fork is shorter and the shaft longer. Changes show at once; a variant missing from the private pack falls back.")
+                .defineInList("forkShare", "original", java.util.List.of("original", "25", "20", "15"));
         client.pop();
 
         client.push("geofront_far_view");
