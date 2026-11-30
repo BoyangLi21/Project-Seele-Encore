@@ -72,7 +72,9 @@ public final class PlugDisplayLayoutR66Test
                 && apart(consoles[ALERTS], consoles[UNIT]) && apart(consoles[ALERTS], consoles[POWER]), "no console over another");
         // The map in the cabin (the owner, 2026-11-30): at the upper left, the comms console's fellow.
         check(consoles[MAP].right() < -AIM_HALF_WIDE && consoles[MAP].bottom() > 0, "the map's console is at the upper left");
-        check(Math.abs(consoles[MAP].top() - consoles[COMMS].top()) < 1F, "the map's top edge is level with the comms console's");
+        check(consoles[MAP].top() >= consoles[COMMS].top() - 1F && consoles[MAP].left() <= -consoles[COMMS].right() + 3F,
+                "the map is as far up and out to the left as the comms console is up and out to the right");
+        check(consoles[MAP].wide() < consoles[COMMS].wide() * .6F, "the map is the small one of the two");
         check(apart(consoles[MAP], consoles[POWER]) && apart(consoles[MAP], consoles[UNIT]) && apart(consoles[MAP], consoles[ALERTS]), "the map's console over no other");
 
         for (float fov : FOVS)
@@ -99,7 +101,8 @@ public final class PlugDisplayLayoutR66Test
         {
             PlugConsolesR66.Console console = PlugConsolesR66.console(id);
             double degreesPerUnit = Math.toDegrees(console.wide / console.centre.length()) / WIDE[id];
-            check(degreesPerUnit * 10 * pixelsPerDegree >= 22, "a row of text is readable at 1080p on console " + id + ": " + degreesPerUnit * 10 * pixelsPerDegree + " px");
+            // (the map is a picture with a caption: the owner asked for it small, 2026-11-30)
+            check(degreesPerUnit * 10 * pixelsPerDegree >= (id == MAP ? 17 : 22), "a row of text is readable at 1080p on console " + id + ": " + degreesPerUnit * 10 * pixelsPerDegree + " px");
         }
         check(scale(1080, 70) == 3 && scale(1440, 70) == 4 && scale(2160, 70) == 4 && scale(480, 70) == 2, "the textures follow the picture's height");
 

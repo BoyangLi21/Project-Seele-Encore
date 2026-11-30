@@ -55,13 +55,13 @@ public final class PlugConsolesR66
     {
         // (yaw to the right and elevation, degrees in the plug; distance from the eye and width, blocks; the lean)
         ALL[POWER] = new Console(POWER, 0, 20, .85F, .34F, 0, -.32F, true);
-        ALL[UNIT] = new Console(UNIT, -31, -15, .80F, .36F, .08F, .30F, true);
-        ALL[COMMS] = new Console(COMMS, 28, 15, .85F, .38F, -.08F, -.28F, true);
+        ALL[UNIT] = new Console(UNIT, -34, -18, .80F, .36F, .08F, .30F, true);
+        ALL[COMMS] = new Console(COMMS, 32, 15, .85F, .38F, -.08F, -.28F, true);
         ALL[ALERTS] = new Console(ALERTS, 0, -37, .80F, .34F, 0, .36F, true);
         ALL[EJECT] = new Console(EJECT, 0, -4, .78F, .44F, 0, 0, false);
         ALL[SEQUENCE] = new Console(SEQUENCE, 0, 6, .88F, .42F, 0, 0, false);
         // The map: the comms console's fellow at the upper left, its top edge level with that one's.
-        ALL[MAP] = new Console(MAP, -28, 10.5F, .85F, .26F, .08F, -.28F, true);
+        ALL[MAP] = new Console(MAP, -38, 12, .85F, .20F, .08F, -.28F, true);
     }
 
     private PlugConsolesR66() {}
