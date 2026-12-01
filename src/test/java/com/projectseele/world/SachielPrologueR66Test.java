@@ -22,10 +22,9 @@ public final class SachielPrologueR66Test
         check(DURATION >= 60 * 20 && DURATION <= 90 * 20, "Prologue length " + DURATION / 20 + " s");
 
         // Plays once, only for Sachiel on the surface route.
-        check(shouldPlay("sachiel", true, false), "First Sachiel start plays the prologue");
-        check(!shouldPlay("sachiel", true, true), "A restart or continue does not repeat it");
-        check(!shouldPlay("shamshel", true, false) && !shouldPlay("ramiel", true, false), "Other chapters have no UN prologue");
-        check(!shouldPlay("sachiel", false, false), "The legacy layout has no surface route to stage it on");
+        check(shouldPlay("sachiel", true), "Every Sachiel start plays the prologue (owner 2026-12-02)");
+        check(!shouldPlay("shamshel", true) && !shouldPlay("ramiel", true), "Other chapters have no UN prologue");
+        check(!shouldPlay("sachiel", false), "The legacy layout has no surface route to stage it on");
 
         // Ending or skipping hands the chapter's alert back; past "pattern blue" its first two lines are not repeated.
         check(alertLineAfter(0) == 0 && alertLineAfter(PATTERN_BLUE - 1) == 0, "Skipped early: the alert starts from its first line");
@@ -121,6 +120,6 @@ public final class SachielPrologueR66Test
         String director = Files.readString(Path.of("src/main/java/com/projectseele/world/BattleMapDirectorR66.java"));
         check(director.contains("stage.holds(player, angelChunk) && stage.holds(player, cameraChunk)"), "A stage viewer can draw the broadcast");
         check(director.contains("holders.add(stage.cameraReach())"), "The broadcast camera stands over the stage's loaded ground");
-        System.out.println("Sachiel UN prologue: " + LINES.size() + " lines over " + DURATION / 20 + " s, plays once, hands the alert back");
+        System.out.println("Sachiel UN prologue: " + LINES.size() + " lines over " + DURATION / 20 + " s, plays at every Sachiel start, hands the alert back");
     }
 }

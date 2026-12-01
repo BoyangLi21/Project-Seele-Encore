@@ -27,7 +27,7 @@ import java.util.*;
 import static com.projectseele.world.SachielPrologueTimelineR66.*;
 
 /**
- * R66 UN prologue to the Sachiel chapter, played once per world before the chapter's alert. It holds the chapter
+ * R66 UN prologue to the Sachiel chapter, played at every Sachiel start before the chapter's alert. It holds the chapter
  * inside its "alert" phase (AutoSortieR32 holds NPC units until the battle-stations line), keeps the real Sachiel from
  * spawning until the walking actor reaches its spawn, and then hands the alert back. The actor and the gunships are
  * tagged scenery: no target, invulnerable, removed with discard() (not killed, so no Angel-death systems fire) and
@@ -85,7 +85,7 @@ public final class SachielPrologueR66
     {
         if (RUNS.containsKey(level)) return false;
         boolean surface = SurfaceAngelPlanR52.handles(level, data.active);
-        if (!shouldPlay(data.active, surface, data.sachielPrologueSeenR66)) return false;
+        if (!shouldPlay(data.active, surface)) return false;
         var site = SurfaceAngelPlanR52.site(level, data.active).orElse(null);
         if (site == null) return false;
         Vec3 end = site.spawn();

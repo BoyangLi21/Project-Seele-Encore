@@ -63,10 +63,13 @@ public final class SachielPrologueTimelineR66
 
     private SachielPrologueTimelineR66() {}
 
-    /** Whether the prologue plays at this chapter start: Sachiel, on the surface route, never seen in this world. */
-    public static boolean shouldPlay(String chapter, boolean surfaceRoute, boolean seen)
+    /**
+     * Whether the prologue plays at this chapter start: every Sachiel start on the surface route. It used to play once
+     * per world; the owner (2026-12-02) never saw it on a later test, so it plays each time and Enter skips it.
+     */
+    public static boolean shouldPlay(String chapter, boolean surfaceRoute)
     {
-        return "sachiel".equals(chapter) && surfaceRoute && !seen;
+        return "sachiel".equals(chapter) && surfaceRoute;
     }
 
     /**

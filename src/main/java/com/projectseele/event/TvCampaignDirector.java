@@ -194,7 +194,7 @@ public final class TvCampaignDirector
         data.rayPreloadCursorR45=data.missingTicksR45=0;
         data.encounterSiteR45=TvEncounterSitesR45.site(level,chapter.id()).map(TvEncounterSitesR45.Site::id).orElse("");
         data.encounterLayoutR45=TvEncounterSitesR45.site(level,chapter.id()).map(TvEncounterSitesR45.Site::fingerprint).orElse("");
-        // R66: the first Sachiel start in a world opens with the UN prologue; it holds the alert and the spawn.
+        // R66: every Sachiel start opens with the UN prologue (Enter skips it); it holds the alert and the spawn.
         com.projectseele.world.SachielPrologueR66.start(level,data);
         if(SurfaceAngelPlanR52.handles(level,chapter.id())&&!SurfaceAngelAssaultR52.begun(level,data))
         {data.phase="failure";data.setDirty();return message(player,"ops.projectseele.campaign.contact_with_the_target_area_is_unavailable_end",false);}
