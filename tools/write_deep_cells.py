@@ -302,6 +302,7 @@ FURNISHING_ENTITIES = {
     'minecraft:bed': {'minecraft:' + color + '_bed' for color in
                       'white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black'.split()},
     'minecraft:furnace': {'minecraft:furnace'},
+    'minecraft:chest': {'minecraft:chest'},
     'minecraft:sign': {'minecraft:oak_wall_sign'},
     'projectseele:station_departure_board': {'projectseele:nerv_direction_panel'},
 }
