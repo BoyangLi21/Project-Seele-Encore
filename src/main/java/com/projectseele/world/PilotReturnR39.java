@@ -22,6 +22,8 @@ public final class PilotReturnR39
     {
         int variant,stalled;UUID unit,commander,pilot;BlockPos position;String stage="WALK";
         double closest=Double.MAX_VALUE;boolean requested,walkAfterBlockedPrepare;long nextAttempt;
+        /** R66: the clear ground walked to before the aircraft is called (groundWalkR66), and whether that was decided. */
+        Vec3 groundR66;boolean groundCheckedR66;long groundSinceR66;
     }
     public static final class State extends SavedData
     {
@@ -37,6 +39,8 @@ public final class PilotReturnR39
                 o.position=BlockPos.of(n.getLong("Position"));o.stage=n.getString("Stage");o.requested=n.getBoolean("Requested");
                 o.stalled=n.getInt("Stalled");o.closest=n.contains("Closest")?n.getDouble("Closest"):Double.MAX_VALUE;
                 o.walkAfterBlockedPrepare=n.getBoolean("R50WalkAfterBlockedPrepare");
+                o.groundCheckedR66=n.getBoolean("R66GroundChecked");o.groundSinceR66=n.getLong("R66GroundSince");
+                if(n.contains("R66GroundX"))o.groundR66=new Vec3(n.getDouble("R66GroundX"),n.getDouble("R66GroundY"),n.getDouble("R66GroundZ"));
                 state.orders.put(o.variant,o);
             }
             return state;
@@ -49,6 +53,8 @@ public final class PilotReturnR39
                 n.putLong("Position",o.position.asLong());n.putString("Stage",o.stage);n.putBoolean("Requested",o.requested);
                 n.putInt("Stalled",o.stalled);n.putDouble("Closest",o.closest);list.add(n);
                 n.putBoolean("R50WalkAfterBlockedPrepare",o.walkAfterBlockedPrepare);
+                n.putBoolean("R66GroundChecked",o.groundCheckedR66);n.putLong("R66GroundSince",o.groundSinceR66);
+                if(o.groundR66!=null){n.putDouble("R66GroundX",o.groundR66.x);n.putDouble("R66GroundY",o.groundR66.y);n.putDouble("R66GroundZ",o.groundR66.z);}
                 if(o.pilot!=null)n.putUUID("ActualPilotR45",o.pilot);
             }
             tag.put("Orders",list);return tag;
@@ -73,7 +79,7 @@ public final class PilotReturnR39
         int variant=unit.getUnitVariant();var order=state(level).orders.get(variant);
         var fleet=EvaFleetSavedData.get(level.getServer()).entry(variant).orElse(null);
         if(order==null||order.variant!=variant||!unit.getUUID().equals(order.unit)||!commander.equals(order.commander)
-                ||order.pilot==null||!Set.of("WALK","AIR","DOCK","R52_ACTUAL_RECOVERY").contains(order.stage)
+                ||order.pilot==null||!Set.of("WALK","AIR","DOCK","R52_ACTUAL_RECOVERY",GROUND_WALK_R66).contains(order.stage)
                 ||fleet==null||!unit.getUUID().equals(fleet.canonicalId())||fleet.phase()!=EvaFleetSavedData.Phase.DEPLOYED)return false;
         if(!(unit.getPilotEntity() instanceof TrainingPilotEntity pilot)||!pilot.isAlive()||pilot.level()!=level
                 ||pilot.getAssignedVariant()!=variant||!order.pilot.equals(pilot.getUUID())
@@ -173,6 +179,7 @@ public final class PilotReturnR39
         }
         if(NervRouteRuntimeR52.claimed(level))
         {
+            if(groundWalkR66(level,state,order,unit,pilot))return;
             unit.stopAutonomousR30();if(level.getGameTime()<order.nextAttempt)return;order.nextAttempt=level.getGameTime()+20;
             if(!NervAirTransportRuntimeR52.pending(level,unit)){var ground=NervRouteRuntimeR52.recover(level,order.variant);if(!ground.accepted())NervAirTransportRuntimeR52.requestPilotReturn(level,unit,order.commander);}
             order.stage="R52_ACTUAL_RECOVERY";state.setDirty();return;
@@ -215,6 +222,84 @@ public final class PilotReturnR39
             steer=candidate.scale(Math.min(1,distance/8));break;
         }
         unit.autonomousDriveR30(pilot,steer,unit.position().add(desired.scale(30)).add(0,45,0),distance>45);
+    }
+    private static final String GROUND_WALK_R66="R66_GROUND_WALK";
+    /**
+     * R66: before an NPC-piloted Unit calls its aircraft, it walks off a tower top, a roof or holed ground to the nearest
+     * spot where its soles bear on level ground (PickupGroundR66). The aircraft takes a Unit where it stands: Unit-00 was
+     * taken perched on a 7x7 tower top 22 blocks above the street. True while the walk drives the Unit; bounded to 30 s, or
+     * 10 s without getting closer, after which the Unit is taken where it stands. Decided once per order.
+     */
+    private static boolean groundWalkR66(ServerLevel level,State state,Order order,EvaUnit01Entity unit,TrainingPilotEntity pilot)
+    {
+        if(order.groundCheckedR66||order.stage.equals("R52_ACTUAL_RECOVERY")||NervAirTransportRuntimeR52.pending(level,unit))return false;
+        long now=level.getGameTime();
+        if(order.groundR66==null)
+        {
+            if(order.groundSinceR66==0){order.groundSinceR66=now;state.setDirty();}
+            // A Unit still coming down from a blow or a jump is judged where it lands.
+            if(!unit.onGround()&&now-order.groundSinceR66<40)return true;
+            order.groundCheckedR66=true;state.setDirty();
+            if(!unit.onGround()||!unit.isPoweredOn()||unit.isPowerDepleted()||unit.isNervLogisticsLocked()
+                    ||NervRouteRuntimeR52.atRecoveryPortR54(level,order.variant))return false;
+            var ground=groundR66(level);var here=PickupGroundR66.assess(ground,unit.getX(),unit.getY(),unit.getZ());
+            if(here.good())return false;
+            var spot=PickupGroundR66.find(ground,at->level.noCollision(unit,unit.getBoundingBox().move(at.subtract(unit.position()))),unit.getX(),unit.getY(),unit.getZ());
+            if(spot==null)
+            {
+                ProjectSeele.LOGGER.info("R66 recovery walk: unit {} at {} has {}; no clear level ground within {} blocks, taken where it stands",
+                        order.variant,unit.blockPosition().toShortString(),here.describe(),PickupGroundR66.SEARCH_MOST);
+                return false;
+            }
+            order.groundR66=spot;order.groundCheckedR66=false;order.groundSinceR66=now;order.stage=GROUND_WALK_R66;
+            order.closest=Double.MAX_VALUE;order.stalled=0;state.setDirty();
+            ProjectSeele.LOGGER.info("R66 recovery walk: unit {} at {} has {}; walks to {} before its aircraft is called",
+                    order.variant,unit.blockPosition().toShortString(),here.describe(),BlockPos.containing(spot).toShortString());
+        }
+        double distance=order.groundR66.subtract(unit.position()).horizontalDistance();
+        if(distance<order.closest-1){order.closest=distance;order.stalled=0;}else order.stalled++;
+        boolean arrived=distance<=1.5&&unit.onGround(),gaveUp=now-order.groundSinceR66>600||order.stalled>200;
+        if(arrived||gaveUp||!unit.isPoweredOn()||unit.isNervLogisticsLocked())
+        {
+            unit.stopAutonomousR30();
+            ProjectSeele.LOGGER.info("R66 recovery walk: unit {} {} at {} ({}); its aircraft is called",order.variant,arrived?"arrived":"stopped short",
+                    unit.blockPosition().toShortString(),PickupGroundR66.assess(groundR66(level),unit.getX(),unit.getY(),unit.getZ()).describe());
+            // The gait settles before the pickup captures the standing pose.
+            order.groundR66=null;order.groundCheckedR66=true;order.stage="WALK";order.nextAttempt=now+30;state.setDirty();return false;
+        }
+        unit.settleAutonomousAttackR30(pilot);unit.autonomousWeaponR30(pilot,EvaUnit01Entity.WEAPON_FISTS);
+        NervPilotCombatR30.walkToR66(unit,pilot,order.groundR66);
+        return true;
+    }
+    private record ColumnR66(int x,int z,double y){}
+    /**
+     * R66: the loaded world as PickupGroundR66 reads it; unloaded columns bear nothing and have no surface. One reading per
+     * column and height: the search's squares overlap, and it runs once in a tick.
+     */
+    static PickupGroundR66.Ground groundR66(ServerLevel level)
+    {
+        var read=new HashMap<ColumnR66,Double>();
+        return new PickupGroundR66.Ground()
+        {
+            @Override public double bearing(int x,int z,double y)
+            {return read.computeIfAbsent(new ColumnR66(x,z,y),c->measure(x,z,y));}
+            private double measure(int x,int z,double y)
+            {
+                if(level.getChunkSource().getChunkNow(x>>4,z>>4)==null
+                        ||level.getBlockCollisions(null,new AABB(x+.05,y+1.1,z+.05,x+.95,y+3,z+.95)).iterator().hasNext())return Double.NaN;
+                double top=Double.NaN;
+                for(var shape:level.getBlockCollisions(null,new AABB(x+.05,y-1.05,z+.05,x+.95,y+.05,z+.95)))
+                    if(!shape.isEmpty())top=Double.isNaN(top)?shape.max(net.minecraft.core.Direction.Axis.Y):Math.max(top,shape.max(net.minecraft.core.Direction.Axis.Y));
+                return top;
+            }
+            @Override public double surface(int x,int z)
+            {
+                var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);if(chunk==null)return Double.NaN;
+                int top=chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
+                var pos=new BlockPos(x,top,z);var shape=chunk.getBlockState(pos).getCollisionShape(level,pos);
+                return shape.isEmpty()?top+1:top+shape.max(net.minecraft.core.Direction.Axis.Y);
+            }
+        };
     }
     private PilotReturnR39() {}
 }

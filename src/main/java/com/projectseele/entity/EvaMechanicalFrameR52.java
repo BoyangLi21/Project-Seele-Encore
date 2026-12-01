@@ -239,6 +239,20 @@ public final class EvaMechanicalFrameR52
     {if(!(eva.level() instanceof net.minecraft.server.level.ServerLevel level)||!com.projectseele.world.NervRouteRuntimeR52.claimed(level)||eva.isExperimentalUnit())throw new IllegalStateException("Claimed actual original plant required");var tag=eva.getEntityData().get(SAMPLE).copy();tag.putBoolean("PlantCarrierR52",true);eva.getEntityData().set(SAMPLE,tag);}
     public static boolean flightCustody(EvaUnit01Entity eva){return active(eva)&&eva.getEntityData().get(SAMPLE).getBoolean("FlightCustody");}
     public static boolean flightCarrierVisible(EvaUnit01Entity eva){return flightCustody(eva)&&eva.getEntityData().get(SAMPLE).getBoolean("ActualCarrierVisible");}
+    /**
+     * R66: puts a Unit held for an aircraft's pickup back on the frame it is held at, when its body has wandered at most
+     * {@code most} blocks off that frame while the frame itself stayed {@code held}. The frame is what the aircraft flew to
+     * and what every later step starts from; the plug follows the frame, not the body. False, and nothing changed, otherwise.
+     */
+    public static boolean reseatHeldPickupR66(EvaUnit01Entity eva,RigidTransform held,double most)
+    {
+        if(eva.level().isClientSide||held==null||!flightCustody(eva)||ballisticCustodyR52(eva))return false;
+        var frame=frame(eva,1);var at=frame.translation();
+        if(at.distanceToSqr(held.translation())>=1e-10||frame.rotationErrorDegrees(held)>=.0001)return false;
+        if(!(eva.position().distanceTo(at)<=most))return false;
+        eva.setPos(at.x,at.y,at.z);eva.setBoundingBox(bounds(eva));eva.setDeltaMovement(Vec3.ZERO);eva.resetFallDistance();
+        return eva.position().distanceToSqr(at)<1e-10;
+    }
     /** Preserve the actual pre-pickup carrier inventory in the same sample
      * that owns the frozen body; capture must not make a hidden rack appear. */
     public static void setFlightCustody(EvaUnit01Entity eva,boolean flight,boolean actualCarrierVisible)

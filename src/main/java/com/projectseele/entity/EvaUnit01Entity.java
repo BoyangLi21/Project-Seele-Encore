@@ -4652,8 +4652,19 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
     }
 
+    /**
+     * R66: a Unit its mechanical owner holds (a rack, a rail, an aircraft's pickup) stands on that owner's frame. An attack
+     * still playing when the hold began went on moving the body: Unit-00, taken for its recovery flight 0.4 s after the kill
+     * while it fought at close quarters, ended 5 mm off its held frame, and the aircraft waited over it for good.
+     */
+    private boolean heldByMechanicalOwnerR66()
+    {
+        return EvaMechanicalFrameR52.active(this);
+    }
+
     private void moveAuthoredRootDelta(Vec3 local)
     {
+        if(this.heldByMechanicalOwnerR66())return;
         if(this.pilotMovementRequested&&EvaGameplayMotionR32.movementMayComposeR45(this))return;
         double blocksPerMetre = 112.0D * EvaScale.RENDER_SCALE / 16.0D;
         Vec3 forward = this.getForward().multiply(1.0D, 0.0D, 1.0D);
@@ -4733,6 +4744,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     }
     void moveFieldRootR45(Vec3 local)
     {
+        if(this.heldByMechanicalOwnerR66())return;
         double scale=112.0D*EvaScale.RENDER_SCALE/16.0D;
         Vec3 forward=this.getForward().multiply(1,0,1);if(forward.lengthSqr()<1e-8)return;
         forward=forward.normalize();Vec3 right=new Vec3(forward.z,0,-forward.x);

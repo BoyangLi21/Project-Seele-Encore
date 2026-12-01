@@ -235,6 +235,9 @@ public final class NervAirTransportRuntimeR52
         boolean emptyTicketDueR66(UUID task)
         {long now=level.getGameTime();Long last=emptyTicketedR66.get(task);if(last!=null&&now-last<20&&now>=last)return false;emptyTicketedR66.put(task,now);return true;}
         final Map<UUID,java.util.concurrent.CompletableFuture<NervFlightProofR52.ClampContactSelectionR53>> clampSelectionsR53=new HashMap<>();
+        /** R66: when each job's pickup support capture first refused, and the last reason logged for it. */
+        final Map<UUID,Long> pickupSupportSinceR66=new HashMap<>();
+        final Map<UUID,String> pickupSupportNoteR66=new HashMap<>();
         final Map<UUID,NervHullGroundRecoveryR52.Plan> hullPlans=new HashMap<>();
         final Set<UUID> flightProofAttemptsR53=new HashSet<>();
         final Map<UUID,Long> heldRetryAtR53=new HashMap<>();
@@ -968,9 +971,10 @@ public final class NervAirTransportRuntimeR52
         }
         void clamp(Job j,Mission m,NervFlightProofR52.FlightPickupPreview p,Frame current,CompoundTag data)
         {
-            if(j.age()==0&&!j.carrying()&&!p.capturePickupSupportR54(level,level.getEntity(j.aircraft()),current))
+            if(j.age()==0&&!j.carrying()&&!p.capturePickupSupportR54(level,level.getEntity(j.aircraft()),current)&&!pickupSupportSettledR66(j,p,current))
             {hold(j,"等待原姿态接载点完整支撑接触采样");return;}
-            if(j.age()>20||j.carrying()||!clampRigMatches(j.age(),current)||!p.current(level)){hold(j,"实际停稳原姿势/原乘员/夹具保存时钟已改变");return;}float t=Math.min(1,(j.age()+1)/20F);var next=new Frame(current.plane(),p.root(),new Rig(current.rig().hoist(),t,1-t));var checked=towProof(j.aircraft(),p,current,next,j.spaces());if(checked==null){
+            pickupSupportSinceR66.remove(j.task());pickupSupportNoteR66.remove(j.task());
+            if(j.age()>20||j.carrying()||!clampRigMatches(j.age(),current)||!p.current(level)&&!backOnHeldFrameR66(j,p)){hold(j,"实际停稳原姿势/原乘员/夹具保存时钟已改变");return;}float t=Math.min(1,(j.age()+1)/20F);var next=new Frame(current.plane(),p.root(),new Rig(current.rig().hoist(),t,1-t));var checked=towProof(j.aircraft(),p,current,next,j.spaces());if(checked==null){
                 if(!data.getBoolean("RescueContactsRetriedR53")&&p.beginClampRetractionR53(level,geometry,current,next,data))
                 {
                     p.saveContactsR53(data);data.putBoolean("RescueContactsRetriedR53",true);data.putString("FlightStage","RESELECT_RETRACT");
@@ -985,6 +989,34 @@ public final class NervAirTransportRuntimeR52
             boolean extract=NervAirRescueApproachR53.offset(data).lengthSqr()>.01;
             data.putString("FlightStage",extract?"EXTRACT":j.kind()==Kind.OCCUPIED&&!data.getBoolean("RescueLiftBeforeAlignR53")?"ALIGN":"LOADED");data.putBoolean("RescueExtractedR53",!extract);
             save(j.update(0,0,extract?Phase.CLAMP:Phase.CRUISE,true,false,j.spaces(),j.mechanisms(),data,extract?"夹具接触完成，开始牵引脱离遮挡":"夹具接触完成，开始起吊"));
+        }
+        /**
+         * R66: the pickup's support capture refused. Why is logged once for each reason. After a bounded wait, a held Unit
+         * whose body has only wandered off its held frame (PickupGroundR66.heldDriftSettles) is put back on that frame and
+         * the clamp goes on; Unit-00 hung over a 7x7 tower top for good, 5 mm off its frame.
+         */
+        private boolean pickupSupportSettledR66(Job j,NervFlightProofR52.FlightPickupPreview p,Frame current)
+        {
+            var aircraft=level.getEntity(j.aircraft());String why=p.pickupSupportHoldR66(level,aircraft,current);
+            long now=level.getGameTime();long since=pickupSupportSinceR66.computeIfAbsent(j.task(),k->now);
+            if(!why.equals(pickupSupportNoteR66.put(j.task(),why)))
+                com.projectseele.ProjectSeele.LOGGER.info("R66 pickup support held task={} unit={} after {} ticks: {}",j.task(),j.original().variant(),now-since,why.isEmpty()?"(no named reason)":why);
+            double drift=p.heldDriftR66(level);
+            if(!PickupGroundR66.heldDriftSettles(drift,now-since)||!p.reseatHeldUnitR66(level,PickupGroundR66.HELD_DRIFT_MOST))return false;
+            boolean captured=p.capturePickupSupportR54(level,aircraft,current);
+            com.projectseele.ProjectSeele.LOGGER.info("R66 pickup support: unit {} set back on its held frame after {} ticks ({} m off; {}); {}",
+                    j.original().variant(),now-since,String.format(java.util.Locale.ROOT,"%.4f",drift),p.feetSupportR66(level),
+                    captured?"the clamp goes on":"still held: "+p.pickupSupportHoldR66(level,aircraft,current));
+            return captured;
+        }
+        /** R66: mid-clamp, a held Unit's body that wandered at most a block off its frame goes straight back on it. */
+        private boolean backOnHeldFrameR66(Job j,NervFlightProofR52.FlightPickupPreview p)
+        {
+            double drift=p.heldDriftR66(level);
+            if(!(drift*drift>=1e-10&&drift<=PickupGroundR66.HELD_DRIFT_MOST)||!p.reseatHeldUnitR66(level,PickupGroundR66.HELD_DRIFT_MOST)||!p.current(level))return false;
+            com.projectseele.ProjectSeele.LOGGER.info("R66 pickup: unit {} set back on its held frame at clamp step {} ({} m off)",
+                    j.original().variant(),j.age(),String.format(java.util.Locale.ROOT,"%.4f",drift));
+            return true;
         }
         void reselectClampR53(Job j,NervFlightProofR52.FlightPickupPreview p,Frame current,CompoundTag data)
         {

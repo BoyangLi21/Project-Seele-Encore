@@ -321,6 +321,19 @@ public final class NervPilotCombatR30
         }
         eva.autonomousDriveR30(pilot,drive,aim,run&&delta.length()>45);
     }
+    /** R66: brains for walks after the battle, kept apart from BRAINS, which tick() clears once the sortie is over. */
+    private static final Map<EvaUnit01Entity,Brain> WALKS_R66=new WeakHashMap<>();
+    /**
+     * R66: walks an NPC-piloted Unit to a point with the battle steering (down steps of up to STEP_DOWN_R66, the street grid
+     * when a corner blocks it), the last 7 blocks precisely. Used for the walk to clear ground before a recovery flight.
+     */
+    public static void walkToR66(EvaUnit01Entity eva,TrainingPilotEntity pilot,Vec3 point)
+    {
+        if(!(eva.level() instanceof ServerLevel level)||eva.getPilotEntity()!=pilot)return;
+        var brain=WALKS_R66.computeIfAbsent(eva,key->new Brain());brain.age++;
+        if(point.subtract(eva.position()).horizontalDistance()>7)move(level,eva,pilot,brain,point,null,false);
+        else movePrecisionR50(level,eva,pilot,brain,point,null,false);
+    }
     /** The next street leg from here toward a goal: onto the nearest avenue, along it, then across. */
     static Vec3 streetLegR66(Vec3 at,Vec3 goal)
     {
