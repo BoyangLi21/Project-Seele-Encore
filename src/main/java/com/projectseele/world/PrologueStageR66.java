@@ -91,6 +91,25 @@ final class PrologueStageR66
         chunks.sort(Comparator.comparingDouble(c -> (c.x - fx) * (c.x - fx) + (c.z - fz) * (c.z - fz)));
     }
 
+    /** R66 broadcast: this player's client holds this stage chunk (sent, and its window still on the stage). */
+    boolean holds(ServerPlayer player, ChunkPos chunk)
+    {
+        var viewer = viewers.get(player.getUUID());
+        return viewer != null && viewer.sent.contains(chunk.toLong());
+    }
+
+    /** Whether this player's client window is on the stage. */
+    boolean watches(ServerPlayer player)
+    {
+        return viewers.containsKey(player.getUUID());
+    }
+
+    /** Block x and z of the stage's centre, and how far round it a camera stands over ground every viewer holds. */
+    double[] cameraReach()
+    {
+        return new double[] {centre.getMiddleBlockX(), centre.getMiddleBlockZ(), Math.max(1, window - 2) * 16.0D};
+    }
+
     void pair(Entity entity)
     {
         scenery.putIfAbsent(entity.getId(), new Scenery(level, entity));

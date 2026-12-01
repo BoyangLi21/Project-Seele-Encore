@@ -68,6 +68,13 @@ public final class SachielPrologueR66
 
     private SachielPrologueR66() {}
 
+    /** R66 broadcast: the stage of the prologue running in this level, or null. */
+    static PrologueStageR66 stage(ServerLevel level)
+    {
+        Run run = RUNS.get(level);
+        return run == null ? null : run.stage;
+    }
+
     public static boolean running(ServerLevel level)
     {
         return RUNS.containsKey(level);

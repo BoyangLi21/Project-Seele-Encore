@@ -260,16 +260,25 @@ public final class BattleMapDirectorR66
         double reach = reach(level, primary);
         double hold = Math.max(2, level.getServer().getPlayerList().getViewDistance() - CAMERA_MARGIN_CHUNKS) * 16.0D;
         List<double[]> holders = new ArrayList<>();
+        PrologueStageR66 stage = SachielPrologueR66.stage(level);
+        boolean staged = false;
         for (ServerPlayer player : level.players())
         {
-            if (player.isAlive() && !DECLINED.containsKey(player.getUUID())
-                    && BattleBroadcastR66.horizontal(player.getX() - primary.x(), player.getZ() - primary.z()) <= reach)
-                holders.add(new double[] {player.getX(), player.getZ()});
+            if (!player.isAlive() || DECLINED.containsKey(player.getUUID())) continue;
+            if (BattleBroadcastR66.horizontal(player.getX() - primary.x(), player.getZ() - primary.z()) <= reach)
+                holders.add(new double[] {player.getX(), player.getZ(), hold});
+            // The UN prologue moves a viewer's client window onto the stage, wherever the player stands (owner,
+            // 2026-12-01: the broadcast follows the Angel through it).
+            if (!staged && stage != null && stage.watches(player))
+            {
+                holders.add(stage.cameraReach());
+                staged = true;
+            }
         }
         if (holders.isEmpty()) return BattleBroadcastR66.ANYWHERE;
         return (x, z) ->
         {
-            for (double[] at : holders) if (BattleBroadcastR66.horizontal(x - at[0], z - at[1]) <= hold) return true;
+            for (double[] at : holders) if (BattleBroadcastR66.horizontal(x - at[0], z - at[1]) <= at[2]) return true;
             return false;
         };
     }
@@ -312,11 +321,15 @@ public final class BattleMapDirectorR66
         List<ServerPlayer> holdingCamera = chunkMap.getPlayers(cameraChunk, false);
         List<BattleBroadcastR66.Candidate> candidates = new ArrayList<>();
         Map<UUID, ServerPlayer> byId = new HashMap<>();
+        PrologueStageR66 stage = SachielPrologueR66.stage(level);
         for (ServerPlayer player : level.players())
         {
             if (!player.isAlive() || DECLINED.containsKey(player.getUUID())) continue;
             double distance = BattleBroadcastR66.horizontal(player.getX() - primary.x(), player.getZ() - primary.z());
-            if (distance > reach || !holdingAngel.contains(player) || !holdingCamera.contains(player)) continue;
+            boolean tracked = distance <= reach && holdingAngel.contains(player) && holdingCamera.contains(player);
+            // During the UN prologue the stage sends a viewer's client the chunks and the walking Angel by hand.
+            boolean staged = stage != null && stage.holds(player, angelChunk) && stage.holds(player, cameraChunk);
+            if (!tracked && !staged) continue;
             candidates.add(new BattleBroadcastR66.Candidate(player.getUUID(), viewers.contains(player),
                     EvaPilotResolver.controlTarget(player) != null, distance));
             byId.put(player.getUUID(), player);

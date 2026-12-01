@@ -116,6 +116,11 @@ public final class SachielPrologueR66Test
         var blastB = shot(N2_BLAST + 150, pathPoint(end, dir, N2_BLAST + 150), pathPoint(end, dir, N2_BLAST), dir);
         check(blastA.position().distanceTo(blastB.position()) < 1e-6, "The blast shot holds still");
         check(letterbox(0) == 0 && letterbox(DURATION / 2) == 1 && letterbox(DURATION) == 0, "Letterbox fades in and out");
+        // Owner 2026-12-01: the command room's broadcast follows the Angel through the prologue. The stage sends a viewer's
+        // client the chunks and the actor by hand, so the broadcast takes a stage viewer as a client that can draw the shot.
+        String director = Files.readString(Path.of("src/main/java/com/projectseele/world/BattleMapDirectorR66.java"));
+        check(director.contains("stage.holds(player, angelChunk) && stage.holds(player, cameraChunk)"), "A stage viewer can draw the broadcast");
+        check(director.contains("holders.add(stage.cameraReach())"), "The broadcast camera stands over the stage's loaded ground");
         System.out.println("Sachiel UN prologue: " + LINES.size() + " lines over " + DURATION / 20 + " s, plays once, hands the alert back");
     }
 }
