@@ -1,6 +1,7 @@
 package com.projectseele.entity;
 
 import java.util.Collection;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 
@@ -34,6 +35,18 @@ public final class UmbilicalRulesR66
     public static final int HOLD_TICKS = 8;
     /** Ticks over which the drain is averaged for the countdown (3 s). */
     public static final int DRAIN_WINDOW = 60;
+
+    /**
+     * Automatic re-plug (owner 2026-12-01, "脐带电缆不会自己再接回去"): ticks an unplugged Unit stands still or moves
+     * slowly with a free socket in reach and sight before it plugs in (3 s); how often it looks for one; ticks after a
+     * jettison with the plug key during which it does not (30 s). A cut, by an Angel or a hull hit, or a plug pulled
+     * out at the cable's length gets only the ordinary wait.
+     */
+    public static final int AUTO_PLUG_DELAY = 60, AUTO_PLUG_LOOK = 10, AUTO_PLUG_KEY_HOLD = 600;
+    /** Blocks a tick, smoothed: at or under it the Unit counts as standing or moving slowly (a walk is about twice it). */
+    public static final double AUTO_PLUG_SLOW = .2;
+    /** {@link AutoPlug#tick} results. */
+    public static final byte AUTO_IDLE = 0, AUTO_WAIT = 1, AUTO_PLUG = 2;
 
     /**
      * Whether one hit that reached the hull cuts the cable: a hit of {@code severFraction} of the maximum health, or
@@ -107,6 +120,69 @@ public final class UmbilicalRulesR66
 
         public int sum() { return sum; }
         public float mean() { return sum / (float) DRAIN_WINDOW; }
+    }
+
+    /**
+     * The automatic re-plug's count for one Unit. Called each tick the Unit is unplugged; a tick it is not called
+     * (plugged, or held by the launch, the rack or custody) starts the count again.
+     */
+    public static final class AutoPlug
+    {
+        private long lastTick = Long.MIN_VALUE, holdUntil = Long.MIN_VALUE;
+        private double x, y, z, motion;
+        private int ready;
+
+        /** The pilot jettisoned the cable with the plug key: nothing plugs it in by itself for {@link #AUTO_PLUG_KEY_HOLD}. */
+        public void keyPurge(long now)
+        {
+            holdUntil = now + AUTO_PLUG_KEY_HOLD;
+            ready = 0;
+        }
+
+        /** Ticks the key hold still has to run, 0 when none. */
+        public long holdLeft(long now) { return now >= holdUntil ? 0 : holdUntil - now; }
+
+        /** Ticks the Unit has stood ready with a socket in sight. */
+        public int ready() { return ready; }
+
+        /**
+         * One unplugged tick.
+         *
+         * @param enabled the configuration allows it
+         * @param blocked carried, in a launch, on the rack, in custody, in the scripted climb or lance draw, or not
+         *                operable by its pilot
+         * @param socket  whether a free socket is in reach and sight; asked only every {@link #AUTO_PLUG_LOOK} ticks
+         *                of standing ready, as it costs a ray
+         * @return {@link #AUTO_PLUG} when the Unit plugs in now, {@link #AUTO_WAIT} while it counts, else {@link #AUTO_IDLE}
+         */
+        public byte tick(long now, boolean enabled, boolean blocked, double px, double py, double pz, BooleanSupplier socket)
+        {
+            boolean continued = lastTick != Long.MIN_VALUE && now == lastTick + 1;
+            double step = continued ? Math.sqrt((px - x) * (px - x) + (py - y) * (py - y) + (pz - z) * (pz - z)) : 0;
+            // Server positions of a ridden Unit arrive in bursts of move packets: a short average evens them out.
+            motion = continued ? motion * .75 + step * .25 : 0;
+            if (!continued) ready = 0;
+            lastTick = now;
+            x = px;
+            y = py;
+            z = pz;
+            if (!enabled || blocked || now < holdUntil || motion > AUTO_PLUG_SLOW)
+            {
+                ready = 0;
+                return AUTO_IDLE;
+            }
+            ready++;
+            if (ready % AUTO_PLUG_LOOK != 0) return AUTO_WAIT;
+            if (!socket.getAsBoolean())
+            {
+                ready = 0;
+                return AUTO_IDLE;
+            }
+            return ready >= AUTO_PLUG_DELAY ? AUTO_PLUG : AUTO_WAIT;
+        }
+
+        /** The plug did not take (another Unit got the socket first): the count starts again. */
+        public void failed() { ready = 0; }
     }
 
     /** Seconds the energy lasts at a drain per tick; never more than at economy. */

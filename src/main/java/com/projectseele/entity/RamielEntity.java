@@ -46,7 +46,6 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
@@ -149,7 +148,6 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
     private static final double DRILL_RADIUS = 2.6D;
     private static final float DRILL_DESCENT_PER_TICK = 0.5F;
     private static final float DRILL_MAX_DEPTH = 32.0F;
-    private static final float DRILL_UNBREAKABLE_RESISTANCE = 1200.0F;
 
     private static final DustParticleOptions CHARGE_DUST =
             new DustParticleOptions(new Vector3f(1.0F, 0.35F, 0.45F), 2.0F);
@@ -831,8 +829,10 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
         // Yashima applies its explicit chassis hit only, never blast damage to
         // the protected plug/pilot. Ordinary unshielded beams retain their blast.
         boolean blast = !stoppedByShield && !yashima && (terrain.complete()||bodyHit!=null||blockHit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK);
+        // Owner 2026-12-01: an Angel never breaks the map. NONE keeps the blast's damage, knockback, sound and the
+        // client's large explosion (its packet explosion always draws the emitter); only the blocks stay.
         if (blast) this.level().explode(this, end.x, end.y, end.z,
-                SeeleConfig.BEAM_EXPLOSION_RADIUS.get().floatValue(), Level.ExplosionInteraction.MOB);
+                SeeleConfig.BEAM_EXPLOSION_RADIUS.get().floatValue(), Level.ExplosionInteraction.NONE);
         // R66 phase F: the beam's path to where it ends, and its blast, cut a plugged cable they cross.
         if (this.level() instanceof ServerLevel cableLevel)
         {
@@ -1162,8 +1162,8 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
 
     /**
      * Phase-two attack: park directly above the target, then bore straight
-     * down with a sustained damage column that chews through terrain (the
-     * Rebuild drill, inverted — Ramiel brings the drill to you).
+     * down with a sustained damage column (the Rebuild drill, inverted —
+     * Ramiel brings the drill to you). It grinds; it leaves the blocks.
      */
     static class DrillAttackGoal extends Goal
     {
@@ -1303,9 +1303,9 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
                 }
             }
 
-            if (serverLevel.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING))
+            if (this.drillTicks % 4 == 0)
             {
-                this.carveLayer(serverLevel, floorY);
+                this.grindDust(serverLevel, floorY);
             }
 
             if (this.drillTicks % 8 == 0)
@@ -1315,32 +1315,19 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
             }
         }
 
-        /** Breaks one disc of blocks at the drill front, respecting a per-tick budget. */
-        private void carveLayer(ServerLevel level, double floorY)
+        /**
+         * Owner 2026-12-01: the drill no longer carves the ground (it broke a disc of blocks a tick under
+         * mobGriefing). The front throws the dust of whatever it grinds on instead, the look the breaking had.
+         */
+        private void grindDust(ServerLevel level, double floorY)
         {
-            int broken = 0;
             BlockPos center = BlockPos.containing(this.ramiel.getX(), floorY, this.ramiel.getZ());
-            int radius = (int) Math.ceil(DRILL_RADIUS);
-            for (int dx = -radius; dx <= radius && broken < 40; dx++)
-            {
-                for (int dz = -radius; dz <= radius && broken < 40; dz++)
-                {
-                    if (dx * dx + dz * dz > DRILL_RADIUS * DRILL_RADIUS)
-                    {
-                        continue;
-                    }
-                    BlockPos pos = center.offset(dx, 0, dz);
-                    BlockState state = level.getBlockState(pos);
-                    if (state.isAir()
-                            || state.getBlock().getExplosionResistance() >= DRILL_UNBREAKABLE_RESISTANCE
-                            || state.getDestroySpeed(level, pos) < 0.0F)
-                    {
-                        continue;
-                    }
-                    level.destroyBlock(pos, false, this.ramiel);
-                    broken++;
-                }
-            }
+            if (!level.hasChunkAt(center)) return;
+            BlockState state = level.getBlockState(center);
+            if (state.isAir()) return;
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, state),
+                    center.getX() + 0.5D, center.getY() + 1.0D, center.getZ() + 0.5D, 24,
+                    DRILL_RADIUS * 0.6D, 0.4D, DRILL_RADIUS * 0.6D, 0.2D);
         }
     }
 

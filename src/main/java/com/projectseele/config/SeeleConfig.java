@@ -102,6 +102,7 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.IntValue EVA_POWER_CAPACITY_TICKS;
     public static final ForgeConfigSpec.IntValue UMBILICAL_CABLE_LENGTH;
     public static final ForgeConfigSpec.IntValue UMBILICAL_PLUG_REACH;
+    public static final ForgeConfigSpec.BooleanValue UMBILICAL_AUTO_PLUG;
     public static final ForgeConfigSpec.IntValue EVA_POWER_RECHARGE_SECONDS;
     public static final ForgeConfigSpec.IntValue EVA_POWER_FULL_COMBAT_DRAIN;
     public static final ForgeConfigSpec.DoubleValue UMBILICAL_SEVER_HIT_FRACTION;
@@ -442,6 +443,10 @@ public final class SeeleConfig
         UMBILICAL_PLUG_REACH = common
                 .comment("Horizontal blocks from the EVA within which the pilot's plug key (U) takes a free socket it can see.")
                 .defineInRange("plugReach", 24, 4, 64);
+        UMBILICAL_AUTO_PLUG = common
+                .comment("An unplugged EVA that stands still or moves slowly for 3 s with a free socket in plugReach and sight plugs itself in.",
+                        "Not for 30 s after the pilot jettisons with the plug key; never while carried, launching, on the rack, in custody, or in the Dogma climb or lance draw.")
+                .define("autoPlug", true);
         EVA_POWER_RECHARGE_SECONDS = common
                 .comment("Seconds on the cable or the rack to charge the battery from empty to full.")
                 .defineInRange("rechargeSeconds", 5, 1, 120);

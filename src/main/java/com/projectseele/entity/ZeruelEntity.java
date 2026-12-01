@@ -148,7 +148,8 @@ public class ZeruelEntity extends Monster implements Angel, SiegeAnchorAware, so
         SeeleNetwork.CHANNEL.send(PacketDistributor.DIMENSION.with(server::dimension),
                 new ClientboundNukeFxPacket(impact.x, impact.y, impact.z, 2.2F, true));
         if(hit!=null)hit.getEntity().hurt(this.damageSources().mobAttack(this),125.0F);
-        server.explode(this, impact.x, impact.y, impact.z, EYE_BLAST, ExplosionInteraction.MOB);
+        // Owner 2026-12-01: an Angel never breaks the map; the blast keeps everything but the blocks.
+        server.explode(this, impact.x, impact.y, impact.z, EYE_BLAST, ExplosionInteraction.NONE);
         // R66 phase F: the beam's path and its blast cut a plugged cable they cross.
         var cuts=this.cableCuts.attack(server.getGameTime());
         cuts.beam(server,"eye beam",from,impact,AngelCableCutsR66.CANNON_BEAM_RADIUS);

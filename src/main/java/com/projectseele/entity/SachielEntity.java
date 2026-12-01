@@ -534,7 +534,9 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
         CrossExplosionFX.spawn(server, center, 2.2F);
         SeeleNetwork.CHANNEL.send(PacketDistributor.DIMENSION.with(server::dimension),
                 new ClientboundNukeFxPacket(center.x, center.y, center.z, 3.2F, false));
-        server.explode(this, this.getX(), this.getY() + 4.0D, this.getZ(), 16.0F, ExplosionInteraction.MOB);
+        // Owner 2026-12-01: the self-destruct cratered the city. NONE keeps its damage, knockback, sound and the
+        // client's large explosion; the blocks stay.
+        server.explode(this, this.getX(), this.getY() + 4.0D, this.getZ(), 16.0F, ExplosionInteraction.NONE);
     }
 
     @Override
