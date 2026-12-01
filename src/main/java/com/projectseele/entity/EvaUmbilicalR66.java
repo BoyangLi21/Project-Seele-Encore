@@ -39,8 +39,8 @@ import org.jetbrains.annotations.Nullable;
  * launch exit and mission stations plug an arriving Unit in by themselves; an NPC pilot plugs in as a player would.
  * The cable lies along the path the Unit walked ({@link UmbilicalTrailR66}) and pulls out past its length. It is cut
  * by one heavy hit, a hit near the plug from behind, an Angel attack across its path or the loss of its socket, and
- * after a cut or a jettison any free socket takes it again: by the key, or by itself once the Unit has stood near one
- * for 3 s ({@link AutoPlug}). No chunk is kept loaded for it: a socket in an unloaded chunk counts as there, as the
+ * after a cut or a jettison any free socket takes it again: by the key, or by itself once the Unit has walked up to one
+ * for 1 s ({@link AutoPlug}). No chunk is kept loaded for it: a socket in an unloaded chunk counts as there, as the
  * cable physically is.
  */
 public final class EvaUmbilicalR66
@@ -57,6 +57,9 @@ public final class EvaUmbilicalR66
     private final DrainWindow window = new DrainWindow();
     private final AutoPlug autoPlug = new AutoPlug();
     private byte autoKind = KIND_SOCKET;
+    /** What the log last said keeps the automatic plug out, and when; written again only when it changes. */
+    private String autoReason = "";
+    private long autoReasonAt = Long.MIN_VALUE;
     private final double[] cutAt = new double[3];
     private long cutGroundTick = Long.MIN_VALUE;
     @Nullable
@@ -84,6 +87,7 @@ public final class EvaUmbilicalR66
     private static double severRearHit() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.UMBILICAL_SEVER_REAR_HIT_FRACTION.get() : SEVER_REAR_HIT; }
     static int fullCombatDrain() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.EVA_POWER_FULL_COMBAT_DRAIN.get() : FULL_COMBAT_DRAIN; }
     static boolean autoPlugEnabled() { return !SeeleConfig.COMMON_SPEC.isLoaded() || SeeleConfig.UMBILICAL_AUTO_PLUG.get(); }
+    static double autoReach() { return autoPlugReach(plugReach()); }
 
     // ----- synchronized readings -----
 
@@ -303,14 +307,15 @@ public final class EvaUmbilicalR66
     {
         BlockPos station = stationSocket(level, com.projectseele.world.TvYashimaDirectorR50.stationSocketsR66(eva));
         if (station != null) return plug(level, station, KIND_STATION, announce);
-        BlockPos socket = socketInSight(level);
+        BlockPos socket = socketInSight(level, plugReach());
         return socket != null && plug(level, socket, KIND_SOCKET, announce);
     }
 
     /**
      * What the automatic plug would take now, without plugging (its kind left in {@link #autoKind}): what the key
-     * would, except at a mission station whose own rule keeps this Unit off its sockets for now (Unit-01 at Yashima
-     * until it takes the gun). Null for none.
+     * would, but as far as the launch exit reaches ({@link UmbilicalRulesR66#autoPlugReach}), and not at a mission
+     * station whose own rule keeps this Unit off its sockets for now (Unit-01 at Yashima until it takes the gun).
+     * Null for none.
      */
     @Nullable
     private BlockPos autoChoice(ServerLevel level)
@@ -319,13 +324,13 @@ public final class EvaUmbilicalR66
         if (!stations.isEmpty() && !com.projectseele.world.TvYashimaDirectorR50.stationAutoPlugR66(eva)) return null;
         BlockPos station = stationSocket(level, stations);
         autoKind = station != null ? KIND_STATION : KIND_SOCKET;
-        return station != null ? station : socketInSight(level);
+        return station != null ? station : socketInSight(level, autoReach());
     }
 
+    /** The nearest free socket within {@code reach} blocks of the Unit's centre, horizontally, that its chest can see. */
     @Nullable
-    private BlockPos socketInSight(ServerLevel level)
+    private BlockPos socketInSight(ServerLevel level, double reach)
     {
-        int reach = plugReach();
         Vec3 chest = eva.position().add(0, eva.getBbHeight() * .55, 0);
         return nearestFree(UmbilicalPylonBlockEntity.loaded(level, eva.position(), reach),
                 this::horizontal, this::distanceSqr, p -> UmbilicalPylonBlockEntity.freeFor(level, p, eva.getUUID()),
@@ -507,15 +512,21 @@ public final class EvaUmbilicalR66
     }
 
     /**
-     * The automatic re-plug (owner 2026-12-01): an unplugged Unit, player or NPC piloted, that stands still or moves
-     * slowly for 3 s with a socket the plug key would take plugs itself in. One log line a plug.
+     * The automatic re-plug (owner 2026-12-01, 12-02): an unplugged Unit, player or NPC piloted, that walks up to a
+     * free socket (or stands by one) for 1 s with it in reach and sight plugs itself in. One log line a plug, and one
+     * when a socket is in reach but something keeps the plug out ({@link #explainAutoPlug}).
      */
     private boolean autoPlug(ServerLevel level)
     {
         long now = level.getGameTime();
-        byte step = autoPlug.tick(now, autoPlugEnabled(), autoPlugHeld(), eva.getX(), eva.getY(), eva.getZ(),
+        boolean held = autoPlugHeld();
+        byte step = autoPlug.tick(now, autoPlugEnabled(), held, eva.getX(), eva.getY(), eva.getZ(),
                 () -> autoChoice(level) != null);
-        if (step != AUTO_PLUG) return false;
+        if (step != AUTO_PLUG)
+        {
+            if ((now + eva.getId()) % 10 == 0) explainAutoPlug(level, now, held);
+            return false;
+        }
         int waited = autoPlug.ready();
         byte before = state();
         BlockPos target = autoChoice(level);
@@ -529,7 +540,67 @@ public final class EvaUmbilicalR66
                 eva.getUUID(), eva.getUnitVariant(), eva.getPilotEntity() instanceof TrainingPilotEntity ? "NPC" : "player",
                 kind == KIND_STATION ? "station socket" : "socket", socket == null ? "?" : socket.toShortString(), waited,
                 before == CUT ? "cut" : before == PURGED ? "purged" : "unplugged");
+        autoReason = "";
         return true;
+    }
+
+    /**
+     * The log's check point for the owner's playtests: while a piloted Unit is unplugged with a free socket within
+     * the automatic plug's reach, what keeps the plug out (a hold, the key's 30 s, a run, the station's rule, no
+     * sight from the chest), written when it changes and at most every 5 s. Nothing while it only counts its second.
+     */
+    private void explainAutoPlug(ServerLevel level, long now, boolean held)
+    {
+        if (eva.getPilotEntity() == null)
+        {
+            autoReason = "";
+            return;
+        }
+        double reach = autoReach();
+        BlockPos near = nearestFree(UmbilicalPylonBlockEntity.loaded(level, eva.position(), reach), this::horizontal, this::distanceSqr,
+                p -> UmbilicalPylonBlockEntity.freeFor(level, p, eva.getUUID()), p -> true, reach);
+        if (near == null)
+        {
+            autoReason = "";
+            return;
+        }
+        List<BlockPos> stations = com.projectseele.world.TvYashimaDirectorR50.stationSocketsR66(eva);
+        String reason = !autoPlugEnabled() ? "eva_power.autoPlug is false"
+                : held ? "held (" + holdReport() + ")"
+                : autoPlug.holdLeft(now) > 0 ? "jettisoned with the key, " + (autoPlug.holdLeft(now) + 19) / 20 + " s of the hold left"
+                : autoPlug.motion() > AUTO_PLUG_WALK ? "faster than a walk"
+                : !stations.isEmpty() && !com.projectseele.world.TvYashimaDirectorR50.stationAutoPlugR66(eva) ? "its mission station keeps it off until it takes the gun"
+                : autoChoice(level) == null ? "no free socket in sight from the chest"
+                : "";
+        if (reason.isEmpty() || reason.equals(autoReason) || autoReasonAt != Long.MIN_VALUE && now - autoReasonAt < 100) return;
+        autoReason = reason;
+        autoReasonAt = now;
+        ProjectSeele.LOGGER.info("R66 cable auto-plug held off: unit {} (Unit-0{}, {} pilot, {}) socket {} at {} blocks (reach {}), speed {} a tick: {}",
+                eva.getUUID(), eva.getUnitVariant(), eva.getPilotEntity() instanceof TrainingPilotEntity ? "NPC" : "player",
+                state() == CUT ? "cut" : state() == PURGED ? "purged" : "unplugged", near.toShortString(), Math.round(horizontal(near)),
+                Math.round(reach), String.format(java.util.Locale.ROOT, "%.2f", autoPlug.motion()), reason);
+    }
+
+    /** Which of the automatic plug's holds are on, for the log. */
+    private String holdReport()
+    {
+        List<String> holds = new ArrayList<>();
+        if (!eva.isEntryPlugInserted() || eva.getPilotEntity() == null) holds.add("no seated pilot");
+        if (eva.isExperimentalUnit()) holds.add("experimental unit");
+        if (eva.isBerserk()) holds.add("berserk");
+        if (EvaAirTransportR31.active(eva)) holds.add("air transport frame");
+        if (eva.isNervLogisticsLocked()) holds.add("logistics lock");
+        if (eva.isLaunchSequenceActive()) holds.add("launch");
+        if (eva.isCarrierPowerConnected()) holds.add("rack power");
+        if (EvaShutdownR30.wreck(eva)) holds.add("wreck");
+        if (EvaBayRepairR33.active(eva)) holds.add("bay repair");
+        if (eva.isPassenger()) holds.add("carried");
+        if (EvaMechanicalFrameR52.flightCustody(eva)) holds.add("flight custody");
+        if (EvaMechanicalFrameR52.ballisticCustodyR52(eva)) holds.add("ballistic custody");
+        if (EvaGroundReceiverR50.active(eva)) holds.add("ground receiver");
+        if (EvaDogmaClimbR66.active(eva)) holds.add("Dogma climb");
+        if (EvaLanceDrawR66.active(eva)) holds.add("lance draw");
+        return String.join(", ", holds);
     }
 
     /**

@@ -1318,9 +1318,13 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 || EvaSwordActionsR45.active(this);
     }
 
-    /** R66 drain: a gun is charging or has just fired. */
+    /**
+     * R66 drain: a carried gun is charging or has just fired. Not the Yashima gun: it charges from the position's
+     * grid, not from the Unit (owner 2026-12-02, "eva的脐带电源应该和阳电子炮没什么关系").
+     */
     boolean gunActiveR66()
     {
+        if (this.fixedCannonOperatingR52()) return false;
         return this.getCannonCharge() > 0 || this.chargingHeld || this.rifleCooldown > 0;
     }
 

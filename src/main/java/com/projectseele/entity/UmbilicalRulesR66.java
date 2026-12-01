@@ -37,14 +37,24 @@ public final class UmbilicalRulesR66
     public static final int DRAIN_WINDOW = 60;
 
     /**
-     * Automatic re-plug (owner 2026-12-01, "脐带电缆不会自己再接回去"): ticks an unplugged Unit stands still or moves
-     * slowly with a free socket in reach and sight before it plugs in (3 s); how often it looks for one; ticks after a
-     * jettison with the plug key during which it does not (30 s). A cut, by an Angel or a hull hit, or a plug pulled
-     * out at the cable's length gets only the ordinary wait.
+     * Automatic re-plug (owner 2026-12-01, "脐带电缆不会自己再接回去"; 12-02, "也不会靠近了自己再接回去"): ticks an
+     * unplugged Unit spends at a walk or slower with a free socket in reach and sight before it plugs in (1 s); how
+     * often it looks for one; ticks after a jettison with the plug key during which it does not (30 s). A cut, by an
+     * Angel or a hull hit, or a plug pulled out at the cable's length gets only the ordinary wait.
      */
-    public static final int AUTO_PLUG_DELAY = 60, AUTO_PLUG_LOOK = 10, AUTO_PLUG_KEY_HOLD = 600;
-    /** Blocks a tick, smoothed: at or under it the Unit counts as standing or moving slowly (a walk is about twice it). */
-    public static final double AUTO_PLUG_SLOW = .2;
+    public static final int AUTO_PLUG_DELAY = 20, AUTO_PLUG_LOOK = 10, AUTO_PLUG_KEY_HOLD = 600;
+    /**
+     * Blocks a tick, smoothed: at or under it the Unit counts as walking up to the socket (an EVA walks at about 0.42
+     * and runs at about 0.78). 12-01 it was 0.2, standing or crawling only, so a Unit walking up never plugged in.
+     */
+    public static final double AUTO_PLUG_WALK = .5;
+
+    /**
+     * How far the automatic plug reaches: as far as the launch exit's ({@link #LAUNCH_REACH}), or the plug key's when
+     * that is configured longer. 12-01 it was the key's 24 blocks from the Unit's centre, so a Unit back where the
+     * launch exit had plugged it (39.2 blocks from Tokyo-3's exit sockets) never plugged in again.
+     */
+    public static double autoPlugReach(int plugReach) { return Math.max(plugReach, LAUNCH_REACH); }
     /** {@link AutoPlug#tick} results. */
     public static final byte AUTO_IDLE = 0, AUTO_WAIT = 1, AUTO_PLUG = 2;
 
@@ -145,6 +155,9 @@ public final class UmbilicalRulesR66
         /** Ticks the Unit has stood ready with a socket in sight. */
         public int ready() { return ready; }
 
+        /** The smoothed speed, blocks a tick (for the log). */
+        public double motion() { return motion; }
+
         /**
          * One unplugged tick.
          *
@@ -166,7 +179,7 @@ public final class UmbilicalRulesR66
             x = px;
             y = py;
             z = pz;
-            if (!enabled || blocked || now < holdUntil || motion > AUTO_PLUG_SLOW)
+            if (!enabled || blocked || now < holdUntil || motion > AUTO_PLUG_WALK)
             {
                 ready = 0;
                 return AUTO_IDLE;

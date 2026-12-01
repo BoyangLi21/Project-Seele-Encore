@@ -101,6 +101,20 @@ public final class UmbilicalPylonBlockEntity extends BlockEntity
         super.setRemoved();
     }
 
+    /**
+     * R66 (12-02): a socket whose chunk is not full just now is passed over but kept. A chunk that drops below full
+     * and comes back without being unloaded does not load its block entities again, so a socket dropped here then
+     * (the cockpit's socket hint asks every 2 s, out to 512 blocks) never came back until its chunk was unloaded.
+     * Its own {@link #setRemoved} takes it off when the chunk does unload; a cell without the block entity is dropped.
+     */
+    private static boolean present(ServerLevel level, Set<BlockPos> positions, BlockPos position)
+    {
+        if (!level.hasChunkAt(position)) return false;
+        if (level.getBlockEntity(position) instanceof UmbilicalPylonBlockEntity) return true;
+        positions.remove(position);
+        return false;
+    }
+
     /** Loaded sockets within a horizontal distance of the centre. */
     public static java.util.List<BlockPos> loaded(ServerLevel level, Vec3 centre, double range)
     {
@@ -111,12 +125,7 @@ public final class UmbilicalPylonBlockEntity extends BlockEntity
         {
             double dx = position.getX() + .5 - centre.x, dz = position.getZ() + .5 - centre.z;
             if (dx * dx + dz * dz > range * range) continue;
-            if (!level.hasChunkAt(position) || !(level.getBlockEntity(position) instanceof UmbilicalPylonBlockEntity))
-            {
-                positions.remove(position);
-                continue;
-            }
-            result.add(position.immutable());
+            if (present(level, positions, position)) result.add(position.immutable());
         }
         return result;
     }
@@ -149,12 +158,7 @@ public final class UmbilicalPylonBlockEntity extends BlockEntity
         for (BlockPos position : Set.copyOf(positions))
         {
             if(position.getY()<minimumY||!allowed.test(position))continue;
-            if (!level.hasChunkAt(position)
-                    || !(level.getBlockEntity(position) instanceof UmbilicalPylonBlockEntity))
-            {
-                positions.remove(position);
-                continue;
-            }
+            if (!present(level, positions, position)) continue;
             double distanceSqr = centre.distanceToSqr(Vec3.atCenterOf(position));
             if (distanceSqr <= bestDistanceSqr)
             {

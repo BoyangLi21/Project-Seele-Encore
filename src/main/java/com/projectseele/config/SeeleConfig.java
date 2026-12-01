@@ -454,7 +454,7 @@ public final class SeeleConfig
                 .comment("Horizontal blocks from the EVA within which the pilot's plug key (U) takes a free socket it can see.")
                 .defineInRange("plugReach", 24, 4, 64);
         UMBILICAL_AUTO_PLUG = common
-                .comment("An unplugged EVA that stands still or moves slowly for 3 s with a free socket in plugReach and sight plugs itself in.",
+                .comment("An unplugged EVA that walks up to (or stands by) a free socket in sight for 1 s plugs itself in; a run past does not. It reaches 40 blocks (the launch exit's), or plugReach if that is longer.",
                         "Not for 30 s after the pilot jettisons with the plug key; never while carried, launching, on the rack, in custody, or in the Dogma climb or lance draw.")
                 .define("autoPlug", true);
         EVA_POWER_RECHARGE_SECONDS = common

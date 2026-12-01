@@ -718,7 +718,7 @@ public final class PlugCannonSightR64
         g.fill(rx, y, rx + 1, y + 3 * 11 - 2, fade(AMBER, see * .7F));
         y += 11;
         lamp(font, g, "pylon", told.pylons(), rx, y, see, !roomRight); y += 11;
-        lamp(font, g, "cable", told.umbilical(), rx, y, see, !roomRight); y += 13;
+        lamp(font, g, "cable", told.feed(), rx, y, see, !roomRight); y += 13;
         int age = serviceAge();
         if (told.beam() - age > 0) cell(font, g, "foe_open", String.format(Locale.ROOT, "%.1f s", (told.beam() - age) / 20F), fade(GREEN, see), rx, y, see, !roomRight);
         else if (told.targetCharge() - age > 0)
@@ -759,7 +759,7 @@ public final class PlugCannonSightR64
         float fuse = 1, barrel = 1;
         if (served)
         {
-            boolean powered = told.grid() == 3 && told.pylons() && told.umbilical();
+            boolean powered = told.grid() == 3 && told.pylons() && told.feed();
             int ticks = Math.min(120, told.service() + (powered ? serviceAge() : 0));
             fuse = told.reload() ? 1 : Mth.clamp(ticks / 100F, 0, 1);
             barrel = told.coolant() ? 1 : Mth.clamp(ticks / 120F, 0, 1);
