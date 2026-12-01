@@ -104,6 +104,17 @@ public final class HeavyGuideRailProfileR66
         return copy;
     }
 
+    /** An upright steel post between two corners, as triangles with their colour (x y z r g b per vertex). */
+    public static double[] post(double x0, double y0, double z0, double x1, double y1, double z1, double[] colour)
+    {
+        var out = new ArrayList<Double>();
+        addBox(out, new Vec3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1),
+                (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, colour);
+        double[] rgb = new double[out.size()];
+        for (int i = 0; i < rgb.length; i++) rgb[i] = out.get(i);
+        return rgb;
+    }
+
     /** Twelve triangles of an oriented box, each wound so its normal faces out. */
     static void addBox(List<Double> out, Vec3 centre, Vec3 u, Vec3 v, Vec3 n, double hu, double hv, double hn, double[] colour)
     {

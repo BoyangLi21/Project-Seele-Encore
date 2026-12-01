@@ -124,43 +124,85 @@ final class LaunchStreetExitRendererR66
     }
 
     /**
-     * CAUTION plate and red lamps on the selected rack's back (its "body" part), at the outer right pillar between
-     * the two jaw rows; the lamps sit on its top corners. Placement is measured from the body's own vertices.
+     * CAUTION plate and red lamps on the selected rack's back (its "body" part): the plate on the front face of the
+     * right pillar under its top, a lamp over the plate, two lamps on the pillar's top. Each is seated on the
+     * body's own vertices ({@link #seats}). (They were first placed from the body's bounding box, whose right and
+     * front sides belong to the reel module low down: at the height of the plate and the lamps the pillar ends
+     * five blocks further in and three further back, and all four hung in the air beside it. The owner,
+     * 2026-12-01: the new warning lamps seem to float.)
      */
     static void rackCaution(PoseStack poses, MultiBufferSource buffers, int light, float rise, float release,
             CarrierMountProfileR53.State mounting, long time)
     {
         var profile = CarrierAssemblyR53.selected();
         if (profile == null || mounting.supportOnly() || !profile.parts().containsKey("body")) return;
-        double[] b = bodyBounds(profile);
+        double[] seat = seats(profile);
+        if (seat == null) return;
         var frame = profile.frame("body", rise, release, 0, mounting);
         poses.pushPose();
         var t = frame.translation();poses.translate(t.x, t.y, t.z);poses.mulPose(frame.rotation());
         var c = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
         var m = poses.last().pose();var n = poses.last().normal();
-        double x1 = b[3] - .3, x0 = x1 - 3.4, y0 = b[1] + 23.5, y1 = y0 + 13.6, z = b[2] - .45;
-        box(c, m, n, x0 - .15, y0 - .15, z, x1 + .15, y1 + .15, z + .3, STEEL, light, 120, true);
+        double x0 = seat[0], x1 = seat[1], y0 = seat[2], y1 = seat[3], z = seat[4];
+        box(c, m, n, x0 - .12, y0 - .12, z, x1 + .12, y1 + .12, z + .07, STEEL, light, 120, true);
         quadFront(c, m, n, x0, x1, y0, y1, z - .01, CAUTION_V, light);
         boolean lit = (time / 10) % 2 == 0;
         int lampLight = lit ? LightTexture.FULL_BRIGHT : light, shade = lit ? 255 : 110;
-        // On the right pillar only: the spine rises past the body's top on the left.
-        for (double x : new double[] {b[3] - 1.2, b[3] - 3.0})
-            box(c, m, n, x - .5, b[4], b[2] + 1, x + .5, b[4] + 1, b[2] + 2, LAMP, lampLight, shade, true);
-        box(c, m, n, x1 - 1.2, y1 + .2, z - .1, x1 - .2, y1 + 1.2, z + .4, LAMP, lampLight, shade, true);
+        // Over the plate, on the same face.
+        box(c, m, n, x1 - .95, y1 + .2, z - .5, x1 - .05, y1 + 1.1, z + .07, LAMP, lampLight, shade, true);
+        // On the pillar's top.
+        for (int i = 0; i < 2; i++)
+        {
+            double lx = seat[5 + i * 3], ly = seat[6 + i * 3], lz = seat[7 + i * 3];
+            if (!Double.isNaN(ly)) box(c, m, n, lx - .45, ly, lz + .25, lx + .45, ly + .9, lz + 1.15, LAMP, lampLight, shade, true);
+        }
         poses.popPose();
     }
 
-    private static String boundsKey;
-    private static double[] bounds;
-    /** {minX, minY, minZ, maxX, maxY, maxZ} of the body part at rest. */
-    private static double[] bodyBounds(CarrierAssemblyR53.Profile profile)
+    private static String seatsKey;
+    private static double[] seats;
+    /**
+     * Where the plate and the lamps sit on the rack's body, from its vertices at rest: {plate x0, x1, y0, y1, the
+     * face's z, then for each of the two top lamps its x, the top's y there and the top's front z (NaN y: no top
+     * there)}; null when the body has no pillar on its right under its top.
+     */
+    private static double[] seats(CarrierAssemblyR53.Profile profile)
     {
-        if (bounds != null && profile.fingerprint().equals(boundsKey)) return bounds;
-        double[] p = profile.parts().get("body").positions(), r = {1e9, 1e9, 1e9, -1e9, -1e9, -1e9};
+        if (profile.fingerprint().equals(seatsKey)) return seats;
+        seatsKey = profile.fingerprint();
+        seats = null;
+        double[] p = profile.parts().get("body").positions();
+        double top = -1e9;
+        for (int i = 1; i < p.length; i += 3) top = Math.max(top, p[i]);
+        // The right half's outer edge within fourteen blocks under the top, and the pillar that ends there.
+        double right = -1e9;
         for (int i = 0; i + 2 < p.length; i += 3)
-            for (int a = 0; a < 3; a++) { r[a] = Math.min(r[a], p[i + a]); r[a + 3] = Math.max(r[a + 3], p[i + a]); }
-        boundsKey = profile.fingerprint(); bounds = r;
-        return r;
+            if (p[i] > 0 && p[i + 1] >= top - 14.5) right = Math.max(right, p[i]);
+        double px0 = 1e9, px1 = -1e9, pz0 = 1e9;
+        int found = 0;
+        for (int i = 0; i + 2 < p.length; i += 3)
+            if (p[i] >= right - 3.2 && p[i + 1] >= top - 14.5)
+            {
+                px0 = Math.min(px0, p[i]);px1 = Math.max(px1, p[i]);pz0 = Math.min(pz0, p[i + 2]);
+                found++;
+            }
+        if (found < 8 || px1 - px0 < 1.2) return null;
+        // The plate: as wide as the pillar allows (three blocks at most), four times as high, a little under the top.
+        double wide = Math.min(3.0, px1 - px0 - .1), x1 = px1 - .05, y1 = top - 1.6;
+        double[] seat = {x1 - wide, x1, y1 - 4 * wide, y1, pz0 - .07, px1 - .65, Double.NaN, 0, px1 - 2.2, Double.NaN, 0};
+        for (int lamp = 0; lamp < 2; lamp++)
+        {
+            double lx = seat[5 + lamp * 3], ly = -1e9;
+            for (int i = 0; i + 2 < p.length; i += 3)
+                if (Math.abs(p[i] - lx) < .6 && p[i + 1] > top - 8) ly = Math.max(ly, p[i + 1]);
+            if (ly < -1e8) continue;
+            double lz = 1e9;
+            for (int i = 0; i + 2 < p.length; i += 3)
+                if (Math.abs(p[i] - lx) < .6 && p[i + 1] > ly - 1) lz = Math.min(lz, p[i + 2]);
+            seat[6 + lamp * 3] = ly;
+            seat[7 + lamp * 3] = lz;
+        }
+        return seats = seat;
     }
 
     // --- quads -------------------------------------------------------------------------------------------

@@ -61,10 +61,39 @@ final class CarrierRearGuideRendererR53
                 net.minecraft.util.Mth.lerp((double)partial,entity.yOld,entity.getY()),net.minecraft.util.Mth.lerp((double)partial,entity.zOld,entity.getZ()));
         for(var part:parts)
         {
+            if(mounting.shallowBay()&&part.name().contains("/lift_sleeve/"))
+            {
+                if(part.name().endsWith("/lift_sleeve/0"))drawJackHousingR66(hardware,part,dispatcher,poses,buffers,light);
+                continue;
+            }
             var mesh=MOVING.computeIfAbsent(hardware.fingerprint()+"/"+mounting.aboveFloor()+"/"+mounting.shallowBay()+"/"+CarrierMountProfileR53.BAY_RECEIVER_REVISION+"/"+part.name(),name->{var encoded=new JsonArray();for(double d:part.rgb())encoded.add(d);return RigidMachineryPartR44.triangles(encoded);});
             var p=part.frame().translation().subtract(dispatcher);
             poses.pushPose();poses.translate(p.x,p.y,p.z);poses.mulPose(part.frame().rotation());mesh.draw(poses,buffers,light);poses.popPose();
         }
+    }
+
+    /**
+     * At a street exit the mast slides through sleeves that reach fifty-eight blocks up its back, four strips four
+     * centimetres thick around each lift rod. Beside a Unit they were two thin black lines standing higher than the
+     * rack (the owner, 2026-12-01: there are still black lines on both sides of the rack). The strips are not drawn
+     * there; each rod gets a steel jack housing nine tenths of a block square, from the sleeve's foot to just over
+     * the stowed rod's head. Drawing only: the sleeves the mechanical checks use are unchanged.
+     */
+    private static void drawJackHousingR66(CarrierRearGuideR53.Hardware hardware,NervLegacyCarrierRideR52.Piece sleeve,Vec3 dispatcher,
+                                           PoseStack poses,MultiBufferSource buffers,int light)
+    {
+        String prefix=sleeve.name().substring(0,sleeve.name().indexOf("/lift_sleeve/"));
+        var mesh=MOVING.computeIfAbsent(hardware.fingerprint()+"/jack_housing_r66/"+prefix,name->
+        {
+            var rod=hardware.parts().stream().filter(p->p.name().equals(prefix+"/lift_rod")).findFirst().orElseThrow().mesh().bounds();
+            double foot=hardware.parts().stream().filter(p->p.name().startsWith(prefix+"/lift_sleeve/")).mapToDouble(p->p.mesh().bounds().minY).min().orElse(rod.minY);
+            double x=(rod.minX+rod.maxX)/2,z=(rod.minZ+rod.maxZ)/2;
+            var encoded=new JsonArray();
+            for(double d:HeavyGuideRailProfileR66.post(x-.45,foot,z-.45,x+.45,rod.maxY+CarrierRearGuideR53.STOW_LIFT+.4,z+.45,HeavyGuideRailProfileR66.FLANGE_RGB))encoded.add(d);
+            return RigidMachineryPartR44.triangles(encoded);
+        });
+        var p=sleeve.frame().translation().subtract(dispatcher);
+        poses.pushPose();poses.translate(p.x,p.y,p.z);poses.mulPose(sleeve.frame().rotation());mesh.draw(poses,buffers,light);poses.popPose();
     }
 
     private static Loaded load()
