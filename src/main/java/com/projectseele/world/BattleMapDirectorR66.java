@@ -50,6 +50,13 @@ public final class BattleMapDirectorR66
     private static final int UPDATE_TICKS = 5, IDLE_TICKS = 20;
     /** Seconds between forced cuts while the camera keeps losing sight. */
     private static final long MIN_CUT_TICKS = 40L;
+    /**
+     * A camera stands this many chunks inside a possible renderer's view distance: the client has the ground in front
+     * of it (Embeddium draws a chunk only once its neighbours are loaded), and the server still finds its chunk sent.
+     */
+    private static final int CAMERA_MARGIN_CHUNKS = 3;
+    /** The current shot's camera stood inside the range when it was chosen; leaving it is then a reason to cut. */
+    private static boolean shotHeld;
     private static final Set<Entity> ANGELS = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final Map<UUID, Long> DECLINED = new HashMap<>();
     private static BattleBroadcastR66.Shot shot;
@@ -83,6 +90,7 @@ public final class BattleMapDirectorR66
         DECLINED.clear();
         shot = null;
         shotSubject = null;
+        shotHeld = false;
         renderer = null;
         lastFrameTick = Long.MIN_VALUE / 2;
     }
@@ -118,7 +126,7 @@ public final class BattleMapDirectorR66
         if (primary != null && SeeleConfig.BATTLE_BROADCAST.get())
         {
             look = BattleBroadcastR66.lookPoint(primary, contacts);
-            updateShot(level, primary, contacts, look, now);
+            updateShot(level, primary, contacts, look, now, cameraRange(level, primary));
             drawer = chooseRenderer(level, viewers, primary, look, now);
         }
         else
@@ -218,7 +226,8 @@ public final class BattleMapDirectorR66
     }
 
     private static void updateShot(ServerLevel level, BattleBroadcastR66.Contact primary,
-                                   List<BattleBroadcastR66.Contact> contacts, double[] look, long now)
+                                   List<BattleBroadcastR66.Contact> contacts, double[] look, long now,
+                                   BattleBroadcastR66.CameraRange range)
     {
         Entity entity = sampled(primary);
         UUID subject = entity == null ? null : entity.getUUID();
@@ -226,12 +235,43 @@ public final class BattleMapDirectorR66
         boolean newSubject = shot == null || !java.util.Objects.equals(subject, shotSubject);
         boolean expired = shot != null && now - shot.start() >= BattleBroadcastR66.SHOT_TICKS;
         boolean blocked = shot != null && now - lastCut >= MIN_CUT_TICKS
-                && !BattleBroadcastR66.clear(shot, look, primary.underground() ? (x, z) -> Double.NaN : ground, now);
+                && (!BattleBroadcastR66.clear(shot, look, primary.underground() ? (x, z) -> Double.NaN : ground, now)
+                    || shotHeld && !BattleBroadcastR66.held(shot, look, range, now));
         if (!newSubject && !expired && !blocked) return;
         shotNumber = newSubject ? 0 : shotNumber + 1;
-        shot = BattleBroadcastR66.choose(shotNumber, now, primary, contacts, ground);
+        shot = BattleBroadcastR66.choose(shotNumber, now, primary, contacts, ground, range);
+        shotHeld = BattleBroadcastR66.heldThroughout(shot, look, range);
         shotSubject = subject;
         lastCut = now;
+    }
+
+    /** How far from the Angel a client still holds it: its view distance, or the Angel's tracking range if shorter. */
+    private static double reach(ServerLevel level, BattleBroadcastR66.Contact primary)
+    {
+        int viewDistance = level.getServer().getPlayerList().getViewDistance();
+        Entity angel = sampled(primary);
+        int trackingChunks = angel == null ? viewDistance : Math.min(viewDistance, angel.getType().clientTrackingRange());
+        return trackingChunks * 16.0D - 8.0D;
+    }
+
+    /** Cameras inside the loaded world of a player who could draw the shot; anywhere when nobody could. */
+    private static BattleBroadcastR66.CameraRange cameraRange(ServerLevel level, BattleBroadcastR66.Contact primary)
+    {
+        double reach = reach(level, primary);
+        double hold = Math.max(2, level.getServer().getPlayerList().getViewDistance() - CAMERA_MARGIN_CHUNKS) * 16.0D;
+        List<double[]> holders = new ArrayList<>();
+        for (ServerPlayer player : level.players())
+        {
+            if (player.isAlive() && !DECLINED.containsKey(player.getUUID())
+                    && BattleBroadcastR66.horizontal(player.getX() - primary.x(), player.getZ() - primary.z()) <= reach)
+                holders.add(new double[] {player.getX(), player.getZ()});
+        }
+        if (holders.isEmpty()) return BattleBroadcastR66.ANYWHERE;
+        return (x, z) ->
+        {
+            for (double[] at : holders) if (BattleBroadcastR66.horizontal(x - at[0], z - at[1]) <= hold) return true;
+            return false;
+        };
     }
 
     private static Entity sampled(BattleBroadcastR66.Contact primary)
@@ -264,10 +304,7 @@ public final class BattleMapDirectorR66
             renderer = null;
         }
         double[] camera = shot.camera(look[0], look[1], look[2], now);
-        int viewDistance = level.getServer().getPlayerList().getViewDistance();
-        Entity angel = sampled(primary);
-        int trackingChunks = angel == null ? viewDistance : Math.min(viewDistance, angel.getType().clientTrackingRange());
-        double reach = trackingChunks * 16.0D - 8.0D;
+        double reach = reach(level, primary);
         ChunkPos angelChunk = new ChunkPos((int) Math.floor(primary.x()) >> 4, (int) Math.floor(primary.z()) >> 4);
         ChunkPos cameraChunk = new ChunkPos((int) Math.floor(camera[0]) >> 4, (int) Math.floor(camera[2]) >> 4);
         var chunkMap = level.getChunkSource().chunkMap;

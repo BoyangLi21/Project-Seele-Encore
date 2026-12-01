@@ -29,6 +29,8 @@ public final class SurfaceDayNightClientR66
     private static volatile float night;
     private static boolean placed, reported;
     private static double lastX, lastY, lastZ;
+    /** Inside a pass drawn from another camera (the command room's broadcast): that camera's fade, else NaN. */
+    private static float passFade = Float.NaN, passNight;
 
     /** The owner's switch (screen_effects.surfaceDayNight), read once a tick. */
     public static boolean enabled()
@@ -82,7 +84,34 @@ public final class SurfaceDayNightClientR66
 
     private static float shownFade()
     {
+        if (!Float.isNaN(passFade)) return passFade;
         return lastFade + (fade - lastFade) * Minecraft.getInstance().getFrameTime();
+    }
+
+    /**
+     * R66 broadcast: the fade above follows this client's own camera, sampled once a tick. The command room's news
+     * camera stands on the surface while the operator drawing it stands in the cavern, so for the length of that pass
+     * the news camera's height decides, at once (no lift fade): the sky, sun, light map and shader time are then those
+     * of a player standing where the camera is.
+     */
+    public static void beginCameraPass(double cameraY)
+    {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || level != world.get() || !level.dimension().equals(FacilitySchemaV2.DIMENSION)) return;
+        float cameraFade = SurfaceDayNightR66.surface(cameraY) ? 1F : 0F;
+        passNight = enabled ? SurfaceDayNightR66.nightDepth(surfaceAngle(level, level.getLevelData().getDayTime()), cameraFade) : 0;
+        passFade = cameraFade;
+    }
+
+    public static void endCameraPass()
+    {
+        passFade = Float.NaN;
+    }
+
+    /** The fade and night depth the current pass draws, for the broadcast's log line. */
+    public static String passState()
+    {
+        return String.format(java.util.Locale.ROOT, "fade %.2f night %.2f", shownFade(), lightmapNight());
     }
 
     /** This client draws the given dimension type's time itself (client thread, GeoFront dimension, switch on). */
@@ -106,7 +135,7 @@ public final class SurfaceDayNightClientR66
     /** The light map's ordinary night on the surface, 0 to 1 (0 underground, by day, or switched off). */
     public static float lightmapNight()
     {
-        return night;
+        return Float.isNaN(passFade) ? night : passNight;
     }
 
     /**

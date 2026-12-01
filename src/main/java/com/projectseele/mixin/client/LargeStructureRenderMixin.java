@@ -24,6 +24,8 @@ public abstract class LargeStructureRenderMixin
     {
         boolean visible=dispatcher.shouldRender(entity,frustum,x,y,z);
         this.seele$renderCandidate=visible?entity:null;
+        if(com.projectseele.client.EvaCommandFeedClient.isBroadcastRenderPass())
+            com.projectseele.client.BattleMapClientR66.noteBroadcastEntity(entity,visible);
         return visible;
     }
 

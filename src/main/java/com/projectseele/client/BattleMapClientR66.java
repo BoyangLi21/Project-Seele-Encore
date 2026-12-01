@@ -57,6 +57,13 @@ public final class BattleMapClientR66
     private static final AtomicReference<Painted> PAINTED = new AtomicReference<>();
     private static boolean warnedEmbeddium, warnedShaders;
     private static long passNanos, passCount;
+    /** What the current (or last) broadcast pass was about, for its log line. */
+    private static BattleBroadcastR66.Pose passPose;
+    private static double[] passLook;
+    private static int passShot = -1, loggedShot = -1, passSubjectId = Integer.MIN_VALUE, passGiantsDrawn;
+    private static boolean passSubjectDrawn;
+    private static String passSubject = "", passDayNight = "";
+    private static final StringBuilder PASS_DRAWN = new StringBuilder();
 
     private BattleMapClientR66() {}
 
@@ -197,7 +204,93 @@ public final class BattleMapClientR66
                 clock};
     }
 
-    /** Called for each broadcast pass with its cost, for the periodic log line. */
+    /**
+     * Start of a broadcast pass (render thread): the surface's day and night from the news camera, and which of this
+     * client's entities the shot is about, so the frame's log line can say whether it was drawn and where it fell.
+     */
+    static void beginBroadcastPass(Minecraft minecraft, float partial)
+    {
+        BattleBroadcastR66.Pose pose = broadcastPose(partial);
+        passPose = pose;
+        passLook = look(System.nanoTime());
+        passShot = shot == null ? -1 : shot.number();
+        passSubjectId = Integer.MIN_VALUE;
+        passSubjectDrawn = false;
+        passGiantsDrawn = 0;
+        PASS_DRAWN.setLength(0);
+        passSubject = "none";
+        passDayNight = "";
+        if (pose == null || minecraft.level == null) return;
+        SurfaceDayNightClientR66.beginCameraPass(pose.y());
+        passDayNight = SurfaceDayNightClientR66.passState();
+        BattleBroadcastR66.Contact primary = BattleBroadcastR66.primary(contacts);
+        if (primary == null) return;
+        net.minecraft.world.entity.Entity subject = null;
+        double best = 32.0D * 32.0D;
+        for (net.minecraft.world.entity.Entity entity : minecraft.level.entitiesForRendering())
+        {
+            if (!(entity instanceof com.projectseele.entity.Angel)) continue;
+            double d = entity.distanceToSqr(primary.x(), primary.y(), primary.z());
+            if (d < best)
+            {
+                best = d;
+                subject = entity;
+            }
+        }
+        if (subject == null)
+        {
+            passSubject = primary.name() + " not on this client";
+            return;
+        }
+        passSubjectId = subject.getId();
+        var centre = subject.getBoundingBox().getCenter();
+        var target = EvaCommandFeedClient.captureTargetOverride();
+        double[] screen = screen(pose, centre.x, centre.y, centre.z,
+                target == null ? 16F / 9F : target.viewWidth / (float) target.viewHeight);
+        passSubject = String.format(Locale.ROOT, "%s #%d %.0fm screen (%.2f, %.2f)", primary.name(), subject.getId(),
+                Math.sqrt(subject.distanceToSqr(pose.x(), pose.y(), pose.z())), screen[0], screen[1]);
+    }
+
+    static void endBroadcastPass()
+    {
+        SurfaceDayNightClientR66.endCameraPass();
+    }
+
+    /** Each entity the broadcast pass's frustum test saw (LargeStructureRenderMixin): counts the giants it kept. */
+    public static void noteBroadcastEntity(net.minecraft.world.entity.Entity entity, boolean drawn)
+    {
+        if (entity.getId() == passSubjectId) passSubjectDrawn = drawn;
+        if (!drawn || !com.projectseele.world.FacilityVisibilityR54.giant(entity)) return;
+        passGiantsDrawn++;
+        if (PASS_DRAWN.length() < 160) PASS_DRAWN.append(PASS_DRAWN.length() == 0 ? "" : " ")
+                .append(net.minecraft.world.entity.EntityType.getKey(entity.getType()).getPath());
+    }
+
+    /**
+     * Where a point falls in the camera's frame: -1..1 across (right positive) and up (top positive); beyond 1 it is
+     * out of the frame. NaN behind the camera.
+     */
+    static double[] screen(BattleBroadcastR66.Pose pose, double x, double y, double z, float aspect)
+    {
+        double yaw = Math.toRadians(pose.yaw()), pitch = Math.toRadians(pose.pitch());
+        double fx = -Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch);
+        // Right = forward x world up; up = right x forward.
+        double rx = -fz, rz = fx, rl = Math.sqrt(rx * rx + rz * rz);
+        rx /= rl;
+        rz /= rl;
+        double ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+        double dx = x - pose.x(), dy = y - pose.y(), dz = z - pose.z();
+        double depth = dx * fx + dy * fy + dz * fz;
+        if (depth <= 0) return new double[] {Double.NaN, Double.NaN};
+        double half = Math.tan(Math.toRadians(pose.fov()) / 2.0D);
+        return new double[] {(dx * rx + dz * rz) / depth / (half * aspect), (dx * ux + dy * uy + dz * uz) / depth / half};
+    }
+
+    /**
+     * Called for each broadcast pass with its cost: the periodic mean, and a line per frame at each new shot and every
+     * tenth frame with the camera, the look point, the subject (on this client, where in the frame, drawn) and the
+     * giants the pass drew.
+     */
     static void passCost(long nanos)
     {
         passNanos += nanos;
@@ -207,6 +300,18 @@ public final class BattleMapClientR66
             ProjectSeele.LOGGER.info("NERV broadcast: {} frames drawn, mean pass {} ms", passCount,
                     String.format(Locale.ROOT, "%.1f", passNanos / 1e6 / passCount));
         }
+        BattleBroadcastR66.Pose pose = passPose;
+        if (pose == null || (passShot == loggedShot && passCount % 10 != 0)) return;
+        loggedShot = passShot;
+        double[] at = passLook == null ? new double[] {Double.NaN, Double.NaN, Double.NaN} : passLook;
+        Minecraft minecraft = Minecraft.getInstance();
+        ProjectSeele.LOGGER.info(String.format(Locale.ROOT,
+                "NERV broadcast frame %d: shot %d %s camera (%.0f, %.0f, %.0f) yaw %.1f pitch %.1f fov %.1f look (%.0f, %.0f, %.0f)"
+                        + " subject %s %s; giants drawn %d [%s]; %s; surface %s; %.1f ms",
+                passCount, passShot, shot == null ? "" : shot.label(), pose.x(), pose.y(), pose.z(), pose.yaw(),
+                pose.pitch(), pose.fov(), at[0], at[1], at[2], passSubject,
+                passSubjectId == Integer.MIN_VALUE ? "" : passSubjectDrawn ? "drawn" : "NOT drawn", passGiantsDrawn,
+                PASS_DRAWN, minecraft.levelRenderer.getEntityStatistics(), passDayNight, nanos / 1e6));
     }
 
     /**

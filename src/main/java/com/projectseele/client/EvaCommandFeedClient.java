@@ -426,6 +426,10 @@ public final class EvaCommandFeedClient
             minecraft.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
             captureTargetOverride = broadcastTarget;
             broadcastRenderPass = true;
+            // The surface's day and night of the news camera, not of the operator in the cavern, and a light map
+            // built for it (the light map is otherwise rebuilt once a tick, by whichever frame comes first).
+            BattleMapClientR66.beginBroadcastPass(minecraft, partialTick);
+            refreshLightMap(minecraft);
             broadcastTarget.setClearColor(0.0F, 0.0F, 0.0F, 1.0F);
             broadcastTarget.clear(Minecraft.ON_OSX);
             broadcastTarget.bindWrite(true);
@@ -434,6 +438,8 @@ public final class EvaCommandFeedClient
         }
         finally
         {
+            BattleMapClientR66.endBroadcastPass();
+            refreshLightMap(minecraft);
             captureTargetOverride = null;
             broadcastRenderPass = false;
             minecraft.options.setCameraType(originalCamera);
@@ -446,6 +452,12 @@ public final class EvaCommandFeedClient
             com.mojang.blaze3d.systems.RenderSystem.setInverseViewRotationMatrix(inverseView);
             mainTarget.bindWrite(true);
         }
+    }
+
+    private static void refreshLightMap(Minecraft minecraft)
+    {
+        ((com.projectseele.mixin.client.LightTextureRefreshR66Accessor) minecraft.gameRenderer.lightTexture())
+                .seele$setUpdateLightTexture(true);
     }
 
     private static void encodeAndSendBroadcast(Minecraft minecraft, int generation, NativeImage full,

@@ -85,6 +85,19 @@ public final class BattleBroadcastR66Test
         Contact zeruel = angel(30, -460, 300);
         Shot cavern = BattleBroadcastR66.choose(1, 0, zeruel, List.of(), bowl);
         check(cavern.elevation() == 12.0D, "A GeoFront shot keeps its own elevation: " + cavern.elevation());
+        // The camera stays inside the world a drawing client has loaded: with only the north held, every shot stands
+        // north for its whole length and is still clear; with nothing held, the ordinary choice.
+        BattleBroadcastR66.CameraRange north = (x, z) -> z < -60;
+        double[] lookHeld = BattleBroadcastR66.lookPoint(sachiel, List.of(unit01));
+        for (int n = 0; n < 4; n++)
+        {
+            Shot held = BattleBroadcastR66.choose(n, 0, sachiel, List.of(unit01), flat, north);
+            check(BattleBroadcastR66.heldThroughout(held, lookHeld, north), "Shot " + n + " stays in the loaded north");
+            check(BattleBroadcastR66.clearThroughout(held, lookHeld, flat), "Shot " + n + " in the north is still clear");
+        }
+        check(!BattleBroadcastR66.heldThroughout(wide, lookHeld, north), "The ordinary wide shot stands south");
+        check(BattleBroadcastR66.choose(0, 1000, sachiel, List.of(sachiel, unit01), flat, (x, z) -> false).equals(wide),
+                "Nothing held anywhere: the ordinary shot");
         // The camera itself must stand clear of the ground.
         check(!BattleBroadcastR66.clear(new Shot(0, 1, 200, 2, 0, 0, 30, 0), new double[] {0, 85, 0}, flat, 0),
                 "A camera two degrees up at ground level is rejected");

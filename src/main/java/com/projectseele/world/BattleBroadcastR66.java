@@ -44,6 +44,18 @@ public final class BattleBroadcastR66
         double height(double x, double z);
     }
 
+    /**
+     * Where a camera may stand: inside the world a client that could draw the shot has loaded, with a margin, so the
+     * ground in front of the camera is there to draw and the client is still asked to draw it.
+     */
+    @FunctionalInterface
+    public interface CameraRange
+    {
+        boolean holds(double x, double z);
+    }
+
+    public static final CameraRange ANYWHERE = (x, z) -> true;
+
     /** One body on the battle map. {@code y} is the feet; {@code height} the body. Health is 0..1, NaN unknown. */
     public record Contact(int kind, int index, double x, double y, double z, float height, float health,
                           int flags, String name, String status)
@@ -129,6 +141,16 @@ public final class BattleBroadcastR66
      */
     public static Shot choose(int number, long start, Contact angel, List<Contact> units, HeightField ground)
     {
+        return choose(number, start, angel, units, ground, ANYWHERE);
+    }
+
+    /**
+     * As above, preferring cameras that stay within {@code range} for the whole shot; when no clear camera does, the
+     * first clear one anywhere.
+     */
+    public static Shot choose(int number, long start, Contact angel, List<Contact> units, HeightField ground,
+                              CameraRange range)
+    {
         int kind = Math.floorMod(number, 4);
         List<Contact> framed = near(angel, units);
         double[] look = lookPoint(angel, units);
@@ -153,16 +175,37 @@ public final class BattleBroadcastR66
                 MIN_DISTANCE, MAX_DISTANCE);
         double fov = fov(angel, framed, look, distance);
         HeightField field = angel.underground() ? (x, z) -> Double.NaN : ground;
+        Shot found = search(number, kind, distance, base, fov, start, look, field, range);
+        if (found == null && range != ANYWHERE) found = search(number, kind, distance, base, fov, start, look, field, ANYWHERE);
+        return found != null ? found : new Shot(number, HELI_WIDE, distance, 62.0D, wrap(base), 0.03D, fov, start);
+    }
+
+    private static Shot search(int number, int kind, double distance, double base, double fov, long start,
+                               double[] look, HeightField field, CameraRange range)
+    {
         for (double raise : ELEVATION_RAISES)
         {
             for (double turn : AZIMUTH_TRIES)
             {
                 Shot shot = new Shot(number, kind, distance, Math.min(70, KIND_ELEVATION[kind] + raise),
                         wrap(base + turn), KIND_DRIFT[kind], fov, start);
-                if (clearThroughout(shot, look, field)) return shot;
+                if (clearThroughout(shot, look, field) && heldThroughout(shot, look, range)) return shot;
             }
         }
-        return new Shot(number, HELI_WIDE, distance, 62.0D, wrap(base), 0.03D, fov, start);
+        return null;
+    }
+
+    /** The camera stands within the range at this (fractional) tick. */
+    public static boolean held(Shot shot, double[] look, CameraRange range, double tick)
+    {
+        double[] c = shot.camera(look[0], look[1], look[2], tick);
+        return range.holds(c[0], c[2]);
+    }
+
+    public static boolean heldThroughout(Shot shot, double[] look, CameraRange range)
+    {
+        return held(shot, look, range, shot.start()) && held(shot, look, range, shot.start() + SHOT_TICKS / 2.0D)
+                && held(shot, look, range, shot.start() + SHOT_TICKS);
     }
 
     /** Field of view framing the Angel and the Units beside it, with a margin; a long lens for a lone Angel. */
