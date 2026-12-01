@@ -124,85 +124,98 @@ final class LaunchStreetExitRendererR66
     }
 
     /**
-     * CAUTION plate and red lamps on the selected rack's back (its "body" part): the plate on the front face of the
-     * right pillar under its top, a lamp over the plate, two lamps on the pillar's top. Each is seated on the
-     * body's own vertices ({@link #seats}). (They were first placed from the body's bounding box, whose right and
-     * front sides belong to the reel module low down: at the height of the plate and the lamps the pillar ends
-     * five blocks further in and three further back, and all four hung in the air beside it. The owner,
-     * 2026-12-01: the new warning lamps seem to float.)
+     * Red lamps on the selected rack's back (its "body" part): one on the top of each of its two head blocks, set
+     * down on the block's own surface ({@link #seats}).
+     * <p>
+     * (There were first a CAUTION plate, a lamp over it and two top lamps, placed from the body's bounding box. That
+     * box's right and front sides belong to the reel module low down, and all four hung in the air beside the rack:
+     * the owner, 2026-12-01, "the new warning lamps seem to float". The body has no face for a plate that tall
+     * either: under its head blocks it is open for seven blocks. The street rails carry the CAUTION plates.)
      */
     static void rackCaution(PoseStack poses, MultiBufferSource buffers, int light, float rise, float release,
             CarrierMountProfileR53.State mounting, long time)
     {
         var profile = CarrierAssemblyR53.selected();
         if (profile == null || mounting.supportOnly() || !profile.parts().containsKey("body")) return;
-        double[] seat = seats(profile);
-        if (seat == null) return;
+        double[][] lamps = seats(profile);
+        if (lamps.length == 0) return;
         var frame = profile.frame("body", rise, release, 0, mounting);
         poses.pushPose();
         var t = frame.translation();poses.translate(t.x, t.y, t.z);poses.mulPose(frame.rotation());
         var c = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
         var m = poses.last().pose();var n = poses.last().normal();
-        double x0 = seat[0], x1 = seat[1], y0 = seat[2], y1 = seat[3], z = seat[4];
-        box(c, m, n, x0 - .12, y0 - .12, z, x1 + .12, y1 + .12, z + .07, STEEL, light, 120, true);
-        quadFront(c, m, n, x0, x1, y0, y1, z - .01, CAUTION_V, light);
         boolean lit = (time / 10) % 2 == 0;
         int lampLight = lit ? LightTexture.FULL_BRIGHT : light, shade = lit ? 255 : 110;
-        // Over the plate, on the same face.
-        box(c, m, n, x1 - .95, y1 + .2, z - .5, x1 - .05, y1 + 1.1, z + .07, LAMP, lampLight, shade, true);
-        // On the pillar's top.
-        for (int i = 0; i < 2; i++)
+        for (double[] lamp : lamps)
         {
-            double lx = seat[5 + i * 3], ly = seat[6 + i * 3], lz = seat[7 + i * 3];
-            if (!Double.isNaN(ly)) box(c, m, n, lx - .45, ly, lz + .25, lx + .45, ly + .9, lz + 1.15, LAMP, lampLight, shade, true);
+            // A steel foot sunk a little into the block, the lamp on it.
+            box(c, m, n, lamp[0] - LAMP_HALF - .1, lamp[1] - .15, lamp[2] - LAMP_HALF - .1, lamp[0] + LAMP_HALF + .1, lamp[1] + .12, lamp[2] + LAMP_HALF + .1, STEEL, light, 150, true);
+            box(c, m, n, lamp[0] - LAMP_HALF, lamp[1] + .12, lamp[2] - LAMP_HALF, lamp[0] + LAMP_HALF, lamp[1] + 1.2, lamp[2] + LAMP_HALF, LAMP, lampLight, shade, true);
         }
         poses.popPose();
     }
 
+    private static final double LAMP_HALF = .55;
     private static String seatsKey;
-    private static double[] seats;
+    private static double[][] seats = new double[0][];
     /**
-     * Where the plate and the lamps sit on the rack's body, from its vertices at rest: {plate x0, x1, y0, y1, the
-     * face's z, then for each of the two top lamps its x, the top's y there and the top's front z (NaN y: no top
-     * there)}; null when the body has no pillar on its right under its top.
+     * Where the lamps stand on the rack's body at rest, as {x, y, z} of each foot's centre: on each side, the
+     * highest place within fifteen blocks under the body's top where the surface under the whole foot is level
+     * (five lines dropped onto the body's triangles land within five centimetres of each other).
      */
-    private static double[] seats(CarrierAssemblyR53.Profile profile)
+    private static double[][] seats(CarrierAssemblyR53.Profile profile)
     {
         if (profile.fingerprint().equals(seatsKey)) return seats;
         seatsKey = profile.fingerprint();
-        seats = null;
         double[] p = profile.parts().get("body").positions();
-        double top = -1e9;
-        for (int i = 1; i < p.length; i += 3) top = Math.max(top, p[i]);
-        // The right half's outer edge within fourteen blocks under the top, and the pillar that ends there.
-        double right = -1e9;
+        double top = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+        for (int i = 0; i + 2 < p.length; i += 3) top = Math.max(top, p[i + 1]);
         for (int i = 0; i + 2 < p.length; i += 3)
-            if (p[i] > 0 && p[i + 1] >= top - 14.5) right = Math.max(right, p[i]);
-        double px0 = 1e9, px1 = -1e9, pz0 = 1e9;
-        int found = 0;
-        for (int i = 0; i + 2 < p.length; i += 3)
-            if (p[i] >= right - 3.2 && p[i + 1] >= top - 14.5)
+            if (p[i + 1] >= top - 6)
             {
-                px0 = Math.min(px0, p[i]);px1 = Math.max(px1, p[i]);pz0 = Math.min(pz0, p[i + 2]);
-                found++;
+                x0 = Math.min(x0, p[i]);x1 = Math.max(x1, p[i]);z0 = Math.min(z0, p[i + 2]);z1 = Math.max(z1, p[i + 2]);
             }
-        if (found < 8 || px1 - px0 < 1.2) return null;
-        // The plate: as wide as the pillar allows (three blocks at most), four times as high, a little under the top.
-        double wide = Math.min(3.0, px1 - px0 - .1), x1 = px1 - .05, y1 = top - 1.6;
-        double[] seat = {x1 - wide, x1, y1 - 4 * wide, y1, pz0 - .07, px1 - .65, Double.NaN, 0, px1 - 2.2, Double.NaN, 0};
-        for (int lamp = 0; lamp < 2; lamp++)
+        var found = new java.util.ArrayList<double[]>();
+        double reach = LAMP_HALF + .1;
+        for (int side : new int[] {-1, 1})
         {
-            double lx = seat[5 + lamp * 3], ly = -1e9;
-            for (int i = 0; i + 2 < p.length; i += 3)
-                if (Math.abs(p[i] - lx) < .6 && p[i + 1] > top - 8) ly = Math.max(ly, p[i + 1]);
-            if (ly < -1e8) continue;
-            double lz = 1e9;
-            for (int i = 0; i + 2 < p.length; i += 3)
-                if (Math.abs(p[i] - lx) < .6 && p[i + 1] > ly - 1) lz = Math.min(lz, p[i + 2]);
-            seat[6 + lamp * 3] = ly;
-            seat[7 + lamp * 3] = lz;
+            double[] best = null;
+            // From the outer edge inwards, from the back forwards: the first of the highest level places.
+            for (double inset = reach + .1; inset <= 4.5; inset += .25)
+                for (double z = z1 - reach - .1; z >= z0 + reach; z -= .25)
+                {
+                    double x = side > 0 ? x1 - inset : x0 + inset, low = 1e9, high = -1e9;
+                    boolean whole = true;
+                    for (double[] d : new double[][] {{0, 0}, {-reach, -reach}, {reach, -reach}, {-reach, reach}, {reach, reach}})
+                    {
+                        double y = surface(p, x + d[0], z + d[1]);
+                        if (Double.isNaN(y)) { whole = false;break; }
+                        low = Math.min(low, y);high = Math.max(high, y);
+                    }
+                    if (whole && high - low < .05 && high > top - 15 && (best == null || high > best[1] + .05)) best = new double[] {x, high, z};
+                }
+            if (best != null) found.add(best);
         }
-        return seats = seat;
+        return seats = found.toArray(new double[0][]);
+    }
+
+    /** Height of the highest triangle of a soup (three vertices each, x y z) over the point (x, z); NaN over none. */
+    private static double surface(double[] p, double x, double z)
+    {
+        double best = Double.NaN;
+        for (int i = 0; i + 8 < p.length; i += 9)
+        {
+            double ax = p[i], az = p[i + 2], bx = p[i + 3], bz = p[i + 5], cx = p[i + 6], cz = p[i + 8];
+            if (x < Math.min(ax, Math.min(bx, cx)) || x > Math.max(ax, Math.max(bx, cx))
+                    || z < Math.min(az, Math.min(bz, cz)) || z > Math.max(az, Math.max(bz, cz))) continue;
+            double d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+            if (Math.abs(d) < 1e-9) continue;
+            double u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v;
+            if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue;
+            double y = u * p[i + 1] + v * p[i + 4] + w * p[i + 7];
+            if (Double.isNaN(best) || y > best) best = y;
+        }
+        return best;
     }
 
     // --- quads -------------------------------------------------------------------------------------------
