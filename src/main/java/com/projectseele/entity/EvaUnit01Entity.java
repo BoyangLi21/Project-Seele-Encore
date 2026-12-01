@@ -7901,10 +7901,15 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
     }
 
+    /** R66: an operator's /kill or the N2 self-destruct: the only death that takes a canonical Unit out of the world. */
+    private boolean operatorKillR66;
+    private boolean nonFinitePositionLoggedR66;
+
     @Override
     public void die(DamageSource source)
     {
         if(!source.is(DamageTypes.GENERIC_KILL)){EvaShutdownR30.fail(this);return;}
+        this.operatorKillR66=true;
         EvaShutdownR30.clear(this);
         // /kill or lethal combat during ascent must not strand a carrier
         // layer inside the shaft or leave the surface aperture open.
@@ -7923,9 +7928,43 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         super.kill();
     }
 
+    /**
+     * R66: a canonical Unit at zero health lies where it fell, disabled, unless an operator killed it. Vanilla removes a
+     * body twenty ticks after its health reaches zero, and with it the plug and pilot inside; a scripted hit can bring
+     * health to zero without the wreck state (EvaShutdownR30.fail refuses during berserk).
+     */
+    @Override
+    protected void tickDeath()
+    {
+        if(!this.level().isClientSide&&!this.operatorKillR66&&com.projectseele.world.DestroyedOriginalsR66.canonicalUnit(this))
+        {
+            this.finishBerserk();
+            EvaShutdownR30.fail(this);
+            this.deathTime=0;
+            if(EvaShutdownR30.wreck(this))return;
+        }
+        super.tickDeath();
+    }
+
+    /** R66: a position that is not a number would file the Unit under chunk 0,0 and drop it from the loaded world. */
+    @Override
+    public void setPos(double x, double y, double z)
+    {
+        if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z))
+        {
+            if(!this.nonFinitePositionLoggedR66)
+                ProjectSeele.LOGGER.error("R66 refused a non-finite position for EVA {} ({}, {}, {}); it stays at {}",
+                        this.getUUID(),x,y,z,this.position(),new Throwable("non-finite position"));
+            this.nonFinitePositionLoggedR66=true;
+            return;
+        }
+        super.setPos(x,y,z);
+    }
+
     @Override
     public void remove(RemovalReason reason)
     {
+        if(!this.level().isClientSide)com.projectseele.world.DestroyedOriginalsR66.removed(this,reason);
         this.clearJumpRequestState();
         // An unloaded Unit keeps its socket, as its cable physically does.
         if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) this.umbilicalR66.removed();

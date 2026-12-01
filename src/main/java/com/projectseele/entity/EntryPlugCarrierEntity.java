@@ -1678,6 +1678,14 @@ public final class EntryPlugCarrierEntity extends PathfinderMob
     }
 
     @Override
+    public void remove(RemovalReason reason)
+    {
+        // R66: an original NERV plug killed or discarded is written down for the maintenance reset to re-create.
+        if(!this.level().isClientSide)com.projectseele.world.DestroyedOriginalsR66.removed(this,reason);
+        super.remove(reason);
+    }
+
+    @Override
     public boolean hasExactlyOnePlayerPassenger()
     {
         // Vanilla uses this predicate for chunk saving, RootVehicle saving and

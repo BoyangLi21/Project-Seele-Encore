@@ -35,6 +35,15 @@ public final class TvCampaignDirector
         bar.setVisible(false);
     }
     private static final Map<ServerLevel, Integer> MISSING = new WeakHashMap<>();
+    /** R66: checks (every ten ticks) an ended mission's target was absent from its loaded last place. */
+    private static final Map<ServerLevel, Integer> CANCEL_ABSENT_R66 = new WeakHashMap<>();
+    public static final int CANCEL_ABSENT_CHECKS_R66 = 40;
+    /** One more check with the target absent; true once it has been absent from a loaded place long enough. */
+    public static <K> boolean targetGoneR66(boolean placeLoaded, Map<K, Integer> absent, K key)
+    {
+        if (!placeLoaded) { absent.remove(key); return false; }
+        return absent.merge(key, 1, Integer::sum) >= CANCEL_ABSENT_CHECKS_R66;
+    }
     private record Site(Vec3 hero, Vec3 angel, float yaw) {}
     private static final Map<ServerLevel, Optional<Site>> SITES = new WeakHashMap<>();
     private static Vec3 vector(com.google.gson.JsonArray a) { return new Vec3(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble()); }
@@ -460,7 +469,19 @@ public final class TvCampaignDirector
                 if (entity != null && (entity.getTags().contains("seele_tv_shamshel_r24")
                         ||entity instanceof net.minecraft.world.entity.Mob mob&&TvEncounterDirectorR45.owned(mob,data))) entity.discard();
                 if(TvEncounterRulesR45.handles(data.active)&&entity==null)
-                {data.notice="正在结束这次行动，请等待战区确认。";continue;}
+                {
+                    // R66: the target is not where it was last seen, with that chunk and its entities loaded: nothing
+                    // is left to withdraw. On 12-01 Ramiel had left the world and the ended mission waited on it for good.
+                    var last=data.lastPosition==null?BlockPos.containing(site.angel):data.lastPosition;
+                    if(targetGoneR66(level.areEntitiesLoaded(ChunkPos.asLong(last)),CANCEL_ABSENT_R66,level))
+                    {
+                        CANCEL_ABSENT_R66.remove(level);
+                        com.projectseele.ProjectSeele.LOGGER.info("R66 ended mission {}: target {} is gone from its last place {}; mission closed",data.active,data.angel,last.toShortString());
+                        data.clear("任务已结束，可重新选择任务。");continue;
+                    }
+                    data.notice="正在结束这次行动，请等待战区确认。";continue;
+                }
+                CANCEL_ABSENT_R66.remove(level);
                 if(TvEncounterRulesR45.handles(data.active)&&entity!=null&&!(entity instanceof net.minecraft.world.entity.Mob m&&TvEncounterDirectorR45.owned(m,data)))
                 {data.notice="战区联络还没接通，行动暂时保持暂停。";continue;}
                 if (entity != null || !data.active.equals("shamshel")) { data.clear("任务已结束，可重新选择任务。"); MISSING.remove(level); }

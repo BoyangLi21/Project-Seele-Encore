@@ -53,8 +53,15 @@ public final class EvaMaintenanceResetR53
     {
         if(!UnitWhereaboutsR66.notLoaded(refusal))return false;
         var asked=UnitWhereaboutsR66.loadMissing(level);
-        if(asked.isEmpty())return false;
+        // R66: a destroyed original being rebuilt has already asked for its bay, standby and carrier frame.
+        boolean rebuilding=DestroyedOriginalsR66.loading(refusal);
+        if(asked.isEmpty()&&!rebuilding)return false;
         LOADING.computeIfAbsent(level,l->new LinkedHashMap<>()).put(variant,new Loading(source,level.getGameTime()+LOAD_WAIT_TICKS));
+        if(asked.isEmpty())
+        {
+            source.sendSuccess(()->Component.literal(String.format(Locale.ROOT,"EVA-%02d：%s。",variant,refusal)),false);
+            return true;
+        }
         var first=asked.get(0);
         source.sendSuccess(()->Component.literal(String.format(Locale.ROOT,"EVA-%02d：%s。正在载入机体和装备最后停放的 %d 处位置（如 %d, %d, %d），载入后自动复位。",
                 variant,refusal,asked.size(),first.getX(),first.getY(),first.getZ())),false);
