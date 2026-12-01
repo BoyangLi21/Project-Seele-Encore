@@ -1,4 +1,6 @@
-"""Survey the ground and obstacles along a proposed Tokyo-3 ring-road centre line (R66 option C, part d).
+"""RETIRED 2026-12-01: the owner had the ring road removed (batch 783). Batch 765 is gone from the formal world; do not run this again.
+
+Survey the ground and obstacles along a proposed Tokyo-3 ring-road centre line (R66 option C, part d).
 
 For samples every 2 blocks along the polyline and offsets across the deck, reports the ground height (first solid
 block from above that is not foliage) and any built block standing above the planned deck bottom. Reads only.

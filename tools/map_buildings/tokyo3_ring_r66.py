@@ -1,4 +1,6 @@
-"""R66 Tokyo-3 option C, part (d): the elevated ring road around the city.
+"""RETIRED 2026-12-01: the owner had the ring road removed (batch 783). Batch 765 is gone from the formal world; do not run this again.
+
+R66 Tokyo-3 option C, part (d): the elevated ring road around the city.
 
 An 11-wide deck (asphalt lanes, white lane dashes, a yellow centre line, light grey parapets, a girder course
 below) follows a closed polyline around the cross-shaped city: north of the launch exits, inside the MTR arc,
