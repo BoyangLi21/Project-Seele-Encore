@@ -4704,7 +4704,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     int swordInputBufferTicksR45(){return MELEE_INPUT_BUFFER_TICKS;}
     boolean swordHeavyAvailableR45(){return this.smashCooldown==0;}
     void swordBeginHeavyCooldownR45(){this.smashCooldown=this.fastMeleeCooldownR43(SMASH_COOLDOWN_TICKS);}
-    float swordDamageR45(boolean heavy){return (heavy?SMASH_KNIFE_DAMAGE:MELEE_KNIFE_DAMAGE)*this.getMeleeMultiplier();}
+    float swordDamageR45(boolean heavy){return (heavy?SeeleConfig.EVA_SWORD_HEAVY_DAMAGE.get():SeeleConfig.EVA_SWORD_LIGHT_DAMAGE.get()).floatValue()*this.getMeleeMultiplier();}
     void swordContactSoundR45(Vec3 point){EvaMovementSounds.play(this,point,ModSounds.EVA_KNIFE_CUT.get(),3.8F,1);}
     float fieldActionProgressR45(float partial){return this.liveActionProgress(partial);}
     void fieldActionPhaseR45(float phase){this.entityData.set(DATA_LIVE_ACTION_PHASE,Mth.clamp(phase,0,1));}

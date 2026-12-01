@@ -72,6 +72,8 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.ConfigValue<String> EVA_COMBAT_FLOW;
     public static final ForgeConfigSpec.BooleanValue EVA_COMBAT_EVADE_STRING;
     public static final ForgeConfigSpec.BooleanValue EVA_COMBAT_RUN_CHARGE;
+    public static final ForgeConfigSpec.DoubleValue EVA_SWORD_LIGHT_DAMAGE;
+    public static final ForgeConfigSpec.DoubleValue EVA_SWORD_HEAVY_DAMAGE;
     public static final ForgeConfigSpec.DoubleValue EVA_RIFLE_DAMAGE;
     public static final ForgeConfigSpec.DoubleValue EVA_RIFLE_RANGE;
     public static final ForgeConfigSpec.IntValue EVA_RIFLE_INTERVAL_TICKS;
@@ -350,6 +352,14 @@ public final class SeeleConfig
                 .comment("With the body flow, a light press out of a run is the shoulder charge.",
                         "Off by default: the press out of a run is a punch.")
                 .define("runCharge", false);
+        // Owner 2026-12-01: the sword should hurt more than the knife (it used the knife's 60 / 80).
+        EVA_SWORD_LIGHT_DAMAGE = common
+                .comment("Damage of a light sword cut, before the Unit's own melee multiplier (Unit-02 x1.2, Unit-00 x0.85).",
+                        "The knife's light cut is 60.")
+                .defineInRange("swordLightDamage", 90.0D, 1.0D, 10000.0D);
+        EVA_SWORD_HEAVY_DAMAGE = common
+                .comment("Damage of a heavy sword cut, before the Unit's own melee multiplier. The knife's heavy cut is 80.")
+                .defineInRange("swordHeavyDamage", 120.0D, 1.0D, 10000.0D);
         common.pop();
 
         common.push("eva_pallet_smg");
