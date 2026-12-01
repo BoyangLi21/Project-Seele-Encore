@@ -106,6 +106,7 @@ resources/
 | **EVA初号机血量** | 300（抗两枪120，第三枪死） | `eva_unit01.maxHealth` |
 | **EVA近战** | 拳20 / 粒子刀60，**接触中和拉米尔AT Field** | 常量（`EvaUnit01Entity`） |
 | 剑（2026-12-01 加大） | 轻90 / 重120（再乘机体近战倍率，二号机×1.2 = 108/144；此前用刀的60/80，二号机72/96） | `eva_combat.swordLightDamage` / `swordHeavyDamage` |
+| EVA 内部电池（2026-12-02 定） | 固定 5 分钟：每 tick 扣 1，满电 6000，跑、打、AT 力场、开枪都不额外耗电（此前按动作加权，最多每 tick 5，全力战斗 1 分钟） | `eva_power.capacityTicks` |
 | **EVA AT Field** | 值池200、普通伤害免疫、使徒伤害耗池溢出入血、5s后回复0.4/t | 常量；G键开关 |
 | **狙击炮蓄力/射程/冷却** | 60t / 512 / 200t（EVA武器，R键切换，蓄力时定身） | `positron_cannon.*` |
 | 狙击炮命中露核核心 | **210（两枪毙命，已计护甲减免）** | `positron_cannon.coreDamage`；命中壳=`mobDamage` 40；命中点爆炸半径 4 |

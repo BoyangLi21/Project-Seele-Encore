@@ -1,6 +1,6 @@
 package com.projectseele.entity;
 
-/** Run with AllChecks: the battery drains by what the Unit does, charges in five seconds, and boarding (R66). */
+/** Run with AllChecks: the battery lasts five minutes whatever the Unit does, charges in five seconds, and boarding (R66). */
 public final class PowerDrainR66Test
 {
     private static int checks;
@@ -8,11 +8,6 @@ public final class PowerDrainR66Test
     {
         checks++;
         if (!value) throw new AssertionError(why);
-    }
-
-    private static int drain(boolean sprint, boolean field, boolean melee, boolean gun)
-    {
-        return UmbilicalRulesR66.drain(false, sprint, field, melee, gun, UmbilicalRulesR66.FULL_COMBAT_DRAIN);
     }
 
     /** Seconds a full battery lasts when every tick costs the same. */
@@ -30,22 +25,13 @@ public final class PowerDrainR66Test
     public static void main(String[] args)
     {
         int capacity = 6000;
-        // Table 4.5.
-        check(drain(false, false, false, false) == 1, "Economy (standing, walking) costs 1");
-        check(drain(true, false, false, false) == 2, "Sprint or dash +1");
-        check(drain(false, true, false, false) == 2, "A.T. Field up +1");
-        check(drain(false, false, true, false) == 3, "Melee, knife or smash +2");
-        check(drain(false, false, false, true) == 2, "Charging or firing a gun +1");
-        check(drain(true, true, true, false) == 5, "Sprinting into a blow with the field up: 5");
-        check(drain(true, true, true, true) == 5, "Everything at once is capped at 5 (it would be 6)");
-        check(UmbilicalRulesR66.drain(false, true, true, true, true, 10) == 6, "A higher cap lets the weights add up");
-        check(UmbilicalRulesR66.drain(false, true, true, true, true, 1) == 1, "A cap of 1 is the flat drain before R66");
-        check(UmbilicalRulesR66.drain(true, true, true, true, true, 5) == 0, "Berserk, no pilot, the Dogma climb or the lance draw: no drain");
-
-        check(run(capacity, drain(false, false, false, false)) == 300, "6000 at economy lasts 300 s");
-        check(run(capacity, drain(true, true, true, true)) == 60, "6000 at full combat lasts 60 s");
-        check(UmbilicalRulesR66.secondsLeft(capacity, 1) == 300, "The countdown at economy reads 5:00");
-        check(UmbilicalRulesR66.secondsLeft(capacity, 5) == 60, "and at full combat 1:00");
+        // Owner 2026-12-02: five minutes is five minutes; running, fighting and the A.T. Field cost nothing more.
+        check(UmbilicalRulesR66.drain(false) == 1, "Every tick costs 1, whatever the Unit does");
+        check(UmbilicalRulesR66.drain(true) == 0, "Berserk, no pilot, the Dogma climb or the lance draw: no drain");
+        check(run(capacity, UmbilicalRulesR66.drain(false)) == 300, "6000 lasts 300 s");
+        check(UmbilicalRulesR66.secondsLeft(capacity, 1) == 300, "The countdown reads 5:00");
+        String unit = read("src/main/java/com/projectseele/entity/EvaUmbilicalR66.java");
+        check(unit.contains("int cost = UmbilicalRulesR66.drain(frozen);"), "The Unit's drain asks only whether it is frozen");
         check(UmbilicalRulesR66.secondsLeft(capacity, 0) == 300, "A frozen drain never reads longer than economy");
 
         // The countdown follows a three-second average: it drops as the pilot goes all out, and recovers.
@@ -72,5 +58,10 @@ public final class PowerDrainR66Test
         check(UmbilicalRulesR66.boardingBattery(0, capacity, true) == 0, "A Unit at 0 stays at 0");
         check(UmbilicalRulesR66.boardingBattery(9000, capacity, true) == capacity, "Never above the capacity");
         System.out.println("PowerDrainR66Test: " + checks + " checks passed.");
+    }
+    private static String read(String path)
+    {
+        try { return java.nio.file.Files.readString(java.nio.file.Path.of(path), java.nio.charset.StandardCharsets.UTF_8); }
+        catch (java.io.IOException e) { throw new AssertionError(e); }
     }
 }

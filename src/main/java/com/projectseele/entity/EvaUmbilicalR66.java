@@ -85,7 +85,6 @@ public final class EvaUmbilicalR66
     static int rechargeSeconds() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.EVA_POWER_RECHARGE_SECONDS.get() : RECHARGE_SECONDS; }
     private static double severHit() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.UMBILICAL_SEVER_HIT_FRACTION.get() : SEVER_HIT; }
     private static double severRearHit() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.UMBILICAL_SEVER_REAR_HIT_FRACTION.get() : SEVER_REAR_HIT; }
-    static int fullCombatDrain() { return SeeleConfig.COMMON_SPEC.isLoaded() ? SeeleConfig.EVA_POWER_FULL_COMBAT_DRAIN.get() : FULL_COMBAT_DRAIN; }
     static boolean autoPlugEnabled() { return !SeeleConfig.COMMON_SPEC.isLoaded() || SeeleConfig.UMBILICAL_AUTO_PLUG.get(); }
     static double autoReach() { return autoPlugReach(plugReach()); }
 
@@ -604,18 +603,14 @@ public final class EvaUmbilicalR66
     }
 
     /**
-     * Energy this tick's activity costs (and records it for the countdown's three-second average). Frozen while
-     * no pilot closes the circuit, berserk, or while the Dogma shaft climb or the lance draw owns the Unit: neither
-     * place has a socket yet.
+     * Energy this tick costs (and records it for the countdown's three-second average): 1, whatever the Unit does.
+     * Frozen while no pilot closes the circuit, berserk, or while the Dogma shaft climb or the lance draw owns the
+     * Unit: neither place has a socket yet.
      */
     int drain(boolean piloted)
     {
         boolean frozen = !piloted || eva.isBerserk() || EvaDogmaClimbR66.active(eva) || EvaLanceDrawR66.active(eva);
-        // Phase C: what the Unit is doing (table 4.5), at most fullCombatDrain a tick.
-        boolean moving = (eva.isPilotSprinting() || EvaSprintR50.held(eva)) && eva.getDeltaMovement().horizontalDistanceSqr() > 1.0E-3
-                || EvaFieldActionsR45.active(eva);
-        int cost = UmbilicalRulesR66.drain(frozen, moving, eva.isAtFieldOn(),
-                eva.meleeActiveR66(), eva.gunActiveR66(), fullCombatDrain());
+        int cost = UmbilicalRulesR66.drain(frozen);
         eva.getEntityData().set(EvaUnit01Entity.DATA_POWER_DRAIN_R66, window.add(cost));
         return cost;
     }

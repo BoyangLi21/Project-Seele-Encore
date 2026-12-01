@@ -106,7 +106,6 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.IntValue UMBILICAL_PLUG_REACH;
     public static final ForgeConfigSpec.BooleanValue UMBILICAL_AUTO_PLUG;
     public static final ForgeConfigSpec.IntValue EVA_POWER_RECHARGE_SECONDS;
-    public static final ForgeConfigSpec.IntValue EVA_POWER_FULL_COMBAT_DRAIN;
     public static final ForgeConfigSpec.DoubleValue UMBILICAL_SEVER_HIT_FRACTION;
     public static final ForgeConfigSpec.DoubleValue UMBILICAL_SEVER_REAR_HIT_FRACTION;
     public static final ForgeConfigSpec.DoubleValue UMBILICAL_REPAIR_PER_SECOND;
@@ -442,11 +441,8 @@ public final class SeeleConfig
 
         common.push("eva_power");
         EVA_POWER_CAPACITY_TICKS = common
-                .comment("Internal EVA battery energy. One unit is spent a tick at economy (standing, walking), so 6000 is five minutes; more is spent as the EVA works (fullCombatDrain).")
+                .comment("Internal EVA battery energy. One unit is spent every tick whatever the EVA does (owner 2026-12-02: the battery feeds the restraint armour; running, fighting and the A.T. Field cost nothing more), so 6000 is five minutes.")
                 .defineInRange("capacityTicks", 6000, 200, 72000);
-        EVA_POWER_FULL_COMBAT_DRAIN = common
-                .comment("Most battery energy a tick at full output. Weights: 1 base, +1 sprint or dash, +1 A.T. Field up, +2 melee, knife or smash, +1 charging or firing a gun. 5 makes full combat one minute of the five.")
-                .defineInRange("fullCombatDrain", 5, 1, 10);
         // R66: umbilicalRange (a straight line to any loaded pylon) is retired for the cable below.
         UMBILICAL_CABLE_LENGTH = common
                 .comment("Umbilical cable length in blocks, measured along the path the EVA walked from its socket. Past it the plug pulls out; a warning comes at 85%.")

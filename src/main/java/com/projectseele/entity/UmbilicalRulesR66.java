@@ -19,7 +19,7 @@ public final class UmbilicalRulesR66
     /** What the socket is: an ordinary one, or a mission station's (Yashima). */
     public static final byte KIND_SOCKET = 0, KIND_STATION = 1;
 
-    public static final int CABLE_LENGTH = 256, PLUG_REACH = 24, RECHARGE_SECONDS = 5, FULL_COMBAT_DRAIN = 5;
+    public static final int CABLE_LENGTH = 256, PLUG_REACH = 24, RECHARGE_SECONDS = 5;
     public static final double SEVER_HIT = .25, SEVER_REAR_HIT = .08;
     /** A rear hit cuts only within this far of the plug and inside this half-angle of the Unit's back (120 deg cone). */
     public static final double REAR_RANGE = 8, REAR_HALF_ANGLE = 60;
@@ -94,15 +94,14 @@ public final class UmbilicalRulesR66
     }
 
     /**
-     * Energy one tick of activity costs: 1 at economy (standing or walking), +1 sprinting or dashing, +1 with the
-     * A.T. Field up, +2 in a melee, knife or smash, +1 charging or firing a gun, capped at {@code cap}. A frozen
+     * Energy one tick costs on the internal battery: always 1, so a full battery lasts its five minutes whatever the
+     * Unit does. The owner (2026-12-02): an EVA is a living thing; the battery feeds its restraint armour, and neither
+     * its strength nor its A.T. Field draw on it, so running, fighting, the field or a gun cost nothing more. A frozen
      * drain (berserk, no pilot, the scripted Dogma climb or lance draw) costs nothing.
      */
-    public static int drain(boolean frozen, boolean sprint, boolean field, boolean melee, boolean gun, int cap)
+    public static int drain(boolean frozen)
     {
-        if (frozen) return 0;
-        int weight = 1 + (sprint ? 1 : 0) + (field ? 1 : 0) + (melee ? 2 : 0) + (gun ? 1 : 0);
-        return Math.min(Math.max(1, cap), weight);
+        return frozen ? 0 : 1;
     }
 
     /** The drain of the last {@link #DRAIN_WINDOW} ticks, for the countdown: it jumps down when the pilot goes all out. */

@@ -68,12 +68,9 @@ public final class YashimaGunPowerR66Test
         check(zh.contains("\"hud.projectseele.sight.cable\": \"炮供电\"") && !zh.contains("\"hud.projectseele.sight.cable\": \"脐带缆\""),
                 "the lamp is called the gun's feed, not the umbilical");
 
-        // Charging the Yashima gun no longer costs the Unit's battery (+1 a tick for a carried gun stays).
-        String eva = Files.readString(JAVA.resolve("entity/EvaUnit01Entity.java"), StandardCharsets.UTF_8).replace("\r\n", "\n");
-        String gun = body(eva, "boolean gunActiveR66()");
-        check(gun.contains("if (this.fixedCannonOperatingR52()) return false;")
-                && gun.indexOf("fixedCannonOperatingR52") < gun.indexOf("getCannonCharge()"), "the fixed gun is left out of the drain first");
-        check(gun.contains("this.getCannonCharge() > 0 || this.chargingHeld || this.rifleCooldown > 0"), "a carried gun still counts");
+        // Charging any gun costs the Unit's battery nothing (owner 2026-12-02: the battery drains 1 a tick, flat).
+        String rules = Files.readString(JAVA.resolve("entity/UmbilicalRulesR66.java"), StandardCharsets.UTF_8);
+        check(rules.contains("public static int drain(boolean frozen)"), "the drain takes no activity, a gun included");
 
         System.out.println("YashimaGunPowerR66Test: " + checks + " checks passed.");
     }
