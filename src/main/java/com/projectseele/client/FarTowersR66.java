@@ -1,0 +1,72 @@
+package com.projectseele.client;
+
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+
+/**
+ * R66: who draws a surveyed Tokyo-3 tower beyond the native render distance (CitySkylineR66). Distant Horizons draws
+ * it from its own data, lit by the shader pack like every other far building and like the native towers in front of
+ * it. The skyline's flat-coloured shells, drawn over the finished picture, stand in only while the city is not at
+ * rest (a tower moving or down, an Angel alert, the Yashima night or its restore waves) and for a tower whose DH data
+ * does not hold it standing (DH last read its chunks while it was down). Pure, for FarTowersR66Test.
+ */
+final class FarTowersR66
+{
+    static final byte UNSEEN = 0, STANDING = 1, ABSENT = 2;
+    /** The street the towers stand on; their columns are cut out of DH from here up while a shell stands in. */
+    static final int STREET = 81;
+    /** Only roof columns at least this far above the street take part in the standing check. */
+    static final int TALL = 16;
+    /** DH's top may lie this far under the surveyed roof (slabs and parapet gaps at coarse detail). */
+    static final int SLACK = 4;
+    /** After DH takes a tower back its shell stays this long, while DH builds its far sections again. */
+    static final long HOLD_MILLIS = 20_000L;
+
+    /**
+     * The top of the highest point of a Distant Horizons 2.3.4 full-data column (FullDataPointUtil: id 32 bits,
+     * height 12 at 32, bottom 12 at 44, both from the build bottom), or 0 for an empty column. The column runs top
+     * down and starts with the open air from the build top, which is skipped.
+     */
+    static int solidTop(LongArrayList column, int buildHeight)
+    {
+        if (column == null || column.isEmpty()) return 0;
+        long first = column.getLong(0);
+        int bottom = (int) (first >>> 44) & 4095, end = bottom + ((int) (first >>> 32) & 4095);
+        if (end < buildHeight) return end;
+        return column.size() > 1 ? bottom : 0;
+    }
+
+    /** One roof column seen in DH's data: the tower stands there when DH's top reaches the surveyed roof. */
+    static byte observe(int solidTop, int surveyTop)
+    {
+        return solidTop >= surveyTop - SLACK ? STANDING : ABSENT;
+    }
+
+    /** DH lacks the standing tower once any of its tall roof columns was last seen without it. */
+    static boolean absent(byte[] cells, int[] tall)
+    {
+        for (int k : tall) if (cells[k] == ABSENT) return true;
+        return false;
+    }
+
+    /** Every tower at full height (the server's offsets all 0) and nothing special drawn over the city. */
+    static boolean atRest(float[] shown, boolean special)
+    {
+        if (special || shown == null) return false;
+        for (float offset : shown) if (offset != 0F) return false;
+        return true;
+    }
+
+    /** DH draws the tower: its columns are left in DH's picture and no shell stands in. */
+    static boolean dhDraws(boolean enabled, boolean atRest, boolean absent)
+    {
+        return enabled && atRest && !absent;
+    }
+
+    /** The shell is drawn while DH does not draw the tower, and for a while after DH took it back. */
+    static boolean shell(boolean dhDraws, long millisSinceDh)
+    {
+        return !dhDraws || millisSinceDh < HOLD_MILLIS;
+    }
+
+    private FarTowersR66() {}
+}

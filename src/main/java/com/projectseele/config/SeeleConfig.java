@@ -154,6 +154,7 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.BooleanValue COCKPIT_CANNON_SIGHT;
     public static final ForgeConfigSpec.BooleanValue YASHIMA_BLACKOUT;
     public static final ForgeConfigSpec.BooleanValue SURFACE_DAY_NIGHT;
+    public static final ForgeConfigSpec.BooleanValue FAR_TOWERS_FROM_DH;
     public static final ForgeConfigSpec.BooleanValue DIEGETIC_COCKPIT_HUD;
 
     static
@@ -579,6 +580,9 @@ public final class SeeleConfig
         SURFACE_DAY_NIGHT = client
                 .comment("The surface of the GeoFront dimension (Tokyo-3 and Hakone, the camera at y -128 or higher) follows the world's clock: dusk, a dark night with the city's lights and roof beacons, dawn. Off: fixed noon there as before. The GeoFront cavern keeps its fixed light either way. Only this client's picture; the world and its time are not changed.")
                 .define("surfaceDayNight", true);
+        FAR_TOWERS_FROM_DH = client
+                .comment("Tokyo-3's surveyed towers beyond the render distance are drawn by Distant Horizons from its own data, with the shader pack's light like the near towers, whenever the city is at rest. The flat-coloured skyline shells stand in only while towers move or are down, during an Angel alert, the Yashima night and its restore, and for a tower Distant Horizons last saw down. Off: the shells always stand in (R66 before 12-02).")
+                .define("farTowersFromDistantHorizons", true);
         DIEGETIC_COCKPIT_HUD = client
                 .comment("First person in the entry plug: the readouts (power, the Unit, comms, warnings, the eject question, the cabin sequence) are windows on the plug's display, in its frame of beams and irregular panes, with the aim drawn on the forward pane. Off: the flat overlays of R64/R65 on the screen, no frame.")
                 .define("diegeticCockpitHud", true);

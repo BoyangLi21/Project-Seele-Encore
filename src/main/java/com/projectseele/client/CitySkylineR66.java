@@ -21,6 +21,17 @@ public final class CitySkylineR66 {
     private static final int COUNT=100, STRIDE=16;
     private static final int MIN_X=-312, MIN_Z=0, WIDTH=608, HEIGHT=560;
     private static final short[] columnRoof=new short[WIDTH*HEIGHT];
+    // R66 far towers (FarTowersR66): each footprint column's tower (+1) and surveyed roof, and what DH's data last
+    // showed there (written on DH's threads).
+    private static final short[] columnOwner=new short[WIDTH*HEIGHT], columnTop=new short[WIDTH*HEIGHT];
+    private static final byte[] seen=new byte[WIDTH*HEIGHT];
+    private static final int[][] tallColumns=new int[COUNT][];
+    /** Towers DH draws itself; read on DH's threads. Until the first decision every tower is cut out (as before). */
+    private static volatile boolean[] dhDraws=new boolean[COUNT];
+    private static final long[] dhSince=new long[COUNT];
+    private static boolean rebuildPending;
+    private static long lastRebuild;
+    private static int lastFarState=-1;
     private static final int[][] specs=new int[COUNT][8];
     private static byte[] survey;
     private static volatile ClientLevel bound;
@@ -52,8 +63,9 @@ public final class CitySkylineR66 {
             }
             lastDh=null; lastWorld=null;
             bound=enabled?level:null;
+            dhDraws=new boolean[COUNT]; rebuildPending=false; lastFarState=-1; java.util.Arrays.fill(seen,FarTowersR66.UNSEEN);
             // Old rendered sections may predate the authoritative login snapshot.
-            if (level!=null) YashimaBlackoutR64.rebuildFarView();
+            if (level!=null) {lastRebuild=net.minecraft.Util.getMillis();YashimaBlackoutR64.rebuildFarView();}
         } catch(IOException failure) {
             unavailable=true; bound=null; ProjectSeele.LOGGER.warn("Cannot load surveyed Tokyo-3 skyline",failure);
         }
@@ -69,12 +81,30 @@ public final class CitySkylineR66 {
                 int[] s=specs[i];for(int k=0;k<8;k++)s[k]=in.readShort();
                 int n=in.readInt();if(n<=0||n>100000)throw new IOException("Invalid skyline surface count");
                 firstQuad[i]=instances;quadCount[i]=n;instances+=n;int roof=0;
-                for(int q=0;q<n;q++){int face=in.readUnsignedByte(),plane=in.readShort();in.skipNBytes(10);if(face==4)roof=Math.max(roof,plane);}
+                java.util.List<int[]> roofs=new java.util.ArrayList<>();
+                for(int q=0;q<n;q++){
+                    int face=in.readUnsignedByte(),plane=in.readShort(),u=in.readShort(),w=in.readShort(),length=in.readUnsignedByte(),height=in.readUnsignedByte();
+                    in.skipNBytes(4);
+                    if(face==4){roof=Math.max(roof,plane);roofs.add(new int[]{plane,u,w,length,height});}
+                }
                 for(int x=s[0]+s[4];x<=s[0]+s[5];x++)for(int z=s[2]+s[6];z<=s[2]+s[7];z++){
                     int k=(z-MIN_Z)*WIDTH+x-MIN_X;
                     if(x<MIN_X||z<MIN_Z||x>=MIN_X+WIDTH||z>=MIN_Z+HEIGHT||columnRoof[k]!=0)throw new IOException("Unexpected skyline footprint");
                     columnRoof[k]=(short)(s[1]+roof);
+                    columnOwner[k]=(short)(i+1);
                 }
+                for(int[] r:roofs)for(int a=0;a<r[3];a++)for(int b=0;b<r[4];b++){
+                    int x=s[0]+r[1]+a,z=s[2]+r[2]+b;
+                    if(x<MIN_X||z<MIN_Z||x>=MIN_X+WIDTH||z>=MIN_Z+HEIGHT)continue;
+                    int k=(z-MIN_Z)*WIDTH+x-MIN_X;
+                    if(columnOwner[k]==i+1)columnTop[k]=(short)Math.max(columnTop[k],s[1]+r[0]);
+                }
+                java.util.List<Integer> tall=new java.util.ArrayList<>();
+                for(int x=s[0]+s[4];x<=s[0]+s[5];x++)for(int z=s[2]+s[6];z<=s[2]+s[7];z++){
+                    int k=(z-MIN_Z)*WIDTH+x-MIN_X;
+                    if(columnTop[k]-FarTowersR66.STREET>=FarTowersR66.TALL)tall.add(k);
+                }
+                tallColumns[i]=tall.stream().mapToInt(Integer::intValue).toArray();
             }
             if(in.read()!=-1 || instances>1000000)throw new IOException("Invalid skyline survey length");
         }
@@ -93,6 +123,41 @@ public final class CitySkylineR66 {
         lastDark=dark;dark=CityRoofBeaconsR66.stepDark(dark,ClientAlarmState.isActive());
         if(dark!=lastDark && (dark==CityRoofBeaconsR66.DARK_STEPS || dark==0))
             ProjectSeele.LOGGER.info(dark==0?"Tokyo-3 windows lit again after the alert":"Tokyo-3 windows dark for the Angel alert");
+        decideFarTowers();
+    }
+    private static boolean farTowersFromDh(){
+        try{return com.projectseele.config.SeeleConfig.FAR_TOWERS_FROM_DH.get();}catch(IllegalStateException notLoaded){return true;}
+    }
+    /**
+     * Owner 2026-12-02: far city towers far off the colour of the near ones. A shell is drawn over the finished
+     * picture in a flat palette, past the shader pack's light; DH draws a tower with the pack's light like the near
+     * ones. So at rest DH draws every tower it holds standing, and shells stand in only for the special states and
+     * for towers DH lacks (FarTowersR66). Each change has DH build its far sections again, at most every 3 s.
+     */
+    private static void decideFarTowers(){
+        ClientLevel world=bound;
+        if(world==null||survey==null||unavailable)return;
+        long now=net.minecraft.Util.getMillis();
+        float[] shown=CityNightLightsR65.skylineOffsets(world,world.getGameTime());
+        boolean special=ClientAlarmState.isActive()||dark!=0||TvYashimaNightClientR54.night(world)||CityLightWavesR65.restoring(world);
+        boolean rest=FarTowersR66.atRest(shown,special), enabled=farTowersFromDh();
+        boolean[] current=dhDraws, next=new boolean[COUNT];
+        boolean changed=false;int drawn=0;StringBuilder lacking=new StringBuilder();
+        for(int i=0;i<COUNT;i++){
+            boolean absent=tallColumns[i]!=null && FarTowersR66.absent(seen,tallColumns[i]);
+            if(absent && lacking.length()<120)lacking.append(lacking.length()==0?"":",").append(i);
+            next[i]=FarTowersR66.dhDraws(enabled,rest,absent);
+            if(next[i])drawn++;
+            if(next[i]!=current[i]){changed=true;if(next[i])dhSince[i]=now;}
+        }
+        int state=(rest?1:0)|(enabled?2:0);
+        if(changed || state!=lastFarState){
+            if(changed){dhDraws=next;rebuildPending=true;}
+            lastFarState=state;
+            ProjectSeele.LOGGER.info("Tokyo-3 far towers R66: Distant Horizons draws {} of {}, shells {} (switch {}, city at rest {}{}, DH lacks the standing tower: [{}])",
+                    drawn,COUNT,COUNT-drawn,enabled?"on":"off",rest,rest?"":" - "+(shown==null?"no city state":special?"alert/Yashima":"towers moving"),lacking);
+        }
+        if(rebuildPending && now-lastRebuild>=3000){rebuildPending=false;lastRebuild=now;YashimaBlackoutR64.rebuildFarView();}
     }
     /** The alert's window darkness this frame, 0 lit to 1 out (also for CityNightLightsR65's far window points). */
     static float alertDark(float partial){return (lastDark+(dark-lastDark)*partial)/CityRoofBeaconsR66.DARK_STEPS;}
@@ -100,9 +165,14 @@ public final class CitySkylineR66 {
     public static LongArrayList surveyColumn(Object dhLevel,int x,int z,LongArrayList original) {
         ClientLevel world=bound;
         if(world==null || original==null || x<MIN_X || z<MIN_Z || x>=MIN_X+WIDTH || z>=MIN_Z+HEIGHT) return original;
-        int top=columnRoof[(z-MIN_Z)*WIDTH+x-MIN_X];
+        int k=(z-MIN_Z)*WIDTH+x-MIN_X, top=columnRoof[k];
         if(top==0 || !dimensionMatches(dhLevel,world))return original;
-        int low=81-world.getMinBuildHeight(), high=top-world.getMinBuildHeight();
+        int min=world.getMinBuildHeight();
+        if(columnTop[k]-FarTowersR66.STREET>=FarTowersR66.TALL)
+            seen[k]=FarTowersR66.observe(FarTowersR66.solidTop(original,world.getMaxBuildHeight()-min),columnTop[k]-min);
+        int owner=columnOwner[k]-1;
+        if(owner>=0 && dhDraws[owner])return original;
+        int low=FarTowersR66.STREET-min, high=top-min;
         LongArrayList visible=null;
         // DH 2.3.4 FullDataPointUtil: [ID:32 | height:12 | relative bottom:12 | light:8].
         for(int i=0;i<original.size();i++){
@@ -266,7 +336,10 @@ public final class CitySkylineR66 {
             if(sample){if(query==0)query=glGenQueries();glBeginQuery(GL_SAMPLES_PASSED,query);lastQuery=world.getGameTime();}
             try {
                 double near=Math.max(32,(mc.options.getEffectiveRenderDistance()-2)*16);
-                for(int i=0;i<COUNT;i++){int[] t=specs[i];if(offsets[i]<0 || Math.max(Math.abs(t[0]-eye.x),Math.abs(t[2]-eye.z))<near || offsets[i]>=.9999F)continue;quadRange(i);}
+                boolean[] dh=dhDraws;long now=net.minecraft.Util.getMillis();
+                for(int i=0;i<COUNT;i++){int[] t=specs[i];if(offsets[i]<0 || Math.max(Math.abs(t[0]-eye.x),Math.abs(t[2]-eye.z))<near || offsets[i]>=.9999F)continue;
+                    if(!FarTowersR66.shell(dh[i],now-dhSince[i]))continue;
+                    quadRange(i);}
             }finally{if(sample){glEndQuery(GL_SAMPLES_PASSED);queryPending=true;}}
             if(beacons!=null && !beaconFailed)drawBeacons(event,world,eye,offsets,day,mem,box,depth==null?null:new float[]{depth.scale(),depth.offset()});
             captured=true;

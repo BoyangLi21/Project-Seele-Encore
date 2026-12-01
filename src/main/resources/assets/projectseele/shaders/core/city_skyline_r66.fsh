@@ -15,12 +15,13 @@ void main(){
     // the divided vertex depths as smooth varyings made diagonal strips appear on facades.
     float viewZ=1./gl_FragCoord.w;
     float native=texture(nativeDepth,uv).r;
-    float projected=.5*(1.-projection[2][2]+projection[3][2]/viewZ);
     float behindNative=.5*(1.-projection[2][2]+projection[3][2]/(viewZ+.50));
     if(native<1. && behindNative>=native)discard;
     if(haveLod){
         float d=texture(lod,uv).r;
-        if(d<1. && projected>lodTransform.x*d+lodTransform.y+.00000009)discard;
+        // Half a block of slack, as for the native depth: a shell on the very face of a tower DH draws again (in
+        // the seconds DH takes to rebuild after taking it back) stays behind it instead of fighting it.
+        if(d<1. && behindNative>lodTransform.x*d+lodTransform.y+.00000009)discard;
     }
     // Independent monotonic depth keeps windows, frames and roofs ordered past the native far plane.
     gl_FragDepth=viewZ/(viewZ+256.);
