@@ -1361,19 +1361,31 @@ public final class EvaConnectedActionReview
      * two heavy presses 32 ticks apart (470, 502). A fresh target before each.
      */
     private static final boolean KNIFE_R64=Boolean.getBoolean("projectseele.tourKnifeR64");
+    /** -Dprojectseele.tourKnifeArmR66=sword (with tourUnit=unit02): the same presses with another weapon in hand. */
+    private static final String KNIFE_ARM_R66=System.getProperty("projectseele.tourKnifeArmR66","knife");
+    /** -Dprojectseele.tourKnifeAheadR66=a[,b,c,d,e]: how far ahead the still Sachiel stands (blocks), one figure for each of the five placements (the last repeats). */
+    private static final String[] KNIFE_AHEAD_R66=System.getProperty("projectseele.tourKnifeAheadR66","20").split(",");
+    private static double knifeAheadR66(int placement){return Double.parseDouble(KNIFE_AHEAD_R66[Math.min(placement,KNIFE_AHEAD_R66.length-1)].trim());}
     private static void knifeR64(Minecraft mc,EvaUnit01Entity eva)
     {
         mc.options.keyUp.setDown(false);mc.player.input.up=false;mc.player.input.forwardImpulse=0;mc.player.zza=0;mc.player.xxa=0;
         mc.player.setYRot(0);mc.player.setXRot(0);
-        if(at(6))mc.player.connection.sendCommand(ARM+"knife");
-        if(at(20)||at(120)||at(230)||at(340)||at(440))dummyR64(mc,eva,20,0);
+        if(at(6))mc.player.connection.sendCommand(ARM+KNIFE_ARM_R66);
+        // -Dprojectseele.tourCommandR66=<command>[;;<command>...]: sent once the weapon is in hand.
+        if(at(12))for(String command:System.getProperty("projectseele.tourCommandR66","").split(";;"))if(!command.isBlank())mc.player.connection.sendCommand(command.trim());
+        if(at(20)||at(120)||at(230)||at(340)||at(440))dummyR64(mc,eva,knifeAheadR66(tick<100?0:tick<200?1:tick<300?2:tick<400?3:4),0);
         if(at(60))lightR64();
         if(at(150)||at(160))lightR64();
         if(at(260)||at(270))lightR64();
         if(at(282))heavyR64();
-        if(at(370))heavyR64();
+        // -Dprojectseele.tourKnifeStringR66=true: the fourth placement takes three light presses in a string
+        // (thirteen ticks apart) instead of its heavy one.
+        if(Boolean.getBoolean("projectseele.tourKnifeStringR66")){if(at(370)||at(383)||at(396))lightR64();}
+        else if(at(370))heavyR64();
         if(at(470)||at(502))heavyR64();
         if(at(TOUR_END-14))removeTargetR63(mc,"sachiel");
+        // -Dprojectseele.tourCommandEndR66=<command>[;;<command>...]: sent as the tour ends (to clear what the first ones placed).
+        if(at(TOUR_END-12))for(String command:System.getProperty("projectseele.tourCommandEndR66","").split(";;"))if(!command.isBlank())mc.player.connection.sendCommand(command.trim());
         if(at(TOUR_END-10))mc.player.connection.sendCommand(ARM+"fists");
     }
 
