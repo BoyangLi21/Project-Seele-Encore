@@ -28,17 +28,18 @@ import static com.projectseele.world.SachielPrologueTimelineR66.*;
 
 /**
  * R66 UN prologue to the Sachiel chapter, played once per world before the chapter's alert. It holds the chapter
- * inside its "alert" phase (NPC dispatch already waits there), keeps the real Sachiel from spawning until the walking
- * actor reaches its spawn, and then hands the alert back. The actor and the gunships are tagged scenery: no target,
- * invulnerable, removed with discard() (not killed, so no Angel-death systems fire) and refused on reload.
+ * inside its "alert" phase (AutoSortieR32 holds NPC units until the battle-stations line), keeps the real Sachiel from
+ * spawning until the walking actor reaches its spawn, and then hands the alert back. The actor and the gunships are
+ * tagged scenery: no target, invulnerable, removed with discard() (not killed, so no Angel-death systems fire) and
+ * refused on reload. Every mission participant in the dimension watches it wherever they are (PrologueStageR66).
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID)
 public final class SachielPrologueR66
 {
     public static final String TAG = "seele_prologue_r66";
     private static final TicketType<ChunkPos> TICKET = TicketType.create("seele_prologue_r66", Comparator.comparingLong(ChunkPos::toLong), 60);
-    /** Participants this close to the path get the directed camera; anyone this close sees the effects. */
-    private static final double CAMERA_RANGE = 384, EFFECT_RANGE = 768;
+    /** Anyone else this close to the path sees the effects without the directed camera. */
+    private static final double EFFECT_RANGE = 768;
 
     private static final class Run
     {
@@ -47,13 +48,18 @@ public final class SachielPrologueR66
         UUID actor;
         final UUID[] craft = new UUID[CRAFTS];
         final boolean[] craftDone = new boolean[CRAFTS];
-        final Set<UUID> owned = new HashSet<>(), told = new HashSet<>();
+        final Set<UUID> owned = new HashSet<>(), told = new HashSet<>(), watching = new HashSet<>();
+        final Map<Integer, Double> columns = new HashMap<>();
+        final PrologueStageR66 stage;
         int nextLine;
         double actorY;
         Vec3 actorAt;
 
-        Run(long started, long generation, Vec3 end, Vec3 dir)
-        { this.started = started; this.generation = generation; this.end = end; this.dir = dir; }
+        Run(ServerLevel level, long started, long generation, Vec3 end, Vec3 dir)
+        {
+            this.started = started; this.generation = generation; this.end = end; this.dir = dir;
+            this.stage = new PrologueStageR66(level, end.subtract(dir.scale(STAGE_BACK)), pathPoint(end, dir, 0));
+        }
 
         Vec3 centre() { return end.subtract(dir.scale(PATH / 2)); }
     }
@@ -80,12 +86,13 @@ public final class SachielPrologueR66
         dir = dir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : dir.normalize();
         data.sachielPrologueSeenR66 = true;
         data.setDirty();
-        var run = new Run(level.getGameTime(), data.generationR43, end, dir);
+        var run = new Run(level, level.getGameTime(), data.generationR43, end, dir);
         RUNS.put(level, run);
         Vec3 from = pathPoint(end, dir, 0);
         retain(level, from);
         level.getChunkAt(BlockPos.containing(from)); // the actor must stand on the real ground
-        run.actorY = ground(level, from, end.y);
+        double footing = footing(level, run, 0);
+        run.actorY = Double.isNaN(footing) ? ground(level, from, end.y) : footing;
         run.actorAt = new Vec3(from.x, run.actorY, from.z);
         var actor = ModEntities.SACHIEL.get().create(level);
         if (actor != null)
@@ -97,7 +104,7 @@ public final class SachielPrologueR66
             actor.setInvulnerable(true);
             actor.addTag(TAG);
             run.owned.add(actor.getUUID());
-            if (level.addFreshEntity(actor)) run.actor = actor.getUUID();
+            if (level.addFreshEntity(actor)) { run.actor = actor.getUUID(); run.stage.pair(actor); }
         }
         tell(level, run, true);
         ProjectSeele.LOGGER.info("R66 Sachiel UN prologue started: generation={} from={} to={}", run.generation, from, end);
@@ -123,7 +130,9 @@ public final class SachielPrologueR66
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent event)
     {
-        if (event.phase != TickEvent.Phase.END || RUNS.isEmpty()) return;
+        if (event.phase != TickEvent.Phase.END) return;
+        PrologueStageR66.tickRestores(event.getServer());
+        if (RUNS.isEmpty()) return;
         for (var entry : List.copyOf(RUNS.entrySet()))
         {
             var level = entry.getKey();
@@ -144,6 +153,10 @@ public final class SachielPrologueR66
             moveCraft(level, run, elapsed);
             while (run.nextLine < LINES.size() && LINES.get(run.nextLine).tick() <= elapsed) say(level, LINES.get(run.nextLine++));
             if (elapsed % 40 == 0) tell(level, run, true);
+            if (elapsed % 20 == 0) run.stage.focus(run.actorAt);
+            List<ServerPlayer> watching = new ArrayList<>();
+            for (var player : level.players()) if (run.watching.contains(player.getUUID())) watching.add(player);
+            run.stage.tick(watching);
         }
     }
 
@@ -151,8 +164,8 @@ public final class SachielPrologueR66
     {
         Vec3 point = pathPoint(run.end, run.dir, elapsed);
         if (elapsed % 20 == 0) retain(level, point);
-        double groundY = ground(level, point, run.actorY);
-        run.actorY += (groundY - run.actorY) * .2;
+        double groundY = footing(level, run, walked(elapsed));
+        if (!Double.isNaN(groundY)) run.actorY += (groundY - run.actorY) * .2;
         Vec3 at = new Vec3(point.x, run.actorY, point.z);
         if (run.actor != null && level.getEntity(run.actor) instanceof SachielEntity actor)
         {
@@ -175,7 +188,12 @@ public final class SachielPrologueR66
             Entity craft = run.craft[i] == null ? null : level.getEntity(run.craft[i]);
             if (at == null)
             {
-                if (run.craft[i] != null) { if (craft != null) craft.discard(); run.craft[i] = null; run.craftDone[i] = true; }
+                if (run.craft[i] != null)
+                {
+                    if (craft != null) { run.stage.unpair(craft); craft.discard(); }
+                    run.craft[i] = null;
+                    run.craftDone[i] = true;
+                }
                 continue;
             }
             if (craft == null)
@@ -187,7 +205,7 @@ public final class SachielPrologueR66
                 created.addTag(TAG);
                 created.setPos(at);
                 run.owned.add(created.getUUID());
-                if (level.addFreshEntity(created)) run.craft[i] = created.getUUID();
+                if (level.addFreshEntity(created)) { run.craft[i] = created.getUUID(); run.stage.pair(created); }
                 else run.craftDone[i] = true;
                 continue;
             }
@@ -207,7 +225,10 @@ public final class SachielPrologueR66
         for (var player : CombatCommandBriefR47.recipients(level, null)) NervStaffDialogue.say(player, name, text);
     }
 
-    /** Start (or stop) the client timeline for everyone near enough; late arrivals are told on the next pass. */
+    /**
+     * Start (or stop) the client timeline: the directed camera for every participant in the dimension wherever they
+     * are (the owner, 2026-12-01), the effects alone for anyone else near the path. Late arrivals join on the next pass.
+     */
     private static void tell(ServerLevel level, Run run, boolean active)
     {
         int elapsed = (int) (level.getGameTime() - run.started);
@@ -224,8 +245,9 @@ public final class SachielPrologueR66
                     SeeleNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), ClientboundSachielPrologueR66.stop());
                 continue;
             }
-            if (run.told.contains(player.getUUID()) || distance > EFFECT_RANGE) continue;
-            boolean camera = participants.contains(player) && distance <= CAMERA_RANGE;
+            boolean camera = participants.contains(player);
+            if (run.told.contains(player.getUUID()) || !camera && distance > EFFECT_RANGE) continue;
+            if (camera) run.watching.add(player.getUUID());
             SeeleNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new ClientboundSachielPrologueR66(true, camera, elapsed,
                     actorId, run.end.x, run.end.y, run.end.z, (float) run.dir.x, (float) run.dir.z));
             run.told.add(player.getUUID());
@@ -236,6 +258,7 @@ public final class SachielPrologueR66
     {
         RUNS.remove(level);
         int elapsed = (int) (level.getGameTime() - run.started);
+        run.stage.close();
         for (UUID id : run.owned) { Entity e = level.getEntity(id); if (e != null) e.discard(); }
         tell(level, run, false);
         var data = TvCampaignSavedData.get(level);
@@ -262,6 +285,31 @@ public final class SachielPrologueR66
     public static void unload(LevelEvent.Unload event)
     {
         if (event.getLevel() instanceof ServerLevel level) RUNS.remove(level);
+    }
+
+    /** Where the actor's feet land {@code walked} blocks along its path (narrow decks and walls are stepped over). */
+    private static double footing(ServerLevel level, Run run, double walked)
+    {
+        return SachielPrologueTimelineR66.footing(d -> column(level, run, d), walked);
+    }
+
+    /** The ground across the path {@code walked} blocks along it: the middle of three heights, so a ditch or post is ignored. */
+    private static double column(ServerLevel level, Run run, double walked)
+    {
+        int key = (int) Math.round(walked);
+        var known = run.columns.get(key);
+        if (known != null) return known;
+        Vec3 at = run.end.subtract(run.dir.scale(PATH - key)), side = lateral(run.dir);
+        double[] h = new double[3];
+        for (int k = 0; k < 3; k++)
+        {
+            var pos = BlockPos.containing(at.add(side.scale(5 * (k - 1))));
+            if (!level.hasChunkAt(pos)) return Double.NaN;
+            h[k] = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
+        }
+        Arrays.sort(h);
+        run.columns.put(key, h[1]);
+        return h[1];
     }
 
     private static double ground(ServerLevel level, Vec3 at, double fallback)

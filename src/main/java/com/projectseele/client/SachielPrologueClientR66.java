@@ -1,12 +1,12 @@
 package com.projectseele.client;
 
 import com.projectseele.ProjectSeele;
-import com.projectseele.client.fx.BattleFinaleClientR29;
 import com.projectseele.client.fx.ClientFxManager;
 import com.projectseele.client.screen.StaffConversationScreen;
 import com.projectseele.entity.FirstBattleClip;
+import com.projectseele.entity.SachielGameplayMotionR32;
 import com.projectseele.network.ClientboundAtFieldRipplePacket;
-import com.projectseele.network.ClientboundBattleFinalePacket;
+import com.projectseele.network.ClientboundNukeFxPacket;
 import com.projectseele.network.ClientboundSachielPrologueR66;
 import com.projectseele.network.SeeleNetwork;
 import com.projectseele.network.ServerboundSachielPrologueSkipR66;
@@ -30,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.IGuiOverlay;
 import net.minecraftforge.event.TickEvent;
@@ -45,9 +46,10 @@ import java.util.Random;
 import static com.projectseele.world.SachielPrologueTimelineR66.*;
 
 /**
- * R66 Sachiel UN prologue, client side: the directed camera and letterbox for mission participants near the path,
- * and for everyone near it the missiles, field flashes, the downed gunship and the N² blast, all from the shared
- * timeline (server particles cannot reach a commander deep below the city). Enter asks the server to skip.
+ * R66 Sachiel UN prologue, client side: the directed camera and letterbox for mission participants wherever they are
+ * (the server moves their chunk window onto the stage and sends the actor and gunships), and for everyone near the
+ * path the missiles, field flashes, the downed gunship and the N² blast, all from the shared timeline (server
+ * particles and sounds cannot reach a commander deep below the city). Enter asks the server to skip.
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID, value = Dist.CLIENT)
 public final class SachielPrologueClientR66
@@ -56,7 +58,7 @@ public final class SachielPrologueClientR66
 
     private static boolean active, camera;
     private static long origin;
-    private static int actorId = -1, processed = -1;
+    private static int actorId = -1, processed = -1, steps = -1;
     private static Vec3 end = Vec3.ZERO, dir = new Vec3(0, 0, 1), blastActor, lastActor;
     private static CameraType savedCamera;
     private static ClientLevel world;
@@ -70,7 +72,7 @@ public final class SachielPrologueClientR66
         var mc = Minecraft.getInstance();
         if (mc.level == null) return;
         if (!packet.active()) { stop(); return; }
-        if (!active || world != mc.level) { MISSILES.clear(); blastActor = null; lastActor = null; }
+        if (!active || world != mc.level) { MISSILES.clear(); blastActor = null; lastActor = null; steps = -1; }
         world = mc.level;
         active = true;
         origin = mc.level.getGameTime() - packet.elapsed();
@@ -138,15 +140,30 @@ public final class SachielPrologueClientR66
         lastActor = a;
         for (int t = Math.max(processed + 1, now - 40); t <= now; t++) events(mc, t, a);
         processed = now;
+        footsteps(mc, now, a);
         for (var it = MISSILES.iterator(); it.hasNext(); )
         {
             var missile = it.next();
             double k = (now - missile.launched()) / (double) MISSILE_FLIGHT;
             if (k >= 1) { impact(mc, missile); it.remove(); continue; }
-            Vec3 p = missile.from().lerp(missile.to(), k);
-            particle(mc, ParticleTypes.LARGE_SMOKE, p, 0);
-            particle(mc, ParticleTypes.FLAME, p, 0);
+            // Dense white trails read from a shot two hundred blocks out; a lone smoke puff does not.
+            for (int s = 0; s < 4; s++)
+            {
+                Vec3 p = missile.from().lerp(missile.to(), Math.max(0, k - s / (4.0 * MISSILE_FLIGHT)));
+                particle(mc, ParticleTypes.CLOUD, p, .3);
+            }
+            particle(mc, ParticleTypes.FLAME, missile.from().lerp(missile.to(), k), 0);
         }
+    }
+
+    /** The Angel's tread for a viewer too far away to get the server's footstep sounds. */
+    private static void footsteps(Minecraft mc, int now, Vec3 a)
+    {
+        int n = (int) Math.floor(walked(now) / (SachielGameplayMotionR32.stride() * .5));
+        boolean far = mc.player != null && mc.player.position().distanceTo(a) > 384;
+        if (camera && far && steps >= 0 && n > steps)
+            sound(mc, a, ModSounds.SACHIEL_FOOT.get(), 2.5F, .96F + .08F * RANDOM.nextFloat());
+        steps = n;
     }
 
     private static void events(Minecraft mc, int t, Vec3 a)
@@ -186,7 +203,12 @@ public final class SachielPrologueClientR66
         if (t == N2_BLAST)
         {
             blastActor = a;
-            BattleFinaleClientR29.accept(new ClientboundBattleFinalePacket(a.x, groundY, a.z));
+            // An N² mine is a fireball, not an Angel's cross: the N² weapon's effect, a size down.
+            ClientFxManager.addNukeFx(new ClientboundNukeFxPacket(a.x, groundY + 5, a.z, 9F, false), false);
+            for (int s = 0; s < 14; s++)
+                particle(mc, ParticleTypes.EXPLOSION_EMITTER, a.add(RANDOM.nextGaussian() * 30, 8 + RANDOM.nextDouble() * 40, RANDOM.nextGaussian() * 30), 0);
+            sound(mc, a.add(0, 20, 0), SoundEvents.GENERIC_EXPLODE, 16, .5F);
+            sound(mc, a.add(0, 20, 0), SoundEvents.GENERIC_EXPLODE, 16, .34F);
             if (camera) CameraKickR58.kick(-2.4F, 1.2F, .1F, 14F);
         }
         if (t > N2_BLAST + 10 && t < SMOKE_UNTIL && t % 2 == 0)
@@ -200,7 +222,8 @@ public final class SachielPrologueClientR66
         Vec3 normal = missile.from().subtract(missile.to()).normalize();
         ClientFxManager.addAtFieldRipple(new ClientboundAtFieldRipplePacket(missile.to().x, missile.to().y, missile.to().z,
                 (float) normal.x, (float) normal.y, (float) normal.z, 24));
-        particle(mc, ParticleTypes.EXPLOSION, missile.to(), .5);
+        particle(mc, ParticleTypes.FLASH, missile.to(), 0);
+        for (int s = 0; s < 3; s++) particle(mc, ParticleTypes.EXPLOSION, missile.to(), 1.5);
         sound(mc, missile.to(), SoundEvents.GENERIC_EXPLODE, 5, 1.3F);
         // R66: the UN's missiles are ordinary shots: the barrier shows, the field is not heard (AtFieldCueRulesR66).
     }
@@ -214,7 +237,11 @@ public final class SachielPrologueClientR66
 
     private static void sound(Minecraft mc, Vec3 at, SoundEvent sound, float volume, float pitch)
     {
-        if (mc.level != null) mc.level.playLocalSound(at.x, at.y, at.z, sound, SoundSource.HOSTILE, volume, pitch, false);
+        if (mc.level == null) return;
+        // A sound's reach is its volume times its attenuation distance: stretch it past the directed camera, or a far
+        // shot would play the battle silent.
+        if (camera) volume = Math.max(volume, (float) (mc.gameRenderer.getMainCamera().getPosition().distanceTo(at) * 2.2 / 16));
+        mc.level.playLocalSound(at.x, at.y, at.z, sound, SoundSource.HOSTILE, volume, pitch, false);
     }
 
     /** CameraMixin asks this when no other directed scene owns the camera. */
@@ -268,6 +295,16 @@ public final class SachielPrologueClientR66
         if (!directed() || Minecraft.getInstance().screen != null) return;
         String id = event.getOverlay().id().toString();
         if (!java.util.Set.of("projectseele:sachiel_prologue_r66", "projectseele:nuclear_flash", "minecraft:subtitles").contains(id)) event.setCanceled(true);
+    }
+
+    /** The player stays put while the camera is away (a seated commander must not stand up blind). */
+    @SubscribeEvent
+    public static void hold(MovementInputUpdateEvent event)
+    {
+        if (!directed()) return;
+        var in = event.getInput();
+        in.forwardImpulse = in.leftImpulse = 0;
+        in.up = in.down = in.left = in.right = in.jumping = in.shiftKeyDown = false;
     }
 
     @SubscribeEvent

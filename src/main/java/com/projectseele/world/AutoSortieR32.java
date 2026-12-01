@@ -200,10 +200,17 @@ public final class AutoSortieR32
         var c=new ChunkPos(post.feet());level.getChunkSource().addRegionTicket(TICKET,c,3,c);level.getChunk(post.feet());
         var id=NervStaffSavedData.get(level).identity(post.id());return id!=null&&level.getEntity(id) instanceof NervStaffEntity npc?npc:null;
     }
+    /** R66 owner: automatic units launch after the UN prologue and the alert's battle-stations line. */
+    static boolean heldForSachielPrologueR66(ServerLevel level)
+    {
+        var mission=TvCampaignSavedData.peek(level);
+        return mission!=null&&SachielPrologueTimelineR66.holdsAutomaticSortie(mission.active,mission.phase,mission.alertLine,SachielPrologueR66.running(level));
+    }
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event)
     {
         if(event.phase!=TickEvent.Phase.END||event.getServer().getTickCount()%5!=0)return;
         var level=event.getServer().getLevel(FacilitySchemaV2.DIMENSION);if(level==null)return;
+        if(heldForSachielPrologueR66(level))return;
         for(int unit=0;unit<3;unit++)
         {
             if(TvYashimaTransitR52.automatic(level,unit))continue;

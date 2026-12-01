@@ -58,6 +58,27 @@ public final class SachielPrologueR66Test
         check(pathPoint(end, dir, DURATION).distanceTo(end) < 1e-6, "The walk ends on the real Sachiel's spawn");
         check(walked(HALT) == walked(RESUME), "The actor stands through the N2 blast");
         check(walked(N2_BLAST) == walked(HALT), "Standing at the blast");
+        // Owner 2026-12-01: it walks into the city. The final leg runs to the last tick, at a giant's walking pace.
+        check(Math.abs(walked(RESUME) - (PATH - FINAL_LEG)) < 1e-9 && Math.abs(walked(DURATION) - PATH) < 1e-9, "Final leg from the blast site to the spawn");
+        for (int t = 0; t < DURATION; t++)
+        {
+            double step = walked(t + 1) - walked(t);
+            boolean halted = t >= HALT && t < RESUME;
+            check(halted ? step == 0 : step > .15 && step < .3, "Walking pace " + step + " at " + t);
+        }
+
+        // NPC units wait for the prologue and the battle-stations line, in the Sachiel chapter only.
+        check(holdsAutomaticSortie("sachiel", "alert", 0, true) && holdsAutomaticSortie("sachiel", "alert", 2, false), "Units wait through the prologue and the first alert lines");
+        check(!holdsAutomaticSortie("sachiel", "alert", 3, false) && !holdsAutomaticSortie("sachiel", "approach", 0, false), "Units go once battle stations is called");
+        check(holdsAutomaticSortie("sachiel", "approach", 5, true), "A running prologue always holds them");
+        check(!holdsAutomaticSortie("shamshel", "alert", 0, false), "Other chapters are not held");
+
+        // Footing: a deck narrower than a stride is stepped over, a slope is followed, unknown ground is skipped.
+        java.util.function.DoubleUnaryOperator deck = d -> d >= 100 && d < 116 ? 94 : 81;
+        for (double d = 80; d <= 140; d += 1) check(footing(deck, d) == 81, "Rides up onto a 16-block deck at " + d);
+        java.util.function.DoubleUnaryOperator slope = d -> 120 - d * .3;
+        check(Math.abs(footing(slope, 50) - slope.applyAsDouble(50)) < 1e-9, "Follows a slope");
+        check(footing(d -> d < 0 ? Double.NaN : 81, 0) == 81 && Double.isNaN(footing(d -> Double.NaN, 0)), "Unknown ground");
 
         // Gunships: fire only while on station, the downed one never fires after the beam, all gone before the blast.
         Vec3 actor = end.subtract(dir.scale(200));
@@ -76,13 +97,21 @@ public final class SachielPrologueR66Test
         Vec3 impact = fieldImpact(actor, craftStation(0, 300, actor, dir));
         check(Math.abs(impact.distanceTo(actor.add(0, 32, 0)) - 28) < 1e-6, "Missiles stop on the field, not the body");
 
-        // Camera: always defined, never inside the Angel (18 blocks wide, about 60 tall), and the blast shot holds still.
+        // Camera: never inside the Angel (18 blocks wide, about 60 tall), close enough that the Angel's chunks render
+        // at a 20-chunk render distance, and inside the viewers' stage window; the blast shot holds still.
+        Vec3 stage = end.subtract(dir.scale(STAGE_BACK));
         for (int t = 0; t < DURATION; t += 5)
         {
             Vec3 now = pathPoint(end, dir, t);
             var shot = shot(t, now, pathPoint(end, dir, N2_BLAST), dir);
-            check(shot.position().subtract(now).horizontalDistanceSqr() > 40 * 40, "Camera inside the Angel at " + t);
+            double reach = Math.sqrt(shot.position().subtract(now).horizontalDistanceSqr());
+            check(reach > 40, "Camera inside the Angel at " + t);
+            check(reach < 19 * 16, "Camera " + Math.round(reach) + " blocks out, past a 20-chunk render distance at " + t);
+            check(Math.sqrt(now.subtract(stage).horizontalDistanceSqr()) < 14 * 16, "The actor leaves the stage window's core at " + t);
+            check(Math.sqrt(shot.position().subtract(stage).horizontalDistanceSqr()) < 21 * 16, "The camera leaves the stage window at " + t);
         }
+        var last = shot(DURATION - 1, end, end, dir);
+        check(last.target().subtract(end).dot(dir) > 100 && last.position().subtract(end).dot(dir) < 0, "The last shot looks over its shoulder into the city");
         var blastA = shot(N2_BLAST + 10, pathPoint(end, dir, N2_BLAST + 10), pathPoint(end, dir, N2_BLAST), dir);
         var blastB = shot(N2_BLAST + 150, pathPoint(end, dir, N2_BLAST + 150), pathPoint(end, dir, N2_BLAST), dir);
         check(blastA.position().distanceTo(blastB.position()) < 1e-6, "The blast shot holds still");

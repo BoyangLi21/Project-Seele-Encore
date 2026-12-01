@@ -589,4 +589,11 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     {
         return this.geoCache;
     }
+
+    /** R66: the UN prologue's actor is sent to players by its stage, never by vanilla tracking. */
+    @Override
+    public boolean broadcastToPlayer(net.minecraft.server.level.ServerPlayer player)
+    {
+        return !getTags().contains(com.projectseele.world.SachielPrologueR66.TAG) && super.broadcastToPlayer(player);
+    }
 }

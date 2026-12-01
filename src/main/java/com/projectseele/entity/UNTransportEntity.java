@@ -118,4 +118,7 @@ public final class UNTransportEntity extends Entity
     @Override public Packet<ClientGamePacketListener> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
     @Override public boolean isPickable(){return false;}
     @Override public boolean isPushable(){return false;}
+    /** R66: the UN prologue's gunships are sent to players by its stage, never by vanilla tracking. */
+    @Override public boolean broadcastToPlayer(net.minecraft.server.level.ServerPlayer player)
+    {return !getTags().contains(com.projectseele.world.SachielPrologueR66.TAG)&&super.broadcastToPlayer(player);}
 }

@@ -12,15 +12,15 @@ import java.util.List;
  * Server and client both read this pure timeline: the server moves the actor and the gunships and sends the
  * lines; the client points the camera and draws the missiles, flashes and blast (server particles cannot reach a
  * commander deep in the GeoFront). Ticks count from the prologue's start. The actor walks the last {@link #PATH}
- * blocks of the real Sachiel's approach and stops where the real one spawns, so the chapter picks up seamlessly.
+ * blocks of the real Sachiel's approach, down the hills and into the city, and reaches the real one's spawn on the
+ * last tick, so the chapter picks up seamlessly.
  */
 public final class SachielPrologueTimelineR66
 {
     public static final int DURATION = 1640;
-    /** Blocks the actor walks; it ends at the real Sachiel's spawn. */
-    public static final double PATH = 400;
-    public static final double WALK_SPEED = .34;
-    /** The actor stands still through the N² blast. */
+    /** Blocks the actor walks, ending at the real Sachiel's spawn; the UN meets it {@link #FINAL_LEG} short of it. */
+    public static final double PATH = 300, FINAL_LEG = 80;
+    /** The actor stands still through the N² blast, then walks the final leg into the city until the last tick. */
     public static final int HALT = 1040, RESUME = 1320;
     public static final int CRAFT_ARRIVE = 200, CRAFT_ON_STATION = 280, CRAFT_DEPART = 920, CRAFT_GONE = 1000;
     public static final int CRAFTS = 3, DOWNED = 1, BEAM = 600, CRASH = 660;
@@ -29,6 +29,8 @@ public final class SachielPrologueTimelineR66
     /** From here the prologue has told the commander it is an Angel, so the chapter's alert skips its first two lines. */
     public static final int PATTERN_BLUE = 560;
     public static final int FADE = 14;
+    /** Viewers' chunk windows centre this far back from the spawn, holding the hills, the whole walk and the city ahead. */
+    public static final double STAGE_BACK = 110;
 
     public record Line(int tick, String speaker, String channel, String key) {}
 
@@ -67,6 +69,16 @@ public final class SachielPrologueTimelineR66
         return "sachiel".equals(chapter) && surfaceRoute && !seen;
     }
 
+    /**
+     * Whether automatic (NPC) sorties wait: in the Sachiel chapter, while the prologue runs and until the alert has
+     * said its battle-stations line (index 2; alertLine counts lines already said). The owner, 2026-12-01: units launch
+     * after the UN fight, never during it.
+     */
+    public static boolean holdsAutomaticSortie(String chapter, String phase, int alertLine, boolean prologueRunning)
+    {
+        return "sachiel".equals(chapter) && (prologueRunning || "alert".equals(phase) && alertLine < 3);
+    }
+
     /** The alert line the chapter resumes at once the prologue ends or is skipped at {@code elapsed}. */
     public static int alertLineAfter(int elapsed)
     {
@@ -81,11 +93,12 @@ public final class SachielPrologueTimelineR66
         return current;
     }
 
-    /** Blocks walked by {@code tick}, capped at {@link #PATH}. */
+    /** Blocks walked by {@code tick}: the approach until the halt, then the final leg, arriving on the last tick. */
     public static double walked(double tick)
     {
-        double moving = Math.min(tick, HALT) + Math.max(0, tick - RESUME);
-        return Math.min(PATH, Math.max(0, moving) * WALK_SPEED);
+        double approach = (PATH - FINAL_LEG) * Math.max(0, Math.min(tick, HALT)) / HALT;
+        double last = FINAL_LEG * Math.max(0, Math.min(tick, DURATION) - RESUME) / (DURATION - RESUME);
+        return approach + last;
     }
 
     /** Horizontal point on the path: {@code end} minus the distance still to walk along {@code dir}. */
@@ -171,15 +184,38 @@ public final class SachielPrologueTimelineR66
             double k = smooth(tick / 200);
             return new Shot(actor.add(dir.scale(170 - 30 * k)).add(side.scale(40)).add(UP.scale(70 - 10 * k)), actor.add(UP.scale(30)));
         }
-        if (tick < 420) return new Shot(actor.add(dir.scale(175)).add(side.scale(-60)).add(UP.scale(62)), actor.add(UP.scale(32)));
+        if (tick < 420) return new Shot(actor.add(dir.scale(155)).add(side.scale(-70)).add(UP.scale(58)), actor.add(UP.scale(32)));
         if (tick < 560) return new Shot(actor.add(dir.scale(75)).add(side.scale(35)).add(UP.scale(12)), actor.add(UP.scale(38)));
         if (tick < 700) return new Shot(actor.add(side.scale(170)).add(dir.scale(70)).add(UP.scale(45)), actor.add(dir.scale(80)).add(UP.scale(45)));
         if (tick < 920) return new Shot(actor.add(dir.scale(210)).add(side.scale(90)).add(UP.scale(95)), actor.add(UP.scale(28)));
-        if (tick < N2_BLAST) return new Shot(actor.add(dir.scale(380)).add(side.scale(130)).add(UP.scale(120)), actor.add(UP.scale(60)));
-        if (tick < 1260) return new Shot(blastActor.add(dir.scale(380)).add(side.scale(130)).add(UP.scale(120)), blastActor.add(UP.scale(90)));
+        // The far shot stays inside a 20-chunk render distance; the blast's fireball (radius ~100) fills it from here.
+        if (tick < N2_BLAST) return new Shot(actor.add(dir.scale(200)).add(side.scale(-130)).add(UP.scale(105)), actor.add(UP.scale(50)));
+        if (tick < 1260) return new Shot(blastActor.add(dir.scale(200)).add(side.scale(-130)).add(UP.scale(105)), blastActor.add(UP.scale(70)));
         if (tick < 1420) return new Shot(actor.add(dir.scale(120)).add(side.scale(-50)).add(UP.scale(30)), actor.add(UP.scale(40)));
+        // Last: over its shoulder as it walks into the city, the streets ahead of it.
         double k = smooth((tick - 1420) / (double) (DURATION - 1420));
-        return new Shot(actor.add(dir.scale(95 - 40 * k)).add(UP.scale(25 + 10 * k)), actor.add(UP.scale(48)));
+        return new Shot(actor.subtract(dir.scale(60 + 15 * k)).add(side.scale(45)).add(UP.scale(62 - 8 * k)), actor.add(dir.scale(140)).add(UP.scale(12)));
+    }
+
+    /**
+     * Where a giant's feet land at path distance {@code s}: the ground profile opened over 24 blocks (the highest of
+     * the lowest points in every 24-block stretch), so a deck, wall or trunk narrower than its stride is stepped over
+     * instead of ridden up onto, while slopes keep their height. {@code column} is NaN where the ground is unknown.
+     */
+    public static double footing(java.util.function.DoubleUnaryOperator column, double s)
+    {
+        double best = Double.NaN;
+        for (int a = -12; a <= 12; a += 3)
+        {
+            double low = Double.NaN;
+            for (int b = -12; b <= 12; b += 3)
+            {
+                double h = column.applyAsDouble(s + a + b);
+                if (!Double.isNaN(h) && (Double.isNaN(low) || h < low)) low = h;
+            }
+            if (!Double.isNaN(low) && (Double.isNaN(best) || low > best)) best = low;
+        }
+        return best;
     }
 
     /** Letterbox strength 0..1: in over the first ticks, out over the last. */
