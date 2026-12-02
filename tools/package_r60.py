@@ -255,6 +255,11 @@ def shader_payload(path):
         text = patched.get(cover.MEMBER, source.read(cover.MEMBER).decode('utf8'))
         if cover.patch_text(text) != text:
             patched[cover.MEMBER] = cover.patch_text(text)
+        # R66: past the shadow map the GeoFront cavity's floor and lake keep the noon sun (no ring around the player).
+        sun = tool_module('shader_cavern_sun_r66')
+        text = patched.get(sun.MEMBER, source.read(sun.MEMBER).decode('utf8'))
+        if sun.patch_text(text) != text:
+            patched[sun.MEMBER] = sun.patch_text(text)
         # A suppressed DH pass leaves both last frame's depth textures allocated. Surface
         # lighting, water and entity programs must all see empty DH depth inside the dome.
         uniforms = 'shaders/lib/uniforms.glsl'

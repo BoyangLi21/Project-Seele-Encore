@@ -588,6 +588,7 @@ GeoFront 倒挂城市的楼群布局，以及后续的湖面和螺旋路线，�
 - R64 起（V2，perf 的修正，主会话批准）：`shaders/program/gbuffers_entities.glsl`、`shaders/program/gbuffers_spidereyes.glsl` 在片元程序开头加一段远景深度测试（`tools/shader_dh_entity_depth_v2.py`，可单独运行，打印前后 SHA-256），实体比同一像素上的远景地形远 1 格以上就丢掉，远处建筑里的机体、发射井里的门不再隔着远景透出来。没有改别的文件，没有加入外来素材。
 - R64 起（竖井地面舱门，perf）：`shaders/block.properties` 里草方块那一条（`block.10132=grass_block:snowy=false`）末尾加上 `projectseele:nerv_ground_hatch`（`tools/shader_ground_hatch_material.py`，可单独运行）。舱门关着时那一层是这种盖板方块，顶面画的是草；光影包不认识的方块按默认材质渲染，贴地看会比周围草地暗一块。只改这一行。
 - 对 R63r 包的结果：源 sha256 `2d8fe9400ede85903ffe5eaba53caae7911f500b8ff2ff8976a9948c49e811a3`，输出 `c084ade40c989f261ce9e07cda791b290e98fc83d69b36e90d95bc4530188072`；两个着色器文件和 perf 实测用的包逐字节相同。
+- R66 起（GeoFront 洞内日照，2026-12-02）：`shaders/lib/lighting/mainLighting.glsl` 在天光阴影回退那段后面加一段（`tools/shader_cavern_sun_r66.py`，可单独运行）。洞内是固定正午，阴影图只覆盖约 147 格（光影设置 shadowDistance 160），里面的地面和湖面照着太阳；阴影图以外原包按天光的 8 次方回退，洞里没有天光，所以 147 格外全暗，玩家身边一圈亮、外面一圈暗。改后，镜头在洞内且洞内远景在用（模组自己的 uniform `seeleCavernOwnsDepth`）时，洞底以上、金字塔和转运大厅这两个室内区域以外的表面在阴影图以外也照太阳；阴影图以内不变。只改这一个文件。对 2026-11-26 装在主客户端的包：源 sha256 `1fab648ff847717fda9ee9672d1bd98a533c918eac9106b552cf01f242d513b5`，输出 `c76cc3d5b2fdf9c64616c9429f64039c515f47eed05b6e47e557cffb89b58ce6`。模组读当前光影包里有没有这段，有就把洞内远景的湖面换成日照下的颜色，没有就照旧。
 
 ## R65 原创合成：EVA 脚步、关节负载、AT 力场、警报（2026-11-22）
 

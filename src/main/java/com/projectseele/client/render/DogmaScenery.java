@@ -180,7 +180,10 @@ public final class DogmaScenery
         try {
             for (Piece piece : PIECES)
             {
-                if ((piece.y > 0) != outdoor || piece.bounds.distanceToSqr(camera) > 1024.0 * 1024.0
+                // Distant Horizons no longer draws the collectors' collision cells (DhSurveyCollisionR66Mixin), so past
+                // this range nothing stands in for them: keep the 200-block towers to the far shores of the map.
+                double reach = outdoor ? 2048.0 : 1024.0;
+                if ((piece.y > 0) != outdoor || piece.bounds.distanceToSqr(camera) > reach * reach
                         || !event.getFrustum().isVisible(piece.bounds)) continue;
                 if (!started) {
                     if (outdoor) borrowed = RamielTerrainDepthR64.beginScenery(event.getProjectionMatrix());

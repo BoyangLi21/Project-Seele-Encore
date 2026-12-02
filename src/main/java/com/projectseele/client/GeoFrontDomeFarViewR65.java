@@ -73,7 +73,8 @@ import static org.lwjgl.opengl.GL13.GL_TEXTURE1;
  * into the fog colour with distance. Nearby terrain uses real chunks. Far faces overlap the fog transition
  * and contribute only at their actual projected depth. The geometry is resolved from a four-sample target
  * into the scene's opaque colour and depth. Glass and water then blend into this background. Under Oculus the destination is the shader
- * pack's colour buffer after its deferred lighting pass. Water takes the lake's colour from the pack.
+ * pack's colour buffer after its deferred lighting pass. Water takes the lake's colour from the pack (the sunlit lake's
+ * when the pack has the R66 cavern sun, see CavernSunPack).
  * Everything is plain GL with programs of its own: while a pack is in use, Oculus turns colour and depth
  * writes off whenever a mod's shader instance is applied, and swaps the vanilla shaders for the pack's programs.
  * <p>
@@ -91,6 +92,10 @@ public final class GeoFrontDomeFarViewR65
     /** Under a shader pack the far view is drawn after the pack's lighting; water takes the colour the pack gives the
      *  lake (measured on the Distant Horizons far view of the same lake from the same place). */
     private static final float[] SHADER_WATER = {27 / 255F, 36 / 255F, 47 / 255F};
+    /** R66: under a pack with the cavern sun (tools/shader_cavern_sun_r66.py) the lake past the shadow map is sunlit as the
+     *  near lake is: (80, 100, 103) on screen at the edge of the real chunks, where SHADER_WATER came out (24, 31, 38)
+     *  (rig, 2026-12-02, from the north viaduct, the HQ and the north shore). The forest roof already matched. */
+    private static final float[] SUN_WATER = {90 / 255F, 114 / 255F, 127 / 255F};
     /** One instance (16 bytes) per quad: u16 x, y, z (blocks from the cell origin, on the face plane), u16 extents,
      *  u8 face, u8 unused, u16 look (palette entry * 6 + face), u16 unused; the vertex shader makes the corners. */
     private static final int CELL = 128, BAND = 128, INSTANCE = 16, UPLOADS_PER_FRAME = 3;
@@ -509,13 +514,14 @@ public final class GeoFrontDomeFarViewR65
     private static void draw(Minecraft mc, Matrix4f view, Matrix4f projection, float[] camera, float[] fog)
     {
         float nearCut = mc.options.getEffectiveRenderDistance() * 16F * .55F;
+        boolean pack = com.projectseele.client.render.ShaderShadowPassR44.enabled();
         float light = (float) (double) SeeleConfig.GEOFRONT_FAR_LIGHT.get();
+        float[] water = pack && CavernSunPack.installed() ? SUN_WATER : SHADER_WATER;
         glUseProgram(farProgram);
         glUniformMatrix4fv(glGetUniformLocation(farProgram, "ModelViewMat"), false, view.get(MATRIX));
         glUniformMatrix4fv(glGetUniformLocation(farProgram, "ProjMat"), false, projection.get(MATRIX));
         glUniform1f(glGetUniformLocation(farProgram, "Light"), light);
-        boolean pack = com.projectseele.client.render.ShaderShadowPassR44.enabled();
-        glUniform4f(glGetUniformLocation(farProgram, "Water"), SHADER_WATER[0], SHADER_WATER[1], SHADER_WATER[2], pack ? 1F : 0F);
+        glUniform4f(glGetUniformLocation(farProgram, "Water"), water[0], water[1], water[2], pack ? 1F : 0F);
         glUniform1f(glGetUniformLocation(farProgram, "FogStart"), mc.options.getEffectiveRenderDistance() * 16F);
         glUniform1f(glGetUniformLocation(farProgram, "FogEnd"), FOG_END);
         glUniform4f(glGetUniformLocation(farProgram, "FogColor"), fog[0], fog[1], fog[2], FOG_STRENGTH);
@@ -554,6 +560,67 @@ public final class GeoFrontDomeFarViewR65
         glActiveTexture(GL_TEXTURE0);
         drawnCells = cellsDrawn;
         drawnQuads = quadsDrawn;
+    }
+
+    /**
+     * Whether the shader pack in use carries the R66 cavern sun (tools/shader_cavern_sun_r66.py). The pack and the jar
+     * are installed apart; the far faces follow whichever lighting the pack actually has. Read from the pack's file
+     * (Oculus' current pack name), again when the name or the file changes; a folder pack is read the same way.
+     */
+    static final class CavernSunPack
+    {
+        private static final String MEMBER = "shaders/lib/lighting/mainLighting.glsl", MARKER = "SEELE R66 cavern sun";
+        private static String name;
+        private static long stamp, checkedAt;
+        private static boolean installed, unavailable;
+
+        static boolean installed()
+        {
+            if (unavailable) return false;
+            long now = net.minecraft.Util.getMillis();
+            if (now - checkedAt < 2000L) return installed;
+            checkedAt = now;
+            try
+            {
+                Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+                String current = (String) iris.getMethod("getCurrentPackName").invoke(null);
+                java.nio.file.Path directory = (java.nio.file.Path) iris.getMethod("getShaderpacksDirectory").invoke(null);
+                if (current == null || directory == null) return installed = false;
+                java.nio.file.Path pack = directory.resolve(current);
+                long modified = java.nio.file.Files.exists(pack) ? java.nio.file.Files.getLastModifiedTime(pack).toMillis() : -1L;
+                if (current.equals(name) && modified == stamp) return installed;
+                name = current;
+                stamp = modified;
+                installed = read(pack);
+                ProjectSeele.LOGGER.info("GeoFront far view R65: shader pack {} {} the cavern sun", current, installed ? "has" : "does not have");
+                return installed;
+            }
+            catch (ReflectiveOperationException | LinkageError | IOException | RuntimeException problem)
+            {
+                unavailable = true;
+                ProjectSeele.LOGGER.warn("GeoFront far view R65: cannot read the shader pack's cavern lighting: {}", problem.toString());
+                return installed = false;
+            }
+        }
+
+        private static boolean read(java.nio.file.Path pack) throws IOException
+        {
+            if (java.nio.file.Files.isDirectory(pack))
+            {
+                java.nio.file.Path file = pack.resolve(MEMBER);
+                return java.nio.file.Files.isRegularFile(file) && java.nio.file.Files.readString(file).contains(MARKER);
+            }
+            if (!java.nio.file.Files.isRegularFile(pack)) return false;
+            try (var zip = new java.util.zip.ZipFile(pack.toFile()))
+            {
+                var entry = zip.getEntry(MEMBER);
+                if (entry == null) return false;
+                try (InputStream in = zip.getInputStream(entry))
+                {
+                    return new String(in.readAllBytes(), StandardCharsets.UTF_8).contains(MARKER);
+                }
+            }
+        }
     }
 
     private static int wanted(float distance)
