@@ -438,13 +438,14 @@ public final class EvaPoseGraph
         // And holding it afterwards, in the old lance stance: the left hand is brought onto the shaft.
         else if(entity.getWeapon()==EvaUnit01Entity.WEAPON_LANCE&&!entity.isPilotProne()&&armsControllerActive(entity))
             EvaLanceRigR66.held(entity,model,partialTick);
-        // R66: on a climb the forearms take the hands' turn about their own length (EvaClimbHandsR66). Last of all:
-        // the layers above solve the arms again by the elbow alone, and the shaft wall's pose is written whole.
-        float forearms=com.projectseele.entity.EvaClimbHandsR66.forearmShare(entity);
-        if(forearms>0)for(String side:new String[]{"l","r"})
+        // R66: on a climb the hands are kept within what a wrist does (EvaClimbHandsR66). Last of all: the layers
+        // above solve the arms again by the elbow alone, and the shaft wall's pose is written whole.
+        if(com.projectseele.entity.EvaClimbHandsR66.climbing(entity))for(String side:new String[]{"l","r"})
         {
             var lower=model.getBone("forearm_"+side).orElse(null);var hand=model.getBone("hand_"+side).orElse(null);
-            if(lower!=null&&hand!=null)EvaRigTransforms.pronate(lower,hand,EvaRigTransforms.elbow(lower,side),forearms,new org.joml.Matrix4f());
+            if(lower!=null&&hand!=null)EvaRigTransforms.limitWrist(lower,hand,EvaRigTransforms.elbow(lower,side),
+                    com.projectseele.entity.EvaClimbHandsR66.TWIST_MOST,com.projectseele.entity.EvaClimbHandsR66.FOREARM_SHARE,
+                    com.projectseele.entity.EvaClimbHandsR66.BEND_MOST,new org.joml.Matrix4f(),side);
         }
         EvaGroundContactR56.witnessLowestR63(entity,model,modelToWorld);
         EvaPowerAttachmentR25.capture(entity,model,modelToWorld,partialTick);

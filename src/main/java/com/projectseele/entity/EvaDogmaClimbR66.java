@@ -46,6 +46,12 @@ final class EvaDogmaClimbR66
     private static final double SPEED=.85,OVER=1/75.0;
     /** Ticks the chassis is held still at either end before it is let go. */
     private static final int ARRIVE=5;
+    /**
+     * Where the elbows point on the wall (out, up, back in the body's frame): out to the sides and down, as an arm
+     * climbs, so the forearm comes up to the plate with its palm on it (EvaClimbHandsR66). Pointed down and back
+     * (.55, -.65, .5) the hand had to be wrung round its forearm to lie on the plate.
+     */
+    private static final float ELBOW_OUT=1,ELBOW_DOWN=-.55F,ELBOW_BACK=.3F;
     /** The ledge climb's progress as the hands take the edge, and the share of it over which the wall pose gives way. */
     private static final float HANG=.2F,GIVE=.2F;
 
@@ -311,7 +317,7 @@ final class EvaDogmaClimbR66
             var from=held.matrix(hand).transformPosition(new Vector3f(held.rig.get(hand).pivot()));
             var to=over.matrix(hand).transformPosition(new Vector3f(over.rig.get(hand).pivot()));
             var wrist=from.lerp(to,moved).add(0,0,HAND_CLEAR*Mth.sin((float)Math.PI*go)/UNIT);
-            var elbow=new Vector3f(out*.55F,-.65F,.5F).lerp(new Vector3f(out*.6F,-.25F,1),moved);
+            var elbow=new Vector3f(ELBOW_OUT*out,ELBOW_DOWN,ELBOW_BACK).lerp(new Vector3f(out,-.3F,.35F),moved);
             AnatomicalLimbConstraints.reachHand(pose,profile,side,wrist,elbow);
             turn(pose,hand,held.matrix(hand).getNormalizedRotation(new Quaternionf())
                     .slerp(over.matrix(hand).getNormalizedRotation(new Quaternionf()),moved));
@@ -351,7 +357,7 @@ final class EvaDogmaClimbR66
             float[] hand=hold(handTurn,climbed,WRIST_HIGH,tall-2-FINGERS);
             float handOff=HAND_CLEAR*Mth.sin((float)Math.PI*hand[1])*Math.min(1,Math.abs(hand[2])/4);
             var wrist=new Vector3f(out*HAND_OUT/UNIT,hand[0]/UNIT,face+(WRIST_OFF+handOff)/UNIT);
-            AnatomicalLimbConstraints.reachHand(pose,profile,side,wrist,new Vector3f(out*.55F,-.65F,.5F));
+            AnatomicalLimbConstraints.reachHand(pose,profile,side,wrist,new Vector3f(ELBOW_OUT*out,ELBOW_DOWN,ELBOW_BACK));
             turn(pose,"hand_"+side,palmOnWall(side,handOff/HAND_CLEAR));
             // The foot: its toes kicked into the plate, the heel hanging, the knee out to its side (a foot set
             // flat on the plate has its shin along the wall, and an ankle folded past a right angle).
