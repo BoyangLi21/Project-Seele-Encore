@@ -2,35 +2,59 @@ package com.projectseele.world;
 
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
- * R66 UN prologue to the Sachiel chapter (episode 1's structure, original lines): the Angel crosses the northern
- * hills, UN gunships fire on it and every hit stops on its A.T. Field, it downs one gunship, the UN sets off an N²
- * mine, the Angel stands up again regenerating, and command passes to NERV.
+ * R66 UN prologue to the Sachiel chapter (episode 1's structure, original lines), rebuilt after the owner's 2026-12-02
+ * playtest: the Angel comes up the valley from the Odawara side, the valley's batteries and guns, a fighter strike and
+ * three gunships throw everything at it and every hit stops on its A.T. Field, its light lance downs a battery, a
+ * fighter and a gunship, the UN sets off an N² mine on the airfield, the Angel stands in the fire and regenerates, the
+ * picture breaks up, and it is next seen inside the ring line, walking into the city to the real Sachiel's spawn.
  *
- * Server and client both read this pure timeline: the server moves the actor and the gunships and sends the
- * lines; the client points the camera and draws the missiles, flashes and blast (server particles cannot reach a
- * commander deep in the GeoFront). Ticks count from the prologue's start. The actor walks the last {@link #PATH}
- * blocks of the real Sachiel's approach, down the hills and into the city, and reaches the real one's spawn on the
- * last tick, so the chapter picks up seamlessly.
+ * Server and client read this pure timeline: the server walks the actor and sends the lines; the client points the
+ * camera and draws the aircraft, the batteries, the missiles, the lance, the explosions and the blast (none of it is a
+ * server entity, so nothing can clip, be shot or be saved, and a commander deep in the GeoFront sees all of it). Ticks
+ * count from the prologue's start.
+ *
+ * The route has two legs. Leg A is the airfield valley east of the city, walked west (from the Odawara side) until the
+ * cut; leg B starts inside the ring line on the plateau north of the towers and ends on the real spawn. Between them lie
+ * a ravine and the ring viaduct (deck 13 to 40 blocks over the ground), which a sixty-block giant cannot cross without
+ * walking through them, so the picture cuts there on a burst of static after the blast. Both legs were measured on the
+ * formal world's height maps (2026-12-02): the airfield is flat at y 73 from x 690 to 350, the plateau at y 81 with
+ * only kiosks in the way. Another world (another spawn) gets one straight approach instead, with no jump.
  */
 public final class SachielPrologueTimelineR66
 {
-    public static final int DURATION = 1640;
-    /** Blocks the actor walks, ending at the real Sachiel's spawn; the UN meets it {@link #FINAL_LEG} short of it. */
-    public static final double PATH = 300, FINAL_LEG = 80;
-    /** The actor stands still through the N² blast, then walks the final leg into the city until the last tick. */
-    public static final int HALT = 1040, RESUME = 1320;
-    public static final int CRAFT_ARRIVE = 200, CRAFT_ON_STATION = 280, CRAFT_DEPART = 920, CRAFT_GONE = 1000;
-    public static final int CRAFTS = 3, DOWNED = 1, BEAM = 600, CRASH = 660;
-    public static final int MISSILE_FLIGHT = 14;
-    public static final int N2_BLAST = 1080, SMOKE_UNTIL = 1400, REGEN_FROM = 1300, REGEN_UNTIL = 1440;
+    public static final int DURATION = 1700;
+    /** The N² mine goes off; the actor stands in the fire until RESUME and walks again until the cut. */
+    public static final int N2_BLAST = 860, RESUME = 1140, CUT = 1180;
+    /** Static covers the cut from CUT - CUT_IN to CUT + CUT_OUT; the stage moves its window inside it. */
+    public static final int CUT_IN = 8, CUT_OUT = 14;
+    public static final int REGEN_FROM = 1020, REGEN_UNTIL = 1170;
     /** From here the prologue has told the commander it is an Angel, so the chapter's alert skips its first two lines. */
     public static final int PATTERN_BLUE = 560;
     public static final int FADE = 14;
-    /** Viewers' chunk windows centre this far back from the spawn, holding the hills, the whole walk and the city ahead. */
-    public static final double STAGE_BACK = 110;
+
+    /** Fighters: the run starts here, releases at RELEASE_U of the run, and the lance takes FIGHTER_DOWNED at HIT_U. */
+    public static final int FIGHTERS = 4, FIGHTER_FROM = 440, FIGHTER_RUN = 150, FIGHTER_DOWNED = 3;
+    public static final double RELEASE_U = .42, FIGHTER_HIT_U = .62;
+    /** Gunships: arrive, hold station abeam the Angel, fire, one is downed, the others leave before the mine. */
+    public static final int GUNSHIPS = 3, GUN_ARRIVE = 600, GUN_ON_STATION = 670, GUN_DEPART = 770, GUN_GONE = 828, GUNSHIP_DOWNED = 0;
+    public static final int GUNSHIP_HIT = 725;
+    /** The battery in the foreground of the battery shot is destroyed by the lance. */
+    public static final int SITE_HIT = 400;
+    /** The N² mine falls for this long before it goes off. */
+    public static final int N2_FALL = 30;
+    public static final double GRAVITY = .075;
+
+    /** Where a missile meets the field: on a sphere round the Angel's chest. */
+    public static final double FIELD_HEIGHT = 32, FIELD_RADIUS = 28;
+    /** The Angel's face, where the lance comes from. */
+    public static final double FACE_HEIGHT = 50;
+
+    // ------------------------------------------------------------------ lines
 
     public record Line(int tick, String speaker, String channel, String key) {}
 
@@ -42,24 +66,23 @@ public final class SachielPrologueTimelineR66
 
     public static final List<Line> LINES = List.of(
             new Line(0, AOBA, CMD, "radio.projectseele.prologue.0"),
-            new Line(100, HYUGA, CMD, "radio.projectseele.prologue.1"),
-            new Line(200, UN_COMMANDER, UN, "radio.projectseele.prologue.2"),
-            new Line(300, UN_AIR, UN, "radio.projectseele.prologue.3"),
-            new Line(400, UN_STAFF, UN, "radio.projectseele.prologue.4"),
-            new Line(480, FUYUTSUKI, CMD, "radio.projectseele.prologue.5"),
+            new Line(95, HYUGA, CMD, "radio.projectseele.prologue.1"),
+            new Line(185, UN_COMMANDER, UN, "radio.projectseele.prologue.2"),
+            new Line(290, UN_STAFF, UN, "radio.projectseele.prologue.3"),
+            new Line(380, FUYUTSUKI, CMD, "radio.projectseele.prologue.4"),
+            new Line(455, UN_AIR, UN, "radio.projectseele.prologue.5"),
             new Line(PATTERN_BLUE, AOBA, CMD, "radio.projectseele.prologue.6"),
-            new Line(640, HYUGA, CMD, "radio.projectseele.prologue.7"),
-            new Line(720, UN_COMMANDER, UN, "radio.projectseele.prologue.8"),
-            new Line(830, UN_STAFF, UN, "radio.projectseele.prologue.9"),
-            new Line(920, UN_COMMANDER, UN, "radio.projectseele.prologue.10"),
-            new Line(1010, UN_AIR, UN, "radio.projectseele.prologue.11"),
-            new Line(1090, HYUGA, CMD, "radio.projectseele.prologue.12"),
-            new Line(1180, UN_STAFF, UN, "radio.projectseele.prologue.13"),
-            new Line(1260, AOBA, CMD, "radio.projectseele.prologue.14"),
-            new Line(1340, MAYA, CMD, "radio.projectseele.prologue.15"),
-            new Line(1420, UN_COMMANDER, UN, "radio.projectseele.prologue.16"),
-            new Line(1500, GENDO, CMD, "radio.projectseele.prologue.17"),
-            new Line(1570, FUYUTSUKI, CMD, "radio.projectseele.prologue.18"));
+            new Line(640, UN_AIR, UN, "radio.projectseele.prologue.7"),
+            new Line(735, HYUGA, CMD, "radio.projectseele.prologue.8"),
+            new Line(800, UN_COMMANDER, UN, "radio.projectseele.prologue.9"),
+            new Line(870, HYUGA, CMD, "radio.projectseele.prologue.10"),
+            new Line(960, UN_STAFF, UN, "radio.projectseele.prologue.11"),
+            new Line(1040, AOBA, CMD, "radio.projectseele.prologue.12"),
+            new Line(1110, MAYA, CMD, "radio.projectseele.prologue.13"),
+            new Line(1200, AOBA, CMD, "radio.projectseele.prologue.14"),
+            new Line(1290, UN_COMMANDER, UN, "radio.projectseele.prologue.15"),
+            new Line(1380, GENDO, CMD, "radio.projectseele.prologue.16"),
+            new Line(1460, FUYUTSUKI, CMD, "radio.projectseele.prologue.17"));
 
     private SachielPrologueTimelineR66() {}
 
@@ -96,18 +119,118 @@ public final class SachielPrologueTimelineR66
         return current;
     }
 
-    /** Blocks walked by {@code tick}: the approach until the halt, then the final leg, arriving on the last tick. */
-    public static double walked(double tick)
+    // ------------------------------------------------------------------ route
+
+    private static final Vec3 UP = new Vec3(0, 1, 0);
+    /** The formal world's Sachiel spawn, which the measured valley route ends on. */
+    public static final Vec3 VALLEY_SPAWN = new Vec3(10.5, 81, 15.5);
+    /** Leg A: the airfield valley, walked west from the Odawara side. Leg B: the plateau inside the ring to the spawn. */
+    public static final List<Vec3> VALLEY_A = List.of(new Vec3(682, 73, -118), new Vec3(520, 73, -110), new Vec3(366, 73, -101));
+    public static final List<Vec3> VALLEY_B = List.of(new Vec3(142, 81, -89), new Vec3(56, 81, -50), new Vec3(18, 81, -16), VALLEY_SPAWN);
+    /** The straight approach elsewhere: leg A ends where leg B starts, so nothing jumps. */
+    public static final double STRAIGHT_A = 320, STRAIGHT_B = 170;
+
+    /** The ground under a point (the client's height map); the timeline itself only knows the route's own heights. */
+    public interface Ground
     {
-        double approach = (PATH - FINAL_LEG) * Math.max(0, Math.min(tick, HALT)) / HALT;
-        double last = FINAL_LEG * Math.max(0, Math.min(tick, DURATION) - RESUME) / (DURATION - RESUME);
-        return approach + last;
+        double y(double x, double z, double fallback);
+
+        Ground ROUTE = (x, z, fallback) -> fallback;
     }
 
-    /** Horizontal point on the path: {@code end} minus the distance still to walk along {@code dir}. */
-    public static Vec3 pathPoint(Vec3 end, Vec3 dir, double tick)
+    /** Two polylines with their arc lengths; y on every point is the ground there. */
+    public static final class Route
     {
-        return end.subtract(dir.scale(PATH - walked(tick)));
+        private final List<List<Vec3>> legs;
+        private final double[][] lengths;
+        private List<Shot> shots;
+
+        public Route(List<Vec3> a, List<Vec3> b)
+        {
+            if (a.size() < 2 || b.size() < 2) throw new IllegalArgumentException("A prologue leg needs two points");
+            this.legs = List.of(List.copyOf(a), List.copyOf(b));
+            this.lengths = new double[2][];
+            for (int leg = 0; leg < 2; leg++)
+            {
+                var points = legs.get(leg);
+                double[] cumulative = new double[points.size()];
+                for (int i = 1; i < points.size(); i++)
+                    cumulative[i] = cumulative[i - 1] + Math.sqrt(points.get(i).subtract(points.get(i - 1)).horizontalDistanceSqr());
+                lengths[leg] = cumulative;
+            }
+        }
+
+        /** The measured valley route when the spawn is the formal world's, else a straight approach along {@code dir}. */
+        public static Route forSpawn(Vec3 spawn, Vec3 dir)
+        {
+            if (spawn.distanceTo(VALLEY_SPAWN) < 3) return new Route(VALLEY_A, VALLEY_B);
+            Vec3 d = dir.multiply(1, 0, 1).lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : dir.multiply(1, 0, 1).normalize();
+            Vec3 bStart = spawn.subtract(d.scale(STRAIGHT_B)), aStart = bStart.subtract(d.scale(STRAIGHT_A));
+            return new Route(List.of(aStart, bStart), List.of(bStart, spawn));
+        }
+
+        public List<Vec3> leg(int leg) { return legs.get(leg); }
+
+        public double length(int leg) { double[] c = lengths[leg]; return c[c.length - 1]; }
+
+        public Vec3 end() { var b = legs.get(1); return b.get(b.size() - 1); }
+
+        /** Whether leg B starts somewhere else than leg A ends (the actor jumps at the cut). */
+        public boolean jumps() { return leg(0).get(leg(0).size() - 1).distanceTo(leg(1).get(0)) > 1; }
+
+        /** The point {@code s} blocks along a leg, clamped to its ends; y interpolated from the route's heights. */
+        public Vec3 along(int leg, double s)
+        {
+            var points = legs.get(leg);
+            double[] c = lengths[leg];
+            if (s <= 0) return points.get(0);
+            for (int i = 1; i < points.size(); i++)
+                if (s <= c[i])
+                {
+                    double k = (s - c[i - 1]) / Math.max(1e-9, c[i] - c[i - 1]);
+                    return points.get(i - 1).lerp(points.get(i), k);
+                }
+            return points.get(points.size() - 1);
+        }
+
+        /** The walking direction {@code s} blocks along a leg, smoothed over 24 blocks so corners turn gently. */
+        public Vec3 heading(int leg, double s)
+        {
+            double length = length(leg);
+            double a = Math.max(0, Math.min(length - 1, s - 12)), b = Math.max(1, Math.min(length, s + 12));
+            Vec3 d = along(leg, b).subtract(along(leg, a)).multiply(1, 0, 1);
+            if (d.lengthSqr() < 1e-8)
+            {
+                var points = legs.get(leg);
+                d = points.get(points.size() - 1).subtract(points.get(0)).multiply(1, 0, 1);
+            }
+            return d.normalize();
+        }
+
+        /** Flattened for the packet: leg A's point count, then x, y, z of every point of both legs. */
+        public double[] encode()
+        {
+            var a = legs.get(0);
+            var b = legs.get(1);
+            double[] out = new double[1 + 3 * (a.size() + b.size())];
+            out[0] = a.size();
+            int i = 1;
+            for (var p : a) { out[i++] = p.x; out[i++] = p.y; out[i++] = p.z; }
+            for (var p : b) { out[i++] = p.x; out[i++] = p.y; out[i++] = p.z; }
+            return out;
+        }
+
+        public static Route decode(double[] in)
+        {
+            int na = (int) in[0], nb = (in.length - 1) / 3 - na;
+            List<Vec3> a = new ArrayList<>(), b = new ArrayList<>();
+            for (int i = 0; i < na + nb; i++)
+            {
+                var p = new Vec3(in[1 + 3 * i], in[2 + 3 * i], in[3 + 3 * i]);
+                (i < na ? a : b).add(p);
+            }
+            return new Route(a, b);
+        }
     }
 
     public static Vec3 lateral(Vec3 dir)
@@ -115,89 +238,519 @@ public final class SachielPrologueTimelineR66
         return new Vec3(-dir.z, 0, dir.x);
     }
 
-    private static final Vec3 UP = new Vec3(0, 1, 0);
-
     private static double smooth(double x)
     {
         x = Math.max(0, Math.min(1, x));
         return x * x * (3 - 2 * x);
     }
 
-    /** Gunship {@code i}'s hover point over the actor at {@code actor}; {@code dir} points from the Angel to the city. */
-    public static Vec3 craftStation(int i, double tick, Vec3 actor, Vec3 dir)
+    private static double clamp(double x, double lo, double hi)
     {
-        Vec3 side = lateral(dir);
-        return actor.add(dir.scale(115 + 12 * i)).add(side.scale(-55 + 55 * i + 10 * Math.sin((tick + 40 * i) * .035)))
-                .add(UP.scale(52 + 7 * i + 3 * Math.sin((tick + 17 * i) * .05)));
+        return Math.max(lo, Math.min(hi, x));
     }
 
-    /** Gunship {@code i}'s position, or null while it does not exist (before arrival, after leaving or crashing). */
-    public static Vec3 craftPosition(int i, double tick, Vec3 actor, Vec3 dir, double groundY)
+    /** The leg the actor is on at {@code tick}: A until the cut, B from it. */
+    public static int leg(double tick)
     {
-        if (tick < CRAFT_ARRIVE) return null;
-        if (i == DOWNED && tick >= CRASH) return null;
-        if (tick >= CRAFT_GONE) return null;
-        Vec3 side = lateral(dir);
-        if (tick < CRAFT_ON_STATION)
-        {
-            Vec3 from = actor.add(dir.scale(420)).add(side.scale(-60 + 60 * i)).add(UP.scale(95));
-            return from.lerp(craftStation(i, tick, actor, dir), smooth((tick - CRAFT_ARRIVE) / (double) (CRAFT_ON_STATION - CRAFT_ARRIVE)));
-        }
-        if (i == DOWNED && tick >= BEAM)
-        {
-            Vec3 hit = craftStation(i, BEAM, actor, dir);
-            double fall = (tick - BEAM) / (double) (CRASH - BEAM);
-            return new Vec3(hit.x + dir.x * 25 * fall, hit.y + (groundY - hit.y) * fall * fall, hit.z + dir.z * 25 * fall);
-        }
-        if (tick >= CRAFT_DEPART)
-        {
-            Vec3 away = actor.add(dir.scale(480)).add(side.scale(-80 + 80 * i)).add(UP.scale(110));
-            return craftStation(i, CRAFT_DEPART, actor, dir).lerp(away, smooth((tick - CRAFT_DEPART) / (double) (CRAFT_GONE - CRAFT_DEPART)));
-        }
-        return craftStation(i, tick, actor, dir);
+        return tick < CUT ? 0 : 1;
     }
 
-    /** Ticks at which gunship {@code i} launches a missile. */
-    public static boolean fires(int i, int tick)
+    /** Leg A is walked while not standing in the blast, leg B from the cut to the end: both at about 0.35 b/t. */
+    public static double walked(Route route, double tick)
     {
-        if (tick >= 300 && tick < 400) return (tick - 300 - 4 * i) % 12 == 0 && tick - 300 - 4 * i >= 0;
-        if (i != DOWNED && tick >= 700 && tick < 820) return (tick - 700 - 3 * i) % 10 == 0 && tick - 700 - 3 * i >= 0;
-        return false;
+        if (tick < CUT)
+        {
+            double moving = Math.min(Math.max(tick, 0), N2_BLAST) + clamp(tick - RESUME, 0, CUT - RESUME);
+            return route.length(0) * moving / (N2_BLAST + CUT - RESUME);
+        }
+        return route.length(1) * clamp((tick - CUT) / (double) (DURATION - CUT), 0, 1);
     }
 
-    /** Where a missile meets the field: on a sphere round the Angel's chest, facing the gunship. */
+    /** Blocks per tick while walking on a leg. */
+    public static double speed(Route route, int leg)
+    {
+        return leg == 0 ? route.length(0) / (N2_BLAST + CUT - RESUME) : route.length(1) / (DURATION - CUT);
+    }
+
+    /** The actor's feet at {@code tick} at the route's height (the server and client put them on the real ground). */
+    public static Vec3 actor(Route route, double tick)
+    {
+        return route.along(leg(tick), walked(route, tick));
+    }
+
+    public static Vec3 forward(Route route, double tick)
+    {
+        return route.heading(leg(tick), walked(route, tick));
+    }
+
+    /** A point in the Angel's frame at {@code tick}: {@code ahead} toward the city, {@code up}, {@code side} to its right-hand lateral. */
+    private static Vec3 frame(Vec3 origin, Vec3 forward, double ahead, double up, double side)
+    {
+        return origin.add(forward.scale(ahead)).add(UP.scale(up)).add(lateral(forward).scale(side));
+    }
+
     public static Vec3 fieldImpact(Vec3 actor, Vec3 from)
     {
-        Vec3 chest = actor.add(0, 32, 0);
+        Vec3 chest = actor.add(0, FIELD_HEIGHT, 0);
         Vec3 toward = from.subtract(chest);
-        return chest.add(toward.lengthSqr() < 1e-6 ? new Vec3(0, 0, 28) : toward.normalize().scale(28));
+        return chest.add(toward.lengthSqr() < 1e-6 ? new Vec3(0, 0, FIELD_RADIUS) : toward.normalize().scale(FIELD_RADIUS));
     }
 
-    public record Shot(Vec3 position, Vec3 target) {}
+    public static Vec3 face(Vec3 actor, Vec3 forward)
+    {
+        return actor.add(0, FACE_HEIGHT, 0).add(forward.scale(4));
+    }
+
+    // ------------------------------------------------------------------ defence sites
+
+    public enum SiteKind { LAUNCHER, GUN }
+
+    /** A battery or gun beside a leg: {@code s} blocks along it, {@code side} blocks to its lateral (positive: right-hand). */
+    public record Site(int leg, double s, double side, SiteKind kind, int[] salvos, int gunFrom, int gunUntil) {}
 
     /**
-     * The camera at {@code tick}. {@code actor} is the actor's feet now, {@code blastActor} its feet at the N² blast
-     * (the far shot holds still through the blast so the cross does not drag the camera with it).
+     * Leg A's lateral points north (right of a westward walk): the sites that way stand on the flat strip along the
+     * airfield's north edge, under the hills (which rise 1 in 1.6 from 75 blocks out); the others on the open south
+     * apron 90 blocks the other way. Leg B's sites stand on the plateau inside the ring.
      */
-    public static Shot shot(double tick, Vec3 actor, Vec3 blastActor, Vec3 dir)
+    public static final List<Site> SITES = List.of(
+            new Site(0, 60, 68, SiteKind.LAUNCHER, new int[] {175, 330}, 0, 0),
+            new Site(0, 150, 70, SiteKind.LAUNCHER, new int[] {215, 345}, 0, 0),
+            new Site(0, 230, 66, SiteKind.LAUNCHER, new int[] {300, 470}, 0, 0),
+            new Site(0, 110, -96, SiteKind.LAUNCHER, new int[] {250, 420}, 0, 0),
+            new Site(0, 200, -92, SiteKind.LAUNCHER, new int[] {280, 505}, 0, 0),
+            new Site(0, 30, 64, SiteKind.GUN, new int[0], 200, 600),
+            new Site(0, 175, -100, SiteKind.GUN, new int[0], 228, 620),
+            new Site(0, 270, -98, SiteKind.GUN, new int[0], 256, 640),
+            new Site(1, 30, 62, SiteKind.LAUNCHER, new int[] {1250, 1330}, 0, 0),
+            new Site(1, 85, 66, SiteKind.LAUNCHER, new int[] {1290, 1370}, 0, 0),
+            new Site(1, 60, 76, SiteKind.GUN, new int[0], 1230, 1380));
+    /** The battery the lance destroys at SITE_HIT (the foreground of the battery shot). */
+    public static final int SITE_DOWNED = 1;
+    public static final int SALVO = 6, SALVO_SPACING = 5, BURST = 9, BURST_SPACING = 2, BURST_EVERY = 28;
+
+    public static Vec3 sitePosition(Route route, int index, Ground ground)
     {
-        Vec3 side = lateral(dir);
-        if (tick < 200)
+        var site = SITES.get(index);
+        double s = Math.min(site.s(), route.length(site.leg()));
+        Vec3 base = route.along(site.leg(), s).add(lateral(route.heading(site.leg(), s)).scale(site.side()));
+        return new Vec3(base.x, ground.y(base.x, base.z, base.y), base.z);
+    }
+
+    /** Whether a site still stands at {@code tick}: the downed battery falls to the lance, leg A's all burn in the blast. */
+    public static boolean siteStanding(int index, double tick)
+    {
+        if (index == SITE_DOWNED && tick >= SITE_HIT) return false;
+        return SITES.get(index).leg() != 0 || tick < N2_BLAST;
+    }
+
+    /** Whether a site is drawn at all: leg A's until the cut (as wrecks after the blast), leg B's from it. */
+    public static boolean siteShown(int index, double tick)
+    {
+        return SITES.get(index).leg() == leg(tick);
+    }
+
+    // ------------------------------------------------------------------ fighters
+
+    /** The run's frame: the actor where and as it stands at the release. */
+    private static Vec3 fighterAnchor(Route route) { return actor(route, FIGHTER_FROM + RELEASE_U * FIGHTER_RUN); }
+
+    private static Vec3 fighterForward(Route route) { return forward(route, FIGHTER_FROM + RELEASE_U * FIGHTER_RUN); }
+
+    /** Formation slot behind the lead (ahead, up, side) and where each one breaks to after the release. */
+    private static final double[][] SLOT = {{0, 0, 0}, {30, 5, -28}, {30, 9, 28}, {60, 14, 56}};
+    private static final double[] BREAK = {-46, -84, 46, 88};
+
+    /** A fighter's waypoint {@code k} in the anchor frame (ahead toward the city, up, side). */
+    private static double[] fighterWaypoint(int i, int k)
+    {
+        double[][] lead = {{760, 135, 8}, {470, 110, 4}, {240, 82, 0}, {60, 104, 0}, {-160, 140, 0}, {-420, 180, 0}};
+        double[] p = lead[k].clone();
+        double split = k <= 2 ? 0 : k == 3 ? 1 : k == 4 ? 2.2 : 3.6;
+        p[0] += SLOT[i][0] * (k <= 2 ? 1 : .5);
+        p[1] += SLOT[i][1];
+        p[2] += SLOT[i][2] * (k <= 2 ? 1 : 0) + BREAK[i] * split;
+        return p;
+    }
+
+    private static double catmull(double p0, double p1, double p2, double p3, double t)
+    {
+        return .5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+    }
+
+    /** Fighter {@code i} at run fraction {@code u} (0..1), whether or not it still flies. */
+    private static Vec3 fighterPath(Route route, int i, double u)
+    {
+        int n = 6;
+        double x = clamp(u, 0, 1) * (n - 1);
+        int k = Math.min(n - 2, (int) Math.floor(x));
+        double t = x - k;
+        double[] p0 = fighterWaypoint(i, Math.max(0, k - 1)), p1 = fighterWaypoint(i, k), p2 = fighterWaypoint(i, k + 1), p3 = fighterWaypoint(i, Math.min(n - 1, k + 2));
+        double ahead = catmull(p0[0], p1[0], p2[0], p3[0], t), up = catmull(p0[1], p1[1], p2[1], p3[1], t), side = catmull(p0[2], p1[2], p2[2], p3[2], t);
+        return frame(fighterAnchor(route), fighterForward(route), ahead, up, side);
+    }
+
+    public static double fighterU(double tick)
+    {
+        return (tick - FIGHTER_FROM) / FIGHTER_RUN;
+    }
+
+    public static int fighterHitTick() { return (int) Math.round(FIGHTER_FROM + FIGHTER_HIT_U * FIGHTER_RUN); }
+
+    public static int fighterReleaseTick(int i) { return (int) Math.round(FIGHTER_FROM + RELEASE_U * FIGHTER_RUN) + 2 * i; }
+
+    /** Fighter {@code i} flying at {@code tick}, or null (before and after its run, or once the lance has it). */
+    public static Vec3 fighter(Route route, int i, double tick)
+    {
+        double u = fighterU(tick);
+        if (u < 0 || u > 1) return null;
+        if (i == FIGHTER_DOWNED && tick >= fighterHitTick()) return null;
+        return fighterPath(route, i, u);
+    }
+
+    public static Vec3 fighterVelocity(Route route, int i, double tick)
+    {
+        double u = fighterU(tick);
+        return fighterPath(route, i, u + .5 / FIGHTER_RUN).subtract(fighterPath(route, i, u - .5 / FIGHTER_RUN));
+    }
+
+    // ------------------------------------------------------------------ gunships
+
+    private static final double[][] STATION = {{95, 44, -62}, {125, 56, -10}, {152, 68, 44}};
+
+    /** Gunship {@code i}'s hover point in the Angel's frame now; they keep pace with it. */
+    public static Vec3 gunshipStation(Route route, int i, double tick)
+    {
+        double[] st = STATION[i];
+        double bob = 2.5 * Math.sin((tick + 37 * i) * .06), sway = 4 * Math.sin((tick + 53 * i) * .031);
+        return frame(actor(route, tick), forward(route, tick), st[0], st[1] + bob, st[2] + sway);
+    }
+
+    /** Gunship {@code i} flying at {@code tick}, or null (before arrival, after leaving, or once the lance has it). */
+    public static Vec3 gunship(Route route, int i, double tick)
+    {
+        if (tick < GUN_ARRIVE || tick >= GUN_GONE) return null;
+        if (i == GUNSHIP_DOWNED && tick >= GUNSHIP_HIT) return null;
+        double[] st = STATION[i];
+        if (tick < GUN_ON_STATION)
         {
-            double k = smooth(tick / 200);
-            return new Shot(actor.add(dir.scale(170 - 30 * k)).add(side.scale(40)).add(UP.scale(70 - 10 * k)), actor.add(UP.scale(30)));
+            Vec3 from = frame(actor(route, GUN_ARRIVE), forward(route, GUN_ARRIVE), 560 + 40 * i, 120 + 10 * i, st[2] * 1.4);
+            return from.lerp(gunshipStation(route, i, tick), smooth((tick - GUN_ARRIVE) / (double) (GUN_ON_STATION - GUN_ARRIVE)));
         }
-        if (tick < 420) return new Shot(actor.add(dir.scale(155)).add(side.scale(-70)).add(UP.scale(58)), actor.add(UP.scale(32)));
-        if (tick < 560) return new Shot(actor.add(dir.scale(75)).add(side.scale(35)).add(UP.scale(12)), actor.add(UP.scale(38)));
-        if (tick < 700) return new Shot(actor.add(side.scale(170)).add(dir.scale(70)).add(UP.scale(45)), actor.add(dir.scale(80)).add(UP.scale(45)));
-        if (tick < 920) return new Shot(actor.add(dir.scale(210)).add(side.scale(90)).add(UP.scale(95)), actor.add(UP.scale(28)));
-        // The far shot stays inside a 20-chunk render distance; the blast's fireball (radius ~100) fills it from here.
-        if (tick < N2_BLAST) return new Shot(actor.add(dir.scale(200)).add(side.scale(-130)).add(UP.scale(105)), actor.add(UP.scale(50)));
-        if (tick < 1260) return new Shot(blastActor.add(dir.scale(200)).add(side.scale(-130)).add(UP.scale(105)), blastActor.add(UP.scale(70)));
-        if (tick < 1420) return new Shot(actor.add(dir.scale(120)).add(side.scale(-50)).add(UP.scale(30)), actor.add(UP.scale(40)));
-        // Last: over its shoulder as it walks into the city, the streets ahead of it.
-        double k = smooth((tick - 1420) / (double) (DURATION - 1420));
-        return new Shot(actor.subtract(dir.scale(60 + 15 * k)).add(side.scale(45)).add(UP.scale(62 - 8 * k)), actor.add(dir.scale(140)).add(UP.scale(12)));
+        if (tick >= GUN_DEPART)
+        {
+            Vec3 away = frame(actor(route, GUN_DEPART), forward(route, GUN_DEPART), 620 + 30 * i, 150 + 15 * i, st[2] * 2);
+            double k = (tick - GUN_DEPART) / (double) (GUN_GONE - GUN_DEPART);
+            return gunshipStation(route, i, GUN_DEPART).lerp(away, k * k * (3 - 2 * k) * .4 + k * k * .6);
+        }
+        return gunshipStation(route, i, tick);
+    }
+
+    // ------------------------------------------------------------------ wrecks
+
+    /** A downed craft's fall: from where the lance hit it, carried on by its speed, spun (gunship), until the ground. */
+    public record Wreck(Vec3 hit, Vec3 velocity, int hitTick, boolean spin, double drag) {}
+
+    public static Wreck fighterWreck(Route route)
+    {
+        int t = fighterHitTick();
+        return new Wreck(fighterPath(route, FIGHTER_DOWNED, fighterU(t)), fighterVelocity(route, FIGHTER_DOWNED, t), t, false, .93);
+    }
+
+    public static Wreck gunshipWreck(Route route)
+    {
+        Vec3 at = gunship(route, GUNSHIP_DOWNED, GUNSHIP_HIT - 1e-3);
+        return new Wreck(at, gunshipStation(route, GUNSHIP_DOWNED, GUNSHIP_HIT).subtract(gunshipStation(route, GUNSHIP_DOWNED, GUNSHIP_HIT - 1)), GUNSHIP_HIT, true, .965);
+    }
+
+    /** Where a wreck is {@code dt} ticks after the hit, ignoring the ground; horizontal speed bleeds off, gravity pulls. */
+    public static Vec3 wreckAt(Wreck w, double dt)
+    {
+        double drag = w.drag(), carried = (1 - Math.pow(drag, dt)) / (1 - drag);
+        Vec3 flat = new Vec3(w.velocity().x, 0, w.velocity().z).scale(carried);
+        double y = w.velocity().y * carried - .5 * GRAVITY * dt * dt;
+        Vec3 p = w.hit().add(flat).add(0, y, 0);
+        if (w.spin())
+        {
+            double a = dt * .22, r = Math.min(9, dt * .4);
+            p = p.add(Math.cos(a) * r, 0, Math.sin(a) * r);
+        }
+        return p;
+    }
+
+    /** Ticks from the hit until the wreck reaches the ground under it. */
+    public static int wreckFall(Wreck w, Ground ground)
+    {
+        for (int dt = 1; dt < 400; dt++)
+        {
+            Vec3 p = wreckAt(w, dt);
+            if (p.y <= ground.y(p.x, p.z, w.hit().y - 60) + 1) return dt;
+        }
+        return 400;
+    }
+
+    /** Where a wreck comes down, on the ground. */
+    public static Vec3 wreckLanding(Wreck w, Ground ground)
+    {
+        Vec3 p = wreckAt(w, wreckFall(w, ground));
+        return new Vec3(p.x, ground.y(p.x, p.z, p.y), p.z);
+    }
+
+    // ------------------------------------------------------------------ shots
+
+    public enum Source { SITE, FIGHTER, GUNSHIP }
+
+    /** A missile, rocket or tracer burst member: who fires it (and which), when it leaves and when it meets the field. */
+    public record Shot(Source source, int index, int launch, int flight, boolean tracer, int slot) {}
+
+    /** Every shot of the prologue, in launch order. */
+    public static List<Shot> shots(Route route)
+    {
+        if (route.shots != null) return route.shots;
+        List<Shot> out = new ArrayList<>();
+        for (int i = 0; i < SITES.size(); i++)
+        {
+            var site = SITES.get(i);
+            Vec3 at = sitePosition(route, i, Ground.ROUTE);
+            for (int salvo : site.salvos())
+                for (int k = 0; k < SALVO; k++)
+                {
+                    int launch = salvo + k * SALVO_SPACING;
+                    if (!siteStanding(i, launch)) continue;
+                    double distance = at.distanceTo(actor(route, launch).add(0, FIELD_HEIGHT, 0));
+                    out.add(new Shot(Source.SITE, i, launch, (int) clamp(distance / 6.5, 14, 44), false, k));
+                }
+            if (site.kind() == SiteKind.GUN)
+                for (int burst = site.gunFrom(); burst < site.gunUntil(); burst += BURST_EVERY)
+                    for (int k = 0; k < BURST; k++)
+                    {
+                        int launch = burst + k * BURST_SPACING;
+                        if (!siteStanding(i, launch)) continue;
+                        double distance = at.distanceTo(actor(route, launch).add(0, FIELD_HEIGHT, 0));
+                        out.add(new Shot(Source.SITE, i, launch, (int) clamp(distance / 14, 4, 16), true, k));
+                    }
+        }
+        for (int i = 0; i < FIGHTERS; i++)
+            for (int k = 0; k < 2; k++)
+            {
+                int launch = fighterReleaseTick(i) + 3 * k;
+                if (fighter(route, i, launch) == null) continue;
+                double distance = fighter(route, i, launch).distanceTo(actor(route, launch).add(0, FIELD_HEIGHT, 0));
+                out.add(new Shot(Source.FIGHTER, i, launch, (int) clamp(distance / 8, 12, 40), false, k));
+            }
+        for (int i = 0; i < GUNSHIPS; i++)
+            for (int volley = GUN_ON_STATION + 10 + 5 * i; volley < GUN_DEPART - 5; volley += 16)
+                for (int k = 0; k < 2; k++)
+                {
+                    int launch = volley + 2 * k;
+                    if (gunship(route, i, launch) == null) continue;
+                    double distance = gunship(route, i, launch).distanceTo(actor(route, launch).add(0, FIELD_HEIGHT, 0));
+                    out.add(new Shot(Source.GUNSHIP, i, launch, (int) clamp(distance / 7.5, 10, 36), false, k));
+                }
+        out.sort((a, b) -> Integer.compare(a.launch(), b.launch()));
+        route.shots = Collections.unmodifiableList(out);
+        return route.shots;
+    }
+
+    /** Where a shot leaves from: a cell of the battery's pod, a gun's muzzle, a wing pylon, a rocket pod. */
+    public static Vec3 shotOrigin(Route route, Shot shot, Ground ground)
+    {
+        return switch (shot.source())
+        {
+            case SITE ->
+            {
+                Vec3 base = sitePosition(route, shot.index(), ground);
+                var site = SITES.get(shot.index());
+                Vec3 toward = actor(route, shot.launch()).subtract(base).multiply(1, 0, 1).normalize();
+                Vec3 side = lateral(toward);
+                double offset = site.kind() == SiteKind.GUN ? (shot.slot() % 2 == 0 ? -1.95 : 1.95) : ((shot.slot() % 3) - 1) * 1.2;
+                yield base.add(0, site.kind() == SiteKind.GUN ? 3.6 : 4.4 + (shot.slot() / 3) * 1.1, 0).add(toward.scale(4)).add(side.scale(offset));
+            }
+            case FIGHTER -> fighter(route, shot.index(), shot.launch()).add(0, -.6, 0);
+            case GUNSHIP -> gunship(route, shot.index(), shot.launch()).add(0, -.4, 0);
+        };
+    }
+
+    /** Where a shot ends: on the field, facing where it came from, at the Angel's position when it arrives. */
+    public static Vec3 shotTarget(Route route, Shot shot, Ground ground)
+    {
+        Vec3 from = shotOrigin(route, shot, ground);
+        Vec3 actor = actor(route, shot.launch() + shot.flight());
+        Vec3 impact = fieldImpact(actor, from);
+        // Spread the salvo over the field a little, so six hits are six flashes, not one.
+        Vec3 side = lateral(impact.subtract(actor.add(0, FIELD_HEIGHT, 0)).normalize());
+        double spread = shot.tracer() ? 6 : 9;
+        double a = (shot.slot() * 2.39996 + shot.index() * 1.3 + shot.launch() * .7) % (2 * Math.PI);
+        Vec3 jitter = side.scale(Math.cos(a) * spread).add(0, Math.sin(a) * spread * .7, 0);
+        return fieldImpact(actor, from.add(jitter.scale(from.distanceTo(impact) / FIELD_RADIUS)));
+    }
+
+    /** A missile's position {@code k} (0..1) of the way: a shallow arc, rockets and tracers almost straight. */
+    public static Vec3 shotPoint(Vec3 from, Vec3 to, double k, Shot shot)
+    {
+        Vec3 mid = from.lerp(to, .5);
+        double lift = shot.tracer() ? 0 : shot.source() == Source.SITE ? from.distanceTo(to) * .22 : from.distanceTo(to) * .05;
+        Vec3 control = mid.add(0, lift, 0);
+        double u = 1 - k;
+        return from.scale(u * u).add(control.scale(2 * u * k)).add(to.scale(k * k));
+    }
+
+    // ------------------------------------------------------------------ the lance
+
+    public enum Target { SITE, FIGHTER, GUNSHIP }
+
+    public record Lance(int tick, Target target, int index) {}
+
+    /** The Angel's three light lances: the foreground battery, a fighter, a gunship. */
+    public static final List<Lance> LANCES = List.of(new Lance(SITE_HIT, Target.SITE, SITE_DOWNED),
+            new Lance(fighterHitTick(), Target.FIGHTER, FIGHTER_DOWNED), new Lance(GUNSHIP_HIT, Target.GUNSHIP, GUNSHIP_DOWNED));
+    /** The lance flies this long and burns this long once it lands. */
+    public static final int LANCE_TRAVEL = 2, LANCE_BURN = 10;
+
+    public static Vec3 lanceTarget(Route route, Lance lance, Ground ground)
+    {
+        return switch (lance.target())
+        {
+            case SITE -> sitePosition(route, lance.index(), ground).add(0, 3, 0);
+            case FIGHTER -> fighterWreck(route).hit();
+            case GUNSHIP -> gunshipWreck(route).hit();
+        };
+    }
+
+    // ------------------------------------------------------------------ the N² mine
+
+    /** The mine as it falls (null outside its fall): from high over the Angel, a little ahead, onto its feet. */
+    public static Vec3 n2Mine(Route route, double tick)
+    {
+        if (tick < N2_BLAST - N2_FALL || tick >= N2_BLAST) return null;
+        Vec3 ground = actor(route, N2_BLAST);
+        Vec3 f = forward(route, N2_BLAST);
+        double k = (tick - (N2_BLAST - N2_FALL)) / N2_FALL;
+        Vec3 top = frame(ground, f, 160, 420, -40);
+        return top.lerp(ground.add(0, 6, 0), k * (.4 + .6 * k));
+    }
+
+    // ------------------------------------------------------------------ camera
+
+    public record CameraShot(Vec3 position, Vec3 target, float fov) {}
+
+    /** Where each shot starts (ticks); the camera holds its framing rule from one to the next. */
+    public static final int[] CUTS = {0, 150, 300, 440, 575, 668, 790, N2_BLAST, 1000, 1090, CUT, 1420};
+
+    /** The shot number at {@code tick}. */
+    public static int shotIndex(double tick)
+    {
+        int index = 0;
+        for (int i = 0; i < CUTS.length; i++) if (tick >= CUTS[i]) index = i;
+        return index;
+    }
+
+    /**
+     * The directed camera at {@code tick}, before the client lifts it out of the ground. {@code actor} is the actor's
+     * feet now (on the real ground), {@code blast} where the mine went off.
+     */
+    public static CameraShot camera(Route route, double tick, Vec3 actor, Vec3 blast, Ground ground)
+    {
+        Vec3 f = forward(route, tick);
+        Vec3 chest = actor.add(0, 34, 0);
+        switch (shotIndex(tick))
+        {
+            case 0 ->
+            {
+                // Down the valley: the Angel walks toward us out of the Odawara side, the airfield and both ridges behind it.
+                double k = smooth(tick / 150);
+                return new CameraShot(frame(actor, f, 215 - 45 * k, 72 - 16 * k, -58 + 10 * k), actor.add(0, 26, 0).subtract(f.scale(20)), 62);
+            }
+            case 1 ->
+            {
+                // At its feet, looking up as it strides past; the first salvos burst on the field above.
+                double k = smooth((tick - 150) / 150);
+                return new CameraShot(frame(actor, f, 62 - 22 * k, 2.5, -38 - 8 * k), actor.add(0, 50, 0), 64);
+            }
+            case 2 ->
+            {
+                // Behind the foreground battery: its salvo arcs away from us onto the field, then the lance answers.
+                Vec3 site = sitePosition(route, SITE_DOWNED, ground);
+                Vec3 away = site.subtract(actor).multiply(1, 0, 1).normalize();
+                return new CameraShot(site.add(away.scale(30)).add(lateral(away).scale(-10)).add(0, 12, 0), chest, 58);
+            }
+            case 3 ->
+            {
+                // Over the city-side end of the valley, behind the strike: the fighters come past us onto the Angel.
+                return new CameraShot(frame(actor, f, 175, 58, -26), actor.add(0, 40, 0), 66);
+            }
+            case 4 ->
+            {
+                // The wreck comes down beside it; the Angel walks on.
+                Vec3 crash = wreckLanding(fighterWreck(route), ground);
+                Vec3 look = chest.lerp(new Vec3(crash.x, actor.y + 10, crash.z), .4);
+                return new CameraShot(frame(actor, f, 110, 14, -70), look, 64);
+            }
+            case 5 ->
+            {
+                // Behind the middle gunship: its rockets go away from us, the lead one takes the lance.
+                Vec3 g = gunship(route, 1, Math.min(tick, GUN_DEPART - 1));
+                if (g == null) g = gunshipStation(route, 1, tick);
+                Vec3 away = g.subtract(chest).normalize();
+                return new CameraShot(g.add(away.scale(34)).add(0, 7, 0), chest.add(0, 4, 0), 60);
+            }
+            case 6 ->
+            {
+                // The gunships run for the city; the mine falls out of the sky onto the Angel.
+                return new CameraShot(frame(actor, f, 245, 92, -72), actor.add(0, 70, 0), 66);
+            }
+            case 7 ->
+            {
+                // The blast from the plateau's edge: held still, wide enough for the fireball and the cloud.
+                Vec3 bf = forward(route, N2_BLAST);
+                return new CameraShot(frame(blast, bf, 250, 42, -80), blast.add(0, 85, 0), 74);
+            }
+            case 8 ->
+            {
+                // Just outside the base surge, the Angel a dark shape in the thinning smoke.
+                Vec3 bf = forward(route, N2_BLAST);
+                return new CameraShot(frame(blast, bf, 165, 26, -55), actor.add(0, 36, 0), 58);
+            }
+            case 9 ->
+            {
+                // Low in front of it as it steps out of the smoke toward us.
+                Vec3 bf = forward(route, N2_BLAST);
+                return new CameraShot(frame(blast, bf, 52, 3, -14), actor.add(0, 46, 0), 66);
+            }
+            case 10 ->
+            {
+                // Inside the ring line, from the city side: the Angel comes on, the last batteries fire.
+                double k = smooth((tick - CUT) / (1420 - CUT));
+                return new CameraShot(frame(actor, f, 140 - 25 * k, 40 - 6 * k, 32), actor.add(0, 34, 0), 64);
+            }
+            default ->
+            {
+                // Last: over its shoulder as it walks into the city, the streets ahead of it.
+                double k = smooth((tick - 1420) / (double) (DURATION - 1420));
+                return new CameraShot(frame(actor, f, -60 - 15 * k, 62 - 8 * k, 45), frame(actor, f, 140, 12, 0), 66);
+            }
+        }
+    }
+
+    /**
+     * Where the viewers' chunk window centres during camera shot {@code shot} (or the whole prologue for -1): the middle
+     * of everything the camera and the actor visit then (the shots sampled at the route's own heights).
+     */
+    public static Vec3 stageCentre(Route route, int shot)
+    {
+        double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+        int from = shot < 0 ? 0 : CUTS[shot], to = shot < 0 || shot + 1 >= CUTS.length ? DURATION : CUTS[shot + 1];
+        for (int t = from; t < to; t += 5)
+        {
+            Vec3 a = actor(route, t);
+            Vec3 c = camera(route, t, a, actor(route, N2_BLAST), Ground.ROUTE).position();
+            for (Vec3 p : new Vec3[] {a, c})
+            {
+                minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+                minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+            }
+        }
+        return new Vec3((minX + maxX) / 2, actor(route, from).y, (minZ + maxZ) / 2);
     }
 
     /**
@@ -225,5 +778,21 @@ public final class SachielPrologueTimelineR66
     public static float letterbox(double tick)
     {
         return (float) (smooth(tick / FADE) * (1 - smooth((tick - (DURATION - 2 * FADE)) / (2 * FADE))));
+    }
+
+    /** Static over the cut: 0..1. */
+    public static float signalLoss(double tick)
+    {
+        double d = tick - CUT;
+        if (d < -CUT_IN || d > CUT_OUT) return 0;
+        return (float) (d < 0 ? smooth((d + CUT_IN) / CUT_IN) : 1 - smooth((d - CUT_OUT * .4) / (CUT_OUT * .6)));
+    }
+
+    /** The N² flash over the whole picture: 0..1, white at once, fading over a second and a half. */
+    public static float n2Flash(double tick)
+    {
+        double d = tick - N2_BLAST;
+        if (d < 0 || d > 34) return 0;
+        return (float) (d < 2 ? 1 : Math.exp(-(d - 2) / 9));
     }
 }

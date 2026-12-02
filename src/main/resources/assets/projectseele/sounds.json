@@ -1152,5 +1152,105 @@
         "stream": false
       }
     ]
+  },
+  "prologue_impact_1": {
+    "subtitle": "subtitles.projectseele.prologue_impact",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_impact_1",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_impact_2": {
+    "subtitle": "subtitles.projectseele.prologue_impact",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_impact_2",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_impact_3": {
+    "subtitle": "subtitles.projectseele.prologue_impact",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_impact_3",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_craft_explosion": {
+    "subtitle": "subtitles.projectseele.prologue_craft_explosion",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_craft_explosion",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_crash": {
+    "subtitle": "subtitles.projectseele.prologue_crash",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_crash",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_n2_blast": {
+    "subtitle": "subtitles.projectseele.prologue_n2_blast",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_n2_blast",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_missile_launch": {
+    "subtitle": "subtitles.projectseele.prologue_missile_launch",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_missile_launch",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_gun_burst": {
+    "subtitle": "subtitles.projectseele.prologue_gun_burst",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_gun_burst",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_jet_pass": {
+    "subtitle": "subtitles.projectseele.prologue_jet_pass",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_jet_pass",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_light_lance": {
+    "subtitle": "subtitles.projectseele.prologue_light_lance",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_light_lance",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
   }
 }

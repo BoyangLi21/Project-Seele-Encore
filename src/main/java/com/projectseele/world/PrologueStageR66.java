@@ -27,6 +27,10 @@ import java.util.*;
  * moves the client's window onto the stage, sends the stage's chunks nearest the focus first, and pairs the scenery
  * entities by hand; at the end it moves the window back and resends the chunks the client let go of.
  *
+ * The window can move once (R66 prologue cut, recentre): the client is given the new centre, the chunks it still holds
+ * inside the new window stay, the rest are remembered as stale so the restore can forget them, and the new window's
+ * chunks are sent nearest the focus first. Its chunks can be loaded on the server ahead of the move (preload).
+ *
  * Scenery entities refuse vanilla tracking (broadcastToPlayer is false for the prologue tag): vanilla's own
  * ServerEntity shares the entity's position codec and clears its dirty data, so a second stream's relative moves would
  * go wrong. Every player who sees the scenery, viewer or bystander, gets absolute positions and full data from here.
@@ -42,7 +46,8 @@ final class PrologueStageR66
     private static final class Viewer
     {
         long section;
-        final LongOpenHashSet sent = new LongOpenHashSet();
+        boolean moved;
+        final LongOpenHashSet sent = new LongOpenHashSet(), stale = new LongOpenHashSet();
     }
 
     private static final class Scenery
@@ -59,23 +64,67 @@ final class PrologueStageR66
     }
 
     private final ServerLevel level;
-    private final ChunkPos centre;
+    private ChunkPos centre;
     private final int window;
     private final List<ChunkPos> chunks = new ArrayList<>();
+    private final Set<ChunkPos> ticketed = new HashSet<>();
+    private Vec3 focus;
     private final Map<UUID, Viewer> viewers = new HashMap<>();
     private final Map<Integer, Scenery> scenery = new LinkedHashMap<>();
     private long ticketsRefreshed = Long.MIN_VALUE;
+    private int packets, waiting, vanilla;
 
     PrologueStageR66(ServerLevel level, Vec3 centre, Vec3 focus)
     {
         this.level = level;
         this.centre = new ChunkPos(net.minecraft.core.BlockPos.containing(centre));
         this.window = windowRadius(level.getServer());
+        chunks.addAll(windowAround(this.centre));
+        focus(focus);
+    }
+
+    private List<ChunkPos> windowAround(ChunkPos c)
+    {
+        List<ChunkPos> out = new ArrayList<>();
         int r = window - 1;
         for (int dx = -r; dx <= r; dx++)
             for (int dz = -r; dz <= r; dz++)
-                if (dx * dx + dz * dz <= r * r) chunks.add(new ChunkPos(this.centre.x + dx, this.centre.z + dz));
-        focus(focus);
+                if (dx * dx + dz * dz <= r * r) out.add(new ChunkPos(c.x + dx, c.z + dz));
+        return out;
+    }
+
+    /** How far from the centre a point may lie and still stand on ground every viewer holds, in blocks. */
+    double reach()
+    {
+        return Math.max(1, window - 2) * 16.0D;
+    }
+
+    /** Loads the chunks of a window round {@code at} on the server, so a later recentre there can send them at once. */
+    void preload(Vec3 at)
+    {
+        for (var c : windowAround(new ChunkPos(net.minecraft.core.BlockPos.containing(at))))
+            if (ticketed.add(c)) level.getChunkSource().addRegionTicket(TICKET, c, 0, c);
+    }
+
+    /** Moves every viewer's window to {@code at}: chunks still inside it stay on the client, the rest go stale. */
+    void recentre(Vec3 at)
+    {
+        var next = new ChunkPos(net.minecraft.core.BlockPos.containing(at));
+        if (next.equals(centre)) return;
+        centre = next;
+        chunks.clear();
+        chunks.addAll(windowAround(next));
+        if (focus != null) focus(focus);
+        ticketsRefreshed = Long.MIN_VALUE;
+        for (var viewer : viewers.values())
+        {
+            viewer.moved = true;
+            for (var it = viewer.sent.iterator(); it.hasNext(); )
+            {
+                var c = new ChunkPos(it.nextLong());
+                if (Math.abs(c.x - centre.x) > window || Math.abs(c.z - centre.z) > window) { viewer.stale.add(c.toLong()); it.remove(); }
+            }
+        }
     }
 
     /** The half-width of a client's chunk window, as ClientChunkCache sizes it from the server's view distance. */
@@ -87,6 +136,7 @@ final class PrologueStageR66
     /** Stage chunks nearest this point go first. */
     void focus(Vec3 at)
     {
+        focus = at;
         double fx = at.x / 16 - .5, fz = at.z / 16 - .5;
         chunks.sort(Comparator.comparingDouble(c -> (c.x - fx) * (c.x - fx) + (c.z - fz) * (c.z - fz)));
     }
@@ -125,10 +175,12 @@ final class PrologueStageR66
     void tick(Collection<ServerPlayer> watching)
     {
         long now = level.getGameTime();
-        if (!watching.isEmpty() && now - ticketsRefreshed >= 100)
+        // MIN_VALUE means "never": now - MIN_VALUE overflows to a negative number, so it is tested on its own (until
+        // R66 the stage never put its tickets down and only showed chunks something else had loaded).
+        if (!watching.isEmpty() && (ticketsRefreshed == Long.MIN_VALUE || now - ticketsRefreshed >= 100))
         {
             ticketsRefreshed = now;
-            for (var c : chunks) level.getChunkSource().addRegionTicket(TICKET, c, 0, c);
+            for (var c : chunks) { ticketed.add(c); level.getChunkSource().addRegionTicket(TICKET, c, 0, c); }
         }
         Set<UUID> keep = new HashSet<>();
         for (var player : watching) keep.add(player.getUUID());
@@ -149,14 +201,15 @@ final class PrologueStageR66
                 viewer = new Viewer();
                 viewers.put(player.getUUID(), viewer);
             }
-            else if (viewer.section == section)
+            else if (viewer.section == section && !viewer.moved)
             {
                 sendChunks(player, viewer);
                 continue;
             }
-            // New, or vanilla re-centred the window on the player (it does on every section change): take it back.
+            // New, moved, or vanilla re-centred the window on the player (it does on every section change): take it back.
+            if (!viewer.moved) { viewer.stale.addAll(viewer.sent); viewer.sent.clear(); }
             viewer.section = section;
-            viewer.sent.clear();
+            viewer.moved = false;
             player.connection.send(new ClientboundSetChunkCacheCenterPacket(centre.x, centre.z));
             sendChunks(player, viewer);
         }
@@ -171,11 +224,12 @@ final class PrologueStageR66
             if (budget <= 0) break;
             if (viewer.sent.contains(c.toLong())) continue;
             var chunk = level.getChunkSource().getChunkNow(c.x, c.z);
-            if (chunk == null) continue;
+            if (chunk == null) { waiting++; continue; }
             viewer.sent.add(c.toLong());
             // Vanilla already sent it, and it lies inside the stage window too.
-            if (tracked(c, player)) continue;
+            if (tracked(c, player)) { vanilla++; continue; }
             player.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null));
+            packets++;
             budget--;
         }
     }
@@ -224,6 +278,16 @@ final class PrologueStageR66
         ForgeEventFactory.onStopEntityTracking(s.entity, player);
     }
 
+    /** For the log: what the stage has sent so far. */
+    String report()
+    {
+        int held = 0;
+        for (var viewer : viewers.values()) held = Math.max(held, viewer.sent.size());
+        return "centre=" + centre + " window=" + window + " chunks=" + chunks.size() + " viewers=" + viewers.size() + " held=" + held
+                + " packets=" + packets + " vanilla=" + vanilla + " notLoadedYet=" + waiting
+                + " scenery=" + scenery.values().stream().map(x -> x.entity.getId() + (x.entity.isRemoved() ? " removed" : "") + " seen by " + x.seen.size()).toList();
+    }
+
     /** Unpairs the scenery and gives every viewer its own window back. */
     void close()
     {
@@ -234,15 +298,18 @@ final class PrologueStageR66
             if (player != null && player.level() == level) restore(player, entry.getValue());
         }
         viewers.clear();
-        for (var c : chunks) level.getChunkSource().removeRegionTicket(TICKET, c, 0, c);
+        for (var c : ticketed) level.getChunkSource().removeRegionTicket(TICKET, c, 0, c);
+        ticketed.clear();
     }
 
     private void restore(ServerPlayer player, Viewer viewer)
     {
         var home = player.getLastSectionPos();
         player.connection.send(new ClientboundSetChunkCacheCenterPacket(home.x(), home.z()));
-        // Stage chunks inside the home window that vanilla never sent would sit there stale.
-        for (long packed : viewer.sent)
+        // Stage chunks inside the home window that vanilla never sent would sit there stale, from either window.
+        var shown = new LongOpenHashSet(viewer.sent);
+        shown.addAll(viewer.stale);
+        for (long packed : shown)
         {
             var c = new ChunkPos(packed);
             if (Math.abs(c.x - home.x()) <= window && Math.abs(c.z - home.z()) <= window && !tracked(c, player))

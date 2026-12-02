@@ -35,7 +35,9 @@ public final class SeeleNetwork
     // 93 adds the umbilical cable's path (ClientboundUmbilicalTrailR66), which a 92 peer has no packet for.
     // 94 adds when a launch will stop at a street exit (ClientboundLaunchSurfacingR66), which a 93 peer has no
     // packet for.
-    private static final String PROTOCOL_VERSION = "94";
+    // 95: the Sachiel prologue's start packet carries the route's two legs (the Odawara valley rebuild), which a 94
+    // peer would read as the old straight approach.
+    private static final String PROTOCOL_VERSION = "95";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),

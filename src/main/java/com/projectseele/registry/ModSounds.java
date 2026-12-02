@@ -61,6 +61,18 @@ public class ModSounds
     // R66: the cannon's own charge (tools/build_cannon_charge_r66.py), no longer Ramiel's beam_charge. Same reach the
     // cannon had on beam_charge, so who hears it does not change.
     public static final RegistryObject<SoundEvent> CANNON_CHARGE=registerFixed("cannon_charge",384);
+    // R66: the Sachiel UN prologue's battle and N2 mine (tools/build_prologue_audio_r66.py). Variable range: the
+    // prologue client stretches the volume so a far directed camera still hears them.
+    public static final RegistryObject<SoundEvent> PROLOGUE_IMPACT_1=register("prologue_impact_1");
+    public static final RegistryObject<SoundEvent> PROLOGUE_IMPACT_2=register("prologue_impact_2");
+    public static final RegistryObject<SoundEvent> PROLOGUE_IMPACT_3=register("prologue_impact_3");
+    public static final RegistryObject<SoundEvent> PROLOGUE_CRAFT_EXPLOSION=register("prologue_craft_explosion");
+    public static final RegistryObject<SoundEvent> PROLOGUE_CRASH=register("prologue_crash");
+    public static final RegistryObject<SoundEvent> PROLOGUE_N2_BLAST=register("prologue_n2_blast");
+    public static final RegistryObject<SoundEvent> PROLOGUE_MISSILE_LAUNCH=register("prologue_missile_launch");
+    public static final RegistryObject<SoundEvent> PROLOGUE_GUN_BURST=register("prologue_gun_burst");
+    public static final RegistryObject<SoundEvent> PROLOGUE_JET_PASS=register("prologue_jet_pass");
+    public static final RegistryObject<SoundEvent> PROLOGUE_LIGHT_LANCE=register("prologue_light_lance");
     public static final RegistryObject<SoundEvent> EVA_DRIVE_LOOP=register("eva_drive_loop");
     public static final RegistryObject<SoundEvent> EVA_RIFLE_FIRE=register("eva_rifle_fire");
     public static final RegistryObject<SoundEvent> SHAMSHEL_WHIP_CHARGE=register("shamshel_whip_charge");

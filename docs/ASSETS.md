@@ -46,6 +46,14 @@ R10 负责人授权下载的九份 Battle Orchestra 模型与纹理仅放在 `ex
 | `sounds/cannon_vent.ogg` | 开火后炮身冷却排气 | 原创：`tools/build_cannon_sight_audio_r64.py` 固定种子数学合成（阀门低频一响，随后是音高和响度一起下降的高频噪声），无采样 |
 | `sounds/cannon_fuse.ogg` | 熔断器弹出、推入 | 原创：`tools/build_cannon_sight_audio_r64.py` 固定种子数学合成（相隔 0.09 秒的两下低频撞击，各带一小段金属泛音），无采样 |
 | `sounds/cannon_charge.ogg` | 阳电子炮蓄力（手持炮和八岛固定炮位，此前借用拉米尔的 `beam_charge`） | R66 原创：`tools/build_cannon_charge_r66.py` 候选 A `transformer_yard` 固定种子数学合成（负责人 2026-11-30 选定：七组变压器接入、接触器闷响，50 Hz 电网哼声升到 66 Hz 并随铁芯饱和变厚，电弧从零星爆裂长到密集嘶响），无采样、无振铃/拨弦/槌击类音色；3.0 秒，默认 60 tick 蓄力时以原速播放 |
+| `sounds/prologue_impact_1.ogg`、`prologue_impact_2.ogg`、`prologue_impact_3.ogg` | 萨基尔联合国军序章：导弹、火箭弹打在 A.T. 力场上炸开（三个种子，游戏随机挑一个） | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（短促爆裂、胸腔闷响（85→36 Hz 短扫频）、中频爆体、碎屑噼啪、山谷回声），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_craft_explosion.ogg` | 序章：战斗机、炮艇、炮台被光枪击中爆炸 | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（双响爆炸、燃油火球轰鸣、金属碎片的噪声撞击声（无振铃）、低频滚动），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_crash.ogg` | 序章：残骸坠地 | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（沉重的地面撞击、碎石、燃烧噼啪），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_n2_blast.ogg` | 序章：N² 地雷（按冲击波到达镜头的时刻播放） | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（冲击波前沿、42→18 Hz 的次低频压力、持续轰鸣、群山回荡的滚雷、14 秒低频尾音），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_missile_launch.ogg` | 序章：导弹发射 | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（点火爆响、火箭发动机的轰鸣（频带下滑）），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_gun_burst.ogg` | 序章：双联高射炮九发连射 | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（每发一个高频爆裂加低频闷响），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_jet_pass.ogg` | 序章：战斗机编队掠过（声源跟着编队移动） | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（宽频轰鸣按多普勒下滑，涡轮啸声用窄带噪声而不是正弦），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_light_lance.ogg` | 序章：使徒的光枪 | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（上升的充能、放电爆裂、调幅噪声的嗡嗡嘶响（不是音调）），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
 
 全部由脚本以固定随机种子生成，可复现；无采样、无原作旋律。许可随仓库 MIT。`tools/gen_sounds.ps1` 已在 c0ffbb9e 清理时移出工作树，取用见 git 历史；上表其余未标 R61 的文件仍由它生成。
 
@@ -700,3 +708,8 @@ R66 起列车播报的日语、中文、英文三段都是预先合成的语音�
 | `lance_walk_r66` 行进 | Great Sword Walk | `Great_Sword_Walk.fbx` | `c9cc7257-b96c-11e4-a802-0aaa78deedf9` |
 | `lance_run_r66` 奔跑 | Great Sword Run | `Great_Sword_Run_2.fbx` | `c9cce2a9-b96c-11e4-a802-0aaa78deedf9` |
 | `lance_back_r66` 后退 | Great Sword Walk（Great Sword Backward Walk） | `Great_Sword_Walk_2.fbx` | `c9cc73a7-b96c-11e4-a802-0aaa78deedf9` |
+
+## R66 萨基尔联合国军序章的飞机、炮台与 N² 地雷（原创程序模型）
+
+- `mesh/prologue_un_r66.json`：倾转旋翼炮艇（含旋翼）、战斗机、六联装导弹炮台（底座和发射箱）、双联高射炮（底座和炮塔）、N² 地雷，全部由 `tools/build_prologue_un_r66.py` 用方盒、棱柱和放样截面拼出，造型是本项目自己的设计（联合国灰配蓝色标识），不取自原作的模型、设定图或画面。
+- 序章里的火球、烟、蘑菇云、冲击波尘墙和凝结壳都是实时程序几何，烟雾贴图沿用原创的 `FinaleSmokeTextureR42` 密度贴图；音效见上表 `prologue_*`。
