@@ -75,7 +75,8 @@ public final class SurfaceAngelPlanR52
             for(int i=1;i<route.size();i++)if(route.get(i).distanceTo(route.get(i-1))>64
                     ||chapter.equals("sachiel")&&Math.abs(route.get(i).y-route.get(i-1).y)>2)
                 throw new IllegalArgumentException("Surface route is not continuous");
-            sites.put(chapter,new Site(chapter,spawn,List.copyOf(route),intercept,yaw,speed,radius,range,period,damage));
+            // R66: the authored line is validated as written; Sachiel walks the street's measured clear line.
+            sites.put(chapter,new Site(chapter,spawn,SurfaceAngelCorridorR66.route(id,chapter,List.copyOf(route)),intercept,yaw,speed,radius,range,period,damage));
         }
         try
         {

@@ -41,6 +41,16 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> ARMOR_BEAM_AGE_R52=net.minecraft.network.syncher.SynchedEntityData.defineId(SachielEntity.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
     private static final net.minecraft.network.syncher.EntityDataAccessor<org.joml.Vector3f> ARMOR_BEAM_AIM_R52=net.minecraft.network.syncher.SynchedEntityData.defineId(SachielEntity.class,net.minecraft.network.syncher.EntityDataSerializers.VECTOR3);
     private final EvaPoseSignalClock armorBeamClockR52=new EvaPoseSignalClock();
+    /** R66: arms drawn in and box narrowed for the march down a street (SachielSqueezeR66). */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> SQUEEZE_R66=net.minecraft.network.syncher.SynchedEntityData.defineId(SachielEntity.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    private boolean squeezedR66;private float squeezeR66,squeezeBeforeR66;
+    public boolean isSqueezedR66(){return squeezedR66;}
+    /** Server: fold or free the arms; the box changes with it on both sides. */
+    public void setSqueezedR66(boolean folded)
+    {if(level().isClientSide||folded==squeezedR66)return;squeezedR66=folded;entityData.set(SQUEEZE_R66,folded);refreshDimensions();}
+    public float squeezeWeightR66(float partial){return SachielSqueezeR66.weight(squeezeBeforeR66,squeezeR66,partial);}
+    @Override public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose)
+    {var full=super.getDimensions(pose);return squeezedR66?net.minecraft.world.entity.EntityDimensions.scalable(SachielSqueezeR66.FOLDED_WIDTH,full.height):full;}
     public boolean isArmorBeamR52(){return entityData.get(ARMOR_BEAM_AGE_R52)>=0;}
     public float armorBeamAgeR52(float partial){return level().isClientSide?armorBeamClockR52.sample(FirstBattleSignals.clientFrameTime()):entityData.get(ARMOR_BEAM_AGE_R52);}
     public Vec3 armorBeamAimR52(){return new Vec3(entityData.get(ARMOR_BEAM_AIM_R52));}
@@ -68,7 +78,8 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     public CompoundTag strikeEntryR36(){return entityData.get(STRIKE_FROM);}
     public boolean strikeReadyR34(){return meleeRecovery<=0;}
     public boolean lastStrikeConnectedR36(){return strikeHit;}
-    @Override public void onSyncedDataUpdated(net.minecraft.network.syncher.EntityDataAccessor<?> key){super.onSyncedDataUpdated(key);if(key.equals(STRIKE_AGE)&&strikeClock!=null&&level().isClientSide)strikeClock.accept(entityData.get(STRIKE_AGE),false,true);if(key.equals(ARMOR_BEAM_AGE_R52)&&armorBeamClockR52!=null&&level().isClientSide)armorBeamClockR52.accept(entityData.get(ARMOR_BEAM_AGE_R52),false,true);}
+    @Override public void onSyncedDataUpdated(net.minecraft.network.syncher.EntityDataAccessor<?> key){super.onSyncedDataUpdated(key);if(key.equals(STRIKE_AGE)&&strikeClock!=null&&level().isClientSide)strikeClock.accept(entityData.get(STRIKE_AGE),false,true);if(key.equals(ARMOR_BEAM_AGE_R52)&&armorBeamClockR52!=null&&level().isClientSide)armorBeamClockR52.accept(entityData.get(ARMOR_BEAM_AGE_R52),false,true);
+        if(key.equals(SQUEEZE_R66)&&level().isClientSide&&squeezedR66!=entityData.get(SQUEEZE_R66)){squeezedR66=entityData.get(SQUEEZE_R66);refreshDimensions();}}
     @Override public boolean doHurtTarget(net.minecraft.world.entity.Entity entity)
     {
         if(!(entity instanceof LivingEntity living))return false;
@@ -266,7 +277,7 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     @Override public boolean isFirstBattleEva(){return false;}
     public boolean isFirstBattleActive(){return FIRST_BATTLE.active(this);}
     public boolean hasUsedFirstBattle(){return firstBattleUsed;}
-    @Override protected void defineSynchedData(){super.defineSynchedData();FIRST_BATTLE.define(this.entityData);SachielTacticsR34.define(this.entityData);this.entityData.define(FIELD,900F);this.entityData.define(STRIKE_AGE,-1);this.entityData.define(STRIKE_MODE,0);this.entityData.define(STRIKE_AIM,new org.joml.Vector3f());this.entityData.define(STRIKE_FROM,new CompoundTag());this.entityData.define(ARMOR_BEAM_AGE_R52,-1);this.entityData.define(ARMOR_BEAM_AIM_R52,new org.joml.Vector3f());}
+    @Override protected void defineSynchedData(){super.defineSynchedData();FIRST_BATTLE.define(this.entityData);SachielTacticsR34.define(this.entityData);this.entityData.define(FIELD,900F);this.entityData.define(STRIKE_AGE,-1);this.entityData.define(STRIKE_MODE,0);this.entityData.define(STRIKE_AIM,new org.joml.Vector3f());this.entityData.define(STRIKE_FROM,new CompoundTag());this.entityData.define(ARMOR_BEAM_AGE_R52,-1);this.entityData.define(ARMOR_BEAM_AIM_R52,new org.joml.Vector3f());this.entityData.define(SQUEEZE_R66,false);}
     public void beginFirstBattle(FirstBattleSignals.Spec spec,int partner)
     {
         cancelArmorBeamR52();
@@ -357,6 +368,9 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     public void tick()
     {
         super.tick();
+        squeezeBeforeR66=squeezeR66;squeezeR66=SachielSqueezeR66.approach(squeezeR66,squeezedR66);
+        // Folded only while the surface march drives it (AI off); anything else that moves it gets its arms back.
+        if(squeezedR66&&!level().isClientSide&&(!isNoAi()||isFirstBattleActive()||isDeadOrDying()))setSqueezedR66(false);
         if(isDeadOrDying()){if(!level().isClientSide)cancelArmorBeamR52();return;}
         if(isFirstBattleActive()){if(!level().isClientSide)cancelArmorBeamR52();return;}
         if(!this.level().isClientSide&&!firstBattleUsed&&this.getHealth()<=this.getMaxHealth()*.32F&&this.tickCount%5==0)

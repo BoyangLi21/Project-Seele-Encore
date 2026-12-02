@@ -39,7 +39,7 @@ public final class SeeleNetwork
     // peer would read as the old straight approach.
     // 96: no packet changes, but the prologue's timeline moved (a longer blast, leg B on the east boulevard) and the
     // client now walks the actor: a 95 peer would draw the blast, the cut and the walk at the wrong ticks and places.
-    private static final String PROTOCOL_VERSION = "96";
+    private static final String PROTOCOL_VERSION = "97";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
