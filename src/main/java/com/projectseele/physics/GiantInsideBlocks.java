@@ -50,8 +50,12 @@ public final class GiantInsideBlocks
     private static final int UNTESTED = 0, TRUSTED = 1, REJECTED = -1;
     /** Boxes that must match before the vanilla walk is dropped, and blocks they must have shown between them. */
     private static final int COMPARED_BOXES = 40, COMPARED_BLOCKS = 200;
-    /** Giants that touch nothing never show that many blocks; this many matching boxes are enough then. */
-    private static final int COMPARED_BOXES_BARE = 2000;
+    /**
+     * Giants that touch nothing never show that many blocks; this many matching boxes are enough then. (Each box
+     * compared is also walked the vanilla way, every cell through the chunk cache: at 2000 a Unit walking on open
+     * ground paid that, on the client and the server, for most of a minute of every session.)
+     */
+    private static final int COMPARED_BOXES_BARE = 200;
     private static final long MIX = 0x9E3779B97F4A7C15L;
     private static final Predicate<BlockState> MODDED_AIR = found -> found.isAir()
             && !found.is(Blocks.AIR) && !found.is(Blocks.CAVE_AIR) && !found.is(Blocks.VOID_AIR);

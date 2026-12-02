@@ -8594,6 +8594,12 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         // Vanilla selects players using the entire giant bounding box, then
         // calls player.push(this). Empty space between a wreck's limbs must
         // not repel a crew member as though the whole box were solid.
+        // The pilot rides this Unit, and push() does nothing to a rider of the
+        // same vehicle: asked first, so the body is not posed and its hulls
+        // projected for nothing. On the pilot's client that was every tick, a
+        // millisecond and a half of each (R66 frame-time measurement,
+        // 2026-12-02: frames with a client tick were 5 ms slower).
+        if(other.isPassengerOfSameVehicle(this))return;
         if(other instanceof Player&&!com.projectseele.physics.CombatBodyContacts.overlap(this,other.getBoundingBox()))return;
         super.doPush(other);
     }
