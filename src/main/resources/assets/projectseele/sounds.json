@@ -1252,5 +1252,25 @@
         "stream": false
       }
     ]
+  },
+  "prologue_step": {
+    "subtitle": "subtitles.projectseele.prologue_step",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_step",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_n2_rumble": {
+    "subtitle": "subtitles.projectseele.prologue_n2_rumble",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_n2_rumble",
+        "attenuation_distance": 64,
+        "stream": true
+      }
+    ]
   }
 }

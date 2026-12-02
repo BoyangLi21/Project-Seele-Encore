@@ -223,7 +223,9 @@ public final class SachielPrologueR66
             actor.setTarget(null);
             actor.setPos(at.x, at.y, at.z);
             actor.setYRot(run.yaw); actor.yBodyRot = actor.yHeadRot = run.yaw;
-            SachielTacticsR34.recordMotion(actor, delta);
+            // The client walks the actor and plays its steps from its own clock (SachielPrologueClientR66): no
+            // gameplay foley here, or each step would sound twice and a tick apart.
+            SachielTacticsR34.recordMotion(actor, delta, false);
         }
         run.actorAt = at;
     }

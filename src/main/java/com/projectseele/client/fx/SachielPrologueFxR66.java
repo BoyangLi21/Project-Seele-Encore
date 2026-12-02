@@ -38,10 +38,15 @@ import static com.projectseele.world.SachielPrologueTimelineR66.*;
 /**
  * R66 Sachiel UN prologue, everything the client draws besides the Angel: the gunships, fighters, batteries and guns
  * (PrologueMeshesR66), missiles with their smoke, tracers, the Angel's light lance, fire and smoke from every hit,
- * explosion and crash, burning wrecks, and the N² mine's blast: the flash, an expanding fireball, a condensation shell,
- * the shock front and its dust wall racing over the ground, the stem and rolling cap of the mushroom cloud, the base
- * surge and smoke that lasts to the end. Fire is additive soft sprites, smoke translucent ones (the finale's original
- * density sprite), glows the energy ribbons; all drawn after particles, sized in blocks so they read from far away.
+ * explosion and crash, burning wrecks, and the N² mine's blast: the flash and its glare, an expanding fireball, two
+ * condensation shells, the shock front and its dust wall racing over the ground, the stem and rolling cap of the mushroom
+ * cloud, the base surge, the smoke that swallows the Angel and thins to show it regenerating against its own fire, and
+ * smoke that lasts to the end. Fire is additive soft sprites, smoke translucent ones (the finale's original density
+ * sprite), glows the energy ribbons; all drawn after particles, sized in blocks so they read from far away.
+ *
+ * Owner 2026-12-02 (playing c849b834): the blast was not big or lasting enough; the fireball, the cloud and the dust
+ * now stay about twice as long, the shroud hides the Angel completely until SachielPrologueTimelineR66.HIDE_UNTIL, and
+ * the flash, the shock front and the dust wall are larger and brighter.
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID, value = Dist.CLIENT)
 public final class SachielPrologueFxR66
@@ -601,22 +606,24 @@ public final class SachielPrologueFxR66
         // Ground zero glowing under the cloud.
         double since = t - N2_BLAST;
         Vec3 blast = SachielPrologueClientR66.blast();
-        if (blast != null && since > 0 && since < 300)
+        if (blast != null && since > 0 && since < 560)
         {
-            float a = (float) Math.exp(-since / 90);
+            float a = (float) Math.exp(-since / 160);
             poses.pushPose();
             poses.translate(blast.x - cam.x, blast.y + .6 - cam.y, blast.z - cam.z);
             // A burning rim spreading out under the smoke, not a painted disc.
-            RibbonRenderer.drawGroundRing(poses.last().pose(), out, (float) (26 + since * .35), 9, 1, .42F, .1F, .32F * a);
-            RibbonRenderer.drawGroundRing(poses.last().pose(), out, (float) (16 + since * .2), 5, 1, .62F, .22F, .28F * a);
+            RibbonRenderer.drawGroundRing(poses.last().pose(), out, (float) (34 + since * .3), 13, 1, .42F, .1F, .4F * a);
+            RibbonRenderer.drawGroundRing(poses.last().pose(), out, (float) (20 + since * .18), 7, 1, .62F, .22F, .36F * a);
+            RibbonRenderer.drawGroundRing(poses.last().pose(), out, (float) (60 + since * .5), 18, 1, .32F, .06F, .22F * a);
             poses.popPose();
-            // The shock front: a bright line racing out over the ground for the first seconds.
-            if (since < 60)
+            // The shock front: a bright line racing out over the ground for the first seconds, a fainter one after it.
+            if (since < 90)
             {
-                float r = (float) shockRadius(since), fa = (float) (1 - since / 60);
+                float r = (float) shockRadius(since), fa = (float) (1 - since / 90);
                 poses.pushPose();
                 poses.translate(blast.x - cam.x, blast.y + 1.5 - cam.y, blast.z - cam.z);
-                RibbonRenderer.drawGroundRing(poses.last().pose(), out, r, 2.5F + r * .01F, 1, .9F, .75F, .5F * fa * fa);
+                RibbonRenderer.drawGroundRing(poses.last().pose(), out, r, 4F + r * .016F, 1, .92F, .78F, .9F * fa * fa);
+                RibbonRenderer.drawGroundRing(poses.last().pose(), out, r * .82F, 3F + r * .01F, 1, .8F, .6F, .45F * fa * fa);
                 poses.popPose();
             }
         }
@@ -626,7 +633,7 @@ public final class SachielPrologueFxR66
 
     public static double shockRadius(double since)
     {
-        return since <= 0 ? 0 : 520 * (1 - Math.exp(-since / 45)) + since * 1.2;
+        return since <= 0 ? 0 : 700 * (1 - Math.exp(-since / 50)) + since * 1.5;
     }
 
     private static double hash(int i, int salt)
@@ -636,60 +643,107 @@ public final class SachielPrologueFxR66
         return ((n ^ (n >>> 16)) & 0x7fffffff) / (double) 0x7fffffff;
     }
 
-    private static double fireballRadius(double since) { return 75 * (1 - Math.exp(-since / 7)); }
+    private static double fireballRadius(double since) { return 95 * (1 - Math.exp(-since / 8)); }
 
-    private static double capHeight(double since) { return since < 12 ? 0 : 30 + 240 * (1 - Math.exp(-(since - 12) / 85)); }
+    private static double capHeight(double since) { return since < 12 ? 0 : 40 + 330 * (1 - Math.exp(-(since - 12) / 110)); }
 
-    private static double capRadius(double since) { return since < 20 ? 0 : 22 + 62 * (1 - Math.exp(-(since - 20) / 95)); }
+    private static double capRadius(double since) { return since < 20 ? 0 : 28 + 92 * (1 - Math.exp(-(since - 20) / 120)); }
 
-    /** How much of the cloud is left: all of it for twenty-five seconds, then thinning, never gone before the end. */
+    /** How much of the cloud is left: all of it for thirty-seven seconds, then thinning, never gone before the end. */
     private static float cloudAlpha(double since)
     {
-        return (float) Mth.clamp(1 - (since - 500) / 700, .45, 1);
+        return (float) Mth.clamp(1 - (since - 750) / 600, .55, 1);
     }
 
     private static Vec3 fireballCentre(Vec3 blast, double since)
     {
         double r = fireballRadius(since);
-        return blast.add(0, r * .55 + Math.min(since, 160) * .55, 0);
+        return blast.add(0, r * .55 + Math.min(since, 260) * .5, 0);
     }
 
     private static void n2Fire(VertexConsumer out, Matrix4f pose, Vec3 cam, Vector3f right, Vector3f up, float partial)
     {
         Vec3 blast = SachielPrologueClientR66.blast();
         if (blast == null) return;
-        double since = SachielPrologueClientR66.elapsed(partial) - N2_BLAST;
-        if (since < 0 || since > 260) return;
+        double t = SachielPrologueClientR66.elapsed(partial);
+        double since = t - N2_BLAST;
+        if (since < 0) return;
+        silhouetteGlow(out, pose, cam, right, up, partial, t);
+        if (since > 440) return;
         double r = fireballRadius(since);
         Vec3 c = fireballCentre(blast, since);
-        int n = 76;
+        // The glare: a sun on the ground for the first seconds, washing over everything round it.
+        if (since < 70)
+        {
+            float g = (float) Math.pow(1 - since / 70, 2);
+            quad(out, pose, rel(c, cam), right, up, (float) (r * 2.6 + 60), 0, 1, .95F, .82F, .95F * g);
+            quad(out, pose, rel(c, cam), right, up, (float) (r * 1.3 + 25), 1.3F, 1, 1, .95F, g);
+        }
+        int n = 96;
         for (int i = 0; i < n; i++)
         {
             double y = 1 - 2 * (i + .5) / n, rr = Math.sqrt(1 - y * y), phi = i * 2.39996 + since * .01 * (hash(i, 1) - .5);
             double depth = .3 + .7 * hash(i, 2);
             Vec3 d = new Vec3(Math.cos(phi) * rr, y * (y < 0 ? .55 : 1), Math.sin(phi) * rr);
             Vec3 at = c.add(d.scale(r * depth));
-            float h = (float) (Math.exp(-since / (38 + 30 * (1 - depth))) * (1.15 - .35 * depth));
+            float h = (float) (Math.exp(-since / (62 + 46 * (1 - depth))) * (1.2 - .35 * depth));
             float[] col = heat(h);
-            float a = (float) Mth.clamp(1 - (since - 30 - 60 * (1 - depth)) / 120, 0, 1) * .85F;
-            quad(out, pose, rel(at, cam), right, up, (float) (r * (.32 + .22 * hash(i, 3))), (float) (hash(i, 4) * 6.28 + since * .01),
+            float a = (float) Mth.clamp(1 - (since - 60 - 110 * (1 - depth)) / 220, 0, 1) * .9F;
+            quad(out, pose, rel(at, cam), right, up, (float) (r * (.34 + .24 * hash(i, 3))), (float) (hash(i, 4) * 6.28 + since * .01),
                     col[0], col[1], col[2], a);
         }
         // Fire inside the rising stem and under the cap.
         double hc = capHeight(since), rc = capRadius(since);
-        for (int i = 0; i < 18 && since > 15; i++)
+        for (int i = 0; i < 26 && since > 15; i++)
         {
             double k = hash(i, 9), ang = i * 2.39996 + since * .02;
-            Vec3 at = blast.add(Math.cos(ang) * (8 + 10 * k), k * hc * .85, Math.sin(ang) * (8 + 10 * k));
-            float[] col = heat((float) (.55 * Math.exp(-since / 110)));
-            quad(out, pose, rel(at, cam), right, up, (float) (16 + 10 * k), (float) (k * 6.28), col[0], col[1], col[2], (float) (.7 * Math.exp(-since / 140)));
+            Vec3 at = blast.add(Math.cos(ang) * (9 + 13 * k), k * hc * .85, Math.sin(ang) * (9 + 13 * k));
+            float[] col = heat((float) (.6 * Math.exp(-since / 170)));
+            quad(out, pose, rel(at, cam), right, up, (float) (19 + 12 * k), (float) (k * 6.28), col[0], col[1], col[2], (float) (.75 * Math.exp(-since / 200)));
         }
-        for (int i = 0; i < 20 && since > 25; i++)
+        for (int i = 0; i < 26 && since > 25; i++)
         {
-            double ang = i * Mth.TWO_PI / 20 + since * .006;
+            double ang = i * Mth.TWO_PI / 26 + since * .006;
             Vec3 at = blast.add(Math.cos(ang) * rc * .8, hc - rc * .25, Math.sin(ang) * rc * .8);
-            float[] col = heat((float) (.5 * Math.exp(-(since - 25) / 90)));
-            quad(out, pose, rel(at, cam), right, up, (float) (rc * .45), (float) (hash(i, 5) * 6.28), col[0], col[1], col[2], (float) (.6 * Math.exp(-(since - 25) / 110)));
+            float[] col = heat((float) (.55 * Math.exp(-(since - 25) / 140)));
+            quad(out, pose, rel(at, cam), right, up, (float) (rc * .45), (float) (hash(i, 5) * 6.28), col[0], col[1], col[2], (float) (.65 * Math.exp(-(since - 25) / 170)));
+        }
+    }
+
+    /**
+     * Fire glowing in the smoke behind the Angel, from where it stands as seen from the camera: while it is hidden the
+     * smoke there burns orange, and as the smoke opens the Angel (drawn dark) stands against it. Depth-tested, so the
+     * body cuts its own shape out of the glow.
+     */
+    private static void silhouetteGlow(VertexConsumer out, Matrix4f pose, Vec3 cam, Vector3f right, Vector3f up, float partial, double t)
+    {
+        if (t < N2_BLAST + 20 || t >= SILHOUETTE_UNTIL + 40) return;
+        Vec3 actor = SachielPrologueClientR66.actorAt(partial);
+        Vec3 away = actor.subtract(cam).multiply(1, 0, 1);
+        away = away.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : away.normalize();
+        Vec3 side = lateral(away);
+        // The glow sinks low as the body comes back into the picture (it cuts its shape out of the glow, which must not
+        // appear at a stroke) and rises behind it as the smoke opens.
+        double sink = t < HIDE_UNTIL ? .15 + .4 * (1 - Mth.clamp((t - HIDE_UNTIL + 60) / 60, 0, 1)) : .15 + .85 * Mth.clamp((t - HIDE_UNTIL) / 70, 0, 1);
+        float level = (float) (Mth.clamp((t - N2_BLAST - 20) / 40, 0, 1) * sink * (1 - Mth.clamp((t - SILHOUETTE_UNTIL + 40) / 80, 0, 1)));
+        float flicker = .85F + .15F * Mth.sin((float) t * .37F) * Mth.sin((float) t * .113F + 1);
+        for (int i = 0; i < 9; i++)
+        {
+            double k = hash(i, 40);
+            Vec3 at = actor.add(away.scale(14 + 10 * k)).add(side.scale((hash(i, 41) - .5) * 30)).add(0, 8 + 50 * hash(i, 42), 0);
+            float[] col = heat((float) (.42 + .12 * k));
+            quad(out, pose, rel(at, cam), right, up, (float) (22 + 12 * k), (float) (k * 6.28 + t * .004), col[0], col[1], col[2], .42F * level * flicker);
+        }
+        // The burns themselves: hot points on the body that fade as they close.
+        float regen = (float) (Mth.clamp((t - Math.max(REGEN_FROM, HIDE_UNTIL)) / 40, 0, 1) * (1 - Mth.clamp((t - REGEN_UNTIL + 60) / 60, 0, 1)));
+        if (regen <= 0) return;
+        Vec3 toward = away.reverse();
+        for (int i = 0; i < 7; i++)
+        {
+            double k = hash(i, 43);
+            Vec3 at = actor.add(toward.scale(5)).add(side.scale((hash(i, 44) - .5) * 14)).add(0, 14 + 40 * hash(i, 45), 0);
+            float pulse = .6F + .4F * Mth.sin((float) (t * .21 + i * 1.9));
+            quad(out, pose, rel(at, cam), right, up, (float) (3.5 + 3 * k), 0, 1, .55F, .25F, .5F * regen * pulse);
         }
     }
 
@@ -707,43 +761,46 @@ public final class SachielPrologueFxR66
         var ground = SachielPrologueClientR66.ground();
         float fade = cloudAlpha(since);
         // The cloud is lit by its own fire for a long while: at dusk it must still read as a cloud, not a dark blot.
-        float glow = (float) Math.exp(-since / 420);
+        float glow = (float) Math.exp(-since / 520);
         daylight = Math.max(daylight, .55F + .3F * glow);
-        double hc = capHeight(since), rc = capRadius(since), minor = 14 + .36 * rc;
+        double hc = capHeight(since), rc = capRadius(since), minor = 16 + .36 * rc;
         // Smoke taking over the fireball as it cools and lifts into the cap.
-        if (since < 220)
+        if (since < 420)
         {
             double r = fireballRadius(since);
             Vec3 c = fireballCentre(blast, since);
-            float a = (float) (Mth.clamp((since - 14) / 50, 0, 1) * Mth.clamp(1 - (since - 120) / 100, 0, 1)) * .85F * fade;
-            for (int i = 0; i < 48; i++)
+            float a = (float) (Mth.clamp((since - 14) / 50, 0, 1) * Mth.clamp(1 - (since - 260) / 160, 0, 1)) * .9F * fade;
+            for (int i = 0; i < 56; i++)
             {
-                double y = 1 - 2 * (i + .5) / 48, rr = Math.sqrt(1 - y * y), phi = i * 2.39996;
+                double y = 1 - 2 * (i + .5) / 56, rr = Math.sqrt(1 - y * y), phi = i * 2.39996;
                 Vec3 at = c.add(new Vec3(Math.cos(phi) * rr, y * .7, Math.sin(phi) * rr).scale(r * (.55 + .4 * hash(i, 6))));
                 float tone = (float) (.22 + .12 * hash(i, 7)) * daylight;
-                quad(out, pose, rel(at, cam), right, up, (float) (r * .42), (float) (hash(i, 8) * 6.28), tone * 1.1F, tone * .95F, tone * .82F, a);
+                quad(out, pose, rel(at, cam), right, up, (float) (r * .45), (float) (hash(i, 8) * 6.28), tone * 1.1F, tone * .95F, tone * .82F, a);
             }
         }
         if (since > 14)
         {
             // Stem: smoke climbing a column that narrows to the cap.
-            float a = (float) Mth.clamp((since - 14) / 40, 0, 1) * .8F * fade;
-            for (int i = 0; i < 30; i++)
+            float a = (float) Mth.clamp((since - 14) / 40, 0, 1) * .85F * fade;
+            // The stem's foot is the smoke the Angel stands in: it thins with the shroud until the cut takes us away.
+            double tick = since + N2_BLAST;
+            float foot = tick >= HIDE_UNTIL && tick < CUT ? .35F + .65F * (float) Math.pow(shroud(tick), 1.5) : 1;
+            for (int i = 0; i < 40; i++)
             {
                 double k = (hash(i, 10) + since * .004) % 1, h = k * hc * .9, ang = i * 2.39996 + since * .015;
-                double radius = 11 + 34 * (1 - k) * (1 - k);
+                double radius = 14 + 42 * (1 - k) * (1 - k);
                 Vec3 at = blast.add(Math.cos(ang) * radius * .6, h + 6, Math.sin(ang) * radius * .6);
                 float tone = (float) (.3 + .1 * hash(i, 11)) * daylight;
                 float stemWarm = (float) (warm(since) * (1 - k) * .3);
-                quad(out, pose, rel(at, cam), right, up, (float) (radius * .9 + 7), (float) (hash(i, 12) * 6.28 + since * .004), tone + stemWarm, tone * .95F + stemWarm * .3F, tone * .88F, a);
+                quad(out, pose, rel(at, cam), right, up, (float) (radius * .9 + 7), (float) (hash(i, 12) * 6.28 + since * .004), tone + stemWarm, tone * .95F + stemWarm * .3F, tone * .88F, h < 80 ? a * foot : a);
             }
         }
         if (since > 20)
         {
             // Cap: a torus rolling up its outside and in over its top, a dome above it; warm underneath while it burns.
-            float a = (float) Mth.clamp((since - 20) / 40, 0, 1) * .88F * fade;
-            float warm = (float) Math.exp(-(since - 20) / 300);
-            int around = 20, tube = 4;
+            float a = (float) Mth.clamp((since - 20) / 40, 0, 1) * .9F * fade;
+            float warm = (float) Math.exp(-(since - 20) / 380);
+            int around = 24, tube = 5;
             for (int i = 0; i < around; i++)
                 for (int j = 0; j < tube; j++)
                 {
@@ -756,7 +813,7 @@ public final class SachielPrologueFxR66
                     float r = tone + (float) (warm * under * .45), g = tone * .95F + (float) (warm * under * .12), b = tone * .9F;
                     quad(out, pose, rel(at, cam), right, up, (float) (minor * 1.05), (float) (hash(i, j + 20) * 6.28 + since * .003), r, g, b, a);
                 }
-            for (int i = 0; i < 14; i++)
+            for (int i = 0; i < 20; i++)
             {
                 double ang = i * 2.39996, k = hash(i, 14);
                 Vec3 at = blast.add(Math.cos(ang) * rc * .7 * k, hc + minor * .9, Math.sin(ang) * rc * .7 * k);
@@ -766,45 +823,83 @@ public final class SachielPrologueFxR66
         }
         // The dust wall the shock front drives over the ground, then the base surge rolling out low and slow.
         double shock = shockRadius(since);
-        if (since < 130)
+        if (since < 230)
         {
-            float a = (float) (1 - since / 130) * .75F;
-            for (int i = 0; i < 44; i++)
-            {
-                double ang = i * Mth.TWO_PI / 44 + hash(i, 16) * .1;
-                double x = blast.x + Math.cos(ang) * shock, z = blast.z + Math.sin(ang) * shock;
-                double size = 10 + shock * .025;
-                // The wall rolls past the camera, not over it: the picture must not go blind.
-                if (Math.hypot(x - cam.x, z - cam.z) < size * 2.2) continue;
-                double y = ground.y(x, z, blast.y) + size * .35;
-                float tone = (float) (.5 + .1 * hash(i, 17)) * daylight;
-                quad(out, pose, rel(new Vec3(x, y, z), cam), right, up, (float) size, (float) (hash(i, 18) * 6.28), tone, tone * .9F, tone * .78F, a);
-            }
+            // The dust wall: lit by the flash at first, two rows high, thick until it has run far out.
+            float a = (float) Math.pow(1 - since / 230, .7) * .92F;
+            float lit = (float) Math.exp(-since / 40) * .35F;
+            for (int row = 0; row < 2; row++)
+                for (int i = 0; i < (row == 0 ? 72 : 40); i++)
+                {
+                    int count = row == 0 ? 72 : 40;
+                    double ang = i * Mth.TWO_PI / count + hash(i, 16 + row * 30) * .1;
+                    double reach = shock * (row == 0 ? 1 : .93);
+                    double x = blast.x + Math.cos(ang) * reach, z = blast.z + Math.sin(ang) * reach;
+                    double size = (14 + reach * .04) * (row == 0 ? 1 : .85);
+                    // The wall rolls past the camera, not over it: the picture must not go blind.
+                    if (Math.hypot(x - cam.x, z - cam.z) < size * 2.2) continue;
+                    double y = ground.y(x, z, blast.y) + size * (row == 0 ? .4 : 1.35);
+                    float tone = (float) (.62 + .1 * hash(i, 17)) * daylight;
+                    quad(out, pose, rel(new Vec3(x, y, z), cam), right, up, (float) size, (float) (hash(i, 18 + row) * 6.28),
+                            tone + lit, tone * .9F + lit * .8F, tone * .78F + lit * .5F, a * (row == 0 ? 1 : .75F));
+                }
         }
-        double surge = 40 + 160 * (1 - Math.exp(-since / 140));
-        float sa = (float) (Mth.clamp(since / 30, 0, 1) * Mth.clamp(1 - (since - 150) / 300, .35, 1)) * .62F * fade;
-        for (int i = 0; i < 34; i++)
+        double surge = 60 + 260 * (1 - Math.exp(-since / 160));
+        float sa = (float) (Mth.clamp(since / 30, 0, 1) * Mth.clamp(1 - (since - 200) / 400, .4, 1)) * .7F * fade;
+        for (int i = 0; i < 48; i++)
         {
-            double ang = i * Mth.TWO_PI / 34 + hash(i, 19) * .2, k = .55 + .45 * hash(i, 20);
+            double ang = i * Mth.TWO_PI / 48 + hash(i, 19) * .2, k = .55 + .45 * hash(i, 20);
             double x = blast.x + Math.cos(ang) * surge * k, z = blast.z + Math.sin(ang) * surge * k;
-            double size = 24 + 10 * hash(i, 21);
+            double size = 28 + 14 * hash(i, 21);
             double y = ground.y(x, z, blast.y) + size * .5;
             float tone = (float) (.3 + .1 * hash(i, 22)) * daylight;
             quad(out, pose, rel(new Vec3(x, y, z), cam), right, up, (float) size, (float) (hash(i, 23) * 6.28 + since * .002), tone, tone * .93F, tone * .84F, sa);
         }
-        // The Angel stands in thick smoke until it walks out of it.
-        if (since > 30 && since < RESUME - N2_BLAST + 60)
+        drawShroud(out, pose, cam, right, up, partial, since + N2_BLAST, daylight);
+    }
+
+    /**
+     * The smoke round the Angel (owner 2026-12-02: thick enough to hide it): a ring of heavy smoke all round it and,
+     * between it and whoever watches, a wall three puffs deep, solid while SachielPrologueTimelineR66.shroud is 1 and
+     * thinning with it. Lit warm from below by the fire at its feet.
+     */
+    private static void drawShroud(VertexConsumer out, Matrix4f pose, Vec3 cam, Vector3f right, Vector3f up, float partial, double t, float daylight)
+    {
+        float thick = shroud(t);
+        if (thick <= 0) return;
+        // Many puffs overlap in front of it: each fades faster than the shroud, or the stack stays opaque until the
+        // shroud is nearly gone and the dark shape never shows through it.
+        float ringAlpha = .95F * (float) Math.pow(thick, 1.6), wallAlpha = .97F * (float) Math.pow(thick, 2.2);
+        Vec3 actor = SachielPrologueClientR66.actorAt(partial);
+        double since = t - N2_BLAST;
+        float warm = (float) (.22 * Math.exp(-since / 260));
+        for (int i = 0; i < 28; i++)
         {
-            Vec3 actor = SachielPrologueClientR66.actorAt(partial);
-            float a = (float) (Mth.clamp((since - 30) / 30, 0, 1) * Mth.clamp(1 - (since - (REGEN_FROM - N2_BLAST)) / 160, .25, 1)) * .7F;
-            for (int i = 0; i < 16; i++)
-            {
-                double ang = i * 2.39996 + since * .01, k = hash(i, 24);
-                Vec3 at = actor.add(Math.cos(ang) * (10 + 16 * k), 6 + 40 * hash(i, 25), Math.sin(ang) * (10 + 16 * k));
-                float tone = (float) (.24 + .08 * k) * daylight;
-                quad(out, pose, rel(at, cam), right, up, (float) (16 + 8 * k), (float) (k * 6.28), tone, tone * .94F, tone * .86F, a);
-            }
+            double ang = i * 2.39996 + since * .006, k = hash(i, 24);
+            Vec3 at = actor.add(Math.cos(ang) * (10 + 14 * k), 6 + 58 * hash(i, 25), Math.sin(ang) * (10 + 14 * k));
+            float tone = (float) (.2 + .08 * k) * daylight;
+            float under = (float) (1 - hash(i, 25));
+            quad(out, pose, rel(at, cam), right, up, (float) (17 + 9 * k), (float) (k * 6.28 + since * .003),
+                    tone + warm * under, tone * .94F + warm * under * .35F, tone * .86F, ringAlpha);
         }
+        Vec3 toward = cam.subtract(actor).multiply(1, 0, 1);
+        if (toward.lengthSqr() < 1e-6) return;
+        toward = toward.normalize();
+        Vec3 side = lateral(toward);
+        for (int layer = 0; layer < 3; layer++)
+            for (int col = -2; col <= 2; col++)
+                for (int row = 0; row < 5; row++)
+                {
+                    int i = layer * 25 + (col + 2) * 5 + row;
+                    double drift = Math.sin(since * .01 + i) * 2;
+                    Vec3 at = actor.add(toward.scale(20 + layer * 9 + 4 * hash(i, 26)))
+                            .add(side.scale(col * 12 + (hash(i, 27) - .5) * 6 + drift))
+                            .add(0, 4 + row * 14 + (hash(i, 28) - .5) * 6, 0);
+                    float tone = (float) (.21 + .07 * hash(i, 29)) * daylight;
+                    float under = row == 0 ? 1 : row == 1 ? .5F : 0;
+                    quad(out, pose, rel(at, cam), right, up, (float) (15 + 4 * hash(i, 30)), (float) (hash(i, 31) * 6.28 + since * .002),
+                            tone + warm * under, tone * .95F + warm * under * .35F, tone * .88F, wallAlpha);
+                }
     }
 
     /** The condensation shell: a pale sphere racing out from the fireball for the first second, clearest at its rim. */
@@ -813,9 +908,13 @@ public final class SachielPrologueFxR66
         Vec3 blast = SachielPrologueClientR66.blast();
         if (blast == null) return;
         double since = SachielPrologueClientR66.elapsed(partial) - N2_BLAST;
-        if (since < 2 || since > 28) return;
-        float radius = (float) (since * 11), base = (float) (1 - (since - 2) / 26) * .32F;
-        Vec3 c = blast.add(0, 20, 0);
+        if (since < 2 || since > 44) return;
+        shell(out, poses, cam, blast.add(0, 20, 0), (float) (since * 13), (float) (1 - (since - 2) / 42) * .5F);
+        if (since > 7) shell(out, poses, cam, blast.add(0, 14, 0), (float) ((since - 7) * 8.5), (float) Mth.clamp(1 - (since - 7) / 37, 0, 1) * .3F);
+    }
+
+    private static void shell(VertexConsumer out, PoseStack poses, Vec3 cam, Vec3 c, float radius, float base)
+    {
         poses.pushPose();
         poses.translate(c.x - cam.x, c.y - cam.y, c.z - cam.z);
         Matrix4f pose = poses.last().pose();

@@ -73,6 +73,9 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> PROLOGUE_GUN_BURST=register("prologue_gun_burst");
     public static final RegistryObject<SoundEvent> PROLOGUE_JET_PASS=register("prologue_jet_pass");
     public static final RegistryObject<SoundEvent> PROLOGUE_LIGHT_LANCE=register("prologue_light_lance");
+    // R66: the prologue actor's tread, and the blast's long rumble played with its roar when the shock front arrives.
+    public static final RegistryObject<SoundEvent> PROLOGUE_STEP=register("prologue_step");
+    public static final RegistryObject<SoundEvent> PROLOGUE_N2_RUMBLE=register("prologue_n2_rumble");
     public static final RegistryObject<SoundEvent> EVA_DRIVE_LOOP=register("eva_drive_loop");
     public static final RegistryObject<SoundEvent> EVA_RIFLE_FIRE=register("eva_rifle_fire");
     public static final RegistryObject<SoundEvent> SHAMSHEL_WHIP_CHARGE=register("shamshel_whip_charge");

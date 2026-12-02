@@ -10,8 +10,9 @@ import java.util.List;
  * R66 UN prologue to the Sachiel chapter (episode 1's structure, original lines), rebuilt after the owner's 2026-12-02
  * playtest: the Angel comes up the valley from the Odawara side, the valley's batteries and guns, a fighter strike and
  * three gunships throw everything at it and every hit stops on its A.T. Field, its light lance downs a battery, a
- * fighter and a gunship, the UN sets off an N² mine on the airfield, the Angel stands in the fire and regenerates, the
- * picture breaks up, and it is next seen inside the ring line, walking into the city to the real Sachiel's spawn.
+ * fighter and a gunship, the UN sets off an N² mine on the airfield, the smoke swallows the Angel whole, it is seen again
+ * as a dark shape regenerating as the smoke thins, walks out of it, the picture breaks up, and it is next seen inside the
+ * ring line, walking into the city along the east boulevard.
  *
  * Server and client read this pure timeline: the server walks the actor and sends the lines; the client points the
  * camera and draws the aircraft, the batteries, the missiles, the lance, the explosions and the blast (none of it is a
@@ -19,20 +20,31 @@ import java.util.List;
  * count from the prologue's start.
  *
  * The route has two legs. Leg A is the airfield valley east of the city, walked west (from the Odawara side) until the
- * cut; leg B starts inside the ring line on the plateau north of the towers and ends on the real spawn. Between them lie
- * a ravine and the ring viaduct (deck 13 to 40 blocks over the ground), which a sixty-block giant cannot cross without
- * walking through them, so the picture cuts there on a burst of static after the blast. Both legs were measured on the
- * formal world's height maps (2026-12-02): the airfield is flat at y 73 from x 690 to 350, the plateau at y 81 with
- * only kiosks in the way. Another world (another spawn) gets one straight approach instead, with no jump.
+ * cut; leg B is the east boulevard inside the ring line, walked west toward the towers. Between them lie a ravine and the
+ * ring viaduct (deck 13 to 40 blocks over the ground), which a sixty-block giant cannot cross without walking through
+ * them, so the picture cuts there on a burst of static after the blast. Both legs were checked block by block on a copy
+ * of the formal world (2026-12-02, owner: it walked through bridges and buildings): nothing solid stands in the walking
+ * body's envelope (legs and body 10 blocks either side from three blocks over the soles to the head, the arms 21 either
+ * side from fifteen up). The plateau's old way to the real spawn went through a shaft's barrier floors, a kiosk canopy
+ * and the towers' arms, so leg B ends on the boulevard, 130 blocks short of the real spawn: the prologue fades out on
+ * it and the real Sachiel appears at its spawn as before. Another world (another spawn) gets one straight approach
+ * instead, with no jump.
  */
 public final class SachielPrologueTimelineR66
 {
-    public static final int DURATION = 1700;
-    /** The N² mine goes off; the actor stands in the fire until RESUME and walks again until the cut. */
-    public static final int N2_BLAST = 860, RESUME = 1140, CUT = 1180;
+    public static final int DURATION = 1660;
+    /**
+     * The N² mine goes off; the actor stands in the fire until RESUME and walks again until the cut. Owner 2026-12-02:
+     * the blast must last; the smoke hides the Angel completely for a while and thins slowly to show it regenerating.
+     */
+    public static final int N2_BLAST = 860, RESUME = 1370, CUT = 1450;
+    /** It slows to a halt over this many ticks as the mine falls, and takes as long to get going again. */
+    public static final int RAMP = 30;
     /** Static covers the cut from CUT - CUT_IN to CUT + CUT_OUT; the stage moves its window inside it. */
     public static final int CUT_IN = 8, CUT_OUT = 14;
-    public static final int REGEN_FROM = 1020, REGEN_UNTIL = 1170;
+    public static final int REGEN_FROM = 1160, REGEN_UNTIL = 1400;
+    /** Nothing of the actor is drawn while the smoke is solid round it; it shows dark until SILHOUETTE_UNTIL. */
+    public static final int HIDE_FROM = N2_BLAST + 12, HIDE_UNTIL = 1170, SILHOUETTE_UNTIL = 1400;
     /** From here the prologue has told the commander it is an Angel, so the chapter's alert skips its first two lines. */
     public static final int PATTERN_BLUE = 560;
     public static final int FADE = 14;
@@ -75,14 +87,14 @@ public final class SachielPrologueTimelineR66
             new Line(640, UN_AIR, UN, "radio.projectseele.prologue.7"),
             new Line(735, HYUGA, CMD, "radio.projectseele.prologue.8"),
             new Line(800, UN_COMMANDER, UN, "radio.projectseele.prologue.9"),
-            new Line(870, HYUGA, CMD, "radio.projectseele.prologue.10"),
-            new Line(960, UN_STAFF, UN, "radio.projectseele.prologue.11"),
-            new Line(1040, AOBA, CMD, "radio.projectseele.prologue.12"),
-            new Line(1110, MAYA, CMD, "radio.projectseele.prologue.13"),
-            new Line(1200, AOBA, CMD, "radio.projectseele.prologue.14"),
-            new Line(1290, UN_COMMANDER, UN, "radio.projectseele.prologue.15"),
-            new Line(1380, GENDO, CMD, "radio.projectseele.prologue.16"),
-            new Line(1460, FUYUTSUKI, CMD, "radio.projectseele.prologue.17"));
+            new Line(885, HYUGA, CMD, "radio.projectseele.prologue.10"),
+            new Line(1000, UN_STAFF, UN, "radio.projectseele.prologue.11"),
+            new Line(1180, AOBA, CMD, "radio.projectseele.prologue.12"),
+            new Line(1255, MAYA, CMD, "radio.projectseele.prologue.13"),
+            new Line(1320, UN_COMMANDER, UN, "radio.projectseele.prologue.15"),
+            new Line(1385, GENDO, CMD, "radio.projectseele.prologue.16"),
+            new Line(1468, AOBA, CMD, "radio.projectseele.prologue.14"),
+            new Line(1560, FUYUTSUKI, CMD, "radio.projectseele.prologue.17"));
 
     private SachielPrologueTimelineR66() {}
 
@@ -122,13 +134,16 @@ public final class SachielPrologueTimelineR66
     // ------------------------------------------------------------------ route
 
     private static final Vec3 UP = new Vec3(0, 1, 0);
-    /** The formal world's Sachiel spawn, which the measured valley route ends on. */
+    /** The formal world's Sachiel spawn: the measured valley route is used where the chapter spawns here. */
     public static final Vec3 VALLEY_SPAWN = new Vec3(10.5, 81, 15.5);
-    /** Leg A: the airfield valley, walked west from the Odawara side. Leg B: the plateau inside the ring to the spawn. */
+    /**
+     * Leg A: the airfield valley, walked west from the Odawara side. Leg B: the east boulevard inside the ring, walked
+     * west from where the hills behind it end (x 212) to where the arms would reach the first tower (x 140).
+     */
     public static final List<Vec3> VALLEY_A = List.of(new Vec3(682, 73, -118), new Vec3(520, 73, -110), new Vec3(366, 73, -101));
-    public static final List<Vec3> VALLEY_B = List.of(new Vec3(142, 81, -89), new Vec3(56, 81, -50), new Vec3(18, 81, -16), VALLEY_SPAWN);
-    /** The straight approach elsewhere: leg A ends where leg B starts, so nothing jumps. */
-    public static final double STRAIGHT_A = 320, STRAIGHT_B = 170;
+    public static final List<Vec3> VALLEY_B = List.of(new Vec3(212, 81, 4), new Vec3(140, 81, 4));
+    /** The straight approach elsewhere: leg A ends where leg B starts, so nothing jumps; both walked at leg A's pace. */
+    public static final double STRAIGHT_A = 320, STRAIGHT_B = 72;
 
     /** The ground under a point (the client's height map); the timeline itself only knows the route's own heights. */
     public interface Ground
@@ -255,21 +270,54 @@ public final class SachielPrologueTimelineR66
         return tick < CUT ? 0 : 1;
     }
 
+    /** Leg A's walking time in full-pace ticks: the two ramps each count half. */
+    private static final double LEG_A_TICKS = N2_BLAST - RAMP + CUT - RESUME;
+
+    /**
+     * Full-pace ticks walked on leg A by {@code tick}: it slows to a halt over RAMP ticks as the mine comes down and
+     * takes RAMP ticks to get going again (half a cosine each way, so the walk eases into the guard and out of it).
+     */
+    private static double legATicks(double tick)
+    {
+        double t = Math.max(0, tick);
+        double stop = N2_BLAST - RAMP;
+        if (t <= stop) return t;
+        if (t < N2_BLAST) { double u = (t - stop) / RAMP; return stop + RAMP * (u + Math.sin(Math.PI * u) / Math.PI) / 2; }
+        if (t <= RESUME) return stop + RAMP / 2.0;
+        if (t < RESUME + RAMP) { double u = (t - RESUME) / RAMP; return stop + RAMP / 2.0 + RAMP * (u - Math.sin(Math.PI * u) / Math.PI) / 2; }
+        return stop + Math.min(t, CUT) - RESUME;
+    }
+
     /** Leg A is walked while not standing in the blast, leg B from the cut to the end: both at about 0.35 b/t. */
     public static double walked(Route route, double tick)
     {
-        if (tick < CUT)
-        {
-            double moving = Math.min(Math.max(tick, 0), N2_BLAST) + clamp(tick - RESUME, 0, CUT - RESUME);
-            return route.length(0) * moving / (N2_BLAST + CUT - RESUME);
-        }
+        if (tick < CUT) return route.length(0) * legATicks(tick) / LEG_A_TICKS;
         return route.length(1) * clamp((tick - CUT) / (double) (DURATION - CUT), 0, 1);
     }
 
-    /** Blocks per tick while walking on a leg. */
+    /** Blocks per tick at full pace on a leg. */
     public static double speed(Route route, int leg)
     {
-        return leg == 0 ? route.length(0) / (N2_BLAST + CUT - RESUME) : route.length(1) / (DURATION - CUT);
+        return leg == 0 ? route.length(0) / LEG_A_TICKS : route.length(1) / (DURATION - CUT);
+    }
+
+    /** Blocks per tick at {@code tick}: the full pace, or less while it slows for the mine and gets going again. */
+    public static double pace(Route route, double tick)
+    {
+        if (tick >= CUT) return tick < DURATION ? speed(route, 1) : 0;
+        double share;
+        if (tick < N2_BLAST - RAMP) share = 1;
+        else if (tick < N2_BLAST) share = (1 + Math.cos(Math.PI * (tick - (N2_BLAST - RAMP)) / RAMP)) / 2;
+        else if (tick < RESUME) share = 0;
+        else if (tick < RESUME + RAMP) share = (1 - Math.cos(Math.PI * (tick - RESUME) / RAMP)) / 2;
+        else share = 1;
+        return speed(route, 0) * share;
+    }
+
+    /** Distance walked since the prologue began, both legs together (the walk cycle's clock; the cut adds a gap). */
+    public static double strideDistance(Route route, double tick)
+    {
+        return walked(route, tick) + (leg(tick) == 1 ? route.length(0) + 100 : 0);
     }
 
     /** The actor's feet at {@code tick} at the route's height (the server and client put them on the real ground). */
@@ -311,7 +359,8 @@ public final class SachielPrologueTimelineR66
     /**
      * Leg A's lateral points north (right of a westward walk): the sites that way stand on the flat strip along the
      * airfield's north edge, under the hills (which rise 1 in 1.6 from 75 blocks out); the others on the open south
-     * apron 90 blocks the other way. Leg B's sites stand on the plateau inside the ring.
+     * apron 90 blocks the other way. Leg B's sites stand on the open lots south of the boulevard (its lateral points
+     * north), clear of the fences, the low roofs and the towers (checked on the formal world's copy).
      */
     public static final List<Site> SITES = List.of(
             new Site(0, 60, 68, SiteKind.LAUNCHER, new int[] {175, 330}, 0, 0),
@@ -322,9 +371,9 @@ public final class SachielPrologueTimelineR66
             new Site(0, 30, 64, SiteKind.GUN, new int[0], 200, 600),
             new Site(0, 175, -100, SiteKind.GUN, new int[0], 228, 620),
             new Site(0, 270, -98, SiteKind.GUN, new int[0], 256, 640),
-            new Site(1, 30, 62, SiteKind.LAUNCHER, new int[] {1250, 1330}, 0, 0),
-            new Site(1, 85, 66, SiteKind.LAUNCHER, new int[] {1290, 1370}, 0, 0),
-            new Site(1, 60, 76, SiteKind.GUN, new int[0], 1230, 1380));
+            new Site(1, 26, -24, SiteKind.LAUNCHER, new int[] {1472, 1545}, 0, 0),
+            new Site(1, 44, -26, SiteKind.LAUNCHER, new int[] {1500, 1575}, 0, 0),
+            new Site(1, 60, -32, SiteKind.GUN, new int[0], 1462, 1600));
     /** The battery the lance destroys at SITE_HIT (the foreground of the battery shot). */
     public static final int SITE_DOWNED = 1;
     public static final int SALVO = 6, SALVO_SPACING = 5, BURST = 9, BURST_SPACING = 2, BURST_EVERY = 28;
@@ -635,7 +684,7 @@ public final class SachielPrologueTimelineR66
     public record CameraShot(Vec3 position, Vec3 target, float fov) {}
 
     /** Where each shot starts (ticks); the camera holds its framing rule from one to the next. */
-    public static final int[] CUTS = {0, 150, 300, 440, 575, 668, 790, N2_BLAST, 1000, 1090, CUT, 1420};
+    public static final int[] CUTS = {0, 150, 300, 440, 575, 668, 790, N2_BLAST, 1010, HIDE_UNTIL - 10, 1300, CUT, 1560};
 
     /** The shot number at {@code tick}. */
     public static int shotIndex(double tick)
@@ -701,32 +750,44 @@ public final class SachielPrologueTimelineR66
             }
             case 7 ->
             {
-                // The blast from the plateau's edge: held still, wide enough for the fireball and the cloud.
+                // The blast from the plateau's edge: held still, wide; the view tilts up after the climbing cloud.
                 Vec3 bf = forward(route, N2_BLAST);
-                return new CameraShot(frame(blast, bf, 250, 42, -80), blast.add(0, 85, 0), 74);
+                double k = smooth((tick - N2_BLAST) / (CUTS[8] - N2_BLAST));
+                return new CameraShot(frame(blast, bf, 250, 42, -80), blast.add(0, 80 + 95 * k, 0), 76);
             }
             case 8 ->
             {
-                // Just outside the base surge, the Angel a dark shape in the thinning smoke.
+                // From the open airfield it crossed, south-east of the blast: nothing but smoke where the Angel stood,
+                // the cloud towering over it. Shots 8-10 stay on the south apron: the hills west and north of the blast
+                // are wooded to 30 blocks up and hid the Angel from the old places (sight lines checked on the copy).
                 Vec3 bf = forward(route, N2_BLAST);
-                return new CameraShot(frame(blast, bf, 165, 26, -55), actor.add(0, 36, 0), 58);
+                double k = smooth((tick - CUTS[8]) / (CUTS[9] - CUTS[8]));
+                return new CameraShot(frame(blast, bf, -150 + 20 * k, 34 - 6 * k, -70 + 8 * k), blast.add(0, 95 - 30 * k, 0), 68);
             }
             case 9 ->
             {
-                // Low in front of it as it steps out of the smoke toward us.
+                // Creeping in on the smoke from the front quarter as it thins: a dark shape inside it, the burns
+                // glowing as they close.
                 Vec3 bf = forward(route, N2_BLAST);
-                return new CameraShot(frame(blast, bf, 52, 3, -14), actor.add(0, 46, 0), 66);
+                double k = smooth((tick - CUTS[9]) / (CUTS[10] - CUTS[9]));
+                return new CameraShot(frame(blast, bf, 30 + 5 * k, 14 - 5 * k, -100 + 15 * k), actor.add(0, 32 + 4 * k, 0), 50);
             }
             case 10 ->
             {
-                // Inside the ring line, from the city side: the Angel comes on, the last batteries fire.
-                double k = smooth((tick - CUT) / (1420 - CUT));
-                return new CameraShot(frame(actor, f, 140 - 25 * k, 40 - 6 * k, 32), actor.add(0, 34, 0), 64);
+                // Low on the apron ahead of it as it steps out of the smoke.
+                Vec3 bf = forward(route, N2_BLAST);
+                return new CameraShot(frame(blast, bf, 35, 3, -60), actor.add(0, 44, 0), 66);
+            }
+            case 11 ->
+            {
+                // Inside the ring line, down the boulevard from the city side: it comes on, the last batteries fire.
+                double k = smooth((tick - CUT) / (CUTS[12] - CUT));
+                return new CameraShot(frame(actor, f, 125 - 25 * k, 30 - 6 * k, 8), actor.add(0, 34, 0), 62);
             }
             default ->
             {
                 // Last: over its shoulder as it walks into the city, the streets ahead of it.
-                double k = smooth((tick - 1420) / (double) (DURATION - 1420));
+                double k = smooth((tick - CUTS[12]) / (double) (DURATION - CUTS[12]));
                 return new CameraShot(frame(actor, f, -60 - 15 * k, 62 - 8 * k, 45), frame(actor, f, 140, 12, 0), 66);
             }
         }
@@ -788,11 +849,42 @@ public final class SachielPrologueTimelineR66
         return (float) (d < 0 ? smooth((d + CUT_IN) / CUT_IN) : 1 - smooth((d - CUT_OUT * .4) / (CUT_OUT * .6)));
     }
 
-    /** The N² flash over the whole picture: 0..1, white at once, fading over a second and a half. */
+    /** The N² flash over the whole picture: 0..1, white for a sixth of a second, a glare fading over four and a half. */
     public static float n2Flash(double tick)
     {
         double d = tick - N2_BLAST;
-        if (d < 0 || d > 34) return 0;
-        return (float) (d < 2 ? 1 : Math.exp(-(d - 2) / 9));
+        if (d < 0 || d > N2_FLASH) return 0;
+        double glare = d < 3 ? 1 : Math.max(Math.exp(-(d - 3) / 11), .32 * Math.exp(-(d - 3) / 34));
+        return (float) (glare * smooth((N2_FLASH - d) / 20));
+    }
+
+    public static final int N2_FLASH = 90;
+
+    /**
+     * How thick the smoke round the actor is: 0 clear, 1 solid. It closes over it a moment after the blast, stays solid
+     * until HIDE_UNTIL, thins over the next 180 ticks to a veil (the dark shape shows in it while it regenerates) and
+     * opens the rest of the way as it walks out.
+     */
+    public static float shroud(double tick)
+    {
+        double d = tick - N2_BLAST;
+        if (d < 4) return 0;
+        double close = smooth((d - 4) / 7);
+        double open = tick < HIDE_UNTIL ? 0 : .7 * smooth((tick - HIDE_UNTIL) / 180) + .3 * smooth((tick - RESUME) / 70);
+        return (float) (close * (1 - open));
+    }
+
+    /** Whether the actor is not drawn at all (the smoke is solid round it). */
+    public static boolean actorHidden(double tick)
+    {
+        return tick >= HIDE_FROM && tick < HIDE_UNTIL;
+    }
+
+    /** How dark the actor is drawn: 1 a black shape against its own fire as the smoke opens, 0 lit as usual. */
+    public static float silhouette(double tick)
+    {
+        if (tick < HIDE_FROM || tick >= SILHOUETTE_UNTIL) return 0;
+        if (tick < HIDE_UNTIL + 100) return 1;
+        return (float) (1 - smooth((tick - HIDE_UNTIL - 100) / (SILHOUETTE_UNTIL - HIDE_UNTIL - 100)));
     }
 }

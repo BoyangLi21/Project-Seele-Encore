@@ -64,7 +64,8 @@ public final class SachielPrologueR66Test
         String registry = Files.readString(Path.of("src/main/java/com/projectseele/registry/ModSounds.java"));
         String assets = Files.readString(Path.of("docs/ASSETS.md"));
         for (String name : new String[]{"prologue_impact_1", "prologue_impact_2", "prologue_impact_3", "prologue_craft_explosion", "prologue_crash",
-                "prologue_n2_blast", "prologue_missile_launch", "prologue_gun_burst", "prologue_jet_pass", "prologue_light_lance"})
+                "prologue_n2_blast", "prologue_missile_launch", "prologue_gun_burst", "prologue_jet_pass", "prologue_light_lance",
+                "prologue_step", "prologue_n2_rumble"})
         {
             check(Files.isRegularFile(Path.of("src/main/resources/assets/projectseele/sounds/" + name + ".ogg")), "Missing sound " + name);
             check(sounds.has(name) && registry.contains("register(\"" + name + "\")"), "Unregistered sound " + name);
@@ -78,29 +79,65 @@ public final class SachielPrologueR66Test
             check(mesh.getAsJsonObject("parts").has(part), "Missing mesh part " + part);
 
         // Route: in the formal world the actor comes up the airfield valley from the Odawara side (east), and after the
-        // cut walks the plateau inside the ring line to the real spawn, arriving heading the way the real Sachiel goes.
+        // cut walks the east boulevard inside the ring line toward the towers. Owner 2026-12-02: it walked through
+        // bridges and buildings; both legs were checked block by block on a copy of the formal world (nothing solid in
+        // the walking body's envelope), and the old leg B to the real spawn was not clear, so leg B stops short of it.
         Route route = Route.forSpawn(VALLEY_SPAWN, new Vec3(0, 0, 1));
         check(route.jumps(), "The valley route jumps the ravine and the ring viaduct at the cut");
         check(route.leg(0).get(0).x > route.leg(0).get(route.leg(0).size() - 1).x + 250, "Leg A runs west, from the Odawara side");
         for (var p : route.leg(0)) check(p.y == 73 && p.x >= 350 && p.x <= 700 && p.z > -185 && p.z < -20, "Leg A stays on the airfield: " + p);
-        for (var p : route.leg(1)) check(p.y == 81 && p.x > -40 && p.x < 180 && p.z > -150 && p.z < 20, "Leg B stays on the plateau: " + p);
+        for (var p : route.leg(1)) check(p.y == 81 && p.x >= 140 && p.x <= 212 && p.z == 4, "Leg B stays on the measured lane of the east boulevard: " + p);
         check(actor(route, 0).distanceTo(route.leg(0).get(0)) < 1e-9, "The walk starts on leg A");
-        check(actor(route, DURATION).distanceTo(VALLEY_SPAWN) < 1e-6, "The walk ends on the real Sachiel's spawn");
-        check(forward(route, DURATION).z > .9, "It arrives walking the real route's way (south)");
+        check(actor(route, DURATION).distanceTo(route.end()) < 1e-6 && flat(route.end(), VALLEY_SPAWN) < 140, "The walk ends on the boulevard, short of the real spawn");
+        check(forward(route, DURATION).x < -.99, "It walks west into the city");
         check(walked(route, RESUME) == walked(route, N2_BLAST) && walked(route, N2_BLAST + 100) == walked(route, N2_BLAST), "It stands in the blast");
-        // Owner 2026-12-02: it walked too slowly (300 blocks in about 66 s); a little faster, still a giant's pace.
+        // Owner 2026-12-02: it walked too slowly (300 blocks in about 66 s); a little faster, still a giant's pace. It
+        // slows to a halt as the mine falls and gets going again over RAMP ticks, so the walk eases into the guard.
+        double previousStep = Double.NaN;
         for (int t = 0; t < DURATION; t++)
         {
-            if (t + 1 == CUT) continue;
+            if (t + 1 == CUT) { previousStep = Double.NaN; continue; }
             double step = actor(route, t + 1).subtract(actor(route, t)).horizontalDistance();
             boolean halted = t >= N2_BLAST && t < RESUME;
-            check(halted ? step < 1e-9 : step > .3 && step < .42, "Walking pace " + step + " at " + t);
+            boolean slowing = t >= N2_BLAST - RAMP && t < N2_BLAST, starting = t >= RESUME && t < RESUME + RAMP;
+            if (halted) check(step < 1e-9, "It stands at " + t);
+            else if (slowing) check(step < previousStep + 1e-9 && step < .42, "It slows evenly at " + t + ": " + step);
+            else if (starting) check((Double.isNaN(previousStep) || step > previousStep - 1e-9) && step < .42, "It gets going evenly at " + t + ": " + step);
+            else check(step > .32 && step < .38, "Walking pace " + step + " at " + t);
+            // The walk cycle reads its speed from pace(): it must be what the actor actually covers.
+            check(Math.abs(pace(route, t + .5) - step) < .012, "pace() is the actor's speed at " + t + ": " + pace(route, t + .5) + " / " + step);
+            previousStep = step;
         }
+        check(Math.abs(speed(route, 0) - speed(route, 1)) < .02, "Both legs at one pace: " + speed(route, 0) + " / " + speed(route, 1));
+        check(strideDistance(route, CUT) > strideDistance(route, CUT - 1) + 50, "The walk cycle's distance jumps on at the cut, never back");
         Route straight = Route.forSpawn(new Vec3(100.5, 70, 200.5), new Vec3(1, 0, 0));
         check(!straight.jumps() && actor(straight, DURATION).distanceTo(new Vec3(100.5, 70, 200.5)) < 1e-6, "Elsewhere: one straight approach to the spawn");
+        check(Math.abs(speed(straight, 0) - speed(straight, 1)) < .02, "Elsewhere too, both legs at one pace");
         check(actor(straight, CUT - 1e-6).distanceTo(actor(straight, CUT)) < 1, "The straight approach does not jump at the cut");
         Route echo = Route.decode(route.encode());
         check(echo.end().distanceTo(route.end()) < 1e-9 && Math.abs(echo.length(0) - route.length(0)) < 1e-9, "The route survives the packet");
+
+        // The blast (owner 2026-12-02: longer, and the smoke must hide the Angel for a while before it is seen again
+        // regenerating). The smoke is solid round it the whole time it is not drawn, it is seen dark first, and it is
+        // lit again before it walks out of the last of the smoke.
+        check(shroud(N2_BLAST - 1) == 0 && shroud(HIDE_FROM) > .99, "The smoke closes over it");
+        for (int t = HIDE_FROM; t < HIDE_UNTIL; t++) check(actorHidden(t) && shroud(t) > .99, "Hidden only inside solid smoke at " + t);
+        check(!actorHidden(HIDE_FROM - 1) && !actorHidden(HIDE_UNTIL) && silhouette(HIDE_UNTIL) == 1, "Seen again as a dark shape");
+        check(HIDE_UNTIL - N2_BLAST >= 240, "Unseen for at least twelve seconds: " + (HIDE_UNTIL - N2_BLAST));
+        for (int t = HIDE_UNTIL; t < RESUME + 80; t++) check(shroud(t + 1) <= shroud(t) + 1e-9, "The smoke only thins at " + t);
+        check(shroud(RESUME + 80) == 0 && silhouette(SILHOUETTE_UNTIL) == 0 && SILHOUETTE_UNTIL < CUT, "Clear and lit before the cut");
+        check(shroud(HIDE_UNTIL + 40) > .8 && shroud(CUTS[10]) < .5 && HIDE_UNTIL + 180 <= RESUME && silhouette(CUTS[10]) > .8,
+                "Still dark when the smoke is a veil, by the low shot: " + shroud(CUTS[10]));
+        check(REGEN_FROM <= HIDE_UNTIL && REGEN_UNTIL >= RESUME, "It regenerates while it is seen again");
+
+        // Owner 2026-12-02: the legs stuttered and the walk had no sound. The client walks the actor and its cycle from
+        // one smoothed clock, the server no longer plays the gameplay foley for it, and the client plays the steps.
+        String client = Files.readString(Path.of("src/main/java/com/projectseele/client/SachielPrologueClientR66.java"));
+        check(client.contains("SachielTacticsR34.walkSource") && client.contains("PROLOGUE_STEP"), "The client drives the walk cycle and plays the steps");
+        check(Files.readString(Path.of("src/main/java/com/projectseele/entity/SachielGameplayMotionR32.java")).contains("SachielTacticsR34.motion(e,partial)"),
+                "The locomotion reads the motion through the walk source");
+        check(Files.readString(Path.of("src/main/java/com/projectseele/world/SachielPrologueR66.java")).contains("recordMotion(actor, delta, false)"),
+                "No gameplay foley from the prologue actor (the client plays its steps)");
 
         // NPC units wait for the prologue and the battle-stations line, in the Sachiel chapter only.
         check(holdsAutomaticSortie("sachiel", "alert", 0, true) && holdsAutomaticSortie("sachiel", "alert", 2, false), "Units wait through the prologue and the first alert lines");
@@ -186,8 +223,9 @@ public final class SachielPrologueR66Test
             check(flat(now, centre) < 18 * 16 - 32, "The actor leaves its shot's stage window at " + t);
             check(flat(shot.position(), centre) < 18 * 16, "The camera leaves its shot's stage window at " + t);
         }
-        var last = camera(route, DURATION - 1, VALLEY_SPAWN, blast, Ground.ROUTE);
-        check(last.target().subtract(VALLEY_SPAWN).dot(forward(route, DURATION)) > 100 && last.position().subtract(VALLEY_SPAWN).dot(forward(route, DURATION)) < 0,
+        Vec3 end = actor(route, DURATION - 1);
+        var last = camera(route, DURATION - 1, end, blast, Ground.ROUTE);
+        check(last.target().subtract(end).dot(forward(route, DURATION)) > 100 && last.position().subtract(end).dot(forward(route, DURATION)) < 0,
                 "The last shot looks over its shoulder into the city");
         var blastA = camera(route, N2_BLAST + 10, actor(route, N2_BLAST + 10), blast, Ground.ROUTE);
         var blastB = camera(route, N2_BLAST + 130, actor(route, N2_BLAST + 130), blast, Ground.ROUTE);
@@ -195,7 +233,7 @@ public final class SachielPrologueR66Test
         check(flat(blastA.position(), blast) > 200, "The blast is seen from far enough for the whole cloud");
         check(letterbox(0) == 0 && letterbox(DURATION / 2) == 1 && letterbox(DURATION) == 0, "Letterbox fades in and out");
         check(signalLoss(CUT) == 1 && signalLoss(CUT - CUT_IN - 1) == 0 && signalLoss(CUT + CUT_OUT + 1) == 0, "Static covers the cut");
-        check(n2Flash(N2_BLAST) == 1 && n2Flash(N2_BLAST - 1) == 0 && n2Flash(N2_BLAST + 40) == 0, "The mine's flash");
+        check(n2Flash(N2_BLAST) == 1 && n2Flash(N2_BLAST - 1) == 0 && n2Flash(N2_BLAST + 40) > .05 && n2Flash(N2_BLAST + N2_FLASH + 1) == 0, "The mine's flash, and its glare lasting");
 
         // Owner 2026-12-01: the command room's broadcast follows the Angel through the prologue. The stage sends a viewer's
         // client the chunks and the actor by hand, so the broadcast takes a stage viewer as a client that can draw the shot.

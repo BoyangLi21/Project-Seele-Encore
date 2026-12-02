@@ -19,20 +19,31 @@ public final class SachielTacticsR34 extends Goal
     private long previousHit=-1000;
     public SachielTacticsR34(SachielEntity actor){this.actor=actor;setFlags(EnumSet.of(Flag.MOVE,Flag.LOOK));}
     public static void define(SynchedEntityData data){data.define(PHASE,0F);data.define(MOTION,new Vector3f());}
+    /**
+     * R66: a client that moves an actor itself, on its own smoothed clock (the UN prologue), gives the walk cycle from
+     * the same clock: the synced phase arrives a tick apart from the position and stuttered the legs (owner 2026-12-02).
+     */
+    public interface WalkSource{boolean drives(SachielEntity actor);float phase(float partial);Vector3f motion(float partial);}
+    public static volatile WalkSource walkSource;
+    private static WalkSource source(SachielEntity actor){var s=walkSource;return s!=null&&actor.level().isClientSide&&s.drives(actor)?s:null;}
     public static float phase(SachielEntity actor,float partial)
     {
+        var source=source(actor);if(source!=null)return source.phase(partial);
         float now=actor.getEntityData().get(PHASE);
         var move=actor.getEntityData().get(MOTION);float speed=(float)Math.sqrt(move.x*move.x+move.z*move.z);
         return Mth.positiveModulo(now+partial*speed/SachielGameplayMotionR32.stride(),1);
     }
     public static Vector3f motion(SachielEntity actor){return new Vector3f(actor.getEntityData().get(MOTION));}
+    public static Vector3f motion(SachielEntity actor,float partial){var source=source(actor);return source!=null?source.motion(partial):motion(actor);}
     @Override public boolean canUse(){return SachielGameplayMotionR32.directed()&&!SachielGameplayMotionR32.phrases()&&!actor.isFirstBattleActive()&&!actor.isSelfDestructing()&&actor.getTarget()!=null&&actor.getTarget().isAlive();}
-    public static void recordMotion(SachielEntity actor,Vec3 delta)
+    public static void recordMotion(SachielEntity actor,Vec3 delta){recordMotion(actor,delta,true);}
+    /** {@code foley} false: the steps are someone else's to play (the R66 prologue's client plays its actor's). */
+    public static void recordMotion(SachielEntity actor,Vec3 delta,boolean foley)
     {
         double angle=Math.toRadians(actor.getYRot());float right=(float)(delta.x*Math.cos(angle)+delta.z*Math.sin(angle)),front=(float)(-delta.x*Math.sin(angle)+delta.z*Math.cos(angle));
         actor.getEntityData().set(MOTION,new Vector3f(right,0,front));
         float old=actor.getEntityData().get(PHASE),next=Mth.positiveModulo(old+(float)delta.horizontalDistance()/SachielGameplayMotionR32.stride(),1);actor.getEntityData().set(PHASE,next);
-        if(delta.horizontalDistance()>.05&&(next<old||old<.5F&&next>=.5F))CombatFoleyR36.step(actor,actor.position(),false,1);
+        if(foley&&delta.horizontalDistance()>.05&&(next<old||old<.5F&&next>=.5F))CombatFoleyR36.step(actor,actor.position(),false,1);
     }
     @Override public boolean requiresUpdateEveryTick(){return true;}
     @Override public void stop(){velocity=Vec3.ZERO;actor.getEntityData().set(MOTION,new Vector3f());actor.getNavigation().stop();}

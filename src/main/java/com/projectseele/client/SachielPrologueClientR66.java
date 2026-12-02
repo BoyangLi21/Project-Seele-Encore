@@ -5,7 +5,9 @@ import com.projectseele.client.fx.ClientFxManager;
 import com.projectseele.client.fx.SachielPrologueFxR66;
 import com.projectseele.client.screen.StaffConversationScreen;
 import com.projectseele.entity.FirstBattleClip;
+import com.projectseele.entity.SachielEntity;
 import com.projectseele.entity.SachielGameplayMotionR32;
+import com.projectseele.entity.SachielTacticsR34;
 import com.projectseele.network.ClientboundAtFieldRipplePacket;
 import com.projectseele.network.ClientboundCrossExplosionPacket;
 import com.projectseele.network.ClientboundSachielPrologueR66;
@@ -18,11 +20,14 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
@@ -39,6 +44,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -61,6 +67,19 @@ public final class SachielPrologueClientR66
     private static boolean active, camera;
     private static long origin;
     private static int actorId = -1, processed = -1, steps = -1;
+    /**
+     * The prologue's clock on this client, in ticks: a tick a tick, eased toward the server's time instead of jumping
+     * with every time packet and every resent start packet (those jumps stuttered the walk, owner 2026-12-02).
+     * {@link #elapsed} reads between the last two ticks' values, like an entity's position between its old and new.
+     */
+    private static double clock, clockBefore;
+    private static boolean clocked;
+    /** The actor as this client last placed it: the next tick's old position, so it is drawn moving smoothly. */
+    private static int drivenId = -1, drivenLeg = -1;
+    private static double drivenX, drivenZ;
+    private static float drivenYaw;
+    /** When the blast's shock front reached the camera (the roar and the shaking start), or -1. */
+    private static int shockAt = -1;
     private static Route route;
     private static Vec3 blast, lastActor;
     private static CameraType savedCamera;
@@ -80,13 +99,20 @@ public final class SachielPrologueClientR66
         Route next;
         try { next = Route.decode(packet.route()); }
         catch (RuntimeException bad) { ProjectSeele.LOGGER.warn("R66 prologue route rejected", bad); return; }
-        if (!active || world != mc.level) { blast = null; lastActor = null; steps = -1; DELAYED.clear(); SachielPrologueFxR66.clear(); }
+        boolean fresh = !active || world != mc.level;
+        if (fresh)
+        {
+            blast = null; lastActor = null; steps = -1; shockAt = -1; drivenId = -1; clocked = false;
+            DELAYED.clear(); SachielPrologueFxR66.clear();
+            processed = packet.elapsed() - 1;
+        }
         world = mc.level;
         active = true;
         route = next;
+        // The start packet comes again every two seconds: only the clock's target moves, never the clock itself.
         origin = mc.level.getGameTime() - packet.elapsed();
-        processed = packet.elapsed() - 1;
         actorId = packet.actor();
+        SachielTacticsR34.walkSource = WALK;
         if (blast == null && packet.elapsed() > N2_BLAST)
         {
             // Joined after the mine went off: the cloud still stands where the actor stood.
@@ -131,8 +157,86 @@ public final class SachielPrologueClientR66
 
     public static double elapsed(float partial)
     {
-        var level = Minecraft.getInstance().level;
-        return level == null ? 0 : level.getGameTime() - origin + partial;
+        return clockBefore + (clock - clockBefore) * partial;
+    }
+
+    /** One client tick of the prologue's clock: a tick forward, pulled a little toward the server's time. */
+    private static void advanceClock(Minecraft mc)
+    {
+        double target = mc.level.getGameTime() - origin;
+        clockBefore = clock;
+        if (!clocked || Math.abs(target - clock) > 30) { clock = clockBefore = target; clocked = true; return; }
+        if (mc.isPaused()) return;
+        clock += 1 + Mth.clamp((target - clock) * .1, -.4, .4);
+    }
+
+    /** The walk cycle of the actor this client moves, from the same clock as its position (SachielTacticsR34). */
+    private static final SachielTacticsR34.WalkSource WALK = new SachielTacticsR34.WalkSource()
+    {
+        @Override
+        public boolean drives(SachielEntity actor)
+        {
+            return active && route != null && actor.getId() == actorId && drivenId == actorId;
+        }
+
+        @Override
+        public float phase(float partial)
+        {
+            return (float) Mth.positiveModulo(strideDistance(route, elapsed(partial)) / SachielGameplayMotionR32.stride(), 1);
+        }
+
+        @Override
+        public Vector3f motion(float partial)
+        {
+            // Full pace is the full walk (the locomotion blends to it at 0.35); slowing for the mine eases into the guard.
+            double t = elapsed(partial);
+            double full = speed(route, leg(t));
+            return new Vector3f(0, 0, full <= 0 ? 0 : (float) (.35 * pace(route, t) / full));
+        }
+    };
+
+    /**
+     * Walk the actor on this client from the clock: the server's teleports arrive a tick apart and bunch up, so its
+     * position and the walk cycle came apart and the legs caught (owner 2026-12-02). The height stays the server's
+     * (its footing over the real ground, eased in by the entity's own interpolation).
+     */
+    private static void driveActor(Minecraft mc)
+    {
+        Entity e = actorId < 0 ? null : mc.level.getEntity(actorId);
+        if (!(e instanceof SachielEntity angel) || !angel.isAlive()) { drivenId = -1; return; }
+        double t = Math.min(clock, DURATION);
+        int legNow = leg(t);
+        Vec3 at = SachielPrologueTimelineR66.actor(route, t);
+        Vec3 heading = forward(route, t);
+        float yaw = (float) Math.toDegrees(Math.atan2(-heading.x, heading.z));
+        boolean fresh = drivenId != angel.getId() || drivenLeg != legNow;
+        double oldX = fresh ? at.x : drivenX, oldZ = fresh ? at.z : drivenZ;
+        float oldYaw = fresh ? yaw : drivenYaw;
+        yaw = oldYaw + Mth.wrapDegrees(yaw - oldYaw);
+        angel.setPos(at.x, angel.getY(), at.z);
+        angel.xo = angel.xOld = oldX;
+        angel.zo = angel.zOld = oldZ;
+        angel.setYRot(yaw);
+        angel.yRotO = oldYaw;
+        angel.yBodyRot = angel.yHeadRot = yaw;
+        angel.yBodyRotO = angel.yHeadRotO = oldYaw;
+        drivenId = angel.getId(); drivenLeg = legNow; drivenX = at.x; drivenZ = at.z; drivenYaw = yaw;
+    }
+
+    /** HybridAddonRenderer: the actor is not drawn while the blast's smoke is solid round it. */
+    public static boolean hides(Entity entity)
+    {
+        return running() && entity.getId() == actorId && actorHidden(elapsed(Minecraft.getInstance().getFrameTime()));
+    }
+
+    /** HybridAddonRenderer: the actor's light, darkened to a silhouette against its own fire as the smoke opens. */
+    public static int actorLight(Entity entity, float partial, int packed)
+    {
+        if (!running() || entity.getId() != actorId) return packed;
+        float dark = silhouette(elapsed(partial));
+        if (dark <= 0) return packed;
+        int level = Math.round(15 * (1 - dark));
+        return LightTexture.pack(Math.min(LightTexture.block(packed), level), Math.min(LightTexture.sky(packed), level));
     }
 
     /** Where the mine went off (the actor's feet then), once it has. */
@@ -175,23 +279,28 @@ public final class SachielPrologueClientR66
         if (mc.level != null && !mc.isPaused()) SachielPrologueFxR66.tick(mc.level);
         if (!active) return;
         if (mc.level == null || mc.level != world) { stop(); return; }
-        int now = (int) (mc.level.getGameTime() - origin);
+        advanceClock(mc);
+        int now = (int) Math.floor(clock);
         // A lost stop packet must not leave the camera parked on the hills.
         if (now > DURATION + 40) { stop(); return; }
         if (camera) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        driveActor(mc);
         Vec3 a = actorAt(1);
         lastActor = a;
         for (int t = Math.max(processed + 1, now - 40); t <= now; t++) events(mc, t, a);
-        processed = now;
+        processed = Math.max(processed, now);
         if (now % 400 == 210)
         {
             Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
             ProjectSeele.LOGGER.info("R66 Sachiel UN prologue client t={} player={} actor={} entity={} actor chunk={} camera={} camera chunk={} loaded chunks={}", now, mc.player == null ? null : mc.player.position(), a,
                     actorId >= 0 && mc.level.getEntity(actorId) != null, mc.level.hasChunkAt(BlockPos.containing(a)), cam,
                     mc.level.hasChunkAt(BlockPos.containing(cam)), mc.level.getChunkSource().getLoadedChunksCount());
+            ProjectSeele.LOGGER.info("R66 Sachiel UN prologue walk t={} clock={} server={} walked by client={} steps={} shock heard at={}", now, String.format("%.2f", clock),
+                    mc.level.getGameTime() - origin, drivenId == actorId, steps, shockAt);
         }
         continuous(mc, now, a);
-        footsteps(mc, now, a);
+        footsteps(mc, a);
+        aftershock(mc, now);
         for (var it = DELAYED.iterator(); it.hasNext(); )
         {
             var d = it.next();
@@ -201,15 +310,116 @@ public final class SachielPrologueClientR66
         }
     }
 
-    /** The Angel's tread for a viewer too far away to get the server's footstep sounds. */
-    private static void footsteps(Minecraft mc, int now, Vec3 a)
+    /**
+     * The Angel's tread (owner 2026-12-02: the walk had no sound): a step each time a foot comes down in the walk
+     * cycle (the cycle at 0 and at a half), on the same clock as the legs. Heavy near the camera, falling off far more
+     * than the battle's sounds so the shots' distances are heard; a footfall close by dips the directed camera.
+     */
+    private static void footsteps(Minecraft mc, Vec3 a)
     {
-        double total = walked(route, now) + (leg(now) == 1 ? route.length(0) + 100 : 0);
-        int n = (int) Math.floor(total / (SachielGameplayMotionR32.stride() * .5));
-        boolean far = mc.player != null && mc.player.position().distanceTo(a) > 384;
-        if (camera && far && steps >= 0 && n > steps && n - steps < 3)
-            play(mc, a, ModSounds.SACHIEL_FOOT.get(), .9F, .96F + .08F * RANDOM.nextFloat());
+        double t = Math.min(clock, DURATION);
+        int n = (int) Math.floor(strideDistance(route, t) / (SachielGameplayMotionR32.stride() * .5));
+        if (steps >= 0 && n > steps && n - steps < 3 && clock < DURATION)
+        {
+            Vec3 side = lateral(forward(route, t));
+            Vec3 foot = a.add(side.scale(n % 2 == 0 ? 4.5 : -4.5)).add(0, 1, 0);
+            double distance = mc.gameRenderer.getMainCamera().getPosition().distanceTo(foot);
+            float heard = (float) (.14 + .84 * Math.exp(-distance / 150));
+            playHeard(mc, foot, ModSounds.PROLOGUE_STEP.get(), heard, .9F + .1F * RANDOM.nextFloat());
+            if (distance < 140)
+            {
+                float k = (float) ((1 - distance / 140) * (1 - distance / 140));
+                jolt(.9F * k, (n % 2 == 0 ? .3F : -.3F) * k, .01F * k, 5, 1.1F);
+            }
+        }
         steps = n;
+    }
+
+    /**
+     * After the shock front has passed the camera: the ground goes on shaking for four seconds, then a low tremor while
+     * the cloud climbs.
+     */
+    private static void aftershock(Minecraft mc, int now)
+    {
+        if (shockAt < 0 || mc.isPaused()) return;
+        int k = now - shockAt;
+        if (k > 0 && k < 80 && k % 4 == 0)
+        {
+            float a = (float) Math.exp(-k / 26.0);
+            jolt(1.8F * a, 1.2F * a, .015F * a, 5, 2.4F);
+        }
+        else if (k >= 80 && k < 320 && k % 9 == 0)
+        {
+            float a = (float) (.5 * Math.exp(-(k - 80) / 110.0));
+            jolt(a, .6F * a, 0, 8, 1.6F);
+        }
+    }
+
+    // ------------------------------------------------------------------ shaking the directed camera
+
+    /**
+     * CameraKickR58 only moves a piloted Unit's view; the directed camera shakes here, on its own pose. Each shake is a
+     * wobble dying away (degrees of pitch and of yaw, a share of field of view, a decay in ticks, a rate in radians a
+     * tick); together they bend over toward a most, so a run of them never spins the picture.
+     */
+    private static final int SHAKES = 6;
+    private static final double[] shakeStart = new double[SHAKES];
+    private static final float[] shakePitch = new float[SHAKES], shakeYaw = new float[SHAKES], shakeFov = new float[SHAKES],
+            shakeDecay = new float[SHAKES], shakeRate = new float[SHAKES];
+    private static final float MOST_PITCH = 5, MOST_YAW = 3.5F, MOST_FOV = .16F;
+    static { java.util.Arrays.fill(shakeStart, -1e9); java.util.Arrays.fill(shakeDecay, 1); }
+
+    /** A jolt to whoever watches: the directed camera's own shake, else a piloted Unit's view kick. */
+    private static void jolt(float pitch, float yaw, float fov, float decay, float rate)
+    {
+        if (!directed()) { CameraKickR58.kick(pitch, yaw, fov, decay); return; }
+        float scale = com.projectseele.config.SeeleConfig.FX_INTENSITY.get().floatValue();
+        if (scale <= 0) return;
+        int slot = 0;
+        float weakest = Float.MAX_VALUE;
+        for (int i = 0; i < SHAKES; i++)
+        {
+            float left = (Math.abs(shakePitch[i]) + Math.abs(shakeYaw[i]) + shakeFov[i] * 20) * shakeLeft(i, clock);
+            if (left < weakest) { weakest = left; slot = i; }
+        }
+        shakeStart[slot] = clock; shakePitch[slot] = pitch * scale; shakeYaw[slot] = yaw * scale; shakeFov[slot] = fov * scale;
+        shakeDecay[slot] = Math.max(1, decay); shakeRate[slot] = rate;
+    }
+
+    private static float shakeLeft(int slot, double t)
+    {
+        double age = t - shakeStart[slot];
+        return age < 0 || age > shakeDecay[slot] * 8 ? 0 : (float) Math.exp(-age / shakeDecay[slot]);
+    }
+
+    private static float bend(float sum, float most)
+    {
+        float plain = most * .7F, size = Math.abs(sum);
+        return size <= plain ? sum : Math.copySign(plain + (most - plain) * (float) Math.tanh((size - plain) / (most - plain)), sum);
+    }
+
+    /** The directed pose shaken: the look turned by the running shakes, the view widened by their punch. */
+    private static FirstBattleClip.CameraPose shaken(Vec3 position, Vec3 target, float fov, double t)
+    {
+        float pitch = 0, yaw = 0, widen = 0;
+        for (int i = 0; i < SHAKES; i++)
+        {
+            float left = shakeLeft(i, t);
+            if (left <= 0) continue;
+            double age = t - shakeStart[i];
+            pitch += shakePitch[i] * left * (float) Math.cos(age * shakeRate[i]);
+            yaw += shakeYaw[i] * left * (float) Math.sin(age * shakeRate[i] * 1.31 + i * 1.7);
+            widen += shakeFov[i] * left;
+        }
+        if (pitch == 0 && yaw == 0 && widen == 0) return new FirstBattleClip.CameraPose(position, target, fov);
+        Vec3 look = target.subtract(position);
+        double length = look.length();
+        if (length < 1e-3) return new FirstBattleClip.CameraPose(position, target, fov);
+        double lookYaw = Math.atan2(look.z, look.x) + Math.toRadians(bend(yaw, MOST_YAW));
+        double lookPitch = Math.asin(Mth.clamp(look.y / length, -1, 1)) - Math.toRadians(bend(pitch, MOST_PITCH));
+        lookPitch = Mth.clamp(lookPitch, -1.5, 1.5);
+        Vec3 turned = new Vec3(Math.cos(lookPitch) * Math.cos(lookYaw), Math.sin(lookPitch), Math.cos(lookPitch) * Math.sin(lookYaw)).scale(length);
+        return new FirstBattleClip.CameraPose(position, position.add(turned), fov * (1 + bend(widen, MOST_FOV)));
     }
 
     /** Per-tick spawns: smoke trails, burning wrecks and sites, the regeneration, the falling mine's trail. */
@@ -301,7 +511,7 @@ public final class SachielPrologueClientR66
                 SachielPrologueFxR66.explosion(target, craft ? 4.5F : 3.8F, craft ? (lance.target() == Target.FIGHTER ? fighterWreck(route).velocity().scale(.5) : Vec3.ZERO) : Vec3.ZERO);
                 ClientFxManager.addDirectedBattleCross(new ClientboundCrossExplosionPacket(target.x, target.y, target.z, .32F));
                 later(mc, t, target, ModSounds.PROLOGUE_CRAFT_EXPLOSION::get, 1, .95F + .1F * RANDOM.nextFloat());
-                if (camera && mc.gameRenderer.getMainCamera().getPosition().distanceTo(target) < 90) CameraKickR58.kick(-1.4F, .9F, .06F, 9F);
+                if (mc.gameRenderer.getMainCamera().getPosition().distanceTo(target) < 90) jolt(-1.4F, .9F, .06F, 9F, 1.4F);
             }
         }
         if (t < CUT)
@@ -327,18 +537,27 @@ public final class SachielPrologueClientR66
         if (t == N2_BLAST)
         {
             blast = a;
-            Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-            double distance = cam.distanceTo(a);
-            // Light first, the roar when the shock front reaches the camera (about 20 blocks a tick, a little fast).
-            DELAYED.add(new Delayed(t + (int) Math.min(40, distance / 20), a.add(0, 40, 0), ModSounds.PROLOGUE_N2_BLAST::get, 1, 1));
-            SachielPrologueFxR66.groundBlast(a.add(0, 2, 0), 9);
+            SachielPrologueFxR66.groundBlast(a.add(0, 2, 0), 15);
+            // The flash itself is silent; the camera only twitches with the light.
+            jolt(-.8F, .4F, .1F, 6, 2F);
         }
-        if (blast != null && camera && t > N2_BLAST)
+        if (blast != null && t > N2_BLAST && shockAt < 0)
         {
+            // Light first; the roar, the rumble and the shaking when the shock front the camera can see reaches it.
             double since = t - N2_BLAST;
             double distance = Math.sqrt(mc.gameRenderer.getMainCamera().getPosition().subtract(blast).horizontalDistanceSqr());
-            if (SachielPrologueFxR66.shockRadius(since - 1) < distance && SachielPrologueFxR66.shockRadius(since) >= distance)
-                CameraKickR58.kick(-3.2F, 2.0F, .14F, 16F);
+            if (SachielPrologueFxR66.shockRadius(since) >= distance || since > 200)
+            {
+                shockAt = t;
+                if (since <= 200)
+                {
+                    float near = (float) Mth.clamp(1.15 - distance / 1400, .6, 1);
+                    playAround(mc, ModSounds.PROLOGUE_N2_BLAST.get(), near, 1);
+                    playAround(mc, ModSounds.PROLOGUE_N2_RUMBLE.get(), near * .95F, 1);
+                    jolt(-4.5F, 3F, .16F, 18F, 2.2F);
+                    jolt(2.5F, -2F, .05F, 10F, 3.1F);
+                }
+            }
         }
     }
 
@@ -363,11 +582,24 @@ public final class SachielPrologueClientR66
      */
     private static void play(Minecraft mc, Vec3 at, SoundEvent sound, float gain, float pitch)
     {
+        double distance = mc.gameRenderer.getMainCamera().getPosition().distanceTo(at);
+        playHeard(mc, at, sound, (float) (gain * (.38 + .62 * Math.exp(-distance / 200))), pitch);
+    }
+
+    /** Positional, heard at the camera at {@code heard} (0..0.95) of full volume whatever the distance. */
+    private static void playHeard(Minecraft mc, Vec3 at, SoundEvent sound, float heard, float pitch)
+    {
         if (mc.level == null) return;
         double distance = mc.gameRenderer.getMainCamera().getPosition().distanceTo(at);
-        double heard = Math.min(.92, gain * (.38 + .62 * Math.exp(-distance / 200)));
-        double reach = Math.max(64, distance / (1 - heard));
+        double reach = Math.max(64, distance / (1 - Mth.clamp(heard, 0, .95)));
         mc.level.playLocalSound(at.x, at.y, at.z, sound, SoundSource.HOSTILE, (float) (reach / 64), pitch, false);
+    }
+
+    /** All round the listener at full {@code volume}: the blast's roar, which fills the whole valley when it comes. */
+    private static void playAround(Minecraft mc, SoundEvent sound, float volume, float pitch)
+    {
+        mc.getSoundManager().play(new SimpleSoundInstance(sound.getLocation(), SoundSource.HOSTILE, volume, pitch, RandomSource.create(), false, 0,
+                SoundInstance.Attenuation.NONE, 0, 0, 0, true));
     }
 
     /** A sound that follows a moving source (the fighters' roar). */
@@ -402,7 +634,7 @@ public final class SachielPrologueClientR66
         Vec3 a = actorAt(partial);
         var shot = SachielPrologueTimelineR66.camera(route, t, a, blast == null ? a : blast, ground());
         // The Angel must stay in view; what the shot looks at may lie past it among the towers.
-        return new FirstBattleClip.CameraPose(clear(a.add(0, 34, 0), lift(shot.position(), shotIndex(t))), shot.target(), shot.fov());
+        return shaken(clear(a.add(0, 34, 0), lift(shot.position(), shotIndex(t))), shot.target(), shot.fov(), t);
     }
 
     private static int liftShot = -1;

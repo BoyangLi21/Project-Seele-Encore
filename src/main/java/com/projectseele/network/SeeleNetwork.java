@@ -37,7 +37,9 @@ public final class SeeleNetwork
     // packet for.
     // 95: the Sachiel prologue's start packet carries the route's two legs (the Odawara valley rebuild), which a 94
     // peer would read as the old straight approach.
-    private static final String PROTOCOL_VERSION = "95";
+    // 96: no packet changes, but the prologue's timeline moved (a longer blast, leg B on the east boulevard) and the
+    // client now walks the actor: a 95 peer would draw the blast, the cut and the walk at the wrong ticks and places.
+    private static final String PROTOCOL_VERSION = "96";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),

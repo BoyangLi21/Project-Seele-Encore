@@ -16,11 +16,17 @@ noise clatter and the turbine whine is a narrow noise band, not a sine.
   prologue_jet_pass        a fighter passing low: roar swelling and falling with a doppler sweep. 4.5 s.
   prologue_light_lance     the Angel's light lance: a rising charge, a hard discharge crack and a buzzing sizzle
                            (noise amplitude-modulated, not a tone). 1.6 s.
+  prologue_step            a footfall of the sixty-metre Angel (owner 2026-12-02: the walk had no sound): the weight
+                           coming down (a low swell), the ground thump gliding 45 to 20 Hz, the ground shuddering,
+                           the road surface crushed, gravel trickling, the valley answering. 3.2 s.
+  prologue_n2_rumble       played with prologue_n2_blast when the shock front arrives (owner 2026-12-02: louder, longer):
+                           a sub-bass pressure swell, a slow churning roar, thunder rolling back off the mountains in
+                           waves, debris raining down, the afterwind gusting through. 26 s.
 
 48 kHz mono Vorbis, peaks at 0.89. Written in blocks: this libsndfile build overflows its stack on one long write.
 
 Usage:
-  frpy tools/build_prologue_audio_r66.py [--out <dir>]     (default: the mod's sounds folder)
+  frpy tools/build_prologue_audio_r66.py [--out <dir>] [--only name,name]     (default: the mod's sounds folder, all)
 Needs numpy and soundfile (RAIL_AUDIO_DEPS, default F:/eva/.claude/codex-fb4-rail-work/audio-deps).
 """
 from pathlib import Path
@@ -264,6 +270,51 @@ def light_lance():
     return finish(valley(x, rng, tail=1.0, wet=.3))
 
 
+def step():
+    rng = np.random.default_rng(19951115)
+    t = times(3.2)
+    n = len(t)
+    land = .12
+    # The weight coming down before the contact: a low swell of air and ground pressure, no pitch.
+    swell = unit(band(noise(n, rng), 18, 90)) * np.clip(t / land, 0, 1) ** 2 * (t < land + .02) * .35
+    thump = sweep_sine(t, 45, 20, .11, land) * env(t, .006, .55, land) * 1.7
+    body = unit(band(noise(n, rng), 30, 260)) * env(t, .01, .5, land) * 1.0
+    # The ground shudders for a while after: low noise, slowly amplitude-modulated by more low noise.
+    am = 1 + .5 * unit(band(noise(n, rng), None, 7))
+    shudder = unit(band(noise(n, rng), 16, 70)) * env(t, .05, 1.1, land) * am * .8
+    crush = unit(band(noise(n, rng), 250, 2600)) * env(t, .002, .14, land) * .55
+    grit = unit(crackle(t, rng, 140, .5, 700, 5000, start=land + .01, length=1.6)) * .22
+    trickle = unit(crackle(t, rng, 45, 1.0, 400, 3000, start=land + .3, length=2.2)) * .12
+    x = swell + thump + body + shudder + crush + grit + trickle
+    return finish(valley(x, rng, tail=1.8, early=((.32, .3), (.71, .2), (1.18, .13)), wet=.38), fade=.5, drive=2.4)
+
+
+def n2_rumble():
+    rng = np.random.default_rng(19950115)
+    t = times(26.0)
+    n = len(t)
+    pressure = sweep_sine(t, 30, 14, 1.2) * env(t, .25, 4.5) * 1.3
+    churn_am = 1 + .45 * unit(band(noise(n, rng), None, .9))
+    churn = unit(band(noise(n, rng), 16, 150)) * env(t, 1.0, 9.0, .1) * churn_am * 1.1
+    growl = unit(band(noise(n, rng), 120, 600)) * env(t, .4, 3.5, .2) * .45
+    burst = unit(band(noise(n, rng), 22, 360))
+    thunder = np.zeros(n)
+    for d, g, lp in ((1.2, .8, 340), (2.3, .65, 300), (3.7, .7, 260), (5.4, .5, 220), (7.0, .55, 200), (9.1, .4, 170),
+                     (11.6, .38, 150), (14.2, .28, 130), (17.5, .22, 110), (21.0, .15, 95)):
+        thunder += band(burst * env(t, .35, 1.4, d), None, lp) * g
+    thunder = unit(thunder) * .9
+    debris = unit(crackle(t, rng, 60, 6, 600, 4500, start=1.5, length=14)) * .14
+    falls = np.zeros(n)
+    for _ in range(18):
+        st = rng.uniform(2.5, 16)
+        falls += unit(band(noise(n, rng), 150, 1400)) * env(t, .01, rng.uniform(.15, .4), st) * rng.uniform(.15, .4) * np.exp(-(st - 2.5) / 9)
+    wind_c = 300 + 500 * np.abs(unit(band(noise(n, rng), None, .35)))
+    wind = unit(sweep_band(noise(n, rng), wind_c, width=1.4)) * env(t, 3.0, 9.0, 2.0) * (1 + .6 * unit(band(noise(n, rng), None, .5))) * .3
+    x = pressure + churn + growl + thunder + debris + falls + wind
+    x *= np.clip(t / .6, 0, 1)
+    return finish(valley(x, rng, tail=3.5, early=((.8, .3), (1.9, .22), (3.1, .16), (4.6, .1)), wet=.3), fade=4.0, drive=2.0)
+
+
 def write_ogg(x, path, block=16384):
     with sf.SoundFile(str(path), 'w', RATE, 1, format='OGG', subtype='VORBIS') as f:
         x = x.astype(np.float32)
@@ -284,16 +335,24 @@ SOUNDS_R66 = {
     'prologue_gun_burst': gun_burst,
     'prologue_jet_pass': jet_pass,
     'prologue_light_lance': light_lance,
+    'prologue_step': step,
+    'prologue_n2_rumble': n2_rumble,
 }
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=str(SOUNDS))
+    ap.add_argument('--only', default='', help='comma-separated names; default all')
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    only = [w for w in args.only.split(',') if w]
+    for w in only:
+        assert w in SOUNDS_R66, w
     for name, make in SOUNDS_R66.items():
+        if only and name not in only:
+            continue
         x = make()
         assert np.all(np.isfinite(x)) and np.max(np.abs(x)) <= CEIL + 1e-6
         write_ogg(x, out / f'{name}.ogg')
