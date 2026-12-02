@@ -2533,7 +2533,22 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             super.lerpTo(this.getX(), y, this.getZ(), yRot, xRot, steps, false);
             return;
         }
+        if (this.level().isClientSide && this.packetPlaybackR66())
+            this.packetPlaybackR66.accept(x, y, z, yRot, this.getX(), this.getY(), this.getZ(), this.getYRot(), System.nanoTime());
+        else this.packetPlaybackR66.reset();
         super.lerpTo(x, y, z, yRot, xRot, steps, teleport);
+    }
+
+    /** R66: the server's ground movement played back tick for tick (EvaPacketPlaybackR66); every other case keeps vanilla's. */
+    private final EvaPacketPlaybackR66 packetPlaybackR66 = new EvaPacketPlaybackR66();
+    private final double[] packetPointR66 = new double[4];
+    private boolean packetPlaybackR66()
+    {
+        return EvaPacketPlaybackR66.ENABLED && EvaGameplayMotionR32.serverMovement(this) && !this.isControlledByLocalInstance()
+                && !this.stepRootActiveR64 && !this.isNervLogisticsLocked() && !this.isLaunchSequenceActive()
+                && !this.hasActiveCarrierMotion() && !this.isFirstBattleActive() && !EvaMechanicalFrameR52.active(this)
+                && !EvaLanceDrawR66.active(this) && !EvaDogmaClimbR66.active(this) && !this.heldByMoveR66()
+                && !com.projectseele.physics.CombatBodyDynamics.active(this);
     }
 
     private void beginCarrierMotion(Vec3 from, Vec3 to, int duration)
@@ -6393,6 +6408,19 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 && !this.hasActiveCarrierMotion();
         float preservedYaw = this.getYRot();
         float preservedPitch = this.getXRot();
+        if (this.level().isClientSide)
+        {
+            // In place of vanilla's step a third of the way to the newest packet (super.aiStep with lerpSteps > 0).
+            if (this.packetPlaybackR66.active() && this.packetPlaybackR66())
+            {
+                this.packetPlaybackR66.step(this.packetPointR66);
+                this.setPos(this.packetPointR66[0], this.packetPointR66[1], this.packetPointR66[2]);
+                this.setYRot((float) this.packetPointR66[3]);
+                this.setXRot((float) this.lerpXRot);
+                this.lerpSteps = 0;
+            }
+            else this.packetPlaybackR66.reset();
+        }
         super.aiStep();
         if (this.level().isClientSide) this.stepRootR64();
         EvaTerrainSupport.tick(this);
