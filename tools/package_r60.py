@@ -260,6 +260,11 @@ def shader_payload(path):
         text = patched.get(sun.MEMBER, source.read(sun.MEMBER).decode('utf8'))
         if sun.patch_text(text) != text:
             patched[sun.MEMBER] = sun.patch_text(text)
+        # R66: LCL takes the water material in every PBR profile (the default one shaded block.32001 as ice).
+        lcl = tool_module('shader_lcl_water_r66')
+        text = patched.get(lcl.MATERIALS, source.read(lcl.MATERIALS).decode('utf8'))
+        if lcl.patch_materials(text) != text:
+            patched[lcl.MATERIALS] = lcl.patch_materials(text)
         # A suppressed DH pass leaves both last frame's depth textures allocated. Surface
         # lighting, water and entity programs must all see empty DH depth inside the dome.
         uniforms = 'shaders/lib/uniforms.glsl'
