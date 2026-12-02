@@ -7,12 +7,15 @@ fluid's vertex tint, a denser depth fog). Two gaps remain:
 - With the pack's Integrated PBR profile (RP_MODE 1, the pack default) gbuffers_water takes its materials from
   lib/materials/materialHandling/translucentMaterials.glsl, where 32001 falls into the ice branch: LCL is then shaded
   as a sheet of ice, without the water's waves and fog. This routes 32001 to the water material there too.
-- The depth fog of LCL is the water's times LCL_FOG_DENSITY (4.0 in the review pack). --density sets it.
+- The depth fog of LCL is the water's times a density (4.0 in the review pack). --density sets it; DENSITY (8.0, as
+  the client's default hangarLclDensity, which sets the colour of the wet bays' LCL in the same unit) is what the
+  friends' pack ships with (tools/package_r60.py). Of what lies d blocks behind the surface, 1 - 0.75 exp(-0.075
+  density d) is hidden: 5 light, 8 medium, 12 thick.
 
 The wet bays' LCL surface is drawn by the mod (HangarLclSurface) with the pack's id for projectseele:lcl, so it goes
 through the same water program as every LCL and water block. Every other entry of the archive stays byte for byte.
 
-  python tools/shader_lcl_water_r66.py <pack.zip> <out.zip> [--density 4.0]
+  python tools/shader_lcl_water_r66.py <pack.zip> <out.zip> [--density 8.0]
 """
 import hashlib
 import re
@@ -26,6 +29,7 @@ NOTE = 'SEELE_LOCAL_PRIVATE_ADAPTATION.txt'
 ROUTE_OLD = 'if (mat == 32000) { // Water'
 ROUTE_NEW = 'if (mat == 32000 || mat == 32001) { // Water and Project SEELE LCL'
 FOG = re.compile(r'(if \(mat == 32001\) lViewPosDifM \*= )([0-9.]+)(;)')
+DENSITY = 8.0
 
 
 def patch_materials(text):
@@ -77,6 +81,10 @@ def main():
                     else:
                         line = 'R66: LCL takes the water material in every PBR profile (tools/shader_lcl_water_r66.py).'
                         patched = text if line in text else text.rstrip('\r\n') + '\n' + line + '\n'
+                        if density is not None:
+                            fog = 'R66: LCL depth fog density '
+                            kept = [x for x in patched.splitlines() if not x.startswith(fog)]
+                            patched = '\n'.join(kept + [fog + '%g (--density).' % density]) + '\n'
                     if patched != text:
                         data = patched.encode('utf8')
                         changed.append(info.filename)

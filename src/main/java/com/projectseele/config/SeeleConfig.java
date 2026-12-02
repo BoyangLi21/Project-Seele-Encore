@@ -155,6 +155,7 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.BooleanValue SURFACE_DAY_NIGHT;
     public static final ForgeConfigSpec.BooleanValue FAR_TOWERS_FROM_DH;
     public static final ForgeConfigSpec.BooleanValue DIEGETIC_COCKPIT_HUD;
+    public static final ForgeConfigSpec.DoubleValue HANGAR_LCL_DENSITY;
 
     static
     {
@@ -582,6 +583,12 @@ public final class SeeleConfig
         DIEGETIC_COCKPIT_HUD = client
                 .comment("First person in the entry plug: the readouts (power, the Unit, comms, warnings, the eject question, the cabin sequence) are windows on the plug's display, in its frame of beams and irregular panes, with the aim drawn on the forward pane. Off: the flat overlays of R64/R65 on the screen, no frame.")
                 .define("diegeticCockpitHud", true);
+        HANGAR_LCL_DENSITY = client
+                .comment("How thick the LCL in the EVA cages looks: the higher, the deeper its orange and the sooner a submerged Unit is lost in it.",
+                        "Same unit as the LCL depth fog of the SEELE shader pack (tools/shader_lcl_water_r66.py --density): d blocks under the surface, 1 - 0.75 * exp(-0.075 * density * d) of the armour is hidden.",
+                        "Without a shader pack this sets both the colour and that depth law; with one, the colour, while the depth fog is the pack's own.",
+                        "5 = light, 8 = medium, 12 = thick. Only this client's picture.")
+                .defineInRange("hangarLclDensity", 8.0D, 1.0D, 24.0D);
         client.pop();
         client.push("shadows");
         SMALL_ENTITY_SHADOW_DISTANCE = client

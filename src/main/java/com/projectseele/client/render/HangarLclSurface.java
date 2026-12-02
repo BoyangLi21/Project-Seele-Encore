@@ -23,7 +23,10 @@ import org.joml.Vector3f;
  * R66: under a shader pack that gives LCL (or water) an id, the surface is instead the fluid's own top face, block
  * by block, in the translucent block layer with the LCL still texture and the bay's tint, tagged with that id: the
  * pack's water program then shades it as every other LCL and water face (reflections, refraction, waves, and the
- * depth fog through which the submerged armour is seen). Without a pack the film below is unchanged.
+ * depth fog through which the submerged armour is seen). Without a pack the film below.
+ *
+ * R66 12-02: how thick the LCL looks is SeeleConfig hangarLclDensity, in the unit of the pack's LCL depth fog. It
+ * deepens the colour in both cases; without a pack the film also follows the pack's depth law.
  */
 @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = "projectseele", value = net.minecraftforge.api.distmarker.Dist.CLIENT)
 public final class HangarLclSurface
@@ -119,8 +122,10 @@ public final class HangarLclSurface
         var world = new Vector3f();
         var at = new BlockPos.MutableBlockPos();
         boolean shaders = ShaderShadowPassR44.enabled();
-        if (shaders && packSurface(tank, surface, y, eye, rotation, poses, buffers)) return;
+        double density = com.projectseele.config.SeeleConfig.HANGAR_LCL_DENSITY.get();
+        if (shaders && packSurface(tank, surface, y, eye, rotation, poses, buffers, density)) return;
         var out = buffers.getBuffer(shaders ? LIT_FILM : MATERIAL);
+        int top = tint(density, shaders ? .53 : .97), deep = tint(density, shaders ? .38 : .82);
         var lighting = lights.computeIfAbsent(tank, ignored -> new Lighting());
         int height = Mth.floor(surface + .4F);
         boolean relight = lighting.height != height || entity.tickCount - lighting.tick >= 10;
@@ -131,25 +136,39 @@ public final class HangarLclSurface
         }
         if (eye.y > y)
         {
-            // Weak extinction within the volume: the lower plates of the EVA are seen through more
-            // amber liquid than its shoulders. The same continuous height drives the lowest partial slice.
-            final float spacing = 2F;
+            // The pack's depth law under the surface's quarter: of what lies d blocks down, 1 - 0.75 exp(-k d) is
+            // hidden. Thin slices, each hiding an eighth so no band shows on the armour, drawn back to front; where
+            // less than 1.5% would still show, one opaque floor. A shallow fill shows the bay floor instead.
+            float extinction = (float)(.075 * density);
+            float spacing = (float)(-Math.log(.88) / extinction);
             float depth = surface - tank.bounds.floor();
-            for (int layer = Mth.ceil(depth / spacing) - 1; layer >= 0; layer--)
+            int slices = Mth.ceil(Math.min(depth, (float)(Math.log(.75 / .015) / extinction)) / spacing);
+            for (int layer = slices; layer >= 0; layer--)
             {
-                float thickness = Math.min(spacing, depth - layer * spacing);
-                float distance = (layer * spacing + thickness * .5F);
+                float distance;
+                int alpha;
+                if (layer == slices)
+                {
+                    distance = slices * spacing;
+                    if (distance > depth - .05F) continue;
+                    alpha = 255;
+                }
+                else
+                {
+                    float thickness = Math.min(spacing, depth - layer * spacing);
+                    distance = layer * spacing + thickness * .5F;
+                    alpha = Math.round(255 * (1 - (float)Math.exp(-extinction * thickness)));
+                }
                 float sliceY = y - distance;
-                int alpha = Math.round((shaders ? 9 : 12) * thickness / spacing);
                 int light = LevelRenderer.getLightColor(entity.level(), at.set(entity.getX(), entity.getY() + sliceY, entity.getZ()));
                 for (int iz = 0; iz < 3; iz++) for (int ix = 0; ix < 3; ix++)
                 {
                     float x0 = -19.5F + ix * 13, z0 = -26.5F + iz * (53F / 3);
                     float x1 = x0 + 13F, z1 = z0 + 53F / 3;
-                    volume(out, poses.last(), x0, sliceY, z1, alpha, light, shaders);
-                    volume(out, poses.last(), x1, sliceY, z1, alpha, light, shaders);
-                    volume(out, poses.last(), x1, sliceY, z0, alpha, light, shaders);
-                    volume(out, poses.last(), x0, sliceY, z0, alpha, light, shaders);
+                    volume(out, poses.last(), x0, sliceY, z1, deep, alpha, light);
+                    volume(out, poses.last(), x1, sliceY, z1, deep, alpha, light);
+                    volume(out, poses.last(), x1, sliceY, z0, deep, alpha, light);
+                    volume(out, poses.last(), x0, sliceY, z0, deep, alpha, light);
                 }
             }
         }
@@ -187,10 +206,10 @@ public final class HangarLclSurface
                             Math.max(11, net.minecraft.client.renderer.LightTexture.block(p.light)),
                             net.minecraft.client.renderer.LightTexture.sky(p.light));
                 }
-                p.red = (int)(shaders ? 121 + 60 * highlight : 224 + 25 * highlight);
-                p.green = (int)(shaders ? 70 + 43 * highlight : 127 + 67 * highlight);
-                p.blue = (int)(shaders ? 35 + 37 * highlight : 54 + 89 * highlight);
-                p.alpha = (int)(103 + 69 * reflect + 28 * highlight);
+                p.red = Math.min(255, (int)(((top >> 16) & 255) + (shaders ? 60 : 25) * highlight));
+                p.green = Math.min(255, (int)(((top >> 8) & 255) + (shaders ? 43 : 67) * highlight));
+                p.blue = Math.min(255, (int)((top & 255) + (shaders ? 37 : 89) * highlight));
+                p.alpha = (int)(64 + 69 * reflect + 28 * highlight);
                 if (iz != 0 && ix != 0)
                 {
                     vertex(out, poses.last(), row[ix - 1]); vertex(out, poses.last(), row[ix]);
@@ -198,6 +217,18 @@ public final class HangarLclSurface
                 }
             }
         }
+    }
+
+    /**
+     * LCL as thick as {@code density} (hangarLclDensity), times {@code scale}, as 0xRRGGBB: absorbed blue first, then
+     * green, red barely, so it deepens from pale amber (5) through orange (8) to red-orange (12).
+     */
+    static int tint(double density, double scale)
+    {
+        int red = (int)Math.round(255 * scale * Math.exp(-.012 * density));
+        int green = (int)Math.round(255 * scale * Math.exp(-.085 * density));
+        int blue = (int)Math.round(255 * scale * Math.exp(-.25 * density));
+        return Math.min(255, red) << 16 | Math.min(255, green) << 8 | Math.min(255, blue);
     }
 
     /** The pack's id for LCL, else for water; -1 if the pack names neither or Oculus cannot tag quads. */
@@ -209,7 +240,7 @@ public final class HangarLclSurface
 
     /** The surface for the pack's water program; false (nothing drawn) when the quads cannot carry a fluid id. */
     private static boolean packSurface(Tank tank, float surface, float y, Vector3f eye, org.joml.Quaternionf rotation,
-                                       PoseStack poses, MultiBufferSource buffers)
+                                       PoseStack poses, MultiBufferSource buffers, double density)
     {
         int id = fluidId();
         if (id < 0) return false;
@@ -236,7 +267,9 @@ public final class HangarLclSurface
         {
             var sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(STILL);
             float u0 = sprite.getU0(), u1 = sprite.getU1(), v0 = sprite.getV0(), v1 = sprite.getV1();
-            int tint = com.projectseele.client.HangarCoolantVisualR52.TV_COOLANT_TINT;
+            // The pack's water material lifts the tint (sqrt1) before it shades: half as thick again lands it on the
+            // film's hue.
+            int tint = tint(1.5 * density, 1);
             int red = (tint >> 16) & 255, green = (tint >> 8) & 255, blue = tint & 255;
             // As a fluid's top face: the upper side, and the lower one only to an eye under the surface.
             boolean below = eye.y < y;
@@ -275,9 +308,9 @@ public final class HangarLclSurface
                 .normal(pose.normal(), 0, ny, 0).endVertex();
     }
 
-    private static void volume(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z, int alpha, int light, boolean shaders)
+    private static void volume(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z, int colour, int alpha, int light)
     {
-        out.vertex(pose.pose(), x, y, z).color(shaders ? 71 : 185, shaders ? 34 : 89, shaders ? 16 : 37, alpha)
+        out.vertex(pose.pose(), x, y, z).color((colour >> 16) & 255, (colour >> 8) & 255, colour & 255, alpha)
                 .uv(.5F, .5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
                 .normal(pose.normal(), 0, 1, 0).endVertex();
     }

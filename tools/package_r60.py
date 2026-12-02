@@ -265,6 +265,9 @@ def shader_payload(path):
         text = patched.get(lcl.MATERIALS, source.read(lcl.MATERIALS).decode('utf8'))
         if lcl.patch_materials(text) != text:
             patched[lcl.MATERIALS] = lcl.patch_materials(text)
+        text = patched.get(lcl.WATER, source.read(lcl.WATER).decode('utf8'))
+        if lcl.patch_water(text, lcl.DENSITY) != text:
+            patched[lcl.WATER] = lcl.patch_water(text, lcl.DENSITY)
         # A suppressed DH pass leaves both last frame's depth textures allocated. Surface
         # lighting, water and entity programs must all see empty DH depth inside the dome.
         uniforms = 'shaders/lib/uniforms.glsl'
