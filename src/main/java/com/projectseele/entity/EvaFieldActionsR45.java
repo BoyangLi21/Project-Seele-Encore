@@ -118,7 +118,7 @@ public final class EvaFieldActionsR45
                     :!e.isPilotControlLocked()&&e.recoveryInputTailR51();
             if(!tail)return false;
             runtime.pending=new Pending(pilot.getUUID(),e.getWeapon(),directions,sprinting,requestedYaw(e,directions,sprinting),
-                    e.level().getGameTime()+EvaUnit01Entity.RECOVERY_INPUT_BUFFER_TICKS_R51,System.nanoTime()+400_000_000L,
+                    e.level().getGameTime()+EvaUnit01Entity.RECOVERY_INPUT_BUFFER_TICKS_R51,net.minecraft.Util.getNanos()+400_000_000L,
                     e.recoveryInputStampR51(),active(e)?state.getLong("sequence"):0);
             return true;
         }
@@ -209,7 +209,7 @@ public final class EvaFieldActionsR45
     {
         var p=runtime.pending;var pilot=e.getPilotEntity();
         return p!=null&&pilot instanceof ServerPlayer&&pilot.getUUID().equals(p.pilot())&&e.getWeapon()==p.weapon()
-                &&e.level().getGameTime()<=p.until()&&System.nanoTime()<=p.wallUntil()&&stableOwner(e)
+                &&e.level().getGameTime()<=p.until()&&net.minecraft.Util.getNanos()<=p.wallUntil()&&stableOwner(e)
                 &&!e.isPilotProne()&&!e.isPilotCrouching()&&e.rifleStanceLevel(0)<=.01F
                 &&!EvaWeaponHandlingR45.active(e)&&!EvaCombatR31.active(e)&&e.recoveryInputStampR51().equals(p.stamp())
                 &&(!active(e)||EvaWeaponHandlingR45.fieldActionR45(e).getLong("sequence")==p.fieldSequence());

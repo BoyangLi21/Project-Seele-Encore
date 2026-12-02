@@ -86,7 +86,7 @@ public final class PlugEjectConfirmR64
         g.fill(x, y, x + 1, y + h, RED); g.fill(x + w - 1, y, x + w, y + h, RED);
         bands(g, x + 1, y, w - 2); bands(g, x + 1, y + h - 5, w - 2);
         // The heading blinks twice a second, as the plug's alarms do; it is red in both beats.
-        boolean lit = (System.currentTimeMillis() / 250 & 1) == 0;
+        boolean lit = (net.minecraft.Util.getMillis() / 250 & 1) == 0;
         g.drawString(font, title, x + (w - font.width(title)) / 2, y + 10, lit ? 0xFFFF8A70 : RED, false);
         int line = y + 23;
         for (String row : cost) { fitted(g, font, row, x, line, w, MUTED); line += 10; }

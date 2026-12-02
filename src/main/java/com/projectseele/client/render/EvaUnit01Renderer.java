@@ -109,14 +109,14 @@ public class EvaUnit01Renderer extends GeoEntityRenderer<EvaUnit01Entity>
             RIFLE_MUZZLES.clear();
         }
         RIFLE_MUZZLES.put(entityId,
-                new MuzzleSample(position, System.nanoTime()));
+                new MuzzleSample(position, net.minecraft.Util.getNanos()));
     }
 
     public static Vec3 rifleMuzzleOrFallback(int entityId, Vec3 fallback)
     {
         MuzzleSample sample = RIFLE_MUZZLES.get(entityId);
         if (sample == null
-                || System.nanoTime() - sample.capturedNanos()
+                || net.minecraft.Util.getNanos() - sample.capturedNanos()
                 > MUZZLE_STALE_NANOS)
         {
             RIFLE_MUZZLES.remove(entityId);

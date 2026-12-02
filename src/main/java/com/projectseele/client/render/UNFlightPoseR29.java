@@ -48,7 +48,7 @@ public final class UNFlightPoseR29
         boolean measured=model.getBone("tripo_thruster_measured_r48").isPresent();
         if(eva.isNervLogisticsLocked()||eva.hasActiveCarrierMotion()||eva.isLaunchSequenceActive())
         {POSES.remove(un);JETS.remove(un);return stowNozzles(model,65);}
-        long now=System.nanoTime();var old=POSES.get(un);float target=un.isUNFlying()?1:0;
+        long now=net.minecraft.Util.getNanos();var old=POSES.get(un);float target=un.isUNFlying()?1:0;
         float blend=old==null?1:(float)(1-Math.exp(-Math.min(.1,(now-old.frame)/1e9)*9));
         float weight=old==null?target:old.weight+(target-old.weight)*blend;
         float gimbalTarget=un.isUNFlying()?65-50*(float)Math.min(1,un.getDeltaMovement().horizontalDistance()/2.8):65;
@@ -101,7 +101,7 @@ public final class UNFlightPoseR29
             // The table keeps the first object it saw for a network id; one that has left the level would answer
             // for its successor here, with the flight state it had when it left.
             if(un==null||un.isRemoved()||un.level()!=mc.level){entries.remove();continue;}
-            if(!un.isUNFlying()||System.nanoTime()-jet.frame>250_000_000L)continue;
+            if(!un.isUNFlying()||net.minecraft.Util.getNanos()-jet.frame>250_000_000L)continue;
             float length=6+(float)Math.min(1.5,Math.abs(un.getDeltaMovement().y))*5;
             for(int side=0;side<2;side++)
             {

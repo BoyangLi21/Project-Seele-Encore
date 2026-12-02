@@ -1949,7 +1949,7 @@ public final class EntryPlugCarrierEntity extends PathfinderMob
         if(!this.hasCanonicalPose()||!poseChanged&&!hard)return;
         RigidTransform pose=this.getCanonicalTransform();
         RigidTransform rotation=new RigidTransform(Vec3.ZERO,pose.qx(),pose.qy(),pose.qz(),pose.qw());
-        long now=System.nanoTime();
+        long now=net.minecraft.Util.getNanos();
         if(hard||!this.clientPoseInitialized)
         {
             this.clientPreviousPosePosition=this.clientCurrentPosePosition=pose.translation();

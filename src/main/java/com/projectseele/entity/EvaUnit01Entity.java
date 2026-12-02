@@ -2534,7 +2534,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             return;
         }
         if (this.level().isClientSide && this.packetPlaybackR66())
-            this.packetPlaybackR66.accept(x, y, z, yRot, this.getX(), this.getY(), this.getZ(), this.getYRot(), System.nanoTime());
+            this.packetPlaybackR66.accept(x, y, z, yRot, this.getX(), this.getY(), this.getZ(), this.getYRot(), net.minecraft.Util.getNanos());
         else this.packetPlaybackR66.reset();
         super.lerpTo(x, y, z, yRot, xRot, steps, teleport);
     }
@@ -3917,7 +3917,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.queuedHeavy=true;this.queuedHeavyPilotR51=pilot.getUUID();this.queuedHeavyWeaponR51=this.getWeapon();
         this.queuedHeavyStanceR51=this.isPilotProne()?3:this.isPilotCrouching()?1:0;
         this.queuedHeavyUntilR51=this.level().getGameTime()+RECOVERY_INPUT_BUFFER_TICKS_R51;
-        this.queuedHeavyWallUntilR51=System.nanoTime()+400_000_000L;this.queuedHeavyStampR51=this.recoveryInputStampR51();
+        this.queuedHeavyWallUntilR51=net.minecraft.Util.getNanos()+400_000_000L;this.queuedHeavyStampR51=this.recoveryInputStampR51();
     }
     private boolean queuedHeavyValidR51(LivingEntity pilot)
     {
@@ -3930,7 +3930,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         return this.isAlive()&&this.isPoweredOn()&&pilot!=null&&pilot==this.getPilotEntity()&&pilot.getUUID().equals(owner)
                 &&this.getWeapon()==weapon&&this.level().getGameTime()<=until
                 &&(this.isPilotProne()?3:this.isPilotCrouching()?1:0)==stance
-                &&System.nanoTime()<=wallUntil&&this.recoveryInputStampR51().equals(stamp)
+                &&net.minecraft.Util.getNanos()<=wallUntil&&this.recoveryInputStampR51().equals(stamp)
                 &&!this.isPilotControlLocked()&&!CombatFeelR31.restrained(this);
     }
     private boolean queueLegacyRecoveryR51(LegacyRecoveryQueueR51 queue,LivingEntity pilot)
@@ -3941,7 +3941,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         int windowTicks=this.legacyRecoveryWindowTicksR52(queue);
         this.legacyRecoveryInputsR51.put(queue,new RecoveryStrikeInputR51(pilot.getUUID(),this.getWeapon(),
                 this.isPilotProne()?3:this.isPilotCrouching()?1:0,this.recoveryInputStampR51(),
-                this.level().getGameTime()+windowTicks,System.nanoTime()+windowTicks*50_000_000L));
+                this.level().getGameTime()+windowTicks,net.minecraft.Util.getNanos()+windowTicks*50_000_000L));
         if(windowTicks>RECOVERY_INPUT_BUFFER_TICKS_R51&&this.getTags().contains("seele_ordinary_motion_r52"))
             ProjectSeele.LOGGER.info("EVA knife recovery buffered: eva={} tick={} queue={} meleeCooldown={} smashCooldown={} window={} sequence={}",
                     this.getStringUUID(),this.level().getGameTime(),queue,this.meleeCooldown,this.smashCooldown,windowTicks,this.recoveryInputStampR51());
@@ -9022,7 +9022,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             actionSignalClock.acceptAction(this.recoveryInputStampR51(),this.entityData.get(DATA_LIVE_ACTION_PHASE),phaseUpdated);
             // R64 (flow): the row's own clock is set by the same packet (a new row's clock is told with its first phase).
             if(phaseUpdated&&this.rowViewR64!=null&&values.stream().noneMatch(EvaRowClockR64::told))
-                this.rowViewR64.heard(this.entityData.get(DATA_LIVE_ACTION_PHASE),System.nanoTime()/5.0e7D);
+                this.rowViewR64.heard(this.entityData.get(DATA_LIVE_ACTION_PHASE),net.minecraft.Util.getNanos()/5.0e7D);
         }
     }
 

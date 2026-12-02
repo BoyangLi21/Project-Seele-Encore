@@ -21,7 +21,7 @@ final class EvaUNHandPoseR30
             // overlay used to overwrite its thumb opposition after sampling.
             STATES.remove(eva);return new EvaMotionEngineV2.BoneWrites(Set.of(),Set.of(),"MOTION_ENGINE_LIVE_ACTION");
         }
-        long now=System.nanoTime();State old=STATES.get(eva);float mix=old==null?1:(float)(1-Math.exp(-Math.min(.1,(now-old.at())/1e9)*20));
+        long now=net.minecraft.Util.getNanos();State old=STATES.get(eva);float mix=old==null?1:(float)(1-Math.exp(-Math.min(.1,(now-old.at())/1e9)*20));
         float[] values=new float[30],opposition=new float[2];Set<String> changed=new LinkedHashSet<>();int at=0;
         int action=EvaCombatR31.action(eva);
         boolean strike=eva.hasLiveActionForRender(partial)||eva.isFirstBattleActive()||action==EvaCombatR31.AIR_STRIKE||action==EvaCombatR31.AIR_SLAM,weapon=eva.getWeapon()!=EvaUnit01Entity.WEAPON_FISTS,rifle=eva.getWeapon()==EvaUnit01Entity.WEAPON_RIFLE;

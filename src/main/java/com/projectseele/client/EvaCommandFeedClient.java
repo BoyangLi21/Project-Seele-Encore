@@ -222,7 +222,7 @@ public final class EvaCommandFeedClient
     private static int captureEvaId = Integer.MIN_VALUE;
     private static ClientLevel activeLevel;
     private static boolean captureDemanded;
-    private static long lastScreenTransitionNanos = System.nanoTime();
+    private static long lastScreenTransitionNanos = net.minecraft.Util.getNanos();
 
     private EvaCommandFeedClient() {}
 
@@ -248,7 +248,7 @@ public final class EvaCommandFeedClient
             captureEvaId = eva.getId();
             nextCaptureNanos = 0;
         }
-        long now = System.nanoTime();
+        long now = net.minecraft.Util.getNanos();
         long interval=1_000_000_000L / SeeleConfig.VIDEO_TARGET_FPS.get();
         if (now < nextCaptureNanos
                 || !CAPTURE_IN_FLIGHT.compareAndSet(false, true))
@@ -373,7 +373,7 @@ public final class EvaCommandFeedClient
     static void captureBroadcastIfDue(float partialTick, int fps, int width, String[] captions)
     {
         Minecraft minecraft = Minecraft.getInstance();
-        long now = System.nanoTime();
+        long now = net.minecraft.Util.getNanos();
         long interval = 1_000_000_000L / Math.max(1, fps);
         if (now < nextBroadcastNanos || captureRenderPass || !BROADCAST_IN_FLIGHT.compareAndSet(false, true))
         {
@@ -394,7 +394,7 @@ public final class EvaCommandFeedClient
         }
         BattleMapClientR66.passCost(System.nanoTime() - started);
         int generation = CONNECTION_GENERATION.get();
-        boolean local = System.nanoTime() - screensDrawnNanos < 2_000_000_000L;
+        boolean local = net.minecraft.Util.getNanos() - screensDrawnNanos < 2_000_000_000L;
         Util.ioPool().execute(() -> encodeAndSendBroadcast(minecraft, generation, full, captions, local));
     }
 
@@ -516,12 +516,12 @@ public final class EvaCommandFeedClient
             SCREEN_TARGET[screen] = (visibleMask & 1 << screen) != 0
                     ? 1.0F : 0.0F;
         }
-        lastScreenTransitionNanos = System.nanoTime();
+        lastScreenTransitionNanos = net.minecraft.Util.getNanos();
     }
 
     private static void updateCommandScreenTransitions()
     {
-        long now = System.nanoTime();
+        long now = net.minecraft.Util.getNanos();
         float step = Math.min(1.0F,
                 (now - lastScreenTransitionNanos)
                         / (float) SCREEN_TRANSITION_NANOS);
@@ -742,7 +742,7 @@ public final class EvaCommandFeedClient
             }
             texture.upload();
             texture.setFilter(true, false);
-            LAST_FRAME_NANOS[variant] = System.nanoTime();
+            LAST_FRAME_NANOS[variant] = net.minecraft.Util.getNanos();
         }
         catch (RuntimeException exception)
         {
@@ -854,7 +854,7 @@ public final class EvaCommandFeedClient
             ensureTacticalTexture(minecraft);
             ensureCityTexture(minecraft);
         }
-        long now = System.nanoTime();
+        long now = net.minecraft.Util.getNanos();
         Vec3 camera = event.getCamera().getPosition();
         boolean battle = BattleMapClientR66.battleScreens();
         boolean live = CommandScreensR66.live(TEXTURES[BROADCAST] != null, LAST_FRAME_NANOS[BROADCAST], now);
@@ -996,7 +996,7 @@ public final class EvaCommandFeedClient
         ensureTacticalTexture(minecraft);
         ensureCityTexture(minecraft);
         updateCommandScreenTransitions();
-        long now=System.nanoTime();
+        long now=net.minecraft.Util.getNanos();
         Vec3 camera=event.getCamera().getPosition();
         var poses=event.getPoseStack();
         boolean battle=BattleMapClientR66.battleScreens();

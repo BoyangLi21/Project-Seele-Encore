@@ -400,7 +400,7 @@ public final class EvaMechanicalFrameR52
         var tag=eva.getEntityData().get(SAMPLE);
         synchronized(CLIENT_CONTINUOUS_R52)
         {
-            long now=System.nanoTime();
+            long now=net.minecraft.Util.getNanos();
             boolean initialSnapshot=CLIENT_FRAMES_R54.get(eva)==null;
             if(tag.getBoolean("Active")&&tag.contains("Current",net.minecraft.nbt.Tag.TAG_COMPOUND))
                 CLIENT_FRAMES_R54.computeIfAbsent(eva,ignored->new ClientFrameR54()).receive(decode(tag.getCompound("Current")),tag.getLong("AcceptedAt"),now);
@@ -477,7 +477,7 @@ public final class EvaMechanicalFrameR52
         synchronized(CLIENT_CONTINUOUS_R52)
         {
             var visual=CLIENT_FRAMES_R54.computeIfAbsent(eva,ignored->new ClientFrameR54());
-            visual.receive(current,t.getLong("AcceptedAt"),System.nanoTime());
+            visual.receive(current,t.getLong("AcceptedAt"),net.minecraft.Util.getNanos());
             long now=MechanicalVisualClockR54.presentationTime(eva.level().getGameTime(),partial);
             // Received rail windows can skip ticks on a remote server. Starting
             // each new one-tick window at its own first point jumps over the

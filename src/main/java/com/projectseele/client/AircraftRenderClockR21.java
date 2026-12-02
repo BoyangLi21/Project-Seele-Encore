@@ -19,7 +19,7 @@ public final class AircraftRenderClockR21
     public static double seconds=1D/60;
     /** One timestamp per rendered frame: the main and shadow passes of the same
      * frame must evaluate time-driven poses identically. */
-    public static long frameNanos(){return frameStarted==0?System.nanoTime():frameStarted;}
+    public static long frameNanos(){return frameStarted==0?net.minecraft.Util.getNanos():frameStarted;}
     private static long stamped;
     /**
      * Called at the head of Minecraft.runTick, where vanilla samples its own
@@ -28,7 +28,7 @@ public final class AircraftRenderClockR21
      * third frame interval: time-driven poses sped up and slowed down against
      * the evenly interpolated body, a visible judder in every walk.
      */
-    public static void stampFrame(){stamped=System.nanoTime();}
+    public static void stampFrame(){stamped=net.minecraft.Util.getNanos();}
     /** The stamp of the frame now being made: what frameNanos() is to be once its client ticks are done. */
     public static long stampedNanos(){return stamped>frameStarted?stamped:frameNanos();}
     public static long simulationMillis()
@@ -45,7 +45,7 @@ public final class AircraftRenderClockR21
     public static void begin(TickEvent.RenderTickEvent event)
     {
         if(event.phase!=TickEvent.Phase.START)return;
-        long now=stamped>frameStarted?stamped:System.nanoTime();
+        long now=stamped>frameStarted?stamped:net.minecraft.Util.getNanos();
         seconds=previous==0?1D/60:Math.max(0,(now-previous)/1e9);
         previous=now;frameStarted=now;frame++;
         if(net.minecraft.client.Minecraft.getInstance().isPaused())nativeStarted=now;
@@ -54,7 +54,7 @@ public final class AircraftRenderClockR21
     public static void presented(TickEvent.RenderTickEvent event)
     {
         if(event.phase!=TickEvent.Phase.END)return;
-        presented=System.nanoTime();
+        presented=net.minecraft.Util.getNanos();
     }
     private AircraftRenderClockR21(){}
 }

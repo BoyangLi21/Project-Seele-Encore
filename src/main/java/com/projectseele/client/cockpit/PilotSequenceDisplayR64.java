@@ -76,7 +76,7 @@ public final class PilotSequenceDisplayR64
         {
             // The nerve connection: bands of colour climb the wall, wider, closer and quicker as it takes, then
             // thin out as the wall comes on. Soft-edged, and never more than a third opaque: the cabin shows through.
-            float take = Mth.clamp((progress - PilotCockpitR64.STEP_NERVE) / (PilotCockpitR64.STEP_SYNC - PilotCockpitR64.STEP_NERVE), 0, 1), time = (System.currentTimeMillis() % 100000L) / 1000F;
+            float take = Mth.clamp((progress - PilotCockpitR64.STEP_NERVE) / (PilotCockpitR64.STEP_SYNC - PilotCockpitR64.STEP_NERVE), 0, 1), time = (net.minecraft.Util.getMillis() % 100000L) / 1000F;
             int bands = 6 + Math.round(take * 8), half = 1 + Math.round(3 * take);
             for (int i = 0; i < bands; i++)
             {

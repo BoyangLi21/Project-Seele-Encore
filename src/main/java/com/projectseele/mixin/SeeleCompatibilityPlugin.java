@@ -18,6 +18,10 @@ public final class SeeleCompatibilityPlugin implements IMixinConfigPlugin
     @Override public String getRefMapperConfig(){return null;}
     @Override public boolean shouldApplyMixin(String target,String mixin)
     {
+        // Lockstep film capture: not even woven in without -Dprojectseele.cinema (read here, not via CinemaClock,
+        // which belongs to the game's class loader).
+        if(mixin.contains(".Cinema"))return FMLLoader.getDist()==Dist.CLIENT
+                &&!System.getProperty("projectseele.cinema","").isBlank();
         if(mixin.endsWith("client.MtrRailMathCacheR51Mixin"))return FMLLoader.getDist()==Dist.CLIENT
                 &&com.projectseele.compat.MtrRailMathCompatibilityR51.accepted(getClass().getClassLoader());
         if(mixin.endsWith("CreateContraptionFlagsMixin"))return createFlagsAbi();

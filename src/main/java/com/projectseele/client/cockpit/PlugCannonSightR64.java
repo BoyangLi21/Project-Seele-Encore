@@ -148,7 +148,7 @@ public final class PlugCannonSightR64
         if (muzzle == null || muzzle.distanceToSqr(packet.x1, packet.y1, packet.z1) > 100) return false;
         flash = 1; ghost = 1; shotAge = 0;
         ghostX = NOW.boreX; ghostY = NOW.boreY;
-        stayUntil = System.nanoTime() + (long) (STAY * 1e9);
+        stayUntil = net.minecraft.Util.getNanos() + (long) (STAY * 1e9);
         ventAt = tickClock + 3; fuseAt = tickClock + 26;
         return true;
     }
@@ -183,7 +183,7 @@ public final class PlugCannonSightR64
         LocalPlayer player = mc.player;
         EvaUnit01Entity eva = player == null ? null : EvaPilotResolver.controlTarget(player);
         boolean cannon = enabled() && eva != null && eva.getWeapon() == EvaUnit01Entity.WEAPON_CANNON && mc.options.getCameraType().isFirstPerson();
-        wanted = cannon && (ClientForgeEvents.isCannonScopeActive(eva) || System.nanoTime() < stayUntil);
+        wanted = cannon && (ClientForgeEvents.isCannonScopeActive(eva) || net.minecraft.Util.getNanos() < stayUntil);
         down = Mth.clamp(down + (wanted ? dt : -dt) / TRAVEL, 0, 1);
         flash *= (float) Math.exp(-dt / .16F);
         ghost = Math.max(0, ghost - dt / 2.4F);

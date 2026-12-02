@@ -160,7 +160,7 @@ public final class EvaRifleKinematics
         // Ballistics keep the exact sighted point; only the drawn weapon eases.
         if(!entity.level().isClientSide)return sighted;
         double wanted=Math.max(MIN_CONVERGENCE,sighted);
-        long now=System.nanoTime();
+        long now=net.minecraft.Util.getNanos();
         double[] state=CONVERGENCE.get(entity);
         if(state==null){CONVERGENCE.put(entity,new double[]{wanted,now});return wanted;}
         double dt=Math.min(.5,Math.max(0,(now-state[1])/1e9));

@@ -69,7 +69,7 @@ final class EvaShutdownPoseR30
     }
     static EvaMotionEngineV2.BoneWrites apply(EvaUnit01Entity eva,BakedGeoModel model,float partial)
     {
-        var view=VIEWS.computeIfAbsent(eva,e->new View());int mode=EvaShutdownR30.displayed(eva)?EvaShutdownR30.mode(eva):0;long now=System.nanoTime();
+        var view=VIEWS.computeIfAbsent(eva,e->new View());int mode=EvaShutdownR30.displayed(eva)?EvaShutdownR30.mode(eva):0;long now=net.minecraft.Util.getNanos();
         invalidateForeignOwnerR45(eva,view);
         if(mode!=0)
         {

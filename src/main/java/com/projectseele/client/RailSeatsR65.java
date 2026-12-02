@@ -42,7 +42,7 @@ public final class RailSeatsR65
             yaw = yawField.getDouble(pose); pitch = pitchField.getDouble(pose);
         }
         catch (ReflectiveOperationException ex) { compatible = false; return; }
-        lastFrame = System.nanoTime();
+        lastFrame = net.minecraft.Util.getNanos();
         if (!seated && !changed) { localX = x; floor = y; localZ = z; }
         if (seated && mc.options.keyShift.isDown()) { seated = false; changed = true; }
     }
@@ -70,7 +70,7 @@ public final class RailSeatsR65
     public static boolean seated() { return seated && compatible && level == Minecraft.getInstance().level; }
     private static boolean recent()
     {
-        return compatible && level == Minecraft.getInstance().level && System.nanoTime() - lastFrame < 300_000_000L;
+        return compatible && level == Minecraft.getInstance().level && net.minecraft.Util.getNanos() - lastFrame < 300_000_000L;
     }
     public static double aisleX() { return Math.copySign(.38, seatX); }
     public static double floor() { return floor; }

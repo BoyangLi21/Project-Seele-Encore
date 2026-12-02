@@ -69,7 +69,7 @@ public final class BattleMapClientR66
 
     public static void accept(ClientboundBattleMapR66 packet)
     {
-        long now = System.nanoTime();
+        long now = net.minecraft.Util.getNanos();
         flags = packet.flags;
         shot = packet.shot;
         contacts = packet.contacts;
@@ -113,7 +113,7 @@ public final class BattleMapClientR66
 
     private static boolean fresh(long staleNanos)
     {
-        return packetNanos != 0L && System.nanoTime() - packetNanos <= staleNanos;
+        return packetNanos != 0L && net.minecraft.Util.getNanos() - packetNanos <= staleNanos;
     }
 
     /** The server has the battle screens on (or this client has heard nothing yet, and keeps the pilot feeds). */
@@ -142,7 +142,7 @@ public final class BattleMapClientR66
         if (!EvaCommandFeedClient.isBroadcastRenderPass()) return null;
         Minecraft minecraft = Minecraft.getInstance();
         BattleBroadcastR66.Shot current = shot;
-        double[] at = look(System.nanoTime());
+        double[] at = look(net.minecraft.Util.getNanos());
         if (current == null || at == null || minecraft.level == null) return null;
         return current.pose(at[0], at[1], at[2], minecraft.level.getGameTime() + partial);
     }
@@ -212,7 +212,7 @@ public final class BattleMapClientR66
     {
         BattleBroadcastR66.Pose pose = broadcastPose(partial);
         passPose = pose;
-        passLook = look(System.nanoTime());
+        passLook = look(net.minecraft.Util.getNanos());
         passShot = shot == null ? -1 : shot.number();
         passSubjectId = Integer.MIN_VALUE;
         passSubjectDrawn = false;
@@ -332,7 +332,7 @@ public final class BattleMapClientR66
             oblique = upload(minecraft, null, OBLIQUE_ID, blank(OBLIQUE_WIDTH, OBLIQUE_HEIGHT));
             plan = upload(minecraft, null, PLAN_ID, blank(PLAN_WIDTH, PLAN_HEIGHT));
         }
-        long now = System.nanoTime();
+        long now = net.minecraft.Util.getNanos();
         if (now < nextPaintNanos || !PAINTING.compareAndSet(false, true)) return;
         nextPaintNanos = now + 1_000_000_000L / SeeleConfig.BATTLE_MAP_FPS.get();
         List<BattleBroadcastR66.Contact> snapshot = contacts;
@@ -344,7 +344,7 @@ public final class BattleMapClientR66
         boolean battle = BattleBroadcastR66.primary(snapshot) != null;
         String broadcast = broadcastCaption();
         BattleMapViewR66.Caption caption = new BattleMapViewR66.Caption(battle, broadcast);
-        long millis = System.currentTimeMillis();
+        long millis = net.minecraft.Util.getMillis();
         Util.backgroundExecutor().execute(() ->
         {
             try

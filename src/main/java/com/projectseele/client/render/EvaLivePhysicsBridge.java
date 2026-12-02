@@ -43,7 +43,7 @@ public final class EvaLivePhysicsBridge
     public static Snapshot sample()
     {
         poll();
-        long now = System.nanoTime();
+        long now = net.minecraft.Util.getNanos();
         if (current == null || now - lastArrivalNanos > STALE_NANOS)
         {
             if (!waitingLogged)
@@ -124,7 +124,7 @@ public final class EvaLivePhysicsBridge
             previousArrivalNanos = lastArrivalNanos;
             current = next;
             sequence = first;
-            lastArrivalNanos = System.nanoTime();
+            lastArrivalNanos = net.minecraft.Util.getNanos();
             if (!connectedLogged)
             {
                 connectedLogged = true;

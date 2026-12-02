@@ -165,7 +165,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
     {
         // A burst of catch-up ticks must not consume the spoken warning or
         // recovery interval. Simulation ticks also keep these paused in menus.
-        long remaining=readyAt==0?0:Math.max(0,readyAt-System.nanoTime());
+        long remaining=readyAt==0?0:Math.max(0,readyAt-net.minecraft.Util.getNanos());
         return Math.max(ticks,(int)((remaining+49_999_999L)/50_000_000L));
     }
 
@@ -302,7 +302,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
         if(tag.contains("BeamCooldownR54"))
         {
             this.beamCooldown=Mth.clamp(tag.getInt("BeamCooldownR54"),0,2400);
-            this.beamCooldownReadyAtR54=System.nanoTime()+this.beamCooldown*50_000_000L;
+            this.beamCooldownReadyAtR54=net.minecraft.Util.getNanos()+this.beamCooldown*50_000_000L;
         }
         this.entityData.set(DATA_MODEL_SCALE_R52,tag.contains("ModelScaleR52")?net.minecraft.util.Mth.clamp(tag.getFloat("ModelScaleR52"),1,16):1F);
         this.entityData.set(DATA_AT_ENERGY,
@@ -847,7 +847,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
         int duration=yashima?YASHIMA_BEAM_TICKS_R54:BEAM_RENDER_TICKS;
         this.entityData.set(DATA_BEAM_DURATION_R54,duration);
         this.entityData.set(DATA_BEAM_TICKS,duration);
-        this.beamEndsAtR54=yashima?System.nanoTime()+duration*50_000_000L:0;
+        this.beamEndsAtR54=yashima?net.minecraft.Util.getNanos()+duration*50_000_000L:0;
         this.setExposed(true);
         com.projectseele.world.TvYashimaCombatCommsR54.onFire(this);
         if (this.level() instanceof ServerLevel serverLevel && !yashima
@@ -1110,7 +1110,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
             this.chargeTicks = yashima?SeeleConfig.YASHIMA_BEAM_CHARGE_TICKS.get():this.ramiel.isEnraged()
                     ? SeeleConfig.BEAM_CHARGE_TICKS_ENRAGED.get()
                     : SeeleConfig.BEAM_CHARGE_TICKS.get();
-            this.chargeReadyAtR54=yashima?System.nanoTime()+this.chargeTicks*50_000_000L:0;
+            this.chargeReadyAtR54=yashima?net.minecraft.Util.getNanos()+this.chargeTicks*50_000_000L:0;
             this.ramiel.setCharging(true);
             com.projectseele.world.TvYashimaCombatCommsR54.onCharge(this.ramiel,this.chargeTicks);
             this.ramiel.playSound(ModSounds.BEAM_CHARGE.get(), 3.0F,
@@ -1123,7 +1123,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
             this.ramiel.setCharging(false);
             boolean yashima=com.projectseele.world.ShieldCoverR48.yashima(this.ramiel);
             this.ramiel.beamCooldown = yashima?SeeleConfig.YASHIMA_BEAM_COOLDOWN_TICKS.get()+this.ramiel.getBeamTicks():SeeleConfig.BEAM_COOLDOWN_TICKS.get();
-            this.ramiel.beamCooldownReadyAtR54=yashima?System.nanoTime()+this.ramiel.beamCooldown*50_000_000L:0;
+            this.ramiel.beamCooldownReadyAtR54=yashima?net.minecraft.Util.getNanos()+this.ramiel.beamCooldown*50_000_000L:0;
             this.chargeReadyAtR54=0;
             com.projectseele.world.TvYashimaCombatCommsR54.onChargeCancelled(this.ramiel);
             // Cancelling charge cannot create or extend a firing window.

@@ -107,13 +107,13 @@ final class FacilityRouteAudioR53
         var clock=COUNTDOWNS.get(eva);
         if(clock==null||!clock.task.equals(job.snapshot().task()))
         {clock=new Countdown(job.snapshot().task());COUNTDOWNS.put(eva,clock);}
-        int cue=clock.advance(System.nanoTime(),prepared);
+        int cue=clock.advance(net.minecraft.Util.getNanos(),prepared);
         if(cue<0)return false;
         data.putLong("PaCountdownAtR53",level.getGameTime());
         if(cue==0){data.putInt("PaCountdownTicksR53",60);COUNTDOWNS.remove(eva);return true;}
         if(cue==3)mechanical(level,eva,eva.position().add(0,2,0),com.projectseele.registry.ModSounds.FACILITY.get("facility_hydraulic_charge_r48").get(),2.4F,.9F,.9F);
         FacilityPaR31.announce(level,eva.position().add(0,52,0),"pa_"+cue);
-        clock.announcedAt=System.nanoTime();
+        clock.announcedAt=net.minecraft.Util.getNanos();
         data.putInt("PaCountdownTicksR53",(3-cue)*20+1);
         return false;
     }

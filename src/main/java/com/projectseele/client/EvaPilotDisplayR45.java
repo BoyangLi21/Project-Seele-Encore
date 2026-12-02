@@ -80,7 +80,7 @@ public final class EvaPilotDisplayR45
         else
         {
             // The last ten seconds blink, as an alarm does.
-            boolean lit = seconds > 10 || (System.currentTimeMillis() / 250 & 1) == 0;
+            boolean lit = seconds > 10 || (net.minecraft.Util.getMillis() / 250 & 1) == 0;
             int hundredths = ticks <= 0 ? 0 : Mth.clamp((int) ((left - seconds) * 100), 0, 99);
             figures(g, px + 6, py + 15, seconds / 60, seconds % 60, hundredths, lit ? powerColour : 0x40F16B51);
             gauge(g, px + 5, py + 31, 94, charge, powerColour);

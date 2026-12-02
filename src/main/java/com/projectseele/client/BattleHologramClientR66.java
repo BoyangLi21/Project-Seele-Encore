@@ -129,7 +129,7 @@ public final class BattleHologramClientR66
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         BattleMapViewR66.Terrain terrain = terrain();
         BattleHologramR66.Lines marks = BattleHologramR66.markers(built.mapping(), terrain, contacts,
-                (System.currentTimeMillis() % 3_600_000L) / 1000.0D);
+                (net.minecraft.Util.getMillis() % 3_600_000L) / 1000.0D);
         VertexConsumer consumer = buffers.getBuffer(type);
         Matrix4f pose = poses.last().pose();
         for (int i = 0; i < marks.count; i++)

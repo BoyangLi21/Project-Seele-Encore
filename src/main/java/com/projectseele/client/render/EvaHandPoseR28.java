@@ -33,7 +33,7 @@ final class EvaHandPoseR28
         if(com.projectseele.entity.EvaGameplayMotionR32.sharedHands(eva,partial))
         {STATES.remove(eva);return EvaMotionEngineV2.BoneWrites.empty();}
         if(model.getBone("finger_index_axis_r").isEmpty())return EvaMotionEngineV2.BoneWrites.empty();
-        long now=System.nanoTime();var old=STATES.get(eva);
+        long now=net.minecraft.Util.getNanos();var old=STATES.get(eva);
         float blend=old==null?1:(float)(1-Math.exp(-Math.min(.1,(now-old.frame())/1e9)*20));
         float[] values=new float[15];Set<String> written=new LinkedHashSet<>();int i=0;
         int action=com.projectseele.entity.EvaCombatR31.action(eva);

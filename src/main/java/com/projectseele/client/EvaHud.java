@@ -263,7 +263,7 @@ public final class EvaHud
         guiGraphics.fill(width - m - 2, height - m - cLen, width - m, height - m, frame);
 
         // --- top-centre: synchronization follows the live airframe ---
-        float time = (System.currentTimeMillis() % 600000L) / 1000.0F;
+        float time = (net.minecraft.Util.getMillis() % 600000L) / 1000.0F;
         float synchro = eva.getSynchronizationRatio(partialTick);
         ChatFormatting synchroColour = synchro < 25.0F ? ChatFormatting.RED
                 : synchro >= 50.0F ? ChatFormatting.GREEN : ChatFormatting.GOLD;

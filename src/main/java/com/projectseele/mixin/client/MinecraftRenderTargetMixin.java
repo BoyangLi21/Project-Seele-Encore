@@ -19,6 +19,8 @@ public abstract class MinecraftRenderTargetMixin
     @Inject(method = "runTick", at = @At("HEAD"))
     private void projectseele$stampFrame(boolean renderLevel, CallbackInfo callback)
     {
+        // A lockstep capture steps its clock and waits for the server first: the frame's stamp is that frame's time.
+        if (com.projectseele.cinema.CinemaClock.ACTIVE) com.projectseele.client.cinema.CinemaDirector.beforeFrame();
         com.projectseele.client.AircraftRenderClockR21.stampFrame();
     }
 

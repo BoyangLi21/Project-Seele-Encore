@@ -9,7 +9,7 @@ public final class MechanicalVisualClockR54
 
     /** All mechanical consumers of one partial frame use one wall-clock sample. */
     public static long presentationTime(long tick, float partial)
-    { return presentationTime(tick, partial, System.nanoTime()); }
+    { return presentationTime(tick, partial, net.minecraft.Util.getNanos()); }
 
     static synchronized long presentationTime(long tick, float partial, long now)
     {

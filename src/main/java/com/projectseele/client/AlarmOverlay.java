@@ -36,7 +36,7 @@ public class AlarmOverlay implements IGuiOverlay
             return;
         }
 
-        float time = (System.currentTimeMillis() % 60000L) / 1000.0F;
+        float time = (net.minecraft.Util.getMillis() % 60000L) / 1000.0F;
         float pulse = 0.75F + 0.25F * Mth.sin(time * (float) Math.PI * 1.1F);
         float strength = this.intensity * pulse;
 

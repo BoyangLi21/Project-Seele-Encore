@@ -572,7 +572,7 @@ public final class PlugDisplayR66
         liveSeconds = seconds % 60;
         liveHundredths = ticks <= 0 ? 0 : Mth.clamp((int) ((left - seconds) * 100), 0, 99);
         // The last ten seconds blink, as an alarm does.
-        boolean lit = seconds > 10 || (System.currentTimeMillis() / 250 & 1) == 0;
+        boolean lit = seconds > 10 || (net.minecraft.Util.getMillis() / 250 & 1) == 0;
         liveColour = !lit ? 0x40F16B51 : left <= 60 ? RED : AMBER;
     }
 
@@ -812,7 +812,7 @@ public final class PlugDisplayR66
             for (int row = 0; row < 5; row++)
                 for (int x = -row; x < w; x += 10) c.fill(Math.max(1, x + row), top + row, Math.min(w - 1, x + row + 5), top + row + 1, 0xD8F16B51);
         }
-        boolean lit = (System.currentTimeMillis() / 250 & 1) == 0;
+        boolean lit = (net.minecraft.Util.getMillis() / 250 & 1) == 0;
         centred(c, title, w, 8, lit ? 0xFFFF8A70 : RED);
         int y = 19;
         for (int i = 0; i < Math.min(cost.length, 3); i++) { centred(c, cost[i], w, y, MUTED); y += 10; }

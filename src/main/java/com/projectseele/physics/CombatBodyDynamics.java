@@ -490,7 +490,7 @@ public final class CombatBodyDynamics
         }
         var profile=CombatBodyProfiles.get(entity);if(profile==null)return;var pose=new EvaBodyPose.Sample(profile.rig());EvaShutdownR30.decode(packet.pose(),pose);
         ClientState s=CLIENT.get(entity);if(s==null){s=new ClientState();s.current=pose;s.position=packet.position();CLIENT.put(entity,s);if(entity instanceof EvaUnit01Entity eva)eva.beginPhysicalControlR35();}
-        float alpha=s.blendClock.sample(System.nanoTime());
+        float alpha=s.blendClock.sample(net.minecraft.Util.getNanos());
         s.previous=s.previous==null?s.current:mix(s.previous,s.current,alpha);
         s.previousPosition=s.previousPosition==null?s.position:s.previousPosition.lerp(s.position,alpha);
         s.current=pose;s.position=packet.position();s.bounds=packet.bounds();s.yaw=packet.yaw();s.mode=packet.mode();

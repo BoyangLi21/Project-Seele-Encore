@@ -47,6 +47,7 @@ public class ClientEvents
         event.enqueueWork(() ->
         {
             LocalPrivateShaderBootstrapR46.installAndSelect();
+            if (com.projectseele.cinema.CinemaClock.ACTIVE) com.projectseele.client.cinema.CinemaDirector.install();
             ItemBlockRenderTypes.setRenderLayer(ModFluids.LCL_SOURCE.get(),
                     RenderType.translucent());
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FLOWING_LCL.get(),

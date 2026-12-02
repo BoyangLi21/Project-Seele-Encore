@@ -78,6 +78,18 @@ public abstract class CameraMixin
             this.setRotation(broadcast.yaw(),broadcast.pitch());
             return;
         }
+        // Lockstep capture: the shot's camera, in the frame's own pass only (not a feed pass inside it).
+        if(com.projectseele.cinema.CinemaClock.ACTIVE&&com.projectseele.client.EvaCommandFeedClient.captureTargetOverride()==null)
+        {
+            var shot=com.projectseele.client.cinema.CinemaDirector.cameraPose();
+            if(shot!=null)
+            {
+                this.setPosition(shot.x(),shot.y(),shot.z());
+                this.setRotation(shot.yaw(),shot.pitch());
+                PilotMountView.leave();
+                return;
+            }
+        }
         var directed=com.projectseele.client.FirstBattleClient.camera((Camera)(Object)this,partialTick);
         // R66: the Sachiel UN prologue directs the camera when the first battle does not.
         if(directed==null)directed=com.projectseele.client.SachielPrologueClientR66.camera((Camera)(Object)this,partialTick);
@@ -91,7 +103,7 @@ public abstract class CameraMixin
         EvaUnit01Entity controlled=EvaPilotResolver.controlTarget(subject);
         if(detached&&subject.getVehicle() instanceof EntryPlugCarrierEntity loose&&!loose.isLockedToEva())
         {
-            long now=System.nanoTime();double dt=Math.min(.1,Math.max(0,(now-projectseele$carrierFrame)/1e9));
+            long now=net.minecraft.Util.getNanos();double dt=Math.min(.1,Math.max(0,(now-projectseele$carrierFrame)/1e9));
             Vec3 eye=loose.getInterpolatedPilotEyePosition(partialTick);
             var frame=loose.getInterpolatedCanonicalTransform(partialTick);
             Camera camera=(Camera)(Object)this;
@@ -151,7 +163,7 @@ public abstract class CameraMixin
             // Both collision rays and orbit originate at the analytic optical
             // frame. Translating an already-clipped rider camera still shook
             // when the rider and EVA crossed a packet boundary separately.
-            long now=System.nanoTime();
+            long now=net.minecraft.Util.getNanos();
             double dt=Math.min(.1,Math.max(0,(now-projectseele$carrierFrame)/1e9));
             boolean mechanical=com.projectseele.entity.EvaMechanicalFrameR52.active(controlled);
             Vec3 base=mechanical?com.projectseele.entity.EvaMechanicalFrameR52.frame(controlled,partialTick).translation()
