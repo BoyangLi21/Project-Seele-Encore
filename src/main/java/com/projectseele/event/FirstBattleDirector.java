@@ -33,13 +33,22 @@ public final class FirstBattleDirector
     private static final TicketType<ChunkPos> TICKET=TicketType.create("first_battle_r10",Comparator.comparingLong(ChunkPos::toLong),80);
     private static final Map<ServerLevel,Set<ChunkPos>> TICKETS=new WeakHashMap<>();
     public static boolean tryStart(SachielEntity angel,EvaUnit01Entity eva,boolean review)
+    {return tryStart(angel,eva,review,false);}
+    /**
+     * last: Sachiel's self-destruct is about to go off (R66; the owner, 2026-12-02: the execution did not come
+     * again). The scene is then laid where the Unit fits nearest Sachiel even if buildings stand in its lane
+     * (LAST_CLUTTER), or where the Unit stands: the finale with buildings in it, rather than none. Everything else
+     * is asked as always. Each refusal is logged (R66FINALE, at most once in two seconds for an Angel).
+     */
+    public static boolean tryStart(SachielEntity angel,EvaUnit01Entity eva,boolean review,boolean last)
     {
-        if(!review&&(EvaBerserkMotionR34.introduction(eva)||EvaBerserkMotionR34.striking(eva)&&EvaBerserkMotionR34.phase(eva,0)<.72F))return false;
-        if(!review&&(com.projectseele.entity.EvaCombatR31.active(eva)
-                ||com.projectseele.entity.CombatFeelR31.restrained(eva)||com.projectseele.entity.CombatFeelR31.restrained(angel)))return false;
-        if(!(angel.level() instanceof ServerLevel level)||eva.level()!=level||!angel.isAlive()||!eva.isAlive()||!FirstBattleClip.ready())return false;
+        if(!review&&(EvaBerserkMotionR34.introduction(eva)||EvaBerserkMotionR34.striking(eva)&&EvaBerserkMotionR34.phase(eva,0)<.72F))return refused(angel,last,"berserk");
+        if(!review&&com.projectseele.entity.EvaCombatR31.active(eva))return refused(angel,last,"unit in an aerial blow");
+        if(!review&&(com.projectseele.entity.CombatFeelR31.restrained(eva)||com.projectseele.entity.CombatFeelR31.restrained(angel)))return refused(angel,last,"staggered");
+        if(!(angel.level() instanceof ServerLevel level)||eva.level()!=level||!angel.isAlive()||!eva.isAlive())return false;
+        if(!FirstBattleClip.ready())return refused(angel,last,"clip not loaded");
         if(level.getEntity(eva.getUUID())!=eva||level.getEntity(angel.getUUID())!=angel)return false;
-        if(com.projectseele.physics.CombatBodyDynamics.active(eva)||com.projectseele.physics.CombatBodyDynamics.active(angel))return false;
+        if(com.projectseele.physics.CombatBodyDynamics.active(eva)||com.projectseele.physics.CombatBodyDynamics.active(angel))return refused(angel,last,"a body is falling");
         var occupant=eva.getPilotEntity();ServerPlayer pilot=occupant instanceof ServerPlayer p?p:null;
         if(occupant instanceof com.projectseele.entity.TrainingPilotEntity)
         {
@@ -47,9 +56,12 @@ public final class FirstBattleDirector
             var sortie=campaign.sorties.get(1);
             if(sortie!=null&&sortie.npc&&campaign.active.equals("sachiel"))pilot=level.getServer().getPlayerList().getPlayer(sortie.commander);
         }
-        if(pilot==null||eva.getUnitVariant()!=EvaUnit01Entity.UNIT_01||eva.isExperimentalUnit()||eva.isNervLogisticsLocked()||eva.isLaunchSequenceActive()||eva.isCrucified()||!eva.isPoweredOn())return false;
-        if(eva.isPilotProne()||eva.isPilotCrouching()||eva.getWeapon()==EvaUnit01Entity.WEAPON_N2||angel.hasUsedFirstBattle())return false;
-        FirstBattleSavedData data=FirstBattleSavedData.get(level);if(data.active!=null)return false;
+        if(pilot==null||eva.getUnitVariant()!=EvaUnit01Entity.UNIT_01||eva.isExperimentalUnit())return false;
+        if(eva.isNervLogisticsLocked()||eva.isLaunchSequenceActive()||eva.isCrucified())return refused(angel,last,"unit held");
+        if(!eva.isPoweredOn())return refused(angel,last,"unit not powered");
+        if(eva.isPilotProne()||eva.isPilotCrouching())return refused(angel,last,"unit prone or crouching");
+        if(eva.getWeapon()==EvaUnit01Entity.WEAPON_N2||angel.hasUsedFirstBattle())return false;
+        FirstBattleSavedData data=FirstBattleSavedData.get(level);if(data.active!=null)return refused(angel,last,"another finale on record");
         // Every Sachiel fight that meets the conditions below ends this way, not only a pilot's first: Enter skips
         // the scene for a pilot who has seen it. (completedPilots still records who has finished it.)
         Vec3 delta=angel.position().subtract(eva.position());double distance=delta.horizontalDistance();
@@ -62,16 +74,24 @@ public final class FirstBattleDirector
             // where it fits on a line through Sachiel (sceneOrigin). The Unit is put there on the scene's first
             // frame, as the scene's own camera cuts in; Sachiel is carried from where it stands, as before. A Unit
             // far off, high up or falling is not taken, and the search is made at most once a second for an Angel.
-            if(distance>STAGE_REACH||Math.abs(delta.y)>STAGE_RISE||Math.abs(eva.getY()-eva.yo)>.5)return false;
+            if(distance>STAGE_REACH||Math.abs(delta.y)>STAGE_RISE)
+                return refused(angel,last,String.format(Locale.ROOT,"unit too far (%.0f blocks off, %.0f over or under)",distance,delta.y));
+            if(!last&&Math.abs(eva.getY()-eva.yo)>.5)return refused(angel,last,"unit falling or climbing");
             long now=level.getGameTime();Long tried=STAGED.get(angel);
-            if(tried!=null&&now-tried<20)return false;
+            if(!last&&tried!=null&&now-tried<20)return false;
             STAGED.put(angel,now);
             Vec3 staged=sceneOrigin(eva,angel,FLOOR_STEP);
             // The raised city's streets are seldom clear even so: then the scene may overlap the street's furniture
             // under the knees (STREET_CLUTTER), where the Unit stands or on a line through Sachiel.
             if(staged==null&&stableSupport(eva)&&distance>=14&&distance<=46&&Math.abs(delta.y)<=4&&spaceReady(level,eva,spec,STREET_CLUTTER))staged=eva.position();
             if(staged==null)staged=sceneOrigin(eva,angel,STREET_CLUTTER);
-            if(staged==null)return false;
+            if(staged==null&&last)
+            {
+                staged=sceneOrigin(eva,angel,LAST_CLUTTER);
+                if(staged==null&&distance>=14&&Math.abs(delta.y)<=STAGE_RISE)staged=eva.position();
+                if(staged!=null)ProjectSeele.LOGGER.info("R66FINALE laid among buildings at {} (no clear lane near Sachiel)",staged);
+            }
+            if(staged==null)return refused(angel,last,String.format(Locale.ROOT,"no room for the scene (%.0f blocks off)",distance));
             spec=sceneAt(eva,angel,staged);
         }
         var record=new FirstBattleSavedData.Encounter();record.eva=eva.getUUID();record.angel=angel.getUUID();record.pilot=pilot.getUUID();record.npcPilot=occupant instanceof com.projectseele.entity.TrainingPilotEntity?occupant.getUUID():null;record.spec=spec;record.originalField=angel.getAtField();record.originalHealth=angel.getHealth();data.active=record;data.setDirty();
@@ -174,6 +194,20 @@ public final class FirstBattleDirector
     }
     /** How far off (blocks, flat) and how far over or under Sachiel a Unit may be for the scene to be laid elsewhere. */
     private static final double STAGE_REACH=60,STAGE_RISE=24;
+    /** What the scene may overlap when it is laid as Sachiel's self-destruct comes (tryStart's last): anything. */
+    private static final double LAST_CLUTTER=80;
+    /** When a refusal was last logged for an Angel (game time). */
+    private static final Map<SachielEntity,Long> REFUSED=new WeakHashMap<>();
+    private static boolean refused(SachielEntity angel,boolean last,String why)
+    {
+        long now=angel.level().getGameTime();Long told=REFUSED.get(angel);
+        if(last||told==null||now-told>=40)
+        {
+            REFUSED.put(angel,now);
+            ProjectSeele.LOGGER.info("R66FINALE {}refused: {} (Sachiel health {}/{})",last?"last chance ":"",why,Math.round(angel.getHealth()),Math.round(angel.getMaxHealth()));
+        }
+        return false;
+    }
     /** When the scene was last searched for an Angel (game time). */
     private static final Map<SachielEntity,Long> STAGED=new WeakHashMap<>();
     /**

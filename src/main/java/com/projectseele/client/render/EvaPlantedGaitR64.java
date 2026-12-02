@@ -912,10 +912,20 @@ public final class EvaPlantedGaitR64
         {
             at[i]=Mth.lerp(i/(STATIONS-1D),-rig.heel()*.92,rig.toe()*.92);
             double best=Double.NaN;
-            for(double side:new double[]{-rig.sole()*.8,0,rig.sole()*.8})
+            // R66 (the owner, 2026-12-02: standing by a building the legs cross and one goes up onto it). Across
+            // the sole, ground under its edges counts only as high as a kerb over its middle: higher is the side
+            // of something standing beside the foot. Taken as ground, a building's roof under the outer edge of a
+            // sole beside it lifted the whole foot onto the roof, anything up to STEP_MOST (29 blocks) over the
+            // street the other foot stood on. Where the middle finds no ground (a wall), the lower edge is its measure.
+            double[] sides={-rig.sole()*.8,0,rig.sole()*.8},unders=new double[3];
+            double base=Double.NaN;
+            for(int k=0;k<3;k++)unders[k]=column(s,eva,x+hx*at[i]+lx*sides[k],z+hz*at[i]+lz*sides[k]);
+            if(Double.isFinite(unders[1]))base=unders[1];
+            else for(int k=0;k<3;k+=2)if(Double.isFinite(unders[k])&&!(base<=unders[k]))base=unders[k];
+            for(int k=0;k<3;k++)
             {
-                double px=x+hx*at[i]+lx*side,pz=z+hz*at[i]+lz*side,under=column(s,eva,px,pz);
-                if(!Double.isFinite(under))continue;
+                double px=x+hx*at[i]+lx*sides[k],pz=z+hz*at[i]+lz*sides[k],under=unders[k];
+                if(!Double.isFinite(under)||under>base+KERB_RISE)continue;
                 if(!(best>=under))best=under;
                 double middle=(Mth.floor(px)+.5-x)*hx+(Mth.floor(pz)+.5-z)*hz;
                 tops[blocks]=under;begins[blocks]=middle-span;ends[blocks++]=middle+span;

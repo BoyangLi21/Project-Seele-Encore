@@ -293,6 +293,17 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     private float atField = AT_FIELD_MAX;
     private int spearCooldown = 45;
     private int selfDestructTicks = -1;
+    /** Ticks the self-destruct countdown may wait for a Unit busy with a blow or a fall, and how many it has waited. */
+    private static final int FINALE_HOLD=100;
+    private int finaleHoldR66;
+    /** Whether a piloted Unit near is mid-blow, staggered or falling, or Sachiel is falling: the finale may come after. */
+    private boolean finaleBusyR66()
+    {
+        if(com.projectseele.physics.CombatBodyDynamics.active(this)||CombatFeelR31.restrained(this))return true;
+        for(var eva:this.level().getEntitiesOfClass(EvaUnit01Entity.class,this.getBoundingBox().inflate(60,80,60),e->e.getPilotEntity()!=null))
+            if(com.projectseele.physics.CombatBodyDynamics.active(eva)||CombatFeelR31.restrained(eva)||EvaCombatR31.active(eva)||eva.hasLiveActionForRender(0))return true;
+        return false;
+    }
     private DamageSource selfDestructSource;
     private java.util.UUID selfDestructAttacker;
     private boolean resolvingSelfDestruct;
@@ -367,6 +378,14 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
         if (this.selfDestructTicks >= 0)
         {
             this.setDeltaMovement(Vec3.ZERO);
+            // R66 (the owner, 2026-12-02: the execution did not come again). The finale is still looked for every
+            // five ticks above; while a piloted Unit near is in the middle of a blow, staggered or falling, or
+            // Sachiel itself is falling, the countdown waits for it (FINALE_HOLD ticks at most), and in its last
+            // tick the scene is laid even among buildings (FirstBattleDirector.tryStart's last).
+            if(!firstBattleUsed&&finaleHoldR66<FINALE_HOLD&&finaleBusyR66()){finaleHoldR66++;return;}
+            if(this.selfDestructTicks==1&&!firstBattleUsed)
+                for(var eva:this.level().getEntitiesOfClass(EvaUnit01Entity.class,this.getBoundingBox().inflate(60,80,60),e->e.getPilotEntity()!=null))
+                    if(com.projectseele.event.FirstBattleDirector.tryStart(this,eva,false,true))return;
             if (--this.selfDestructTicks <= 0)
             {
                 selfDestruct();

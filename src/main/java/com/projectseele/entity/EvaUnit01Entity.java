@@ -4764,6 +4764,37 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
     }
 
+    /**
+     * R66 (the owner, 2026-12-02: standing by a building the legs cross, one up on it). The body steps up to 21
+     * blocks, onto a ledge as a man onto a bench, and vanilla takes the step wherever the box touches higher
+     * ground: a 17-block box brushing a building of five storeys went up onto its roof by a block of its edge,
+     * the body hung over the street, one foot on the roof and the other reaching twenty blocks down to the road.
+     * The full step is taken only where something higher than a kerb stands under the middle of the body across
+     * its way (EDGE_CORE either side of its centre, the box's whole length along it); otherwise a move steps a
+     * kerb at most (EDGE_STEP) and the body goes along the building's side. Both sides of the connection ask the
+     * same, so the server's replay of the pilot's move takes the same step.
+     */
+    private static final float EDGE_STEP=2.6F;
+    private static final double EDGE_CORE=4.5;
+    private boolean edgeStepR66;
+    @Override public float getStepHeight()
+    {
+        float full=super.getStepHeight();
+        return this.edgeStepR66?Math.min(full,EDGE_STEP):full;
+    }
+    private boolean edgeOnlyStepR66(Vec3 motion)
+    {
+        if(motion.horizontalDistanceSqr()<1e-8||!this.onGround()&&motion.y<=0)return false;
+        float full=super.getStepHeight();
+        if(full<=EDGE_STEP)return false;
+        AABB box=this.getBoundingBox();double cx=(box.minX+box.maxX)/2+motion.x,cz=(box.minZ+box.maxZ)/2+motion.z;
+        double y0=box.minY+EDGE_STEP+.01,y1=box.minY+full+.01;
+        AABB core=Math.abs(motion.x)>=Math.abs(motion.z)
+                ?new AABB(Math.min(box.minX,box.minX+motion.x),y0,cz-EDGE_CORE,Math.max(box.maxX,box.maxX+motion.x),y1,cz+EDGE_CORE)
+                :new AABB(cx-EDGE_CORE,y0,Math.min(box.minZ,box.minZ+motion.z),cx+EDGE_CORE,y1,Math.max(box.maxZ,box.maxZ+motion.z));
+        return this.level().noCollision(this,core);
+    }
+
     @Override public void move(MoverType type,Vec3 motion)
     {
         boolean retainedRoot=EvaMechanicalFrameR52.releasedHullRest(this);Vec3 actualRoot=retainedRoot?this.position():null;AABB before=retainedRoot?this.getBoundingBox():null;
@@ -4781,7 +4812,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         // walking up that slope and 46 running.)
         boolean served=!this.level().isClientSide;
         if(served&&type==MoverType.PLAYER&&motion.y>0&&this.replaySupportedR64)this.setOnGround(true);
-        super.move(type,motion);
+        this.edgeStepR66=edgeOnlyStepR66(motion);
+        try{super.move(type,motion);}finally{this.edgeStepR66=false;}
         if(served)this.replaySupportedR64=this.onGround()||motion.y>=0&&!this.level().noCollision(this,this.getBoundingBox().move(0,-.05,0));
         if(retainedRoot)
         {
