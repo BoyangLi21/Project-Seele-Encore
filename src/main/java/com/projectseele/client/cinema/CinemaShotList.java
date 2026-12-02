@@ -29,10 +29,23 @@ import java.util.stream.Collectors;
  *                "time": 1000, "weather": "clear", "settle": 8, "settleMax": 90,
  *                "preroll": 0.5,     // seconds drawn on the locked clock before the first filmed frame, not filmed
  *                                    // (temporal shader effects and follow lag are steady by frame 0); default 0.5
+ *                "lead": 95, "leadStep": 0.25,  // game seconds run on the locked clock before the pre-roll, leadStep per
+ *                                    // drawn frame (a fast-forward, camera held at its start); events may have t down to
+ *                                    // -(lead + preroll), so a long operation can start well before the filmed part
  *                "setup": ["/gamerule doDaylightCycle false"], "events": [{"t": 2.5, "cmd": "/..."}],
  *                "anchor": [x, y, z],                              // where the player waits, default the camera's start
- *                "camera": { "mode": "path" | "follow" | "orbit", ... } } ] }
+ *                "camera": { "mode": "path" | "follow" | "orbit" | "sequence", ... },
+ *                "pilot": { "unit": "unit01", "at": [x, y, z], ... },   // the player boards a unit first (CinemaPilot)
+ *                "view": "camera" | "cockpit" | "game",  // cockpit: the pilot's own view, the default without a camera;
+ *                                    // game: whatever the game's camera shows once filming starts (a mission's directed
+ *                                    // camera such as the Sachiel prologue's), the shot camera only through the settle
+ *                "hud": true, "chat": false,       // the game's HUD in the film (default: on in the cockpit view)
+ *                "overlays": ["projectseele:sachiel_prologue_r66"],  // only these HUD overlays drawn (implies hud)
+ *                "screens": true,                  // a screen opened while filming stays open (a phone call's)
+ *                "input": [ { "t": 1, "hold": "forward", "for": 3 }, ... ] } ] }   // the pilot's keys (CinemaInputs)
  * </pre>
+ * A shot that sets "time" holds the day still through its settle, so the sky (and the shader's exposure) is the
+ * shot's own by its first frame; the day runs on once the clock locks.
  *
  * -Dprojectseele.cinema.only=id,id records only those shots.
  */
@@ -52,12 +65,18 @@ final class CinemaShotList
     static final class Shot
     {
         final String id, dimension, weather;
-        final double seconds, settle, settleMax, preroll;
+        final double seconds, settle, settleMax, preroll, lead, leadStep;
         final Long time;
         final List<String> setup = new ArrayList<>();
         final List<Event> events = new ArrayList<>();
         final CinemaCamera camera;
         final net.minecraft.world.phys.Vec3 anchor;
+        final CinemaPilot pilot;
+        final CinemaInputs inputs;
+        /** cockpit: the pilot's own view instead of the shot camera; game: the game's camera; hud: the game's HUD drawn; chat: its chat lines too. */
+        final boolean cockpit, game, hud, chat, screens;
+        /** When set, the only HUD overlays drawn (ids such as minecraft:hotbar or projectseele:sachiel_prologue_r66). */
+        final Set<String> overlays;
 
         Shot(JsonObject o, String defaultDimension, double defaultSettle, double defaultPreroll)
         {
@@ -70,14 +89,46 @@ final class CinemaShotList
             settle = CinemaCamera.num(o, "settle", defaultSettle);
             settleMax = CinemaCamera.num(o, "settleMax", settle + 90);
             preroll = Math.max(0, CinemaCamera.num(o, "preroll", defaultPreroll));
+            lead = Math.max(0, CinemaCamera.num(o, "lead", 0));
+            // More than 2 s per frame and the server would skip ticks ("Can't keep up").
+            leadStep = Math.min(1, Math.max(1.0 / 20, CinemaCamera.num(o, "leadStep", .25)));
             if (o.has("setup")) for (JsonElement e : o.getAsJsonArray("setup")) setup.add(e.getAsString());
             if (o.has("events"))
                 for (JsonElement e : o.getAsJsonArray("events"))
                 {
                     JsonObject event = e.getAsJsonObject();
-                    events.add(new Event(event.get("t").getAsDouble(), event.get("cmd").getAsString()));
+                    double t = event.get("t").getAsDouble();
+                    if (t < -(lead + preroll))
+                        throw new IllegalArgumentException("Shot " + id + ": event at " + t + " s is before its lead (" + lead + " s)");
+                    events.add(new Event(t, event.get("cmd").getAsString()));
                 }
-            camera = CinemaCamera.parse(o.getAsJsonObject("camera"));
+            pilot = o.has("pilot") ? new CinemaPilot(o.getAsJsonObject("pilot")) : null;
+            inputs = o.has("input") ? new CinemaInputs(o.getAsJsonArray("input")) : null;
+            String view = o.has("view") ? o.get("view").getAsString().toLowerCase(Locale.ROOT) : (o.has("camera") ? "camera" : "cockpit");
+            if (!Set.of("camera", "cockpit", "game").contains(view)) throw new IllegalArgumentException("Shot " + id + ": view is camera, cockpit or game");
+            cockpit = view.equals("cockpit");
+            game = view.equals("game");
+            if (cockpit && pilot == null) throw new IllegalArgumentException("Shot " + id + ": the cockpit view needs a pilot");
+            if (o.has("overlays"))
+            {
+                Set<String> ids = new java.util.HashSet<>();
+                for (JsonElement e : o.getAsJsonArray("overlays")) ids.add(e.getAsString().toLowerCase(Locale.ROOT));
+                overlays = Set.copyOf(ids);
+            }
+            else overlays = null;
+            hud = o.has("hud") ? o.get("hud").getAsBoolean() : cockpit || overlays != null;
+            chat = o.has("chat") && o.get("chat").getAsBoolean();
+            screens = o.has("screens") && o.get("screens").getAsBoolean();
+            if (o.has("camera")) camera = CinemaCamera.parse(o.getAsJsonObject("camera"));
+            else if (pilot == null) throw new IllegalArgumentException("Shot " + id + " needs a camera (it stands in through the settle)");
+            else
+            {
+                // Only a cockpit shot may leave the camera out: a fixed one above the unit stands in (settle and logs).
+                JsonObject still = JsonParser.parseString(String.format(Locale.ROOT,
+                        "{\"mode\":\"path\",\"keys\":[{\"t\":0,\"pos\":[%f,%f,%f],\"yaw\":%f,\"pitch\":20},{\"t\":1,\"pos\":[%f,%f,%f],\"yaw\":%f,\"pitch\":20}]}",
+                        pilot.at.x, pilot.at.y + 40, pilot.at.z, pilot.yaw, pilot.at.x, pilot.at.y + 40, pilot.at.z, pilot.yaw)).getAsJsonObject();
+                camera = CinemaCamera.parse(still);
+            }
             anchor = CinemaCamera.vec(o, "anchor", camera.anchor());
         }
 

@@ -59,6 +59,13 @@ public abstract class PhysicalBodyVehiclePackets
                 player.connection.send(new ClientboundMoveVehiclePacket(root));
             callback.cancel();return;
         }
+        if(player.getRootVehicle() instanceof EvaUnit01Entity filmed&&filmed.getUUID().equals(com.projectseele.cinema.CinemaServerSync.pilotVehicle)
+                &&filmed.distanceToSqr(packet.getX(),packet.getY(),packet.getZ())>SEELE_PACKET_MOST*SEELE_PACKET_MOST)
+        {
+            lastVehicle=filmed;vehicleFirstGoodX=vehicleLastGoodX=filmed.getX();vehicleFirstGoodY=vehicleLastGoodY=filmed.getY();vehicleFirstGoodZ=vehicleLastGoodZ=filmed.getZ();aboveGroundVehicleTickCount=0;
+            player.connection.send(new ClientboundMoveVehiclePacket(filmed));
+            callback.cancel();return;
+        }
         if(!(player.getRootVehicle() instanceof LivingEntity actor))
         {if(controlled==null)seele$mechanicalVehicle=null;return;}
         if(actor.getUUID().equals(seele$mechanicalVehicle))

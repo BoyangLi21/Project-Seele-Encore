@@ -1,0 +1,175 @@
+package com.projectseele.client.cinema;
+
+import com.google.gson.JsonObject;
+import com.projectseele.ProjectSeele;
+import com.projectseele.capability.EvaPilotCapability;
+import com.projectseele.cinema.CinemaServerSync;
+import com.projectseele.entity.EvaUnit01Entity;
+import com.projectseele.world.EvaLogisticsDirector;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * A shot's "pilot": before the shot the camera player boards a unit where the shot wants it.
+ * <pre>
+ * "pilot": { "unit": "unit01", "at": [x, y, z], "yaw": 0,
+ *            "from": [x, y, z],     // where the unit is now, default its hangar bed
+ *            "weapon": "rifle",     // fists knife cannon lance rifle n2 sword (Unit-02) shield (Unit-00)
+ *            "lab": true,           // the motion lab's preparation: logistics unlocked, powered, every weapon, full health
+ *            "plug": 100,           // how far the plug sequence has run when boarded, 100 = in control (no boot sequence)
+ *            "sync": 100, "battery": 6000,   // battery in ticks: 6000 is the 5:00 countdown
+ *            "reset": true }        // afterwards the pilot leaves and the unit goes home (/seele eva reset)
+ * </pre>
+ * The chunks at "from" and "at" stay loaded while the shot is prepared and drawn.
+ */
+final class CinemaPilot
+{
+    private static final Vec3[] BEDS = { new Vec3(72.5, -1062, 328.5), new Vec3(30.5, -1062, 328.5), new Vec3(-11.5, -1062, 328.5) };
+    private static final String[] NAMES = { "unit00", "unit01", "unit02" };
+
+    final int unit, plug, weapon, battery;
+    final Vec3 from, at;
+    final float yaw, sync;
+    final boolean lab, reset;
+
+    /** Server thread: the chunks held for the current pilot shot and the unit to send home after it. */
+    private static ServerLevel heldLevel;
+    private static final List<ChunkPos> HELD = new ArrayList<>();
+    private static int unitToReset = -1;
+
+    CinemaPilot(JsonObject o)
+    {
+        String name = o.has("unit") ? o.get("unit").getAsString().toLowerCase(Locale.ROOT).replaceAll("[^0-9]", "") : "1";
+        unit = switch (name)
+        {
+            case "0", "00" -> 0;
+            case "1", "01" -> 1;
+            case "2", "02" -> 2;
+            default -> throw new IllegalArgumentException("pilot unit must be unit00, unit01 or unit02");
+        };
+        if (!o.has("at")) throw new IllegalArgumentException("pilot needs \"at\"");
+        at = CinemaCamera.vec(o.get("at"));
+        from = CinemaCamera.vec(o, "from", BEDS[unit]);
+        yaw = (float) CinemaCamera.num(o, "yaw", 0);
+        weapon = o.has("weapon") ? weapon(o.get("weapon").getAsString()) : -1;
+        lab = !o.has("lab") || o.get("lab").getAsBoolean();
+        reset = !o.has("reset") || o.get("reset").getAsBoolean();
+        plug = (int) Math.max(0, Math.min(100, CinemaCamera.num(o, "plug", 100)));
+        sync = (float) CinemaCamera.num(o, "sync", 100);
+        battery = (int) CinemaCamera.num(o, "battery", -1);
+    }
+
+    private static int weapon(String name)
+    {
+        return switch (name.toLowerCase(Locale.ROOT))
+        {
+            case "fists", "hands" -> EvaUnit01Entity.WEAPON_FISTS;
+            case "knife", "progressive_knife" -> EvaUnit01Entity.WEAPON_KNIFE;
+            case "cannon", "positron_cannon" -> EvaUnit01Entity.WEAPON_CANNON;
+            case "lance", "longinus" -> EvaUnit01Entity.WEAPON_LANCE;
+            case "rifle", "pallet_rifle" -> EvaUnit01Entity.WEAPON_RIFLE;
+            case "n2" -> EvaUnit01Entity.WEAPON_N2;
+            case "sword", "sonic_glaive" -> EvaUnit01Entity.WEAPON_SWORD_R45;
+            case "shield" -> EvaUnit01Entity.WEAPON_SHIELD_R45;
+            default -> throw new IllegalArgumentException("unknown weapon " + name);
+        };
+    }
+
+    String unitName()
+    {
+        return NAMES[unit];
+    }
+
+    /**
+     * Server thread, once a server tick while the shot is prepared: holds the chunks, then (once the unit has loaded)
+     * readies it and puts it at "at". The unit's entity id once it stands there, -1 until then.
+     */
+    int place(MinecraftServer server, ServerLevel level, ServerPlayer player)
+    {
+        if (heldLevel != level || HELD.isEmpty())
+        {
+            release(server);
+            heldLevel = level;
+            for (Vec3 p : new Vec3[]{from, at})
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        ChunkPos c = new ChunkPos((int) Math.floor(p.x / 16) + dx, (int) Math.floor(p.z / 16) + dz);
+                        if (!HELD.contains(c) && level.setChunkForced(c.x, c.z, true)) HELD.add(c);
+                    }
+        }
+        EvaUnit01Entity eva = EvaLogisticsDirector.canonicalUnit(level, unit);
+        if (eva == null) return -1;
+        if (player.isPassenger()) player.stopRiding();
+        eva.ejectPassengers();
+        if (lab) eva.prepareForMotionLab();
+        eva.teleportTo(at.x, at.y, at.z);
+        eva.setDeltaMovement(Vec3.ZERO);
+        eva.setYRot(yaw);
+        eva.yRotO = eva.yBodyRot = eva.yHeadRot = yaw;
+        return eva.getId();
+    }
+
+    /**
+     * Server thread, once the client has the placed unit where the server has it (a ridden Unit's position is its
+     * pilot's client's: boarded while the client still had it elsewhere, every packet after asks the server to move
+     * it back there). True once the player rides it.
+     */
+    boolean board(MinecraftServer server, ServerLevel level, ServerPlayer player)
+    {
+        if (player.isPassenger() && player.getVehicle() instanceof EvaUnit01Entity riding && riding.getUnitVariant() == unit) return true;
+        EvaUnit01Entity eva = EvaLogisticsDirector.canonicalUnit(level, unit);
+        if (eva == null) return false;
+        if (player.isPassenger()) player.stopRiding();
+        player.setGameMode(GameType.CREATIVE);
+        // As the motion lab does: the player is brought into the unit's chunk before the passenger link is made.
+        player.teleportTo(level, eva.getX(), eva.getY() + 2, eva.getZ(), yaw, 0);
+        if (!eva.boardFromExternalPlug(player, plug))
+            throw new IllegalStateException(unitName() + " refused the pilot (launching, in repair, wrecked or occupied)");
+        CinemaServerSync.pilotVehicle = eva.getUUID();
+        unitToReset = reset ? unit : -1;
+        if (weapon >= 0 && !eva.selectMotionLabWeapon(weapon))
+            ProjectSeele.LOGGER.warn("CINEMA pilot: {} could not take weapon {}", unitName(), weapon);
+        if (battery >= 0) setPower(eva, battery);
+        player.getCapability(EvaPilotCapability.DATA).ifPresent(data -> data.setSynchronization(sync));
+        ProjectSeele.LOGGER.info("CINEMA pilot boarded {} at {} yaw {} (weapon {}, battery {})", unitName(), eva.position(), yaw,
+                eva.getWeapon(), eva.getPowerTicks());
+        return true;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void setPower(EvaUnit01Entity eva, int ticks)
+    {
+        try
+        {
+            var field = EvaUnit01Entity.class.getDeclaredField("DATA_POWER_TICKS");
+            field.setAccessible(true);
+            eva.getEntityData().set((EntityDataAccessor<Integer>) field.get(null), ticks);
+        }
+        catch (ReflectiveOperationException problem)
+        {
+            ProjectSeele.LOGGER.warn("CINEMA pilot: battery not set", problem);
+        }
+    }
+
+    /** Server thread: the pilot leaves, the last piloted unit goes home and the held chunks are let go. */
+    static void release(MinecraftServer server)
+    {
+        CinemaServerSync.pilotVehicle = null;
+        for (ServerPlayer player : server.getPlayerList().getPlayers())
+            if (player.isPassenger()) player.stopRiding();
+        if (unitToReset >= 0) CinemaServerSync.run(server, "seele eva reset " + NAMES[unitToReset]);
+        unitToReset = -1;
+        if (heldLevel != null) for (ChunkPos c : HELD) heldLevel.setChunkForced(c.x, c.z, false);
+        HELD.clear();
+        heldLevel = null;
+    }
+}

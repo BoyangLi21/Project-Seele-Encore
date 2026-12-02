@@ -30,6 +30,13 @@ public final class CinemaServerSync
 
     private record Work(long dueMillis, Consumer<MinecraftServer> task, CompletableFuture<Void> done) {}
 
+    /**
+     * The Unit a shot's pilot rides (null when none). A packet from its pilot that puts it further than a Unit can go
+     * between two packets is set back without the move: the move's collision sweep over 58 blocks held the server
+     * tick for 8-15 s, and the pilot's client sends one each tick, so one stale position wedged a capture for good.
+     */
+    public static volatile java.util.UUID pilotVehicle;
+
     private static volatile Mark published = new Mark(-1, Long.MIN_VALUE);
     private static volatile MinecraftServer running;
     private static long ticks;

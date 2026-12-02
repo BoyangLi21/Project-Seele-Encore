@@ -21,6 +21,9 @@ import net.minecraft.world.phys.Vec3;
  * looking at the target plus lookOffset; "smooth" is the lag in seconds (0 = rigid); "offsetKeys" [{t, offset}] moves
  * the offset over the shot (a crane move around a target that stands still);</li>
  * <li>orbit: around a point (or a target), radius, height, degPerSec, startDeg (0 = south of the centre).</li>
+ * <li>sequence: "cuts" [{t, camera}], hard cuts between cameras of the kinds above within one run of the clock, each
+ * camera on its own time from its cut (one long event, an operation say, seen from several places; the camera player
+ * jumps too, so keep the cuts where the chunks are loaded).</li>
  * </ul>
  * Any kind takes "shake": {"pos": blocks, "rot": degrees, "freq": Hz}, a hand-held drift drawn from the shot's time,
  * so the same frame always shakes the same way. Shot time runs negative through the pre-roll: key-framed moves go on
@@ -75,6 +78,7 @@ abstract class CinemaCamera
             case "path" -> new Path(o);
             case "follow" -> new Follow(o);
             case "orbit" -> new Orbit(o);
+            case "sequence" -> new Sequence(o);
             default -> throw new IllegalArgumentException("Unknown camera mode " + mode);
         };
         if (o.has("shake"))
@@ -412,6 +416,68 @@ abstract class CinemaCamera
         @Override void reset()
         {
             followed = subject = null;
+        }
+    }
+    static final class Sequence extends CinemaCamera
+    {
+        private final double[] starts;
+        private final CinemaCamera[] cameras;
+        private int current = -1;
+
+        Sequence(JsonObject o)
+        {
+            List<JsonObject> cuts = new ArrayList<>();
+            for (JsonElement e : o.getAsJsonArray("cuts")) cuts.add(e.getAsJsonObject());
+            if (cuts.isEmpty()) throw new IllegalArgumentException("A sequence needs cuts");
+            cuts.sort((a, b) -> Double.compare(num(a, "t", 0), num(b, "t", 0)));
+            starts = new double[cuts.size()];
+            cameras = new CinemaCamera[cuts.size()];
+            for (int i = 0; i < cuts.size(); i++)
+            {
+                starts[i] = num(cuts.get(i), "t", 0);
+                cameras[i] = parse(cuts.get(i).getAsJsonObject("camera"));
+            }
+        }
+
+        private int at(double t)
+        {
+            int i = 0;
+            while (i < starts.length - 1 && t >= starts[i + 1]) i++;
+            return i;
+        }
+
+        @Override CinemaPose evaluate(Minecraft mc, double t, float partial, double dt)
+        {
+            int i = at(t);
+            if (i != current)
+            {
+                // A cut: the new camera starts from its own pose, without the last one's lag.
+                cameras[i].reset();
+                current = i;
+                dt = 0;
+            }
+            return cameras[i].pose(mc, t - starts[i], partial, dt);
+        }
+
+        @Override Vec3 anchor()
+        {
+            return cameras[0].anchor();
+        }
+
+        @Override boolean canPrewalk()
+        {
+            return false;
+        }
+
+        @Override Vec3 subject()
+        {
+            return current < 0 ? null : cameras[current].subject();
+        }
+
+        @Override void reset()
+        {
+            current = -1;
+            for (CinemaCamera c : cameras) c.reset();
         }
     }
 }
