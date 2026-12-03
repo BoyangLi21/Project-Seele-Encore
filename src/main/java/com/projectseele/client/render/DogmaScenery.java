@@ -36,6 +36,7 @@ public final class DogmaScenery
 {
     private static final ResourceLocation MODEL = new ResourceLocation(ProjectSeele.MODID, "geofront/survey_sculptures.bin.gz");
     private static final ResourceLocation WHITE = new ResourceLocation("minecraft", "textures/block/white_concrete.png");
+    private static final float OUTDOOR_ALBEDO = .75F;
     private static final List<Piece> PIECES = new ArrayList<>();
     private static boolean attempted;
     private static boolean shaderLighting;
@@ -123,7 +124,9 @@ public final class DogmaScenery
                     if (a.lengthSquared() > 1e-12F) a.normalize(); else a.set(0,1,0);
                     // The original vertex colours included a fixed daylight term. Recover the swatch
                     // before the native entity shader applies the current sun, weather, lightmap and fog.
-                    float baked = .54F + .4F * Math.max(0F,(.48F*a.x+.76F*a.y-.44F*a.z)/.9998F) + .1F*Math.max(0F,a.y);
+                    // OUTDOOR_ALBEDO then takes the near-white swatch down to a light grey: on white concrete it blew out in
+                    // daylight under the shader pack, flat white with no creases (owner, 12-03: the collectors are too white).
+                    float baked = (.54F + .4F * Math.max(0F,(.48F*a.x+.76F*a.y-.44F*a.z)/.9998F) + .1F*Math.max(0F,a.y)) / OUTDOOR_ALBEDO;
                     for (int v : triangle) {
                         int c = colours[v/3];
                         int red = c >> 16 & 255, green = c >> 8 & 255, blue = c & 255;
