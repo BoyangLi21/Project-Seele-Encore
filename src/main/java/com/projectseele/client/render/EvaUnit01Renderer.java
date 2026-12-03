@@ -377,6 +377,8 @@ public class EvaUnit01Renderer extends GeoEntityRenderer<EvaUnit01Entity>
     private static boolean isLocalPilotView(Minecraft minecraft,
                                              EvaUnit01Entity entity)
     {
+        // A capture's shot camera stands outside the unit even while the capture's player pilots it.
+        if(com.projectseele.client.cinema.CinemaDirector.shotCameraActive())return false;
         if(entity.isFirstBattleActive())return com.projectseele.client.FirstBattleClient.insideOptics(entity);
         return minecraft.options.getCameraType().isFirstPerson()
                 && minecraft.getCameraEntity() != null

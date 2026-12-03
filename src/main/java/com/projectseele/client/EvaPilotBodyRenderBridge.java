@@ -23,7 +23,7 @@ public final class EvaPilotBodyRenderBridge
     {
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
         var mc=Minecraft.getInstance();
-        if(mc.player==null||!mc.options.getCameraType().isFirstPerson())return;
+        if(mc.player==null||!mc.options.getCameraType().isFirstPerson()||com.projectseele.client.cinema.CinemaDirector.shotCameraActive())return;
         var eva=EvaPilotResolver.controlTarget(mc.getCameraEntity());
         if(eva==null||(!eva.isPoweredOn()&&!com.projectseele.entity.EvaShutdownR30.displayed(eva))||rendered==eva.getId())return;
         float partial=event.getPartialTick();var camera=event.getCamera().getPosition();

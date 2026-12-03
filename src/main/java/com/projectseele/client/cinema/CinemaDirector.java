@@ -127,6 +127,12 @@ public final class CinemaDirector
         return pose;
     }
 
+    /** A shot camera draws this frame, not the player's eyes (the cockpit and game views hand it back to the game). */
+    public static boolean shotCameraActive()
+    {
+        return CinemaClock.ACTIVE && pose != null;
+    }
+
     /** Main thread, from the fence ping: every packet of that server tick has been handled. */
     public static void fence(int id)
     {
