@@ -128,7 +128,14 @@ final class CinemaPilot
         }
         if (player.isPassenger()) player.stopRiding();
         eva.ejectPassengers();
-        if (lab) eva.prepareForMotionLab();
+        // The unit comes off its hangar bed weightless (the bed's logistics lock holds it with NoGravity); the lab
+        // preparation only lifts the lock, and a weightless unit's first jump never comes down.
+        if (lab)
+        {
+            eva.prepareForMotionLab();
+            eva.setNoGravity(false);
+            eva.fallDistance = 0;
+        }
         eva.teleportTo(at.x, at.y, at.z);
         eva.setDeltaMovement(Vec3.ZERO);
         eva.setYRot(yaw);
