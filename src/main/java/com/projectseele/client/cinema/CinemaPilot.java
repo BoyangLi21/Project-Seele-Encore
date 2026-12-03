@@ -6,6 +6,7 @@ import com.projectseele.capability.EvaPilotCapability;
 import com.projectseele.cinema.CinemaServerSync;
 import com.projectseele.entity.EntryPlugCarrierEntity;
 import com.projectseele.entity.EvaUnit01Entity;
+import com.projectseele.world.DogmaInterlocks;
 import com.projectseele.world.EntryPlugDirector;
 import com.projectseele.world.EvaLogisticsDirector;
 import com.projectseele.world.NervOriginalActorsR52;
@@ -30,7 +31,9 @@ import net.minecraft.world.phys.Vec3;
  *            "lab": true,           // the motion lab's preparation: logistics unlocked, powered, every weapon, full health
  *            "plug": 100,           // how far the plug sequence has run when boarded, 100 = in control (no boot sequence)
  *            "sync": 100, "battery": 6000,   // battery in ticks: 6000 is the 5:00 countdown
- *            "reset": true }        // afterwards the pilot leaves and the unit goes home (/seele eva reset)
+ *            "reset": true,         // afterwards the pilot leaves and the unit goes home (/seele eva reset)
+ *            "dogma": true }        // first the Central Dogma interlocks are opened, as the command room's radio
+ *                                    // order does, and the unit is placed once they stand open (the shaft walls)
  * "pilot": { "unit": "unit01", "carrier": true }   // instead: the pilot boards the unit's entry plug where it hangs at
  *                                    // the boarding bridge in its cage ("at" defaults to the hangar bed), as a player
  *                                    // does at the hatch, and the unit is left as it is: the shot's events then run the
@@ -46,7 +49,7 @@ final class CinemaPilot
     final int unit, plug, weapon, battery;
     final Vec3 from, at;
     final float yaw, sync;
-    final boolean lab, reset, carrier;
+    final boolean lab, reset, carrier, dogma;
 
     /** Server thread: the chunks held for the current pilot shot and the unit to send home after it. */
     private static ServerLevel heldLevel;
@@ -74,6 +77,7 @@ final class CinemaPilot
         weapon = o.has("weapon") ? weapon(o.get("weapon").getAsString()) : -1;
         lab = !o.has("lab") || o.get("lab").getAsBoolean();
         reset = !o.has("reset") || o.get("reset").getAsBoolean();
+        dogma = o.has("dogma") && o.get("dogma").getAsBoolean();
         plug = (int) Math.max(0, Math.min(100, CinemaCamera.num(o, "plug", 100)));
         sync = (float) CinemaCamera.num(o, "sync", 100);
         battery = (int) CinemaCamera.num(o, "battery", -1);
@@ -117,6 +121,13 @@ final class CinemaPilot
                         ChunkPos c = new ChunkPos((int) Math.floor(p.x / 16) + dx, (int) Math.floor(p.z / 16) + dz);
                         if (!HELD.contains(c) && level.setChunkForced(c.x, c.z, true)) HELD.add(c);
                     }
+        }
+        if (dogma && !DogmaInterlocks.released(level))
+        {
+            // The interlocks open a few hundred cells a tick; the wall climb only grips once they stand open.
+            String outcome = DogmaInterlocks.order(level, true);
+            refusal = "the Central Dogma interlocks are still opening (" + outcome + ")";
+            return -1;
         }
         EvaUnit01Entity eva = EvaLogisticsDirector.canonicalUnit(level, unit);
         if (eva == null) return -1;
