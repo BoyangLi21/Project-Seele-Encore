@@ -689,7 +689,9 @@ public final class SachielPrologueClientR66
         var font = gui.getFont();
         String skip = I18n.get("hud.projectseele.prologue.skip");
         g.drawString(font, I18n.get("hud.projectseele.prologue.title"), 14, Math.max(4, bars - 15), 0xFFFF8250, false);
-        g.drawString(font, skip, width - 14 - font.width(skip), Math.max(4, bars - 15), 0xFFB5BABE, false);
+        // Promo capture films the prologue without the key hint.
+        if (!com.projectseele.cinema.CinemaClock.ACTIVE)
+            g.drawString(font, skip, width - 14 - font.width(skip), Math.max(4, bars - 15), 0xFFB5BABE, false);
         var line = lineAt((int) t);
         if (line == null || t - line.tick() > 170) return;
         String text = I18n.get("hud.projectseele.prologue.subtitle", I18n.get(line.speaker()), I18n.get(line.key()));

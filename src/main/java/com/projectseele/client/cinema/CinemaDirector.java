@@ -229,6 +229,7 @@ public final class CinemaDirector
         pilotBoarded = false;
         pilotFailure = null;
         pilotPlaced = -1;
+        CinemaPilot.refusal = null;
         pilotThereSince = -1;
         if (shot.hud) mc.gui.getChat().clearMessages(false);
         CinemaShotList.Shot s = shot;
@@ -311,6 +312,8 @@ public final class CinemaDirector
         if (shot.pilot != null && !(pilotBoarded && mc.player.isPassenger()))
         {
             if (pilotFailure != null) failShot(mc, "boarding failed: " + pilotFailure);
+            else if (System.nanoTime() - phaseStart > PREPARE_LIMIT && !pilotBoarded && CinemaPilot.refusal != null)
+                failShot(mc, "boarding never allowed: " + CinemaPilot.refusal);
             else if (System.nanoTime() - phaseStart > PREPARE_LIMIT)
                 failShot(mc, shot.pilot.unitName() + (pilotPlaced < 0 ? " never loaded" : pilotBoarded ? " boarded, but not on the client"
                         : " never stood on the client where the server put it (" + pilotPositions(mc, mc.level.getEntity(pilotPlaced)) + ")"));

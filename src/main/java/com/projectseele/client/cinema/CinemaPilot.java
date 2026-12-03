@@ -4,8 +4,12 @@ import com.google.gson.JsonObject;
 import com.projectseele.ProjectSeele;
 import com.projectseele.capability.EvaPilotCapability;
 import com.projectseele.cinema.CinemaServerSync;
+import com.projectseele.entity.EntryPlugCarrierEntity;
 import com.projectseele.entity.EvaUnit01Entity;
+import com.projectseele.world.EntryPlugDirector;
 import com.projectseele.world.EvaLogisticsDirector;
+import com.projectseele.world.NervOriginalActorsR52;
+import com.projectseele.world.NervRouteRuntimeR52;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +31,10 @@ import net.minecraft.world.phys.Vec3;
  *            "plug": 100,           // how far the plug sequence has run when boarded, 100 = in control (no boot sequence)
  *            "sync": 100, "battery": 6000,   // battery in ticks: 6000 is the 5:00 countdown
  *            "reset": true }        // afterwards the pilot leaves and the unit goes home (/seele eva reset)
+ * "pilot": { "unit": "unit01", "carrier": true }   // instead: the pilot boards the unit's entry plug where it hangs at
+ *                                    // the boarding bridge in its cage ("at" defaults to the hangar bed), as a player
+ *                                    // does at the hatch, and the unit is left as it is: the shot's events then run the
+ *                                    // real sortie (/seele eva prepare, /seele eva launch) with the pilot aboard
  * </pre>
  * The chunks at "from" and "at" stay loaded while the shot is prepared and drawn.
  */
@@ -38,12 +46,15 @@ final class CinemaPilot
     final int unit, plug, weapon, battery;
     final Vec3 from, at;
     final float yaw, sync;
-    final boolean lab, reset;
+    final boolean lab, reset, carrier;
 
     /** Server thread: the chunks held for the current pilot shot and the unit to send home after it. */
     private static ServerLevel heldLevel;
     private static final List<ChunkPos> HELD = new ArrayList<>();
     private static int unitToReset = -1;
+    /** Why the carrier pilot is still waiting to board, for the timeout's message; null when nothing has refused. */
+    static volatile String refusal;
+    private static long nextRefusalLog;
 
     CinemaPilot(JsonObject o)
     {
@@ -55,9 +66,10 @@ final class CinemaPilot
             case "2", "02" -> 2;
             default -> throw new IllegalArgumentException("pilot unit must be unit00, unit01 or unit02");
         };
-        if (!o.has("at")) throw new IllegalArgumentException("pilot needs \"at\"");
-        at = CinemaCamera.vec(o.get("at"));
+        carrier = o.has("carrier") && o.get("carrier").getAsBoolean();
+        if (!o.has("at") && !carrier) throw new IllegalArgumentException("pilot needs \"at\"");
         from = CinemaCamera.vec(o, "from", BEDS[unit]);
+        at = CinemaCamera.vec(o, "at", from);
         yaw = (float) CinemaCamera.num(o, "yaw", 0);
         weapon = o.has("weapon") ? weapon(o.get("weapon").getAsString()) : -1;
         lab = !o.has("lab") || o.get("lab").getAsBoolean();
@@ -108,6 +120,12 @@ final class CinemaPilot
         }
         EvaUnit01Entity eva = EvaLogisticsDirector.canonicalUnit(level, unit);
         if (eva == null) return -1;
+        if (carrier)
+        {
+            // The plug as it hangs: the client is waited for until it has it where the server does.
+            EntryPlugCarrierEntity plug = EntryPlugDirector.canonical(level, unit);
+            return plug == null ? -1 : plug.getId();
+        }
         if (player.isPassenger()) player.stopRiding();
         eva.ejectPassengers();
         if (lab) eva.prepareForMotionLab();
@@ -126,6 +144,7 @@ final class CinemaPilot
     boolean board(MinecraftServer server, ServerLevel level, ServerPlayer player)
     {
         if (player.isPassenger() && player.getVehicle() instanceof EvaUnit01Entity riding && riding.getUnitVariant() == unit) return true;
+        if (carrier) return boardCarrier(level, player);
         EvaUnit01Entity eva = EvaLogisticsDirector.canonicalUnit(level, unit);
         if (eva == null) return false;
         if (player.isPassenger()) player.stopRiding();
@@ -142,6 +161,40 @@ final class CinemaPilot
         player.getCapability(EvaPilotCapability.DATA).ifPresent(data -> data.setSynchronization(sync));
         ProjectSeele.LOGGER.info("CINEMA pilot boarded {} at {} yaw {} (weapon {}, battery {})", unitName(), eva.position(), yaw,
                 eva.getWeapon(), eva.getPowerTicks());
+        return true;
+    }
+
+    /** Server thread: the pilot steps off the boarding bridge into the hanging plug, as through its hatch. */
+    private boolean boardCarrier(ServerLevel level, ServerPlayer player)
+    {
+        if (player.getVehicle() instanceof EntryPlugCarrierEntity riding && riding.getAssignedVariant() == unit) return true;
+        EntryPlugCarrierEntity plug = EntryPlugDirector.canonical(level, unit);
+        if (plug == null) return false;
+        // Just after the world opens the R52 assembly is still commissioning (or the plug is still on its way back to
+        // the dock): boarding is tried again each tick until the prepare phase times out, with the reason logged.
+        if (NervOriginalActorsR52.managed(plug) && !NervOriginalActorsR52.boardingAllowed(level, plug, player))
+        {
+            refusal = unitName() + "'s entry plug is not open for boarding yet (R52 runtime ready " + NervRouteRuntimeR52.ready(level)
+                    + ", stage " + plug.getInsertionStage() + ", occupied " + plug.isVehicle() + ", boarding anchor "
+                    + NervOriginalActorsR52.boardingAnchor(level, plug) + ", sortie " + NervRouteRuntimeR52.sortieStatusR53(level) + ")";
+            if (level.getGameTime() >= nextRefusalLog)
+            {
+                nextRefusalLog = level.getGameTime() + 100;
+                ProjectSeele.LOGGER.info("CINEMA pilot waits: {}", refusal);
+            }
+            return false;
+        }
+        if (player.isPassenger()) player.stopRiding();
+        player.setGameMode(GameType.CREATIVE);
+        Vec3 stand = NervOriginalActorsR52.boardingAnchor(level, plug);
+        if (stand == null) stand = plug.position().add(0, 1, 0);
+        player.teleportTo(level, stand.x, stand.y, stand.z, yaw, 0);
+        if (!plug.boardPassenger(player))
+            throw new IllegalStateException(unitName() + "'s entry plug refused the pilot (stage " + plug.getInsertionStage()
+                    + ", occupied " + plug.isVehicle() + ")");
+        unitToReset = reset ? unit : -1;
+        player.getCapability(EvaPilotCapability.DATA).ifPresent(data -> data.setSynchronization(sync));
+        ProjectSeele.LOGGER.info("CINEMA pilot boarded {}'s entry plug at {} (stood at {})", unitName(), plug.position(), stand);
         return true;
     }
 
