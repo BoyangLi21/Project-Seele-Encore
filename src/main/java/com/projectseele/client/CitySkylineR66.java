@@ -124,6 +124,29 @@ public final class CitySkylineR66 {
         if(dark!=lastDark && (dark==CityRoofBeaconsR66.DARK_STEPS || dark==0))
             ProjectSeele.LOGGER.info(dark==0?"Tokyo-3 windows lit again after the alert":"Tokyo-3 windows dark for the Angel alert");
         decideFarTowers();
+        CityShellsDhR66.tick(unavailable?null:bound,survey,COUNT);
+    }
+    private static long renderFrames;
+    private static final float[] dhWindowLevels=new float[COUNT];
+    /** Distant Horizons is about to draw the shells (CityShellsDhR66): each tower's place and lights this frame. */
+    static void dhShellFrame(){
+        if(!CityShellsDhR66.newFrame(renderFrames))return;
+        var mc=Minecraft.getInstance();ClientLevel world=bound;
+        float[] offsets=world==null||mc.level!=world||survey==null?null:CityNightLightsR65.skylineOffsets(world,world.getGameTime()+mc.getFrameTime());
+        var eye=mc.gameRenderer.getMainCamera().getPosition();
+        if(offsets==null||eye.y<58||Math.abs(eye.x-30)>4000||Math.abs(eye.z-220)>4000){CityShellsDhR66.hideAll();return;}
+        float partial=mc.getFrameTime();
+        double near=Math.max(32,(mc.options.getEffectiveRenderDistance()-2)*16);
+        float day=TvYashimaNightClientR54.night(world)?0:world.getSkyDarken(partial);
+        float t=Math.max(0F,Math.min(1F,(day-.02F)/.88F)),night=1F-t*t*(3F-2F*t);
+        float[] power=CityLightWavesR65.lightLevels();
+        CityRoofBeaconsR66.windowLevels(dhWindowLevels,alertDark(partial));
+        boolean[] dh=dhDraws;long now=net.minecraft.Util.getMillis();
+        for(int i=0;i<COUNT;i++){
+            int[] s=specs[i];float f=offsets[i];
+            boolean active=f>=0 && f<.9999F && Math.max(Math.abs(s[0]-eye.x),Math.abs(s[2]-eye.z))>=near && FarTowersR66.shell(dh[i],now-dhSince[i]);
+            CityShellsDhR66.apply(i,active,s[1]+(s[3]-s[1])*(double)Math.max(0F,f),night*power[district[i]]*dhWindowLevels[i]>.5F);
+        }
     }
     private static boolean farTowersFromDh(){
         try{return com.projectseele.config.SeeleConfig.FAR_TOWERS_FROM_DH.get();}catch(IllegalStateException notLoaded){return true;}
@@ -269,7 +292,7 @@ public final class CitySkylineR66 {
         return true;
     }
     @SubscribeEvent public static void frame(net.minecraftforge.event.TickEvent.RenderTickEvent event) {
-        if(event.phase==net.minecraftforge.event.TickEvent.Phase.START)captured=false;
+        if(event.phase==net.minecraftforge.event.TickEvent.Phase.START){captured=false;renderFrames++;}
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
     public static void compose(net.minecraftforge.client.event.RenderGuiEvent.Pre event) {
@@ -334,13 +357,17 @@ public final class CitySkylineR66 {
             }
             boolean sample=REVIEW && !queryPending && world.getGameTime()-lastQuery>=40;
             if(sample){if(query==0)query=glGenQueries();glBeginQuery(GL_SAMPLES_PASSED,query);lastQuery=world.getGameTime();}
+            // Where Distant Horizons draws the shells, they go into this target's depth only: the roof beacons behind
+            // them stay hidden, and nothing flat is laid over the picture.
+            boolean dhShells=CityShellsDhR66.drawing();
+            if(dhShells)glColorMaski(0,false,false,false,false);
             try {
                 double near=Math.max(32,(mc.options.getEffectiveRenderDistance()-2)*16);
                 boolean[] dh=dhDraws;long now=net.minecraft.Util.getMillis();
                 for(int i=0;i<COUNT;i++){int[] t=specs[i];if(offsets[i]<0 || Math.max(Math.abs(t[0]-eye.x),Math.abs(t[2]-eye.z))<near || offsets[i]>=.9999F)continue;
                     if(!FarTowersR66.shell(dh[i],now-dhSince[i]))continue;
                     quadRange(i);}
-            }finally{if(sample){glEndQuery(GL_SAMPLES_PASSED);queryPending=true;}}
+            }finally{if(sample){glEndQuery(GL_SAMPLES_PASSED);queryPending=true;}if(dhShells)glColorMaski(0,true,true,true,true);}
             if(beacons!=null && !beaconFailed)drawBeacons(event,world,eye,offsets,day,mem,box,depth==null?null:new float[]{depth.scale(),depth.offset()});
             captured=true;
             if(REVIEW && Math.abs(lastReview-offsets[37])>.025F){lastReview=offsets[37];ProjectSeele.LOGGER.info("R66 fixed observer eye {} tower37={} cargoQuads={} clippedDhColumns={}",event.getCamera().getBlockPosition(),lastReview,instances,filtered);}

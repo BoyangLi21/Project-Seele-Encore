@@ -12,6 +12,12 @@ public final class FarTowersR66Test
         if (!value) throw new AssertionError(why);
     }
 
+    private static boolean near(double[] box, double... expected)
+    {
+        for (int i = 0; i < 6; i++) if (Math.abs(box[i] - expected[i]) > 1e-9) return false;
+        return true;
+    }
+
     /** A DH 2.3.4 full-data point: id, height and bottom (from the build bottom). */
     private static long point(int id, int bottom, int height)
     {
@@ -64,6 +70,19 @@ public final class FarTowersR66Test
         check(FarTowersR66.shell(false, 0), "The shell while DH does not draw the tower");
         check(FarTowersR66.shell(true, 5_000), "The shell stays while DH rebuilds after taking the tower back");
         check(!FarTowersR66.shell(true, FarTowersR66.HOLD_MILLIS), "Then DH alone");
+
+        // CityShellsDhR66 (12-03): each surveyed face is a slab one block deep behind it, set back from the face.
+        double[] east = CityShellsDhR66.slab(0, 10, 2, 3, 4, 5, .06);
+        check(near(east, 9, 3, 2, 9.94, 8, 6), "An east face's slab lies west of its plane: " + java.util.Arrays.toString(east));
+        double[] west = CityShellsDhR66.slab(1, 10, 2, 3, 4, 5, .06);
+        check(near(west, 10.06, 3, 2, 11, 8, 6), "A west face's slab lies east of its plane: " + java.util.Arrays.toString(west));
+        double[] south = CityShellsDhR66.slab(2, 10, 2, 3, 4, 5, .06);
+        check(near(south, 2, 3, 9, 6, 8, 9.94), "A south face's slab lies north of its plane: " + java.util.Arrays.toString(south));
+        double[] north = CityShellsDhR66.slab(3, 10, 2, 3, 4, 5, .06);
+        check(near(north, 2, 3, 10.06, 6, 8, 11), "A north face's slab lies south of its plane: " + java.util.Arrays.toString(north));
+        double[] top = CityShellsDhR66.slab(4, 50, 2, 3, 4, 5, .06);
+        check(near(top, 2, 49, 3, 6, 49.94, 8), "A roof's slab lies under it: " + java.util.Arrays.toString(top));
+        check(CityShellsDhR66.newFrame(7) && !CityShellsDhR66.newFrame(7) && CityShellsDhR66.newFrame(8), "Towers are placed once a frame");
         System.out.println("FarTowersR66Test: " + checks + " checks passed.");
     }
 }
