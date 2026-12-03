@@ -137,6 +137,17 @@ final class CinemaPilot
             EntryPlugCarrierEntity plug = EntryPlugDirector.canonical(level, unit);
             return plug == null ? -1 : plug.getId();
         }
+        // A unit standing in its hangar is held by the bay's service mechanism (R52): while that hold is on record
+        // the unit is drawn as the held service body (an all-zero pose: the bare bind pose, every weapon on its bind
+        // bone), boxed by the held geometry, and stood on no ordinary support. A sortie's transport frame replaces the
+        // record when it picks the unit up; a shot puts the unit where it wants it without one, so the record went
+        // along (the rifle shot and the first shaft climb, 2026-12-03: arms down, the rifle on its back, no grip). It
+        // is dropped here as the frame's pick-up and /seele eva reset drop it.
+        if (com.projectseele.entity.EvaMechanicalFrameR52.serviceSourceHeldR52(eva))
+        {
+            com.projectseele.entity.EvaMechanicalFrameR52.resetOriginalMaintenanceR53(eva);
+            ProjectSeele.LOGGER.info("CINEMA pilot: {} was held by its bay's service mechanism; the hold is dropped for the shot", unitName());
+        }
         if (player.isPassenger()) player.stopRiding();
         eva.ejectPassengers();
         // The unit comes off its hangar bed weightless (the bed's logistics lock holds it with NoGravity); the lab
@@ -177,8 +188,8 @@ final class CinemaPilot
             ProjectSeele.LOGGER.warn("CINEMA pilot: {} could not take weapon {}", unitName(), weapon);
         if (battery >= 0) setPower(eva, battery);
         player.getCapability(EvaPilotCapability.DATA).ifPresent(data -> data.setSynchronization(sync));
-        ProjectSeele.LOGGER.info("CINEMA pilot boarded {} at {} yaw {} (weapon {}, battery {})", unitName(), eva.position(), yaw,
-                eva.getWeapon(), eva.getPowerTicks());
+        ProjectSeele.LOGGER.info("CINEMA pilot boarded {} at {} yaw {} (weapon {}, battery {}; {})", unitName(), eva.position(), yaw,
+                eva.getWeapon(), eva.getPowerTicks(), state(eva));
         return true;
     }
 
@@ -214,6 +225,15 @@ final class CinemaPilot
         player.getCapability(EvaPilotCapability.DATA).ifPresent(data -> data.setSynchronization(sync));
         ProjectSeele.LOGGER.info("CINEMA pilot boarded {}'s entry plug at {} (stood at {})", unitName(), plug.position(), stand);
         return true;
+    }
+
+    /** What can keep a boarded unit from moving, aiming or being drawn as piloted, for the boarding log line. */
+    static String state(EvaUnit01Entity eva)
+    {
+        return String.format(Locale.ROOT, "logistics lock %s, service hold %s, transport frame %s, shutdown %s, activation %d, powered %s",
+                eva.isNervLogisticsLocked(), com.projectseele.entity.EvaMechanicalFrameR52.serviceSourceHeldR52(eva),
+                com.projectseele.entity.EvaMechanicalFrameR52.active(eva), com.projectseele.entity.EvaShutdownR30.mode(eva),
+                eva.getActivationTicks(), eva.isPoweredOn());
     }
 
     @SuppressWarnings("unchecked")

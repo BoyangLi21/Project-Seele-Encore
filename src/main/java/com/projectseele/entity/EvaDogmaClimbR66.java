@@ -61,8 +61,15 @@ final class EvaDogmaClimbR66
         double grip() { return face-STAND; }
         double zone() { return top-ZONE; }
     }
-    private static final Wall LOWER=new Wall(new BlockPos(146,-1054,242),-1264,-1051,145,240,244);
-    private static final Wall UPPER=new Wall(new BlockPos(151,-469,188),-1051,-466,150,185,190);
+    /**
+     * Where along each wall (the chassis' z) it is gripped: across the whole open width of its shaft, the Unit's
+     * own half width in from either side. (R66; the promo capture, 2026-12-03, and any pilot: it was a strip of four
+     * or five blocks in the middle, and a Unit come up to the wall anywhere else along its 37 or 29 blocks got no
+     * grip and no hint. Read from the saved world: the lower shaft is open over z 225 to 261, with a kerb on the
+     * lip at 260; the upper over z 173 to 201, its lip clear across. The plate and its lit bands run the width.)
+     */
+    private static final Wall LOWER=new Wall(new BlockPos(146,-1054,242),-1264,-1051,145,234,251);
+    private static final Wall UPPER=new Wall(new BlockPos(151,-469,188),-1051,-466,150,182,192);
 
     private static Wall wall(EvaUnit01Entity eva)
     {
