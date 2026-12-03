@@ -4795,6 +4795,52 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         return this.level().noCollision(this,core);
     }
 
+    /**
+     * R66 (the owner, 2026-12-03: in the city the Unit often ends up stuck on a building). Vanilla stands a box on
+     * whatever is under any part of it: a Unit come down from a jump beside a tower with two blocks of its 17-block
+     * box over the roof stood on the roof's edge, the body hung over the street, a foot reaching fifty blocks down.
+     * A Unit with nothing under the middle of its body (PERCH_CORE either side of its centre) for PERCH_DROP blocks
+     * down, and held only by what is under one side of its box, slides off that side (PERCH_SLIDE blocks a tick at
+     * most, stepping no more than a kerb) and falls; it lands without harm. A slope, which is under the middle within
+     * the drop, and a gap bridged from both sides, hold it as before; so does a move made toward what holds it (a
+     * full step up a ledge has only the front of the box on it at first, a jump forward onto a roof comes down on
+     * its edge: the Unit goes on onto it). Made on the moving side's own move (SELF), so the pilot's side slides and
+     * the server replays where it went.
+     */
+    private static final double PERCH_CORE=2.5,PERCH_DROP=10,PERCH_SLIDE=1.2,PERCH_TOWARD=.02;
+    private void offTheEdgeR66(Vec3 motion)
+    {
+        if(!this.onGround()||this.isNervLogisticsLocked()||this.isLaunchSequenceActive()||this.isCrucified()||this.isFirstBattleActive()
+                ||this.isPilotProne()||this.hasActiveCarrierMotion()||EvaMechanicalFrameR52.serviceSourceHeldR52(this)||EvaMechanicalFrameR52.active(this)
+                ||EvaFieldActionsR45.active(this)||EvaDogmaClimbR66.active(this))return;
+        AABB box=this.getBoundingBox();double cx=(box.minX+box.maxX)/2,cz=(box.minZ+box.maxZ)/2;
+        if(!this.level().noCollision(this,new AABB(cx-PERCH_CORE,box.minY-PERCH_DROP,cz-PERCH_CORE,cx+PERCH_CORE,box.minY+.01,cz+PERCH_CORE)))return;
+        double x0=Double.MAX_VALUE,x1=-Double.MAX_VALUE,z0=Double.MAX_VALUE,z1=-Double.MAX_VALUE;
+        for(var shape:this.level().getBlockCollisions(this,new AABB(box.minX,box.minY-.1,box.minZ,box.maxX,box.minY+.01,box.maxZ)))
+        {
+            if(shape.isEmpty())continue;
+            AABB b=shape.bounds();
+            x0=Math.min(x0,Math.max(b.minX,box.minX));x1=Math.max(x1,Math.min(b.maxX,box.maxX));
+            z0=Math.min(z0,Math.max(b.minZ,box.minZ));z1=Math.max(z1,Math.min(b.maxZ,box.maxZ));
+        }
+        if(x0>x1)return;
+        // The shortest way out over one side; none when it is held on both sides of its middle.
+        double dx=0,dz=0,best=Double.MAX_VALUE;
+        if(x0>cx&&box.maxX-x0<best){best=box.maxX-x0;dx=-best;dz=0;}
+        if(x1<cx&&x1-box.minX<best){best=x1-box.minX;dx=best;dz=0;}
+        if(z0>cz&&box.maxZ-z0<best){best=box.maxZ-z0;dx=0;dz=-best;}
+        if(z1<cz&&z1-box.minZ<best){best=z1-box.minZ;dx=0;dz=best;}
+        if(best==Double.MAX_VALUE||(motion.x*dx+motion.z*dz)/best<-PERCH_TOWARD)return;
+        double scale=Math.min(best+.02,PERCH_SLIDE)/best;
+        this.edgeStepR66=true;
+        try{super.move(MoverType.SELF,new Vec3(dx*scale,0,dz*scale));}finally{this.edgeStepR66=false;}
+        if(PERCH_LOG&&this.tickCount%10==0)
+            ProjectSeele.LOGGER.info("R66PERCH unit {} held by one side at ({}, {}, {}): sliding {} blocks off ({}, {})",this.getUnitVariant(),
+                    Math.round(this.getX()*10)/10.0,Math.round(this.getY()*10)/10.0,Math.round(this.getZ()*10)/10.0,Math.round(best*10)/10.0,Math.signum(dx),Math.signum(dz));
+    }
+    /** -Dprojectseele.perchLogR66=true: a line each half second a Unit slides off a ledge. */
+    private static final boolean PERCH_LOG=Boolean.getBoolean("projectseele.perchLogR66");
+
     @Override public void move(MoverType type,Vec3 motion)
     {
         boolean retainedRoot=EvaMechanicalFrameR52.releasedHullRest(this);Vec3 actualRoot=retainedRoot?this.position():null;AABB before=retainedRoot?this.getBoundingBox():null;
@@ -4814,6 +4860,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         if(served&&type==MoverType.PLAYER&&motion.y>0&&this.replaySupportedR64)this.setOnGround(true);
         this.edgeStepR66=edgeOnlyStepR66(motion);
         try{super.move(type,motion);}finally{this.edgeStepR66=false;}
+        if(type==MoverType.SELF)this.offTheEdgeR66(motion);
         if(served)this.replaySupportedR64=this.onGround()||motion.y>=0&&!this.level().noCollision(this,this.getBoundingBox().move(0,-.05,0));
         if(retainedRoot)
         {

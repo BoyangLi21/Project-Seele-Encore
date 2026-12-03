@@ -51,6 +51,16 @@ public final class EvaConnectedActionReview
      * a full step.
      */
     private static final boolean BUILDING_R66=Boolean.getBoolean("projectseele.tourBuildingR66");
+    /**
+     * -Dprojectseele.tourPerchR66=true (tourEnd=260, with -Dprojectseele.perchLogR66=true): a platform 20 high across
+     * the lane, 30 to 60 blocks ahead. The Unit walks onto it (the full step), across it, and stops once its middle is
+     * PERCH_PAST blocks past the far edge: held by its box's back edge over a drop of 20, it should slide off and
+     * land (R66, the owner, 2026-12-03: stuck on buildings). R66PERCHTOUR lines say where it is every five ticks.
+     */
+    private static final boolean PERCH_R66=Boolean.getBoolean("projectseele.tourPerchR66");
+    private static final int PERCH_NEAR=30,PERCH_FAR=60,PERCH_PAST=4;
+    private static double perchStartR66=Double.NaN;
+    private static boolean perchStoppedR66;
     private static final boolean JUMP=Boolean.getBoolean("projectseele.tourJumpR57");
     /** Weapon check (run with tourStart past the script, e.g. 2000): rifle, positron cannon standing and prone, Unit-02's sword. */
     private static final boolean WEAPONS=Boolean.getBoolean("projectseele.tourWeaponsR57");
@@ -139,6 +149,12 @@ public final class EvaConnectedActionReview
     private static int settledTicks;
     /** Block x of the piloted unit's pad: the terrain tours build in its lane (Unit-01's is 0). */
     private static int lane=Integer.MIN_VALUE;
+    /** The perch tour: forward is let go for good once the Unit's middle is PERCH_PAST blocks past the platform's far edge. */
+    private static boolean perchStopR66(EvaUnit01Entity eva)
+    {
+        if(!Double.isNaN(perchStartR66)&&eva.getZ()>=Math.floor(perchStartR66)+PERCH_FAR+1+PERCH_PAST)perchStoppedR66=true;
+        return perchStoppedR66;
+    }
     private static int lane(EvaUnit01Entity eva){if(lane==Integer.MIN_VALUE)lane=(int)Math.floor(eva.getX());return lane;}
     private static Vec3 camPos, camAim, fxRamiel, fxFront, fxOrigin;
     private static EvaUnit01Entity fxUnit00;
@@ -252,7 +268,7 @@ public final class EvaConnectedActionReview
             // A tour that built terrain clears it two ticks before its end; the
             // server needs time to run those commands before the client stops,
             // or half a hill stays in the save and blocks every later tour.
-            if (tick >= TOUR_END + (HILL || STEEP_R64 || STREET_R64 || STEPS || CLIMB || BUILDING_R66 ? TERRAIN_GRACE : HOME_GRACE_R64)) finish(mc, "complete");
+            if (tick >= TOUR_END + (HILL || STEEP_R64 || STREET_R64 || STEPS || CLIMB || BUILDING_R66 || PERCH_R66 ? TERRAIN_GRACE : HOME_GRACE_R64)) finish(mc, "complete");
             return;
         }
         if (RIFLE)
@@ -657,7 +673,7 @@ public final class EvaConnectedActionReview
         if(ANSWER){answerR63(mc,eva);positionCamera(mc,eva);return;}
         if(STOMP){stompR63(mc,eva);positionCamera(mc,eva);return;}
         int t=tick+TOUR_START;
-        boolean move=BUILDING_R66?t>=40&&t<130||t>=200&&t<300:CLIMB?t>=40&&t<104||t>=134&&t<166||t>=222&&t<236
+        boolean move=PERCH_R66?t>=40&&!perchStopR66(eva):BUILDING_R66?t>=40&&t<130||t>=200&&t<300:CLIMB?t>=40&&t<104||t>=134&&t<166||t>=222&&t<236
                 :t>=40&&t<Math.max(140,DASH_END+10)||t>=360&&t<420||t>=500&&t<580||t>=720&&t<800
                 ||t>=840&&t<900||t>=1000&&t<1060||t>=1270&&t<1330||t>=1470&&t<1530;
         mc.options.keyUp.setDown(move);mc.player.input.up=move;mc.player.input.forwardImpulse=move?1:0;mc.player.zza=move?1:0;mc.player.xxa=0;
@@ -666,13 +682,13 @@ public final class EvaConnectedActionReview
         // (A tour started part-way has room ahead and does not turn.)
         mc.player.setYRot(BUILDING_R66?(t<150?-9:0):TOUR_START==0&&t>=610&&t<1085?180:0);mc.player.setXRot(0);
         // The ledge check walks onto the step, as a pilot usually does.
-        if(tourAt(70-DASH_LEAD)&&!CLIMB&&!BUILDING_R66)send(ServerboundEvaControlPacket.ACTION_SPRINT_START);
+        if(tourAt(70-DASH_LEAD)&&!CLIMB&&!BUILDING_R66&&!PERCH_R66)send(ServerboundEvaControlPacket.ACTION_SPRINT_START);
         if(tourAt(20)&&DASH_WEAPON!=null)mc.player.connection.sendCommand(ARM+DASH_WEAPON);
         // Optional checks: a full sprint over the run, and kerbs on the walk.
         // The client re-syncs held sprint and dash to the real keys, so hold them.
         int sprintEnd=DASH?DASH_END:110;
         if(DASH)com.projectseele.client.Keybinds.EVA_DASH.setDown(t>=98-DASH_LEAD&&t<sprintEnd);
-        mc.options.keySprint.setDown(!CLIMB&&!BUILDING_R66&&t>=70-DASH_LEAD&&t<sprintEnd);
+        mc.options.keySprint.setDown(!CLIMB&&!BUILDING_R66&&!PERCH_R66&&t>=70-DASH_LEAD&&t<sprintEnd);
         int x=lane(eva);
         if(STEPS&&at(1))
         {
@@ -690,6 +706,16 @@ public final class EvaConnectedActionReview
             for(int z=-13;z<=14;z+=10)mc.player.connection.sendCommand("fill "+(x-24)+" -10 "+z+" "+(x+24)+" 43 "+Math.min(14,z+9)+block);
         }
         if(CLIMB)mc.options.keyJump.setDown(t>=100&&t<104||t>=166&&t<170);
+        if(PERCH_R66&&(at(1)||at(TOUR_END-2)))
+        {
+            if(at(1))perchStartR66=eva.getZ();
+            int z0=(int)Math.floor(perchStartR66),y0=(int)Math.floor(eva.getY());
+            mc.player.connection.sendCommand("fill "+(x-24)+" "+y0+" "+(z0+PERCH_NEAR)+" "+(x+24)+" "+(y0+19)+" "+(z0+PERCH_FAR)+(at(1)?" minecraft:stone":" minecraft:air"));
+        }
+        if(PERCH_R66&&t>=40&&t%5==0&&!Double.isNaN(perchStartR66))
+            com.projectseele.ProjectSeele.LOGGER.info("R66PERCHTOUR t {} z {} (far edge at {}) y {} ground {} input {}",t,
+                    String.format(java.util.Locale.ROOT,"%.2f",eva.getZ()),(int)Math.floor(perchStartR66)+PERCH_FAR+1,
+                    String.format(java.util.Locale.ROOT,"%.2f",eva.getY()),eva.onGround(),move);
         if(BUILDING_R66&&(at(1)||at(TOUR_END-2)))
         {
             String block=at(1)?" minecraft:stone":" minecraft:air";
@@ -717,11 +743,11 @@ public final class EvaConnectedActionReview
         }
         if(WEAPONS)weaponsR57(mc,tick);
         if(tourAt(sprintEnd))send(ServerboundEvaControlPacket.ACTION_SPRINT_STOP);
-        if(!CLIMB&&!BUILDING_R66&&(tourAt(170)||tourAt(182)||!COMBO&&(tourAt(194)||tourAt(206))))send(ServerboundEvaControlPacket.ACTION_MELEE);
-        if(!CLIMB&&!BUILDING_R66&&tourAt(240))send(ServerboundEvaControlPacket.ACTION_SMASH);
+        if(!CLIMB&&!BUILDING_R66&&!PERCH_R66&&(tourAt(170)||tourAt(182)||!COMBO&&(tourAt(194)||tourAt(206))))send(ServerboundEvaControlPacket.ACTION_MELEE);
+        if(!CLIMB&&!BUILDING_R66&&!PERCH_R66&&tourAt(240))send(ServerboundEvaControlPacket.ACTION_SMASH);
         // Optional chain check: the heavy pressed during the punch string.
         if(COMBO&&tourAt(193))send(ServerboundEvaControlPacket.ACTION_SMASH);
-        if(!CLIMB&&!BUILDING_R66&&tourAt(290))send(ServerboundEvaControlPacket.ACTION_STOMP);
+        if(!CLIMB&&!BUILDING_R66&&!PERCH_R66&&tourAt(290))send(ServerboundEvaControlPacket.ACTION_STOMP);
         // The last crouch is with the knife drawn, after the unit has stood all the way up from prone
         // (the tour used to end fifty ticks into that rise). Runs that end at 1600 never reach it.
         if(tourAt(340)||tourAt(820)||tourAt(1650))send(ServerboundEvaControlPacket.ACTION_CROUCH_START);

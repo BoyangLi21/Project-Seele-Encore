@@ -58,6 +58,8 @@ final class CinemaPilot
     /** Why the carrier pilot is still waiting to board, for the timeout's message; null when nothing has refused. */
     static volatile String refusal;
     private static long nextRefusalLog;
+    /** Server thread: where the unit is put, "at" or the nearest place clear of blocks (clearOf). */
+    private Vec3 stand;
 
     CinemaPilot(JsonObject o)
     {
@@ -160,10 +162,53 @@ final class CinemaPilot
         }
         eva.teleportTo(at.x, at.y, at.z);
         eva.setDeltaMovement(Vec3.ZERO);
+        if (stand == null) stand = clearOf(level, eva);
+        if (stand != at) eva.teleportTo(stand.x, stand.y, stand.z);
         eva.setYRot(yaw);
         eva.yRotO = eva.yBodyRot = eva.yHeadRot = yaw;
         return eva.getId();
     }
+
+    /**
+     * "at", or if the unit's box there overlaps blocks the nearest place (within CLEAR_REACH, along the ground at the
+     * same height) where it does not and something is under its middle. A teleport does not look: Tokyo-3's towers
+     * stand on the street only while the city is raised, and a spot chosen from a save with the city lowered put the
+     * unit two blocks inside one (the climb takes, 2026-12-03: forward went nowhere, the jump came down on its roof's
+     * edge). Logged when moved, so the shot list can be put right.
+     */
+    private Vec3 clearOf(ServerLevel level, EvaUnit01Entity eva)
+    {
+        // The ordinary box (the one held in the bay may still be on it), above a kerb: a kerb or a slope under the
+        // feet is stepped onto, not stood in.
+        var full = eva.getDimensions(eva.getPose()).makeBoundingBox(at.x, at.y, at.z);
+        var box = new net.minecraft.world.phys.AABB(full.minX, full.minY + KERB, full.minZ, full.maxX, full.maxY, full.maxZ);
+        if (level.noCollision(eva, box)) return at;
+        for (int r = 1; r <= CLEAR_REACH; r++)
+        {
+            Vec3 best = null;
+            for (int dx = -r; dx <= r; dx++)
+                for (int dz = -r; dz <= r; dz++)
+                {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    var moved = box.move(dx, 0, dz);
+                    double cx = (moved.minX + moved.maxX) / 2, cz = (moved.minZ + moved.maxZ) / 2;
+                    if (!level.noCollision(eva, moved)
+                            || level.noCollision(eva, new net.minecraft.world.phys.AABB(cx - 2, moved.minY - KERB - 3, cz - 2, cx + 2, moved.minY, cz + 2))) continue;
+                    Vec3 spot = at.add(dx, 0, dz);
+                    if (best == null || spot.distanceToSqr(at) < best.distanceToSqr(at)) best = spot;
+                }
+            if (best != null)
+            {
+                ProjectSeele.LOGGER.warn("CINEMA pilot: {} at {} would stand in blocks (a building, the city raised?); set down {} blocks off at {}",
+                        unitName(), at, String.format(Locale.ROOT, "%.1f", best.distanceTo(at)), best);
+                return best;
+            }
+        }
+        ProjectSeele.LOGGER.warn("CINEMA pilot: {} at {} stands in blocks and no clear place is within {} blocks", unitName(), at, CLEAR_REACH);
+        return at;
+    }
+    private static final int CLEAR_REACH = 16;
+    private static final double KERB = 3;
 
     /**
      * Server thread, once the client has the placed unit where the server has it (a ridden Unit's position is its
