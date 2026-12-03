@@ -6,12 +6,15 @@ all four faces came out the same black. The NERV logo cells painted by the clien
 2026-11-25) were already a semi-gloss warm black with LabPBR normal and specular maps, so they caught the cavern's
 light and the rest of the pyramid did not.
 
-This writes the panel's own textures with the ink cells' measured background, so the whole pyramid is one material
-and the shader pack's reflections give each face its own brightness:
-  textures/block/nerv_pyramid_panel.png     albedo: warm black about (15, 4, 4), 2.5% pure-black speckle
-  textures/block/nerv_pyramid_panel_n.png   LabPBR normal: x, y about 128 (sd 8), blue about 99 (sd 40)
-  textures/block/nerv_pyramid_panel_s.png   LabPBR specular: smoothness about 116 (0.45), dielectric
-128 x 128 like the ink cells, deterministic (fixed seed), all original.
+This writes the panel's own textures. A first pass copied the ink cells' background (warm black about 15, 4, 4,
+normal blue about 99) and stayed a flat black: the pack reads a LabPBR normal map's blue as ambient occlusion (or, in
+older formats, as the normal's z), so 99 darkened or unlit every face, and an albedo that low leaves nothing for the
+light to separate. So: a dark graphite that still reads black at a distance, faint seams at each block's edge (the
+pyramid's courses), flat normals with blue 255, and a semi-gloss dielectric specular for the pack's reflections:
+  textures/block/nerv_pyramid_panel.png     albedo about (44, 45, 50), seams about 32
+  textures/block/nerv_pyramid_panel_n.png   LabPBR normal: x, y about 128 (sd 3), blue (AO) 255
+  textures/block/nerv_pyramid_panel_s.png   LabPBR specular: smoothness about 150 (0.59), F0 10 (glass-like)
+128 x 128, deterministic (fixed seed), all original.
 """
 import random
 import sys
@@ -34,14 +37,11 @@ def main():
     specular = Image.new('RGBA', (SIZE, SIZE))
     for y in range(SIZE):
         for x in range(SIZE):
-            if rng.random() < .025:
-                albedo.putpixel((x, y), (0, 0, 0, 255))
-            else:
-                red = max(12, min(18, rng.gauss(15, 1.5)))
-                green = clip(red * .27 + rng.gauss(0, .5))
-                albedo.putpixel((x, y), (clip(red), green, green, 255))
-            normal.putpixel((x, y), (clip(rng.gauss(128, 8)), clip(rng.gauss(128, 8)), clip(rng.gauss(99, 40)), 255))
-            specular.putpixel((x, y), (clip(rng.gauss(116, 2.5)), 0, 0, 255))
+            seam = x < 2 or y < 2 or x >= SIZE - 2 or y >= SIZE - 2
+            base = 32 if seam else rng.gauss(45, 2.0)
+            albedo.putpixel((x, y), (clip(base - 1), clip(base), clip(base + 5), 255))
+            normal.putpixel((x, y), (clip(rng.gauss(128, 3)), clip(rng.gauss(128, 3)), 255, 255))
+            specular.putpixel((x, y), (clip(rng.gauss(150, 3)), 10, 0, 255))
     out = ROOT / 'textures' / 'block'
     out.mkdir(parents=True, exist_ok=True)
     albedo.save(out / 'nerv_pyramid_panel.png')

@@ -22,7 +22,8 @@ public abstract class LargeStructureRenderMixin
     @Redirect(method="renderLevel",at=@At(value="INVOKE",target="Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDD)Z"))
     private boolean seele$rememberFrustumCandidate(EntityRenderDispatcher dispatcher,Entity entity,Frustum frustum,double x,double y,double z)
     {
-        boolean visible=dispatcher.shouldRender(entity,frustum,x,y,z);
+        boolean visible=dispatcher.shouldRender(entity,frustum,x,y,z)
+                &&!com.projectseele.client.GeoFrontCavernSightR66.hides(x,y,z,entity.getBoundingBox());
         this.seele$renderCandidate=visible?entity:null;
         if(com.projectseele.client.EvaCommandFeedClient.isBroadcastRenderPass())
             com.projectseele.client.BattleMapClientR66.noteBroadcastEntity(entity,visible);

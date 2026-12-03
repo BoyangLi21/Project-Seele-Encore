@@ -287,7 +287,7 @@ R07 的两艘简化原创舰体已被本机私有导入替换。实际使用的�
 
 新增金字塔外墙和标识方块的模型由 `tools/build_r09_pyramid_materials.py` 构造，引用原版 black/red concrete 纹理，没有复制原版纹理文件。南面经典 NERV 叶片与字标使用本机已经存在的 `run/projectseele-local-maps/nerv_logo.png` 提取方块遮罩，受限于分辨率省略微小格言；原图、遮罩、含图案的存档及导出图保持本机私有，没有将 NERV 位图加入公开资源包。单向窗渲染与旧存档兼容处理为本项目代码。造型和布局研究见 [R09](WORLD_REFINEMENT_R09.md) 与 [TV 对照](TV_LAYOUT_REFERENCE_R08.md)。
 
-2026-12-03 R66：金字塔外墙方块改用自有的半光泽暖黑贴图 `textures/block/nerv_pyramid_panel{,_n,_s}.png`（LabPBR 法线和高光），由 `tools/gen_pyramid_panel_r66.py` 按固定种子程序生成，参数取自 seele-pyramid-ink 标识格的底色，全部原创，不含原版纹理。
+2026-12-03 R66：金字塔外墙方块改用自有的深石墨色半光泽贴图 `textures/block/nerv_pyramid_panel{,_n,_s}.png`（LabPBR 法线和高光，块边有细缝），由 `tools/gen_pyramid_panel_r66.py` 按固定种子程序生成，全部原创，不含原版纹理。
 
 
 ## R11 EVA-UN、工业吊机与识别图样（2026-09-10）
