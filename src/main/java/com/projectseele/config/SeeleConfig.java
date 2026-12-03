@@ -154,6 +154,7 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.BooleanValue YASHIMA_BLACKOUT;
     public static final ForgeConfigSpec.BooleanValue SURFACE_DAY_NIGHT;
     public static final ForgeConfigSpec.BooleanValue FAR_TOWERS_FROM_DH;
+    public static final ForgeConfigSpec.BooleanValue MOVING_CONTRAPTION_SHADER_TERRAIN;
     public static final ForgeConfigSpec.BooleanValue DIEGETIC_COCKPIT_HUD;
     public static final ForgeConfigSpec.DoubleValue HANGAR_LCL_DENSITY;
 
@@ -580,6 +581,9 @@ public final class SeeleConfig
         FAR_TOWERS_FROM_DH = client
                 .comment("Tokyo-3's surveyed towers beyond the render distance are drawn by Distant Horizons from its own data, with the shader pack's light like the near towers, whenever the city is at rest. The flat-coloured skyline shells stand in only while towers move or are down, during an Angel alert, the Yashima night and its restore, and for a tower Distant Horizons last saw down. Off: the shells always stand in (R66 before 12-02).")
                 .define("farTowersFromDistantHorizons", true);
+        MOVING_CONTRAPTION_SHADER_TERRAIN = client
+                .comment("With a shader pack, a moving Create contraption (a Tokyo-3 tower while it sinks or rises) is drawn by the pack's own terrain programs, with its glass, the pack's block ids and the light inside the tower, like the same tower at rest. Off: Create's fallback for shader packs, which draws the whole tower as one moving block (cream walls, no glass, flat light). Only this client's picture.")
+                .define("movingContraptionsShaderTerrain", true);
         DIEGETIC_COCKPIT_HUD = client
                 .comment("First person in the entry plug: the readouts (power, the Unit, comms, warnings, the eject question, the cabin sequence) are windows on the plug's display, in its frame of beams and irregular panes, with the aim drawn on the forward pane. Off: the flat overlays of R64/R65 on the screen, no frame.")
                 .define("diegeticCockpitHud", true);

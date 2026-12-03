@@ -102,6 +102,7 @@
     "client.CreateWrappedLightAccess",
     "client.CreateContraptionVisualLightMixin",
     "client.CatnipBlockQuadsMixin",
+    "client.CreateContraptionShaderTerrainR66Mixin",
     "client.EntityShadowRangeMixin",
     "client.PlugLookMouseR65Mixin",
     "client.HeavyTextureLoadMixin",
