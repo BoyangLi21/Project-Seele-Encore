@@ -401,6 +401,15 @@ def apply(a):
         # The broad 32-block route reservations include the outside of the
         # solid casing. All rows above are strictly on its four outside faces.
         positions = []
+    if getattr(a, 'bank2_reclad', False):
+        # R66 (owner 12-03): the same casing cells, black concrete to the dome's dark grey panel and nothing else.
+        from plan_r64_silo_exterior import on_facade, BLACK
+        from plan_r66_silo_reclad import PANEL
+        if getattr(a, 'bank2_exterior', False):
+            raise SystemExit('--bank2-reclad and --bank2-exterior are separate writes')
+        if signs or given or any(before != BLACK or after != PANEL or not on_facade(x, y, z) for x, y, z, before, after in rows):
+            raise SystemExit('--bank2-reclad only turns black casing cells of the launch bank into the structural panel')
+        positions = []
     if getattr(a, 'dogma_hall_doorway', False):
         # The one approved opening in the hangar hall (inside the launch reservation): only cells of the declared
         # doorway, only opened, never a mechanical cell. Every other row is checked as usual below.
@@ -595,6 +604,8 @@ if __name__ == '__main__':
                              'of the street layer y 80 into a marking block of the same shape, off the openings and plate slots, '
                              'never on or next to a machinery-owned cell')
     parser.add_argument('--bank2-exterior', action='store_true', help='install the measured exterior cladding of the second launch bank')
+    parser.add_argument('--bank2-reclad', action='store_true',
+                        help='re-clad that casing: black concrete casing cells to projectseele:nerv_structural_panel only (plan_r66_silo_reclad)')
     parser.add_argument('--dogma-hall-doorway', action='store_true',
                         help='open the declared EVA doorway to the Central Dogma shaft in the hangar hall (plan_r66_dogma_doorway); nothing else in the launch reservation')
     parser.add_argument('--item42-city-lift-obstructions', action='store_true',
