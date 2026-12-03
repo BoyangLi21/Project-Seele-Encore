@@ -4,7 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projectseele.ProjectSeele;
 import com.projectseele.entity.LilithEntity;
+import com.projectseele.entity.LilithSpearR66;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.core.BlockPos;
@@ -57,10 +59,32 @@ public final class LilithRenderer extends GeoEntityRenderer<LilithEntity>
             ResourceLocation texture =
                     resource("textures/entity/" + layer + ".png");
             boolean body = "lilith_body".equals(layer), spear = "lilith_spear".equals(layer);
+            if (spear)
+            {
+                this.addRenderLayer(new LocalTriangleMeshLayer<>(this,
+                        entity -> EvaUnit01Renderer.lanceForkVariantR66("mesh/lilith_spear_r66", mesh, "root"), entity -> texture,
+                        (entity, bone) -> entity.isSpearShown())
+                {
+                    @Override
+                    public void renderForBone(PoseStack poseStack, LilithEntity animatable, GeoBone bone, RenderType renderType,
+                                              MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick,
+                                              int packedLight, int packedOverlay)
+                    {
+                        // Her frame at zero yaw is the model's with x and z turned (the loader mirrors x, her zero yaw
+                        // turns half round); the pose is already scaled by her containment scale.
+                        poseStack.pushPose();
+                        poseStack.translate(-LilithSpearR66.PULL_X / MODEL_SCALE, LilithSpearR66.PULL_Y / MODEL_SCALE,
+                                -LilithSpearR66.PULL_Z / MODEL_SCALE);
+                        super.renderForBone(poseStack, animatable, bone, renderType, bufferSource, buffer, partialTick,
+                                packedLight, packedOverlay);
+                        poseStack.popPose();
+                    }
+                });
+                continue;
+            }
             this.addRenderLayer(new LocalTriangleMeshLayer<>(this,
-                    entity -> body && grown(entity, 0) >= 0 ? REGROWN_MESH
-                            : spear ? EvaUnit01Renderer.lanceForkVariantR66("mesh/lilith_spear_r66", mesh, "root") : mesh, entity -> texture,
-                    (entity, bone) -> !"lilith_spear".equals(layer) || entity.isSpearShown()));
+                    entity -> body && grown(entity, 0) >= 0 ? REGROWN_MESH : mesh, entity -> texture,
+                    (entity, bone) -> true));
         }
         this.shadowRadius = 0.0F;
     }

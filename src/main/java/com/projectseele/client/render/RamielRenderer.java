@@ -45,6 +45,7 @@ public class RamielRenderer extends EntityRenderer<RamielEntity>
                                 double cameraX, double cameraY, double cameraZ)
     {
         if (!entity.shouldRender(cameraX, cameraY, cameraZ)) return false;
+        if (com.projectseele.client.RamielDistantViewR52.cavernHides(cameraX, cameraY, cameraZ, entity.getY())) return false;
         // The supplied expanded form reaches 15.462 model units from its core.
         double radius = 16 * entity.modelScaleR52();
         double y = entity.getY() + entity.getBbHeight() * .5;

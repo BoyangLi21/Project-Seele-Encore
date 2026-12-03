@@ -29,14 +29,16 @@ import org.joml.Vector3f;
  */
 public final class EvaLanceDrawR66
 {
-    /** From the butt along the shaft to where it enters her chest, per unit of containment scale (43.9 blocks at 1.95). */
-    private static final double WOUND=22.5323;
+    /** From the butt along the shaft to where it enters her chest, per unit of containment scale (50.4 blocks at 1.95,
+     *  43.9 before the spear was drawn back out by LilithSpearR66.PULL_LENGTH). */
+    private static final double WOUND=22.5323+LilithSpearR66.PULL_LENGTH;
     /**
      * Where the chassis stands, blocks in Lilith's frame (the formal world's, which TerminalDogma's commissioning
-     * builds): on the ramp, its floor 52.2 under the butt and 16.4 from it level. The ramp falls a block in three
-     * towards her between solid edges 24 blocks apart (x 20..43).
+     * builds): on the ramp, its floor 51.8 under the butt and 16.9 from it level. The ramp falls a block in three
+     * towards her between solid edges 24 blocks apart (x 20..43). 12-03: six blocks farther up the ramp than before
+     * (z -60, floor 52.2 under and 16.4 from the butt), following the butt as the spear was drawn back out of her.
      */
-    private static final Vec3 STANCE=new Vec3(2,-9,-60);
+    private static final Vec3 STANCE=new Vec3(2,-9,-66);
     /**
      * The chassis' heading against Lilith's own: facing the butt as it reaches and heaves, then turned to face her
      * across the ramp. Turned so, the stance the lance is held in afterwards has both feet on the ramp (squared up

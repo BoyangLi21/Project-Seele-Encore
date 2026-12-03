@@ -69,6 +69,7 @@ public final class RamielDistantViewR52
         var view=EncounterObserverCacheR45.renderCandidate().orElse(null);if(view==null)return;
         var packet=view.current();var state=packet.snapshot();if((state.flags()&ClientboundEncounterObserverPacket.ALIVE)==0)return;
         var camera=event.getCamera().getPosition();float scale=state.height()/15F,radius=16*scale;
+        if(cavernHides(camera.x,camera.y,camera.z,state.position().y))return;
         var box=new AABB(state.position().add(-radius,state.height()*.5-radius,-radius),state.position().add(radius,state.height()*.5+radius,radius));
         // The drill reaches from the core down to the armour front, which can lie below the body's box.
         if((state.flags()&ClientboundEncounterObserverPacket.DRILLING)!=0&&state.drillDepth()>0)
@@ -95,6 +96,19 @@ public final class RamielDistantViewR52
         }
         finally{RenderSystem.setShaderFogStart(fogStart);RenderSystem.setShaderFogEnd(fogEnd);poses.popPose();}
     }
+    /**
+     * R66: seen from inside the GeoFront cavern, an Angel over the surface lies behind the dome's roof. Past the render
+     * distance that roof is the far view's, which leaves no depth for the Angel to test against, so it showed through.
+     */
+    public static boolean cavernHides(double cameraX,double cameraY,double cameraZ,double angelY)
+    {
+        var level=Minecraft.getInstance().level;
+        if(level==null||!level.dimension().location().equals(GEOFRONT))return false;
+        int roof=com.projectseele.world.TvWorldPreviewTerrain.roof((int)Math.floor(cameraX),(int)Math.floor(cameraZ));
+        int floor=com.projectseele.world.TvWorldPreviewTerrain.FLOOR_Y;
+        return roof>floor&&cameraY>floor-12&&cameraY<roof&&angelY>com.projectseele.world.TvWorldPreviewTerrain.ROOF_Y;
+    }
+    private static final ResourceLocation GEOFRONT=new ResourceLocation(com.projectseele.ProjectSeele.MODID,"geofront");
     /**
      * Share of the fog colour laid over the far Angel: none within 384 blocks, rising to 35 % at about 2.2 km, so at the
      * Yashima range it reads as standing out in the air over the city instead of sharp just behind the ridge, while the

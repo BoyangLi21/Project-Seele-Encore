@@ -8,7 +8,7 @@ package com.projectseele.entity;
 public final class LanceDrawPlanR66
 {
     /** The hand closes on the butt; the fork leaves her chest; the Unit turns to her; the action ends. */
-    public static final int GRIP_AT=20,FREE_AT=82,TURN_AT=86,END=112;
+    public static final int GRIP_AT=20,FREE_AT=75,TURN_AT=86,END=112;
     /**
      * The lance as a Unit holds it (blocks): its length; from its butt to the right hand's grip; and to the left
      * hand's, behind the right at the butt.
@@ -16,9 +16,10 @@ public final class LanceDrawPlanR66
     public static final float HELD=68,GRIP=5.5F,REAR=1.9F;
     /**
      * Blocks of the spear at her size: where the right hand first takes it, how far one heave draws it, how far it
-     * is drawn in all, and how much of it is in her (the fork is clear of her chest after that).
+     * is drawn in all, and how much of it is in her (the fork is clear of her chest after that; 24.1 before the
+     * spear was set 6.46 blocks farther out on 12-03, LilithSpearR66.PULL_SHARE).
      */
-    public static final float FIRST=1.8F,SPAN=10,DRAWN=27,EMBEDDED=24.1F;
+    public static final float FIRST=1.8F,SPAN=10,DRAWN=27,EMBEDDED=17.6F;
 
     /** Smooth from 0 to 1 over 0..1. */
     static float ease(float x)

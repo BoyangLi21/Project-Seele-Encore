@@ -39,7 +39,7 @@ import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
  * Optional local-only triangle geometry driven by a GeckoLib bone hierarchy.
  * The public jar contains the loader but no third-party mesh or texture.
  */
-public final class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRenderLayer<T>
+public class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRenderLayer<T>
 {
 
     private static final Map<ResourceLocation, MeshData> CACHE = new HashMap<>();
