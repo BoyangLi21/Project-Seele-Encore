@@ -5,7 +5,10 @@ import java.lang.reflect.Method;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.Util;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -23,16 +26,41 @@ public final class DhNearFillR61
     private static final int MINIMUM_COLUMNS = 6;
     private static final float BUILT_FRACTION = .85F;
     private static final float RELEASE_PER_SAMPLE = .08F;
+    private static final int STALLED_SAMPLES = 3;
+    private static final long STALLED_NANOS = 1_500_000_000L;
+    /**
+     * A cut or a teleport further than this, in blocks, since the last sample: nothing is known about what is drawn
+     * at the new place. The prologue's cuts are 80 and 144 blocks. Six frames of flight only come near it when the
+     * frame rate has collapsed, and then the far view is drawn a moment longer than it had to be.
+     */
+    private static final double JUMP = 48;
 
     private static Method instance;
     private static Method sectionReady;
     private static boolean unavailable;
     private static int frames;
     private static volatile float fill;
+    // Columns in view that the last sample found undrawn, and how long since one of them was built.
+    private static LongOpenHashSet waiting = new LongOpenHashSet(), found = new LongOpenHashSet();
+    private static int idleSamples = STALLED_SAMPLES;
+    private static long progressed;
+    private static volatile Vec3 sampledAt;
 
+    /** The pack reads this as each picture begins. */
     public static double current()
     {
+        // The next sample is up to six frames away, and on arrival those frames are the slowest there are (the
+        // Sachiel prologue's first shot, rig run s2: 1.5 s with the near ground the sky's colour).
+        Vec3 last = sampledAt;
+        if (last != null && !feedPass()
+                && Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(last) > JUMP * JUMP) return 1;
         return fill;
+    }
+
+    /** The command feed draws the world again inside a frame from a camera of its own, far from the eye. */
+    private static boolean feedPass()
+    {
+        return EvaCommandFeedClient.isBroadcastRenderPass() || EvaCommandFeedClient.isOpticalRenderPass();
     }
 
     @SubscribeEvent
@@ -62,12 +90,21 @@ public final class DhNearFillR61
         var level = minecraft.level;
         int radius = (int) Math.ceil(minecraft.options.getEffectiveRenderDistance() * .7F);
         int centreX = SectionPos.blockToSectionCoord(camera.x), centreZ = SectionPos.blockToSectionCoord(camera.z);
+        // A feed pass is judged as it always was and leaves the eye's own record alone.
+        boolean eye = !feedPass(), arrived = false;
+        if (eye)
+        {
+            arrived = sampledAt == null || camera.distanceToSqr(sampledAt) > JUMP * JUMP;
+            sampledAt = camera;
+        }
         if (!level.canSeeSky(BlockPos.containing(camera)))
         {
             if (!level.dimension().location().toString().equals("projectseele:geofront")) return false;
             return interiorMissing(minecraft, frustum, renderer, centreX, centreZ, radius, camera.y);
         }
         int columns = 0, built = 0;
+        boolean progress = false;
+        if (eye) found.clear();
         for (int x = -radius; x <= radius; x++)
         {
             for (int z = -radius; z <= radius; z++)
@@ -81,10 +118,33 @@ public final class DhNearFillR61
                 var box = new AABB(cx * 16D, cy * 16D, cz * 16D, cx * 16D + 16D, cy * 16D + 16D, cz * 16D + 16D);
                 if (!frustum.isVisible(box)) continue;
                 columns++;
-                if (loaded && (Boolean) sectionReady.invoke(renderer, cx, cy, cz)) built++;
+                long column = ChunkPos.asLong(cx, cz);
+                if (loaded && (Boolean) sectionReady.invoke(renderer, cx, cy, cz))
+                {
+                    built++;
+                    progress |= eye && waiting.contains(column);
+                }
+                else if (eye) found.add(column);
             }
         }
-        return columns >= MINIMUM_COLUMNS && built < columns * BUILT_FRACTION;
+        if (!eye) return columns >= MINIMUM_COLUMNS && built < columns * BUILT_FRACTION;
+        LongOpenHashSet before = waiting;
+        waiting = found;
+        found = before;
+        if (columns < MINIMUM_COLUMNS || built == columns) return false;
+        long now = Util.getNanos();
+        if (arrived || progress || built < columns * BUILT_FRACTION)
+        {
+            idleSamples = 0;
+            progressed = now;
+            return true;
+        }
+        // Most of the view is drawn. The columns still missing are either the far ones, which Embeddium builds last
+        // (the owner's prologue, 12-04: the fill let go at 85% and the stage's far edge stood white for 2.5-7 s), or
+        // hidden behind a hill, which it never builds. While columns that were missing keep arriving, and on
+        // arrival at a new place, it is the former and the fill stays; once none has arrived for three samples
+        // and 1.5 s it is the latter.
+        return ++idleSamples < STALLED_SAMPLES || now - progressed < STALLED_NANOS;
     }
 
     private static boolean interiorMissing(Minecraft minecraft, Frustum frustum, Object renderer,
