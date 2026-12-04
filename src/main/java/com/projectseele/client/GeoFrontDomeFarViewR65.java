@@ -24,16 +24,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.FoliageColor;
+import net.minecraft.world.level.GrassColor;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -123,9 +126,20 @@ public final class GeoFrontDomeFarViewR65
     private static int[] scales;
     private static final List<Cell> cells = new ArrayList<>();
     private static float originX, originY, originZ;
-    /** Each face stores its sprite bounds, tint/texture mode and mean opaque texel colour. */
+    /** Each face stores its sprite bounds, tint/texture mode, mean opaque texel colour and which biome tint it takes. */
     private static float[] looks;
     private static int lookBuffer, lookTexture, atlasSampler;
+    /** Floats a look, and the biome tints a face can take: none, the grass's, the foliage's. */
+    private static final int LOOK = 16, TINT_NONE = 0, TINT_GRASS = 1, TINT_FOLIAGE = 2;
+    /** The cavity's own biome: what stands wherever the mesh names none. */
+    private static final ResourceLocation FACILITY_BIOME = new ResourceLocation(ProjectSeele.MODID, "geofront_surface");
+    /** The mesh's biomes by column (null: a mesh without them), and each tint slot's colours for the shader. */
+    private static final int TINTS = FarViewBiomesR66.SLOTS;
+    private static FarViewBiomesR66 biomeColumns;
+    private static final float[] grassTints = new float[TINTS * 3], foliageTints = new float[TINTS * 3];
+    /** The level whose registry the slots' colours were read from: read again in another world. */
+    private static java.lang.ref.WeakReference<net.minecraft.client.multiplayer.ClientLevel> tintLevel = new java.lang.ref.WeakReference<>(null);
+    private static int biomeTexture;
     private static long totalQuads, vramBytes;
     private static int drawnCells;
     private static long drawnQuads;
@@ -253,13 +267,13 @@ public final class GeoFrontDomeFarViewR65
                 // read and prepared off the render thread (about a second); Distant Horizons draws until it is ready
                 if (loading == null)
                 {
-                    var at = mc.gameRenderer.getMainCamera().getBlockPosition();
-                    int[] tints = {BiomeColors.getAverageFoliageColor(mc.level, at), BiomeColors.getAverageGrassColor(mc.level, at),
-                            BiomeColors.getAverageWaterColor(mc.level, at)};
+                    // each face takes the grass and foliage colours of the biome it stands in (FarViewBiomesR66),
+                    // and a biome's colours come from the registry: nothing is asked of the chunks round the camera
+                    var biomes = mc.level.registryAccess().registryOrThrow(Registries.BIOME);
                     loading = java.util.concurrent.CompletableFuture.runAsync(() -> {
                         try
                         {
-                            load(mc, tints);
+                            load(mc, biomes);
                         }
                         catch (IOException problem)
                         {
@@ -575,6 +589,19 @@ public final class GeoFrontDomeFarViewR65
         glUniform1i(glGetUniformLocation(farProgram, "Sampler0"), 0);
         glUniform1i(glGetUniformLocation(farProgram, "Looks"), 1);
         glUniform1i(glGetUniformLocation(farProgram, "NativeSections"), 2);
+        if (mc.level != null && tintLevel.get() != mc.level)
+        {
+            biomeTints(mc.level);
+            tintLevel = new java.lang.ref.WeakReference<>(mc.level);
+        }
+        glUniform1i(glGetUniformLocation(farProgram, "BiomeColumns"), 3);
+        glUniform2i(glGetUniformLocation(farProgram, "BiomeOrigin"), biomeColumns == null ? 0 : biomeColumns.x0(), biomeColumns == null ? 0 : biomeColumns.z0());
+        glUniform3fv(glGetUniformLocation(farProgram, "GrassTints"), grassTints);
+        glUniform3fv(glGetUniformLocation(farProgram, "FoliageTints"), foliageTints);
+        glActiveTexture(GL_TEXTURE3);
+        int columns = glGetInteger(GL_TEXTURE_BINDING_2D), columnSampler = glGetInteger(GL_SAMPLER_BINDING);
+        glBindTexture(GL_TEXTURE_2D, biomeTexture);
+        glBindSampler(3, 0);
         glActiveTexture(GL_TEXTURE2);
         int sections = glGetInteger(GL_TEXTURE_BINDING_3D), sectionSampler = glGetInteger(GL_SAMPLER_BINDING);
         glBindTexture(GL_TEXTURE_3D, NativeSectionsR66.texture());
@@ -610,6 +637,9 @@ public final class GeoFrontDomeFarViewR65
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_3D, sections);
         glBindSampler(2, sectionSampler);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, columns);
+        glBindSampler(3, columnSampler);
         glActiveTexture(GL_TEXTURE0);
         drawnCells = cellsDrawn;
         drawnQuads = quadsDrawn;
@@ -896,6 +926,38 @@ public final class GeoFrontDomeFarViewR65
         {
             MemoryUtil.memFree(table);
         }
+        // the biomes by column (one column of the facility biome for a mesh without them)
+        FarViewBiomesR66 columns = biomeColumns != null ? biomeColumns : FarViewBiomesR66.none();
+        java.nio.ShortBuffer texels = MemoryUtil.memAllocShort(columns.nx() * columns.nz() * 4);
+        int bound = glGetInteger(GL_TEXTURE_BINDING_2D);
+        int alignment = glGetInteger(GL_UNPACK_ALIGNMENT), row = glGetInteger(GL_UNPACK_ROW_LENGTH);
+        int skipPixels = glGetInteger(GL_UNPACK_SKIP_PIXELS), skipRows = glGetInteger(GL_UNPACK_SKIP_ROWS);
+        try
+        {
+            columns.texels(texels).flip();
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+            glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+            glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+            biomeTexture = glGenTextures();
+            glBindTexture(GL_TEXTURE_2D, biomeTexture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16I, columns.nx(), columns.nz(), 0, GL_RGBA_INTEGER, GL_SHORT, texels);
+        }
+        finally
+        {
+            glBindTexture(GL_TEXTURE_2D, bound);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, row);
+            glPixelStorei(GL_UNPACK_SKIP_PIXELS, skipPixels);
+            glPixelStorei(GL_UNPACK_SKIP_ROWS, skipRows);
+            MemoryUtil.memFree(texels);
+        }
     }
 
     private static void screenProgram() throws IOException
@@ -962,7 +1024,7 @@ public final class GeoFrontDomeFarViewR65
 
     // ------------------------------------------------------------------ loading
 
-    private static void load(Minecraft mc, int[] tints) throws IOException
+    private static void load(Minecraft mc, Registry<Biome> biomes) throws IOException
     {
         var resource = mc.getResourceManager().getResource(MESH);
         if (resource.isEmpty())
@@ -1002,7 +1064,8 @@ public final class GeoFrontDomeFarViewR65
                 in.readFully(text);
                 palette.add(new String(text, StandardCharsets.UTF_8));
             }
-            resolve(mc, palette, tints);
+            // water is drawn flat in one colour, the facility biome's (every GeoFront biome has the same)
+            resolve(mc, palette, tints(biomes, FACILITY_BIOME)[2]);
             int tileCount = little(in, 4).getInt();
             Map<Long, Cell> byKey = new HashMap<>();
             totalQuads = 0;
@@ -1067,6 +1130,7 @@ public final class GeoFrontDomeFarViewR65
                 if (c.minY > c.maxY) { c.minY = 0; c.maxY = 600; }
                 cells.add(c);
             }
+            biomeColumns = FarViewBiomesR66.read(in);
         }
         catch (EOFException truncated)
         {
@@ -1074,6 +1138,41 @@ public final class GeoFrontDomeFarViewR65
         }
         ProjectSeele.LOGGER.info("GeoFront far view R65: {} cells, {} quads over {} scales, read in {} ms", cells.size(), totalQuads,
                 levelCount, (System.nanoTime() - began) / 1_000_000);
+    }
+
+    /**
+     * Each tint slot's grass and foliage colours from this level's biome registry (a world's datapack may set them, as
+     * tv_world_preview sets the facility biome's): the facility biome's first, then those of the mesh's biomes; a biome
+     * this game does not know takes the first.
+     */
+    private static void biomeTints(net.minecraft.client.multiplayer.ClientLevel level)
+    {
+        Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+        List<String> named = biomeColumns == null ? List.of() : biomeColumns.names();
+        StringBuilder listed = new StringBuilder();
+        for (int slot = 0; slot < TINTS; slot++)
+        {
+            ResourceLocation id = slot == 0 || slot > named.size() ? FACILITY_BIOME : ResourceLocation.tryParse(named.get(slot - 1));
+            int[] tint = tints(biomes, id != null && biomes.containsKey(id) ? id : FACILITY_BIOME);
+            for (int c = 0; c < 3; c++)
+            {
+                foliageTints[slot * 3 + c] = ((tint[0] >> (16 - 8 * c)) & 0xFF) / 255F;
+                grassTints[slot * 3 + c] = ((tint[1] >> (16 - 8 * c)) & 0xFF) / 255F;
+            }
+            if (slot <= named.size())
+                listed.append(slot == 0 ? "" : ", ").append(slot == 0 ? FACILITY_BIOME.toString() : named.get(slot - 1))
+                        .append(String.format(" grass %06x foliage %06x", tint[1] & 0xFFFFFF, tint[0] & 0xFFFFFF));
+        }
+        ProjectSeele.LOGGER.info("GeoFront far view R65: {}: {}",
+                biomeColumns == null ? "no biomes in this mesh, the facility biome's tints for all of it" : "tints by the mesh's biomes", listed);
+    }
+
+    /** {foliage, grass, water} of a biome as the game tints blocks in it; the game's defaults when it is not registered. */
+    private static int[] tints(Registry<Biome> biomes, ResourceLocation id)
+    {
+        Biome biome = biomes.get(id);
+        if (biome == null) return new int[]{FoliageColor.getDefaultColor(), GrassColor.getDefaultColor(), 0x3F76E4};
+        return new int[]{biome.getFoliageColor(), biome.getGrassColor(0, 0), biome.getWaterColor()};
     }
 
     private static ByteBuffer little(DataInputStream in, int length) throws IOException
@@ -1090,11 +1189,10 @@ public final class GeoFrontDomeFarViewR65
      * its texture (mostly see-through sprites such as glass are drawn as their average colour instead: the far view
      * has nothing behind a window).
      */
-    private static void resolve(Minecraft mc, List<String> palette, int[] tints)
+    private static void resolve(Minecraft mc, List<String> palette, int water)
     {
         int n = palette.size();
-        looks = new float[n * 6 * 12];
-        int foliage = tints[0], grass = tints[1], water = tints[2];
+        looks = new float[n * 6 * LOOK];
         TextureAtlas atlas = (TextureAtlas) mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
         Map<ResourceLocation, int[]> sprites = new HashMap<>();
         RandomSource random = RandomSource.create(42L);
@@ -1123,9 +1221,12 @@ public final class GeoFrontDomeFarViewR65
                     tinted = quad != null && quad.isTinted();
                 }
                 int[] look = sprites.computeIfAbsent(sprite.contents().name(), name -> look(mc, name));
-                int tint = !tinted ? 0xFFFFFF : block == Blocks.WATER ? water
-                        : block instanceof LeavesBlock || block == Blocks.VINE ? leafTint(block, foliage) : grass;
-                int base = (i * 6 + f) * 12;
+                // spruce and birch leaves have a colour of their own; other leaves and the grass take their biome's
+                // where they stand, in the fragment shader
+                int kind = !tinted || block == Blocks.WATER || block == Blocks.SPRUCE_LEAVES || block == Blocks.BIRCH_LEAVES ? TINT_NONE
+                        : block instanceof LeavesBlock || block == Blocks.VINE ? TINT_FOLIAGE : TINT_GRASS;
+                int tint = !tinted || kind != TINT_NONE ? 0xFFFFFF : block == Blocks.WATER ? water : leafTint(block, 0xFFFFFF);
+                int base = (i * 6 + f) * LOOK;
                 // water is drawn flat (its own colour without a pack, the pack's lake colour under one: Water)
                 boolean isWater = block == Blocks.WATER;
                 boolean textured = !isWater && look[0] >= 0 && look[1] == 0;
@@ -1147,6 +1248,7 @@ public final class GeoFrontDomeFarViewR65
                 // light takes the greater of the neighbour's block light and the block's emission)
                 looks[base + 11] = block instanceof LeavesBlock && "minecraft".equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace()) ? 2F
                         : state.getLightEmission() / 15F;
+                looks[base + 12] = kind;
             }
         }
     }

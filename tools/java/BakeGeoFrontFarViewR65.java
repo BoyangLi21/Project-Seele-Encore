@@ -42,7 +42,12 @@ import java.util.zip.InflaterInputStream;
  * palette (u16 length + UTF-8 "namespace:id[key=value,...]" each), u32 tile count, then per tile u16 tx, u16 tz and per
  * level u32 quad count and quads of 11 bytes: u8 x, u16 y, u8 z (the solid cell, in level cells from the tile origin),
  * u16 du, dv (extent in level cells along the face's in-plane axes), u8 face (0 -X, 1 +X, 2 -Y, 3 +Y, 4 -Z, 5 +Z),
- * u16 palette index. In-plane axes: X faces (y, z), Y faces (x, z), Z faces (x, y).
+ * u16 palette index. In-plane axes: X faces (y, z), Y faces (x, z), Z faces (x, y). After the tiles come the world's
+ * stored biomes by 4 x 4 column (writeBiomes), from which the client tints grass and leaves where they stand; a mesh
+ * without them is still read.
+ *
+ * java -Xmx2g tools/java/BakeGeoFrontFarViewR65.java <geofront region dir> <out.bin.gz> --biomes-onto <mesh.bin.gz>
+ * writes an existing mesh again with this world's biomes after it, baking no faces.
  *
  * The output is a private build product derived from the map, installed into the pack's jar at
  * assets/projectseele/geofront/dome_far_r65.bin.gz and never committed.
@@ -226,6 +231,196 @@ public final class BakeGeoFrontFarViewR65
         return out;
     }
 
+    // ------------------------------------------------------------------ biomes
+
+    static final int QUART = 4, QNX = (GX1 - GX0) / QUART, QNZ = (GZ1 - GZ0) / QUART, QNY = H / QUART;
+    static final int NONE = 255;
+    static final List<String> biomeNames = new ArrayList<>();
+    static final byte[] biomeBase = new byte[QNX * QNZ], biomeSpan = new byte[QNX * QNZ];
+    static final short[] spanLow = new short[QNX * QNZ], spanHigh = new short[QNX * QNZ];
+    static final AtomicLong columnsRead = new AtomicLong(), columnsSpanned = new AtomicLong(), columnsBroken = new AtomicLong();
+
+    static int biomeId(String name)
+    {
+        synchronized (biomeNames)
+        {
+            int id = biomeNames.indexOf(name);
+            if (id >= 0) return id;
+            if (biomeNames.size() >= NONE) throw new IllegalStateException("too many biomes");
+            biomeNames.add(name);
+            return biomeNames.size() - 1;
+        }
+    }
+
+    /**
+     * A region's stored biomes by quart column (4 x 4 blocks): the column's usual biome, and the one run of another
+     * biome in it with its lowest and highest block. The GeoFront's columns are the facility biome with a run of
+     * meadow or woodland round natural soil, so one run a column holds all of it; columns holding more are counted.
+     */
+    @SuppressWarnings("unchecked")
+    static void biomeRegion(Path file, int rx, int rz) throws IOException
+    {
+        try (RandomAccessFile raf = new RandomAccessFile(file.toFile(), "r"))
+        {
+            if (raf.length() < 8192) return;
+            int[] column = new int[16 * QNY];
+            for (int index = 0; index < 1024; index++)
+            {
+                int lx = index & 31, lz = index >> 5;
+                int wx = rx * 512 + lx * 16, wz = rz * 512 + lz * 16;
+                if (wx + 16 <= GX0 || wx >= GX1 || wz + 16 <= GZ0 || wz >= GZ1) continue;
+                Map<String, Object> root = readChunk(raf, index);
+                if (root == null) continue;
+                Object level = root.get("Level");
+                if (level instanceof Map) root = (Map<String, Object>) level;
+                Object secs = root.containsKey("sections") ? root.get("sections") : root.get("Sections");
+                if (!(secs instanceof List)) continue;
+                Arrays.fill(column, -1);
+                for (Object so : (List<Object>) secs)
+                {
+                    Map<String, Object> s = (Map<String, Object>) so;
+                    int sy = ((Number) s.get("Y")).intValue();
+                    if (sy * 16 < Y0 || sy * 16 >= Y1) continue;
+                    Map<String, Object> biomes = (Map<String, Object>) s.get("biomes");
+                    if (biomes == null) continue;
+                    List<Object> pal = (List<Object>) biomes.get("palette");
+                    if (pal == null || pal.isEmpty()) continue;
+                    int[] ids = new int[pal.size()];
+                    for (int i = 0; i < ids.length; i++) ids[i] = biomeId((String) pal.get(i));
+                    long[] data = (long[]) biomes.get("data");
+                    int bits = Math.max(1, 32 - Integer.numberOfLeadingZeros(pal.size() - 1));
+                    int per = 64 / bits;
+                    long mask = (1L << bits) - 1;
+                    int qbase = (sy * 16 - Y0) / QUART;
+                    for (int i = 0; i < 64; i++)
+                    {
+                        int p = data == null ? 0 : (int) ((data[i / per] >>> ((i % per) * bits)) & mask);
+                        int qy = i >> 4, qz = (i >> 2) & 3, qx = i & 3;
+                        column[(qz * 4 + qx) * QNY + qbase + qy] = p < ids.length ? ids[p] : -1;
+                    }
+                }
+                int[] seen = new int[NONE];
+                for (int c = 0; c < 16; c++)
+                {
+                    int gx = (wx - GX0) / QUART + (c & 3), gz = (wz - GZ0) / QUART + (c >> 2), cell = gz * QNX + gx;
+                    Arrays.fill(seen, 0);
+                    int base = -1;
+                    for (int q = 0; q < QNY; q++)
+                    {
+                        int id = column[c * QNY + q];
+                        if (id >= 0 && ++seen[id] > (base < 0 ? 0 : seen[base])) base = id;
+                    }
+                    if (base < 0) continue;
+                    columnsRead.incrementAndGet();
+                    biomeBase[cell] = (byte) base;
+                    int best = -1, bestLength = 0, runs = 0;
+                    for (int q = 0; q < QNY; )
+                    {
+                        int id = column[c * QNY + q], end = q + 1;
+                        while (end < QNY && column[c * QNY + end] == id) end++;
+                        if (id >= 0 && id != base)
+                        {
+                            runs++;
+                            if (end - q > bestLength) { best = q; bestLength = end - q; }
+                        }
+                        q = end;
+                    }
+                    if (best < 0) continue;
+                    columnsSpanned.incrementAndGet();
+                    if (runs > 1) columnsBroken.incrementAndGet();
+                    biomeSpan[cell] = (byte) column[c * QNY + best];
+                    spanLow[cell] = (short) (Y0 + best * QUART);
+                    spanHigh[cell] = (short) (Y0 + (best + bestLength) * QUART - 1);
+                }
+            }
+        }
+    }
+
+    static void bakeBiomes(List<Region> regions, ExecutorService pool) throws Exception
+    {
+        Arrays.fill(biomeBase, (byte) NONE);
+        Arrays.fill(biomeSpan, (byte) NONE);
+        List<Future<?>> jobs = new ArrayList<>();
+        for (Region r : regions) jobs.add(pool.submit(() -> { biomeRegion(r.file, r.rx, r.rz); return null; }));
+        for (Future<?> f : jobs) f.get();
+        System.out.printf("biomes: %s; %d quart columns, %d with a run of another biome, %d with more than one run%n",
+                biomeNames, columnsRead.get(), columnsSpanned.get(), columnsBroken.get());
+    }
+
+    /**
+     * After the tiles: b"SGBM", u8 version (1), u8 column size (4), i32 x0, z0, u16 columns along x, along z, u8 biome
+     * count, names (u16 length + UTF-8 each), then four planes, a value a column, z * nx + x: u8 usual biome (255: no
+     * chunk), u8 biome of the run (255: none), i16 lowest block of the run, i16 highest block of the run.
+     */
+    static void writeBiomes(DataOutputStream d) throws IOException
+    {
+        d.write("SGBM".getBytes(StandardCharsets.US_ASCII));
+        d.write(1);
+        d.write(QUART);
+        writeIntLE(d, GX0);
+        writeIntLE(d, GZ0);
+        writeShortLE(d, QNX);
+        writeShortLE(d, QNZ);
+        d.write(biomeNames.size());
+        for (String name : biomeNames)
+        {
+            byte[] raw = name.getBytes(StandardCharsets.UTF_8);
+            writeShortLE(d, raw.length);
+            d.write(raw);
+        }
+        d.write(biomeBase);
+        d.write(biomeSpan);
+        for (short v : spanLow) writeShortLE(d, v);
+        for (short v : spanHigh) writeShortLE(d, v);
+    }
+
+    /** Copy a baked mesh up to the end of its tiles (dropping any biomes after them). */
+    static void copyMesh(DataInputStream in, DataOutputStream out) throws IOException
+    {
+        byte[] head = new byte[4 + 2 + 12 + 6];
+        in.readFully(head);
+        if (head[0] != 'S' || head[1] != 'G' || head[2] != 'D' || head[3] != 'M' || head[4] != 2) throw new IOException("not a version 2 mesh");
+        out.write(head);
+        int levels = in.readUnsignedByte();
+        out.write(levels);
+        byte[] scales = new byte[levels];
+        in.readFully(scales);
+        out.write(scales);
+        int states = readIntLE(in);
+        writeIntLE(out, states);
+        for (int i = 0; i < states; i++)
+        {
+            int length = in.readUnsignedByte() | in.readUnsignedByte() << 8;
+            writeShortLE(out, length);
+            out.write(in.readNBytes(length));
+        }
+        int tiles = readIntLE(in);
+        writeIntLE(out, tiles);
+        byte[] buffer = new byte[1 << 16];
+        for (int i = 0; i < tiles; i++)
+        {
+            out.write(in.readNBytes(4));
+            for (int l = 0; l < levels; l++)
+            {
+                int quads = readIntLE(in);
+                writeIntLE(out, quads);
+                long left = quads * 11L;
+                while (left > 0)
+                {
+                    int n = in.read(buffer, 0, (int) Math.min(buffer.length, left));
+                    if (n < 0) throw new IOException("truncated mesh");
+                    out.write(buffer, 0, n);
+                    left -= n;
+                }
+            }
+        }
+    }
+
+    static int readIntLE(DataInputStream in) throws IOException
+    {
+        return in.readUnsignedByte() | in.readUnsignedByte() << 8 | in.readUnsignedByte() << 16 | in.readUnsignedByte() << 24;
+    }
+
     // ------------------------------------------------------------------ main
 
     record Region(int rx, int rz, Path file) {}
@@ -239,7 +434,12 @@ public final class BakeGeoFrontFarViewR65
         Path dir = Path.of(args[0]);
         Path outFile = Path.of(args[1]);
         int threads = 6;
-        for (int i = 2; i < args.length; i++) if (args[i].equals("--threads")) threads = Integer.parseInt(args[++i]);
+        Path onto = null;
+        for (int i = 2; i < args.length; i++)
+        {
+            if (args[i].equals("--threads")) threads = Integer.parseInt(args[++i]);
+            else if (args[i].equals("--biomes-onto")) onto = Path.of(args[++i]);
+        }
         long began = System.nanoTime();
         List<Region> regions = new ArrayList<>();
         try (var list = Files.list(dir))
@@ -260,6 +460,20 @@ public final class BakeGeoFrontFarViewR65
         // edge slabs EDGE blocks deep on each side of every region, for the faces and coarse cells at region seams
         Map<Long, short[][]> edges = new ConcurrentHashMap<>();
         ExecutorService pool = Executors.newFixedThreadPool(threads, r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });
+        bakeBiomes(regions, pool);
+        if (onto != null)
+        {
+            // the mesh as it is, with the biomes of this world after it: no faces are baked again
+            try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new GZIPInputStream(Files.newInputStream(onto), 1 << 16), 1 << 16));
+                 DataOutputStream d = new DataOutputStream(new java.io.BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(outFile), 1 << 16))))
+            {
+                copyMesh(in, d);
+                writeBiomes(d);
+            }
+            pool.shutdown();
+            System.out.printf("wrote %s: %d bytes, the mesh of %s with this world's biomes, in %.0f s%n", outFile, Files.size(outFile), onto, secs(began));
+            return;
+        }
         List<Future<?>> jobs = new ArrayList<>();
         for (Region r : regions)
         {
@@ -636,6 +850,7 @@ public final class BakeGeoFrontFarViewR65
                 writeShortLE(d, (int) k);
                 for (byte[] level : tiles.get(k)) d.write(level);
             }
+            writeBiomes(d);
         }
     }
 }

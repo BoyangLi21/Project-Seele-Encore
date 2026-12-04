@@ -55,6 +55,9 @@ final class GeoFrontSurfaceCoverR65
             {
                 var file = mc.getResourceManager().getResource(RESOURCE);
                 if (file.isEmpty()) { disabled = true; return false; }
+                // the cover's tints are the eye's own, taken once: not before its chunk is here (the game answers
+                // for an absent chunk with the plains' colours, as on the first frame after a lift or a teleport)
+                if (!mc.level.getChunkSource().hasChunk(eye.getX() >> 4, eye.getZ() >> 4)) return false;
                 int foliage = BiomeColors.getAverageFoliageColor(mc.level, eye), grass = BiomeColors.getAverageGrassColor(mc.level, eye);
                 int water = BiomeColors.getAverageWaterColor(mc.level, eye);
                 AreaMapLayer atlas = AreaMapAtlas.surface();

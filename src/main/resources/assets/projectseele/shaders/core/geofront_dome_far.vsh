@@ -4,7 +4,7 @@
 // Base is the face's corner on its own plane (blocks from the cell origin), Extent its size along the face's axes:
 // X faces (y, z), Y faces (x, z), Z faces (x, y). Looks holds per block state and face the sprite's rectangle in the
 // block atlas, then the colour and 1 when the face is drawn with its texture, then the sprite's mean colour and the
-// block's own light (0 to 1), or 2 for leaves.
+// block's own light (0 to 1), or 2 for leaves, then the biome tint the face takes (0 none, 1 grass, 2 foliage).
 // Lit = 1 under the shader pack with the cavern sun: the face takes the pack's own light for an open cavity block
 // (CavernLightR66; mainLighting.glsl), so it meets the real chunks in their colour at any hour:
 //   sqrt(shade^2 * (direct^2 + block + MinLight) + Bounce * (1 + 0.24/0.54 x))
@@ -32,6 +32,7 @@ out vec2 tile;
 flat out vec4 rect;
 flat out vec4 colour;
 flat out vec3 meanTexel;
+flat out float tintKind;
 // the squared light without the sun, and the sun's squared share (the fragment fades it out under the cavity floor)
 flat out vec3 baseLight;
 flat out vec3 sunLight;
@@ -59,10 +60,11 @@ void main() {
     }
     gl_Position = ProjMat * ModelViewMat * vec4(p, 1.0);
     tile = t;
-    rect = texelFetch(Looks, Look * 3);
-    vec4 look = texelFetch(Looks, Look * 3 + 1);
-    vec4 mean = texelFetch(Looks, Look * 3 + 2);
+    rect = texelFetch(Looks, Look * 4);
+    vec4 look = texelFetch(Looks, Look * 4 + 1);
+    vec4 mean = texelFetch(Looks, Look * 4 + 2);
     meanTexel = mean.rgb;
+    tintKind = texelFetch(Looks, Look * 4 + 3).r;
     if (Lit > 0.5) {
         vec3 n = vec3(0.0);
         n[axis] = (Face & 1) == 1 ? 1.0 : -1.0;
