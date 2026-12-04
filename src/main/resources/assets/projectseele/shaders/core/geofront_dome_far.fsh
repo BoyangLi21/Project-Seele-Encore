@@ -19,6 +19,8 @@ uniform float FogStart;
 uniform float FogEnd;
 uniform vec4 FogColor;
 uniform float Light;
+// 1: the pack's cavern light (the vertex shader's baseLight and sunLight)
+uniform float Lit;
 // rgb: the lake's colour under a shader pack; a = 1 to use it (water faces carry colour alpha 0.5)
 uniform vec4 Water;
 
@@ -26,6 +28,8 @@ in vec2 tile;
 flat in vec4 rect;
 flat in vec4 colour;
 flat in vec3 meanTexel;
+flat in vec3 baseLight;
+flat in vec3 sunLight;
 in vec3 relative;
 in vec3 owner;
 
@@ -47,10 +51,13 @@ void main() {
     // Inside NearCut no cell is drawn whole; past it the far face leaves only what the real renderer draws.
     if (length(relative) < NearCut || nativeSection((ivec3(floor(owner)) + MeshOrigin) >> 4)) discard;
     vec3 c;
+    // The pack's cavern sun reaches down to the cavity floor's level and no further (mainLighting.glsl).
+    float sun = smoothstep(-546.0, -530.0, owner.y + float(MeshOrigin.y));
+    vec3 lit = Lit > 0.5 ? sqrt(baseLight + sunLight * (sun * sun)) : vec3(1.0);
     if (colour.a > 0.25 && colour.a < 0.75) {
         c = Water.a > 0.5 ? Water.rgb : colour.rgb;
     } else if (colour.a < 0.25) {
-        c = colour.rgb;
+        c = colour.rgb * lit;
     } else {
         vec2 size = rect.zw - rect.xy;
         vec2 dx = dFdx(tile), dy = dFdy(tile);
@@ -60,7 +67,7 @@ void main() {
         float meanWeight = smoothstep(0.25, 1.0, footprint);
         vec4 texel = textureGrad(Sampler0, rect.xy + fract(tile) * size, dx * size, dy * size);
         if (mix(texel.a, 1.0, meanWeight) < 0.1) discard;
-        c = mix(texel.rgb, meanTexel, meanWeight) * colour.rgb;
+        c = mix(texel.rgb, meanTexel, meanWeight) * colour.rgb * lit;
     }
     c *= Light;
     float fog = smoothstep(FogStart, FogEnd, length(relative));

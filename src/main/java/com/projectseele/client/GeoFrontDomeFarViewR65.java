@@ -377,7 +377,10 @@ public final class GeoFrontDomeFarViewR65
         glActiveTexture(GL_TEXTURE0);
         try
         {
-            if (target == null || target.width != main.width || target.height != main.height)
+            // Under a shader pack the world's colour is not held to 1 (a sunlit pale roof is 1.1 of its texture, a
+            // lamp 2 to 3), so the far view's own colour is kept in half floats there; eight bits otherwise.
+            boolean wide = com.projectseele.client.render.ShaderShadowPassR44.enabled();
+            if (target == null || target.width != main.width || target.height != main.height || wide != targetWide)
             {
                 if (target == null) target = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
                 else target.resize(main.width, main.height, Minecraft.ON_OSX);
@@ -385,6 +388,10 @@ public final class GeoFrontDomeFarViewR65
                 glBindTexture(GL_TEXTURE_2D, target.getDepthTextureId());
                 glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, main.width, main.height,
                         0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, 0L);
+                glBindTexture(GL_TEXTURE_2D, target.getColorTextureId());
+                glTexImage2D(GL_TEXTURE_2D, 0, wide ? GL_RGBA16F : GL_RGBA8, main.width, main.height,
+                        0, GL_RGBA, wide ? GL_FLOAT : GL_UNSIGNED_BYTE, 0L);
+                targetWide = wide;
             }
             if (blitProgram == 0) screenProgram();
             int sceneDepth = 0;
@@ -399,7 +406,7 @@ public final class GeoFrontDomeFarViewR65
             else
             {
                 if (farProgram == 0) cavernProgram();
-                ensureMultisample(main.width, main.height);
+                ensureMultisample(main.width, main.height, wide);
             }
             glColorMask(true, true, true, true);
             glDisable(GL_BLEND);
@@ -489,10 +496,11 @@ public final class GeoFrontDomeFarViewR65
     }
 
     private static int multisampleFbo, multisampleColour, multisampleDepth, multisampleWidth, multisampleHeight;
+    private static boolean multisampleWide, targetWide;
 
-    private static void ensureMultisample(int width, int height)
+    private static void ensureMultisample(int width, int height, boolean wide)
     {
-        if (multisampleFbo != 0 && width == multisampleWidth && height == multisampleHeight) return;
+        if (multisampleFbo != 0 && width == multisampleWidth && height == multisampleHeight && wide == multisampleWide) return;
         if (multisampleFbo != 0)
         {
             glDeleteFramebuffers(multisampleFbo);
@@ -503,7 +511,7 @@ public final class GeoFrontDomeFarViewR65
         int previous = glGetInteger(GL_RENDERBUFFER_BINDING);
         multisampleColour = glGenRenderbuffers();
         glBindRenderbuffer(GL_RENDERBUFFER, multisampleColour);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, width, height);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, wide ? GL_RGBA16F : GL_RGBA8, width, height);
         multisampleDepth = glGenRenderbuffers();
         glBindRenderbuffer(GL_RENDERBUFFER, multisampleDepth);
         glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT24, width, height);
@@ -515,7 +523,9 @@ public final class GeoFrontDomeFarViewR65
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) throw new IllegalStateException("multisample target incomplete");
         multisampleWidth = width;
         multisampleHeight = height;
-        ProjectSeele.LOGGER.info("GeoFront far view R65: {}x{} target with {} samples", width, height, samples);
+        multisampleWide = wide;
+        ProjectSeele.LOGGER.info("GeoFront far view R65: {}x{} target with {} samples, {}", width, height, samples,
+                wide ? "half-float colour" : "8-bit colour");
     }
 
     private static void draw(Minecraft mc, Matrix4f view, Matrix4f projection, float[] camera, float[] fog)
@@ -528,6 +538,25 @@ public final class GeoFrontDomeFarViewR65
         glUniformMatrix4fv(glGetUniformLocation(farProgram, "ModelViewMat"), false, view.get(MATRIX));
         glUniformMatrix4fv(glGetUniformLocation(farProgram, "ProjMat"), false, projection.get(MATRIX));
         glUniform1f(glGetUniformLocation(farProgram, "Light"), light);
+        // Under the pack with the cavern sun the faces take the pack's own light for an open cavity block
+        // (CavernLightR66); otherwise the fixed factors a side.
+        boolean cavern = pack && CavernSunPack.installed() && mc.level != null;
+        glUniform1f(glGetUniformLocation(farProgram, "Lit"), cavern ? 1F : 0F);
+        if (cavern)
+        {
+            float partial = mc.getFrameTime();
+            var at = mc.gameRenderer.getMainCamera().getBlockPosition();
+            var falls = mc.level.getBiome(at).value().getPrecipitationAt(at);
+            float[] lit = CavernLightR66.of(mc.level.getTimeOfDay(partial), mc.level.getRainLevel(partial),
+                    (float) Math.max(0.0, Math.min(1.0, mc.options.gamma().get())), CavernSunPack.sunPathRotation(),
+                    falls == net.minecraft.world.level.biome.Biome.Precipitation.NONE ? 0 : falls == net.minecraft.world.level.biome.Biome.Precipitation.SNOW ? 2 : 1,
+                    CavernSunPack.interiorLight(), CavernLightR66.cavity(eye[0], eye[1], eye[2]));
+            glUniform3f(glGetUniformLocation(farProgram, "SunVector"), lit[CavernLightR66.VECTOR], lit[CavernLightR66.VECTOR + 1], lit[CavernLightR66.VECTOR + 2]);
+            glUniform3f(glGetUniformLocation(farProgram, "SunLight"), lit[CavernLightR66.SUN], lit[CavernLightR66.SUN + 1], lit[CavernLightR66.SUN + 2]);
+            glUniform3f(glGetUniformLocation(farProgram, "Bounce"), lit[CavernLightR66.BOUNCE], lit[CavernLightR66.BOUNCE + 1], lit[CavernLightR66.BOUNCE + 2]);
+            glUniform3f(glGetUniformLocation(farProgram, "MinLight"), lit[CavernLightR66.MINIMUM], lit[CavernLightR66.MINIMUM + 1], lit[CavernLightR66.MINIMUM + 2]);
+            glUniform2f(glGetUniformLocation(farProgram, "BlockCurve"), lit[CavernLightR66.CURVE], lit[CavernLightR66.CURVE + 1]);
+        }
         glUniform4f(glGetUniformLocation(farProgram, "Water"), water[0], water[1], water[2], pack ? 1F : 0F);
         glUniform1f(glGetUniformLocation(farProgram, "FogStart"), mc.options.getEffectiveRenderDistance() * 16F);
         glUniform1f(glGetUniformLocation(farProgram, "FogEnd"), FOG_END);
@@ -594,9 +623,39 @@ public final class GeoFrontDomeFarViewR65
     static final class CavernSunPack
     {
         private static final String MEMBER = "shaders/lib/lighting/mainLighting.glsl", MARKER = "SEELE R66 cavern sun";
+        private static final java.util.regex.Pattern INTERIOR_DEFAULT = java.util.regex.Pattern.compile("#define\\s+SEELE_INTERIOR_LIGHT\\s+(\\d+)");
+        private static final java.util.regex.Pattern INTERIOR_CHOSEN = java.util.regex.Pattern.compile("(?m)^\\s*SEELE_INTERIOR_LIGHT\\s*=\\s*(\\d+)\\s*$");
         private static String name;
-        private static long stamp, checkedAt;
+        private static long stamp, optionStamp, checkedAt, tiltCheckedAt;
         private static boolean installed, unavailable;
+        private static float interior = 140F, tilt = -40F;
+
+        /** The pack's SEELE_INTERIOR_LIGHT in percent: its default, or the player's choice (the pack's .txt). */
+        static float interiorLight()
+        {
+            return interior;
+        }
+
+        /** The tilt of the sun's path the running pack declares, in degrees (-40 as shipped). */
+        static float sunPathRotation()
+        {
+            long now = net.minecraft.Util.getMillis();
+            if (unavailable || now - tiltCheckedAt < 2000L) return tilt;
+            tiltCheckedAt = now;
+            try
+            {
+                Object manager = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager").invoke(null);
+                Object pipeline = manager.getClass().getMethod("getPipelineNullable").invoke(manager);
+                if (pipeline != null)
+                    tilt = (Float) Class.forName("net.irisshaders.iris.pipeline.WorldRenderingPipeline").getMethod("getSunPathRotation").invoke(pipeline);
+            }
+            catch (ReflectiveOperationException | LinkageError | RuntimeException problem)
+            {
+                tiltCheckedAt = Long.MAX_VALUE - 4000L;
+                ProjectSeele.LOGGER.warn("GeoFront far view R65: cannot read the shader pack's sun path, taking {}: {}", tilt, problem.toString());
+            }
+            return tilt;
+        }
 
         static boolean installed()
         {
@@ -610,13 +669,33 @@ public final class GeoFrontDomeFarViewR65
                 String current = (String) iris.getMethod("getCurrentPackName").invoke(null);
                 java.nio.file.Path directory = (java.nio.file.Path) iris.getMethod("getShaderpacksDirectory").invoke(null);
                 if (current == null || directory == null) return installed = false;
-                java.nio.file.Path pack = directory.resolve(current);
+                java.nio.file.Path pack = directory.resolve(current), options = directory.resolve(current + ".txt");
                 long modified = java.nio.file.Files.exists(pack) ? java.nio.file.Files.getLastModifiedTime(pack).toMillis() : -1L;
-                if (current.equals(name) && modified == stamp) return installed;
+                long chosen = java.nio.file.Files.isRegularFile(options) ? java.nio.file.Files.getLastModifiedTime(options).toMillis() : -1L;
+                if (current.equals(name) && modified == stamp && chosen == optionStamp) return installed;
+                boolean samePack = current.equals(name) && modified == stamp;
                 name = current;
                 stamp = modified;
+                optionStamp = chosen;
+                float before = interior;
                 installed = read(pack);
-                ProjectSeele.LOGGER.info("GeoFront far view R65: shader pack {} {} the cavern sun", current, installed ? "has" : "does not have");
+                if (chosen >= 0L)
+                {
+                    try
+                    {
+                        var choice = INTERIOR_CHOSEN.matcher(java.nio.file.Files.readString(options));
+                        if (choice.find()) interior = Float.parseFloat(choice.group(1));
+                    }
+                    catch (IOException busy)
+                    {
+                        // Oculus rewrites this file when an option changes: keep the last value and read again
+                        interior = before;
+                        optionStamp = Long.MIN_VALUE;
+                    }
+                }
+                if (!samePack || before != interior)
+                    ProjectSeele.LOGGER.info("GeoFront far view R65: shader pack {} {} the cavern sun, interior light {}%", current,
+                            installed ? "has" : "does not have", (int) interior);
                 return installed;
             }
             catch (ReflectiveOperationException | LinkageError | IOException | RuntimeException problem)
@@ -632,7 +711,7 @@ public final class GeoFrontDomeFarViewR65
             if (java.nio.file.Files.isDirectory(pack))
             {
                 java.nio.file.Path file = pack.resolve(MEMBER);
-                return java.nio.file.Files.isRegularFile(file) && java.nio.file.Files.readString(file).contains(MARKER);
+                return java.nio.file.Files.isRegularFile(file) && lighting(java.nio.file.Files.readString(file));
             }
             if (!java.nio.file.Files.isRegularFile(pack)) return false;
             try (var zip = new java.util.zip.ZipFile(pack.toFile()))
@@ -641,9 +720,16 @@ public final class GeoFrontDomeFarViewR65
                 if (entry == null) return false;
                 try (InputStream in = zip.getInputStream(entry))
                 {
-                    return new String(in.readAllBytes(), StandardCharsets.UTF_8).contains(MARKER);
+                    return lighting(new String(in.readAllBytes(), StandardCharsets.UTF_8));
                 }
             }
+        }
+
+        private static boolean lighting(String source)
+        {
+            var declared = INTERIOR_DEFAULT.matcher(source);
+            interior = declared.find() ? Float.parseFloat(declared.group(1)) : 140F;
+            return source.contains(MARKER);
         }
     }
 
@@ -1056,6 +1142,11 @@ public final class GeoFrontDomeFarViewR65
                 looks[base + 8] = ((mean >> 16) & 0xFF) / 255F;
                 looks[base + 9] = ((mean >> 8) & 0xFF) / 255F;
                 looks[base + 10] = (mean & 0xFF) / 255F;
+                // 2 for the pack's leaves (block.properties 10009: the vanilla ones), which take direct sun by sky
+                // light alone; else the block's own light, 0 to 1: a lamp's faces are lit by it (Embeddium's flat
+                // light takes the greater of the neighbour's block light and the block's emission)
+                looks[base + 11] = block instanceof LeavesBlock && "minecraft".equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace()) ? 2F
+                        : state.getLightEmission() / 15F;
             }
         }
     }
