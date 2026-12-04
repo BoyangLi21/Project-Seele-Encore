@@ -126,6 +126,8 @@
     "client.MtrEffectiveRenderDistanceR65Mixin",
     "client.MtrClampedTextLeakR65Mixin",
     "client.MtrShadowBoxR66Mixin",
+    "client.EmbeddiumBuildBudgetR66Mixin",
+    "client.EmbeddiumBuildUpdateR66Mixin",
     "client.PianoInventoryOverlayR22Mixin",
     "client.AircraftCorrectionBudgetMixin",
     "client.CommandShaderLightR39Mixin",
