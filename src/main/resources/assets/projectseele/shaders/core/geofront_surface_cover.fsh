@@ -14,6 +14,8 @@ uniform vec4 MapBounds;
 uniform float NativeRange;
 uniform vec3 Eye;
 uniform float HandoffRange;
+uniform sampler2D Ready;
+uniform bool Streaming;
 in vec3 relative;
 in vec3 colour;
 in float valid;
@@ -41,7 +43,7 @@ bool aboveCanopy(vec3 hit) {
 }
 
 // The index buffer emits two triangles in this order per 8-block square.
-bool supportedTriangle(out bool mapped) {
+bool supportedTriangle(bool standIn, out bool mapped) {
     mapped = false;
     int square = gl_PrimitiveID / 2;
     ivec2 origin = Tile + ivec2(square % 64, square / 64);
@@ -52,7 +54,7 @@ bool supportedTriangle(out bool mapped) {
     uvec2 c = texelFetch(Survey, origin + ivec2(1, 0), 0).rg;
     uint flags = a.r & b.r & c.r;
     mapped = (flags & 32u) != 0u;
-    if ((flags & 64u) == 0u || (!mapped && HandoffRange <= 0.0)) return false;
+    if ((flags & 64u) == 0u || (!mapped && HandoffRange <= 0.0 && !standIn)) return false;
     // The mapped terrain already uses the lower ground survey, including measured
     // cliff sides. Dropping a steep triangle here opens a view to the sky behind it.
     if (mapped) return true;
@@ -66,7 +68,16 @@ void main() {
     if (valid < 0.9999 || length(relative.xz) > 3072.0) discard;
     // A heightfield cannot represent portals, cuttings or overhangs inside the native view.
     // The native view is a cylinder (Embeddium keeps a section by its nearest point in the horizontal plane).
-    if (length(relative.xz) < max(16.0, NativeRange - 32.0)) discard;
+    // It stands in there only on a column of chunks the real chunks do not draw yet (Ready, a column a texel,
+    // wrapped): after a teleport that is the whole ground in front, and without it the sky's colour.
+    bool standIn = false;
+    float reach = length(relative.xz);
+    if (reach < max(16.0, NativeRange - 32.0)) {
+        if (!Streaming || reach < 16.0) discard;
+        ivec2 column = ivec2(floor((Eye.xz + relative.xz) / 16.0)) & (textureSize(Ready, 0) - 1);
+        if (texelFetch(Ready, column, 0).r > 0.5) discard;
+        standIn = true;
+    }
     ivec2 p = ivec2(gl_FragCoord.xy);
     // The hole can expose a real, already drawn cavern wall hundreds of metres beyond the
     // missing hillside. Compare distances at this pixel, retaining nearer real geometry
@@ -85,7 +96,7 @@ void main() {
         }
     }
     bool mapped;
-    if (!supportedTriangle(mapped)) discard;
+    if (!supportedTriangle(standIn, mapped)) discard;
     vec3 normal = normalize(cross(dFdx(relative), dFdy(relative)));
     normal *= normal.y < 0.0 ? -1.0 : 1.0;
     float shading = 0.56 + 0.35 * max(0.0, dot(normal, normalize(vec3(-0.4, 0.85, -0.35))));
