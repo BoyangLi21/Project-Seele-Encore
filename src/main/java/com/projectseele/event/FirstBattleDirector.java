@@ -162,6 +162,8 @@ public final class FirstBattleDirector
     {
         for(float t=1.2F;t<FirstBattleClip.RETURN_TICK/20F;t+=1)
         {
+            // a far shot is not what the scene is placed by: the client pulls it in before what stands in its way
+            if(FirstBattleClip.cameraFree(t))continue;
             var shot=FirstBattleClip.camera(spec,t);
             var hit=level.clip(new net.minecraft.world.level.ClipContext(shot.target(),shot.position(),net.minecraft.world.level.ClipContext.Block.COLLIDER,
                     net.minecraft.world.level.ClipContext.Fluid.NONE,eva));
@@ -280,7 +282,7 @@ public final class FirstBattleDirector
         return eva.getPilotEntity() instanceof com.projectseele.entity.TrainingPilotEntity pilot&&pilot.getUUID().equals(record.npcPilot);
     }
     /** The scene's moments (seconds) whose bodies spaceReady measures. */
-    private static final float[] SPACE_TIMES={0,5,9.2F,10.7F,11.7F,15,19.4F,23};
+    private static final float[] SPACE_TIMES={0,5,5.9F,8.2F,8.85F,10.05F,15,19.4F,24.4F};
     /** Whether the scene's bodies have free air, from step over the scene's floor (FLOOR_STEP or STREET_CLUTTER) up. */
     private static boolean spaceReady(ServerLevel level,EvaUnit01Entity eva,FirstBattleSignals.Spec spec,double step)
     {
@@ -377,17 +379,39 @@ public final class FirstBattleDirector
                 if(record.age==FirstBattleClip.eventTick(99))sound(level,field,ModSounds.EVA_AT_TEAR.get(),1.8F);
                 // Field rupture is a tear/contact cue. The cross belongs only
                 // to Sachiel's final self-destruction, not this earlier hit.
-                if(record.age==FirstBattleClip.eventTick(160)){Vec3 p=FirstBattleClip.point(record.spec,false,"hand_r_blocks",seconds);sound(level,p,ModSounds.EVA_ARMOR_IMPACT.get(),1.5F);chips(level,p,true);}
-                if(record.age==FirstBattleClip.eventTick(184)){Vec3 p=FirstBattleClip.point(record.spec,true,"foot_l_blocks",seconds);sound(level,p,ModSounds.EVA_IMPACT.get(),1.8F);chips(level,p,false);}
-                if(record.age==FirstBattleClip.landingTick())sound(level,eva.position(),ModSounds.EVA_LAND.get(),2.1F);
-                if(record.age==FirstBattleClip.eventTick(208)&&FirstBattleClip.hasCurve(false,"waist_blocks")){Vec3 p=FirstBattleClip.point(record.spec,false,"waist_blocks",seconds);sound(level,p,ModSounds.EVA_IMPACT.get(),2.0F);chips(level,p,false);}
-                if(record.age==FirstBattleClip.eventTick(307)||record.age==FirstBattleClip.eventTick(267)||record.age==FirstBattleClip.eventTick(295)){Vec3 p=FirstBattleClip.poundCore(record.spec,seconds);sound(level,p,record.age==FirstBattleClip.eventTick(307)?ModSounds.EVA_ARMOR_IMPACT.get():ModSounds.EVA_IMPACT.get(),1.6F);chips(level,p,true);}
-                if(record.age==FirstBattleClip.eventTick(255)||record.age==FirstBattleClip.eventTick(283)||record.age==FirstBattleClip.eventTick(321))
+                // R66 (owner 2026-12-04, the execution redone): the blows hang on the clip's own beats.
+                if(record.age==FirstBattleClip.beatTick("step_l"))sound(level,FirstBattleClip.point(record.spec,true,"foot_l_blocks",seconds),ModSounds.EVA_FOOT_CONCRETE.get(),1.5F);
+                // Sachiel's claw comes down into Unit-01's hands (the left one in the R66 clip, the right in R59's)
+                if(record.age==FirstBattleClip.beatTick("catch"))
                 {
-                    Vec3 p=FirstBattleClip.poundCore(record.spec,seconds);sound(level,p,record.age==FirstBattleClip.eventTick(321)?ModSounds.EVA_CORE_BREAK.get():ModSounds.EVA_IMPACT.get(),1.8F);chips(level,p,record.age==FirstBattleClip.eventTick(321));
-                    if(angel!=null)angel.setHealth(Math.max(1,record.originalHealth*(record.age==FirstBattleClip.eventTick(255)?.6F:record.age==FirstBattleClip.eventTick(283)?.25F:.05F)));
+                    Vec3 p=FirstBattleClip.point(record.spec,false,FirstBattleClip.beat("snap")<0?"hand_r_blocks":"hand_l_blocks",seconds);
+                    sound(level,p,ModSounds.EVA_ARMOR_IMPACT.get(),1.9F);sound(level,p,ModSounds.FIRST_BATTLE_SLAM.get(),1.6F);chips(level,p,true);
+                    chips(level,FirstBattleClip.point(record.spec,true,"foot_r_blocks",seconds),false);
+                }
+                // the arm it holds breaks at the elbow
+                if(record.age==FirstBattleClip.beatTick("snap")){Vec3 p=FirstBattleClip.point(record.spec,false,FirstBattleClip.hasCurve(false,"elbow_l_blocks")?"elbow_l_blocks":"hand_l_blocks",seconds);sound(level,p,ModSounds.FIRST_BATTLE_SNAP.get(),2.2F);chips(level,p,true);}
+                if(record.age==FirstBattleClip.beatTick("kick")){Vec3 p=FirstBattleClip.point(record.spec,true,"foot_l_blocks",seconds);sound(level,p,ModSounds.EVA_IMPACT.get(),2.0F);chips(level,p,false);}
+                if(record.age==FirstBattleClip.landingTick())sound(level,eva.position(),ModSounds.EVA_LAND.get(),2.1F);
+                // Sachiel's back hits the ground
+                if(record.age==FirstBattleClip.beatTick("slam")&&FirstBattleClip.hasCurve(false,"waist_blocks"))
+                {
+                    Vec3 p=FirstBattleClip.point(record.spec,false,"waist_blocks",seconds);sound(level,p,ModSounds.FIRST_BATTLE_SLAM.get(),2.4F);sound(level,p,ModSounds.EVA_IMPACT.get(),2.0F);chips(level,p,false);
+                    if(FirstBattleClip.hasCurve(false,"eye_blocks"))chips(level,FirstBattleClip.point(record.spec,false,"eye_blocks",seconds),false);
+                }
+                float[] blows=FirstBattleClip.blows();
+                for(int i=0;i<blows.length;i++)if(record.age==Math.round(blows[i]*20))
+                {
+                    boolean last=i==blows.length-1;Vec3 p=FirstBattleClip.poundCore(record.spec,seconds);
+                    sound(level,p,last?ModSounds.EVA_CORE_BREAK.get():i%2==0?ModSounds.EVA_IMPACT.get():ModSounds.EVA_ARMOR_IMPACT.get(),last?2.2F:1.8F);
+                    if(i==0||last)sound(level,p,ModSounds.FIRST_BATTLE_SLAM.get(),last?2.2F:1.8F);
+                    chips(level,p,last||i%2==1);
+                    // What the Angel has left after each blow. Only what is shown: the execution always ends in its
+                    // self-destruction. (R59: 60 %, 25 % and 5 % after the second, fourth and sixth of six blows.)
+                    if(angel!=null)angel.setHealth(Math.max(1,record.originalHealth*(last?.05F:1-.75F*(i+1)/blows.length)));
                 }
                 // R66: beat 354 (the core in Sachiel's embrace before it destroys itself) met no field with an attack; silent.
+                // What is heard in the embrace is the Angel itself: three seconds of it building to the blast.
+                if(record.age==FirstBattleClip.beatTick("wrap"))sound(level,FirstBattleClip.poundCore(record.spec,seconds),ModSounds.SACHIEL_CORE_SURGE.get(),2.0F);
                 if(record.age>=FirstBattleClip.DEATH_TICK&&!record.deathResolved)finishAngel(level,data,eva,angel,pilot);
                 if(record.age>=FirstBattleClip.DURATION_TICKS)
                 {

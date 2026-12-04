@@ -40,6 +40,12 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> EVA_ARMOR_IMPACT=register("eva_armor_impact");
     public static final RegistryObject<SoundEvent> EVA_KNIFE_CUT=register("eva_knife_cut");
     public static final RegistryObject<SoundEvent> EVA_CORE_BREAK=register("eva_core_break");
+    /** R66, the first battle redone: Sachiel's forearm breaking, and a sixty-metre body hitting the ground. */
+    public static final RegistryObject<SoundEvent> FIRST_BATTLE_SNAP=registerFixed("first_battle_snap",256);
+    public static final RegistryObject<SoundEvent> FIRST_BATTLE_SLAM=registerFixed("first_battle_slam",256);
+    /** R66: Sachiel's self-destruction under the cross (played by the client where the finale packet puts it). */
+    public static final RegistryObject<SoundEvent> SACHIEL_CORE_SURGE=registerFixed("sachiel_core_surge",384);
+    public static final RegistryObject<SoundEvent> SACHIEL_CROSS_FINALE=registerFixed("sachiel_cross_finale",1280);
     /** Played by nothing since R66: a field is heard only through AtFieldAudioR66 (AT_DEPLOY, AT_HEAVY_HIT). */
     public static final RegistryObject<SoundEvent> EVA_AT_TEAR=register("eva_at_tear");
     public static final RegistryObject<SoundEvent> EVA_BERSERK_ROAR=register("eva_berserk_roar");

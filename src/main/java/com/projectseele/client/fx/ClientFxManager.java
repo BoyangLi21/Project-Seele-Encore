@@ -187,6 +187,18 @@ public final class ClientFxManager
         nuclearFlashStrength = 0.0F;
     }
 
+    /** The picture overexposed by a blast drawn elsewhere (SachielFinaleFxR66): strength 0..1 before FX intensity. */
+    public static void nuclearFlash(float strength, int duration)
+    {
+        strength = Mth.clamp(strength * fxIntensity(), 0.0F, 1.0F);
+        if (strength > 0.0F && (strength >= nuclearFlashStrength || nuclearFlashTicks <= 0))
+        {
+            nuclearFlashDuration = duration;
+            nuclearFlashTicks = duration;
+            nuclearFlashStrength = strength;
+        }
+    }
+
     /** 0..1 optical overexposure for the GUI pass, including a short afterimage. */
     public static float nuclearFlashOpacity(float partialTick)
     {

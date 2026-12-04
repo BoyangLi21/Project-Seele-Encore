@@ -15,7 +15,7 @@ import rig as R
 import scene as S
 
 FPS = 30
-DURATION_TICKS = 460
+DURATION_TICKS = 488
 COUNT = round(DURATION_TICKS / 20 * FPS) + 1
 
 EVA_EXTRA = ['pylon_l', 'pylon_r', 'knife', 'cannon', 'lance', 'n2', 'entry_plug', 'plug_hatch_l',
@@ -33,17 +33,26 @@ EVA_EYE = np.array([0.0, 171.0, -15.0]) / 16
 ANGEL_EYE = np.array([0.0, 166.0, -22.0]) / 16
 
 # original tick -> authored tick (FirstBattleClip.eventTick)
-EVENT_REMAP = {19: 40, 28: 40, 122: 115}
-LANDING_TICK = 234
+EVENT_REMAP = {19: 40, 28: 40, 122: 113, 410: 434, 428: 456}
+LANDING_TICK = round(chor.T_LAND * 20)
+
+# What the director and the effects hang on (FirstBattleClip.beat/blows/impacts), in clip seconds.
+BEATS = {'step_l': 6.00, 'catch': chor.T_CATCH, 'snap': chor.T_SNAP, 'kick': chor.T_KICK, 'slam': chor.T_SLAM, 'off': chor.T_OFF,
+         'land': chor.T_LAND, 'roar': chor.T_ROAR, 'wrap': chor.T_WRAP, 'death': chor.DEATH}
+# (time, strength): the camera is shaken on each (FirstBattleClient)
+IMPACTS = [(chor.T_CATCH, 1.0), (chor.T_SNAP, 0.55), (chor.T_KICK, 0.8), (chor.T_SLAM, 1.0), (chor.BLOWS[0], 1.1)]
+IMPACTS += [(b, 0.6) for b in chor.BLOWS[1:-1]] + [(chor.BLOWS[-1], 1.4), (chor.DEATH, 1.6)]
+# the blast's shock reaches the far camera as its shot begins, and the ground goes on shaking under the cross
+IMPACTS += [(19.34, 1.3), (19.7, 0.7), (20.05, 0.5), (20.4, 0.38), (20.8, 0.28), (21.2, 0.2)]
 
 # finger preset timeline per hand (EvaAnatomicalHandsR45 preset names)
 HAND_PRESETS = {
     'l': [(0.0, 'relaxed'), (0.3, 'fist'), (0.66, 'spread'), (1.4, 'fist'), (1.62, 'spread'), (2.0, 'grab'), (4.9, 'spread'), (5.3, 'fist'),
-          (6.6, 'spread'), (7.95, 'grab'), (9.15, 'spread'), (10.5, 'fist'), (16.35, 'spread'),
-          (18.6, 'grab'), (19.4, 'spread'), (20.6, 'relaxed')],
+          (5.9, 'spread'), (chor.T_CATCH - 0.02, 'grab'), (chor.T_SNAP + 0.24, 'spread'), (9.1, 'fist'), (chor.T_ROAR - 0.15, 'spread'),
+          (chor.T_WRAP - 0.1, 'grab'), (19.4, 'spread'), (22.0, 'relaxed')],
     'r': [(0.0, 'relaxed'), (0.3, 'fist'), (0.66, 'spread'), (1.4, 'fist'), (1.62, 'spread'), (2.0, 'grab'), (4.9, 'spread'), (5.3, 'fist'),
-          (6.6, 'spread'), (7.95, 'grab'), (9.15, 'spread'), (10.5, 'fist'), (16.35, 'spread'),
-          (18.6, 'grab'), (19.4, 'spread'), (20.6, 'relaxed')],
+          (5.9, 'spread'), (chor.T_CATCH - 0.02, 'grab'), (chor.T_KICK + 0.05, 'spread'), (9.1, 'fist'), (chor.T_ROAR - 0.15, 'spread'),
+          (chor.T_WRAP - 0.1, 'grab'), (19.4, 'spread'), (22.0, 'relaxed')],
 }
 
 
@@ -71,7 +80,7 @@ def main():
     for k in ('root_blocks', 'eye_blocks', 'look_blocks', 'socket_blocks', 'socket_outward_blocks', 'socket_up_blocks',
               'hand_l_blocks', 'hand_r_blocks', 'foot_l_blocks', 'foot_r_blocks'):
         roles['eva']['curves'][k] = []
-    for k in ('root_blocks', 'eye_blocks', 'hand_l_blocks', 'hand_r_blocks', 'core_blocks', 'waist_blocks'):
+    for k in ('root_blocks', 'eye_blocks', 'hand_l_blocks', 'hand_r_blocks', 'elbow_l_blocks', 'core_blocks', 'waist_blocks'):
         roles['angel']['curves'][k] = []
     cam = {'position': [], 'target': [], 'fov': []}
     worst = {}
@@ -119,6 +128,7 @@ def main():
                 c['eye_blocks'].append(rounded(B.point(mats['head'], ANGEL_EYE), 4))
                 for side in 'lr':
                     c['hand_%s_blocks' % side].append(rounded(B.point(mats['hand_' + side], actors.angel_rig.pivot['hand_' + side]), 4))
+                c['elbow_l_blocks'].append(rounded(B.point(mats['forearm_l'], chor.SACH_L_ELBOW), 4))
                 c['core_blocks'].append(rounded(s['core'], 4))
                 c['waist_blocks'].append(rounded(B.point(mats['torso_lower'], actors.angel_rig.pivot['torso_lower']), 4))
         p, g, f = film.sample(t)
@@ -129,8 +139,10 @@ def main():
             'reference': 'Project SEELE original hand-keyed choreography (tools/finale), MIT. No capture data.',
             'dorsal_profile_version': 13, 'landing_tick': LANDING_TICK,
             'event_tick_remap_r42': {str(k): v for k, v in EVENT_REMAP.items()},
-            'hand_presets_r59': {k: [[a, b] for a, b in v] for k, v in HAND_PRESETS.items()},
-            'camera': dict(cam, cuts=film.cut_frames(FPS))}
+            'hand_presets_r59': {k: [[round(a, 3), b] for a, b in v] for k, v in HAND_PRESETS.items()},
+            'beats_r66': {k: round(v, 3) for k, v in BEATS.items()}, 'blows_r66': [round(b, 3) for b in chor.BLOWS],
+            'impacts_r66': [[round(t, 3), s] for t, s in IMPACTS],
+            'camera': dict(cam, cuts=film.cut_frames(FPS), free_r66=film.free_spans())}
     for role in ('eva', 'angel'):
         r = roles[role]
         data[role] = dict({'bones': r['bones'], 'frames': r['frames']}, **r['curves'])

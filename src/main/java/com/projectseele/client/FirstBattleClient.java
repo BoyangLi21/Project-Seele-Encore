@@ -71,12 +71,12 @@ public final class FirstBattleClient
         entryAngel=entryEva=Double.NaN;cutIn=false;
     }
     /**
-     * How far the camera has gone back to the pilot's own view, 0 to 1, from 21.6 s. A first-person view is cut to:
+     * How far the camera has gone back to the pilot's own view, 0 to 1, from RETURN_TICK. A first-person view is cut to:
      * the way into it runs through Unit-01's head, which is only hidden from within three blocks of the eye.
      */
     private static double returned(float time)
     {
-        return time<FirstBattleClip.RETURN_TICK/20F?0:savedCamera!=null&&savedCamera.isFirstPerson()?1:FirstBattleClip.smooth((time-21.6F)/1.4F);
+        return time<FirstBattleClip.RETURN_TICK/20F?0:savedCamera!=null&&savedCamera.isFirstPerson()?1:FirstBattleClip.smooth((time-FirstBattleClip.RETURN_TICK/20F)/1.4F);
     }
     /** The point of a body's axis nearest to a camera: the upright line from 10 to 50 blocks above its root (both bodies stand about 60 tall). */
     private static Vec3 onAxis(Vec3 root,Vec3 camera){return new Vec3(root.x,Mth.clamp(camera.y,root.y+10,root.y+50),root.z);}
@@ -147,7 +147,17 @@ public final class FirstBattleClient
             double end=Math.min(EVA_CLEAR,normal.distanceTo(onAxis(body,normal)));
             p=clearOf(body,p,Mth.lerp(FirstBattleClip.smooth((mix-.5F)/.5F),EVA_CLEAR,end),returnPosition);
         }
-        p=clearCamera(target,p);lastPosition=p;lastTarget=target;return new FirstBattleClip.CameraPose(p,target,shot.fov());
+        p=clearCamera(target,p);lastPosition=p;lastTarget=target;
+        // R66: every blow of the clip shakes the picture (FirstBattleClip.shake), the camera more than what it looks
+        // at. After lastPosition is taken: the way back to the pilot's view starts from the steady shot.
+        float shake=FirstBattleClip.shake(time)*(float)(1-returned(time))*Math.min(1,com.projectseele.config.SeeleConfig.FX_INTENSITY.get().floatValue());
+        if(shake>0)
+        {
+            double w=time*61;
+            Vec3 offset=new Vec3(Math.sin(w*1.31+.4)*.55+Math.sin(w*2.9)*.2,Math.sin(w*1.73+1.9)*.8+Math.sin(w*3.7+.6)*.25,Math.sin(w*1.11+3.1)*.55).scale(shake*1.6);
+            p=p.add(offset);target=target.add(offset.scale(.45));
+        }
+        return new FirstBattleClip.CameraPose(p,target,shot.fov());
     }
     private static Vec3 clearCamera(Vec3 target,Vec3 desired)
     {
@@ -194,7 +204,7 @@ public final class FirstBattleClient
     }
     public static final IGuiOverlay OVERLAY=(gui,g,partial,width,height)->
     {
-        var eva=actor();if(eva==null)return;float t=eva.firstBattleSignals().time(eva,partial);float fade=FirstBattleClip.smooth(t/.7F)*(1-FirstBattleClip.smooth((t-21.6F)/1.4F));int bars=Math.round(height*.09F*fade),alpha=Math.round(fade*235);
+        var eva=actor();if(eva==null)return;float t=eva.firstBattleSignals().time(eva,partial);float fade=FirstBattleClip.smooth(t/.7F)*(1-FirstBattleClip.smooth((t-FirstBattleClip.RETURN_TICK/20F)/1.4F));int bars=Math.round(height*.09F*fade),alpha=Math.round(fade*235);
         g.fill(0,0,width,bars,alpha<<24);g.fill(0,height-bars,width,height,alpha<<24);
         String title=t<5?I18n.get("hud.projectseele.first_battle.lost"):t<FirstBattleClip.landingTick()/20F?I18n.get("hud.projectseele.first_battle.beast"):t<18.6?I18n.get("hud.projectseele.first_battle.core"):t<21.6?I18n.get("hud.projectseele.first_battle.silent"):eva.isPowerDepleted()?I18n.get("hud.projectseele.first_battle.stopped"):I18n.get("hud.projectseele.first_battle.restored");
         if(bars>12){g.drawString(gui.getFont(),title,14,Math.max(4,bars-15),0xFFFF8250,false);g.drawString(gui.getFont(),I18n.get("hud.projectseele.first_battle.skip"),14,height-bars+6,0xFFB5BABE,false);}

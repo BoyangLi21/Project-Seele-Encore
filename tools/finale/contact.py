@@ -130,7 +130,7 @@ def main():
     opt = lambda name, default: sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
     fps, deep = float(opt('--fps', 15)), float(opt('--deep', 1.0))
     eased = '--eased' in sys.argv
-    path = args[0] if args else '../../src/main/resources/assets/projectseele/motion/first_battle_r59.json'
+    path = args[0] if args else '../../src/main/resources/assets/projectseele/motion/first_battle_r66.json'
     actors, clip = S.Actors(), S.Clip(path)
     eva_label = np.concatenate([[bone] * (len(tris) * 3) for bone, tris, _ in actors.eva_mesh.parts])
     mesh = actors.angel_mesh
@@ -175,17 +175,17 @@ def main():
         for a, b, d, part in found:
             print('      %5.2f to %5.2f s, deepest %.1f (%s)' % (a, b, d, part))
     print('authored contacts (gap from the hand to the other body, 0 = touching)')
-    grab = [r for r in rows if 8.2 <= r['t'] <= 9.6]
+    grab = [r for r in rows if chor.T_CATCH + 0.1 <= r['t'] <= chor.T_SNAP]
     if grab:
-        print('  the catch, 8.2 to 9.6 s: left hand %.2f to %.2f, right hand %.2f to %.2f' % (
+        print('  the hold on the arm, %.2f to %.2f s: left hand %%.2f to %%.2f, right hand %%.2f to %%.2f' % (chor.T_CATCH + 0.1, chor.T_SNAP) % (
             min(r['eva_hand_l'] for r in grab), max(r['eva_hand_l'] for r in grab), min(r['eva_hand_r'] for r in grab), max(r['eva_hand_r'] for r in grab)))
     for blow in chor.BLOWS:
         r = frame(blow)
         print('  blow at %5.2f s: left fist %.2f, right fist %.2f, deepest Unit-01 inside Sachiel %.1f (%s)' % (
             blow, r['eva_hand_l'], r['eva_hand_r'], r['eva_in'], r['eva_in_part']))
-    hug = [r for r in rows if 16.9 <= r['t'] <= 18.5]
+    hug = [r for r in rows if chor.T_WRAP + 0.4 <= r['t'] <= 18.5]
     if hug:
-        print('  the embrace, 16.9 to 18.5 s: Sachiel\'s arms from Unit-01 %.2f to %.2f (left), %.2f to %.2f (right); Sachiel inside Unit-01 up to %.1f, Unit-01 inside Sachiel up to %.1f' % (
+        print(('  the embrace, %.1f to 18.5 s' % (chor.T_WRAP + 0.4)) + ': Sachiel\'s arms from Unit-01 %.2f to %.2f (left), %.2f to %.2f (right); Sachiel inside Unit-01 up to %.1f, Unit-01 inside Sachiel up to %.1f' % (
             min(r['angel_arm_l'] for r in hug), max(r['angel_arm_l'] for r in hug), min(r['angel_arm_r'] for r in hug), max(r['angel_arm_r'] for r in hug),
             max(r['angel_in'] for r in hug), max(r['eva_in'] for r in hug)))
     print('the first 1.2 s for a Sachiel that stood nearer than the clip\'s 52 blocks')

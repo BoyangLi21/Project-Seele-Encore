@@ -38,15 +38,25 @@ public final class FirstBattleEffects
             pose.pushPose();pose.translate(spec.origin().x-cam.x,spec.origin().y-cam.y,spec.origin().z-cam.z);pose.mulPose(Axis.YP.rotationDegrees(-spec.yaw()));
             float intensity=SeeleConfig.FX_INTENSITY.get().floatValue();
             if(t>.5&&t<5.1&&intensity>0){field(pose.last().pose(),buffers.getBuffer(FIELD),t,intensity);drewField=true;}
-            if(t>=12.75&&t<16.8&&intensity>0)
+            // R66: the core cracks under the blows, a line more with each from the second on, all seven at the last
+            float[] blows=FirstBattleClip.blows();int landed=FirstBattleClip.blowsLanded(seconds);
+            if(blows.length>0&&landed>=2&&seconds<FirstBattleClip.DEATH_TICK/20F&&intensity>0)
             {
-                Vec3 core=FirstBattleClip.localPoint(spec,false,"core_blocks",seconds).add(0,.4,0);var out=buffers.getBuffer(FIELD);int cracks=t>14.15?7:4;
+                Vec3 core=FirstBattleClip.localPoint(spec,false,"core_blocks",seconds).add(0,.4,0);var out=buffers.getBuffer(FIELD);int cracks=landed>=blows.length?7:Math.min(6,landed);
                 for(int i=0;i<cracks;i++)
                 {
                     double angle=i*Math.PI*2/cracks+.2;Vec3 a=core.add(Math.cos(angle)*.12,0,Math.sin(angle)*.12),b=core.add(Math.cos(angle+.18)*1.8,.035,Math.sin(angle+.18)*1.8);
                     RibbonRenderer.drawStarRibbon(pose.last().pose(),out,vec(a),vec(b),.055F,.018F,1,.40F,.08F,.85F*intensity);
                 }
                 drewField=true;
+            }
+            // R66: in the embrace light breaks out of the core between the two bodies, further and faster to the moment it goes.
+            // The blast's own late pass draws it (SachielFinaleFxR66.surge).
+            float wrap=FirstBattleClip.beat("wrap"),death=FirstBattleClip.DEATH_TICK/20F;
+            if(wrap>0&&seconds>wrap&&seconds<death&&intensity>0)
+            {
+                float k=(seconds-wrap)/(death-wrap);k*=k;
+                SachielFinaleFxR66.surge(FirstBattleClip.point(spec,false,"core_blocks",seconds),k,(float)Math.abs(Math.sin(seconds*(4+15*k))));
             }
             pose.popPose();
         }

@@ -571,6 +571,44 @@
       }
     ]
   },
+  "first_battle_snap": {
+    "subtitle": "subtitles.projectseele.first_battle_snap",
+    "sounds": [
+      {
+        "name": "projectseele:first_battle_snap",
+        "attenuation_distance": 384
+      }
+    ]
+  },
+  "first_battle_slam": {
+    "subtitle": "subtitles.projectseele.first_battle_slam",
+    "sounds": [
+      {
+        "name": "projectseele:first_battle_slam",
+        "attenuation_distance": 384
+      }
+    ]
+  },
+  "sachiel_core_surge": {
+    "subtitle": "subtitles.projectseele.sachiel_core_surge",
+    "sounds": [
+      {
+        "name": "projectseele:sachiel_core_surge",
+        "attenuation_distance": 384,
+        "stream": false
+      }
+    ]
+  },
+  "sachiel_cross_finale": {
+    "subtitle": "subtitles.projectseele.sachiel_cross_finale",
+    "sounds": [
+      {
+        "name": "projectseele:sachiel_cross_finale",
+        "attenuation_distance": 1280,
+        "stream": false
+      }
+    ]
+  },
   "angel_nuclear_finale": {
     "subtitle": "subtitles.projectseele.angel_nuclear_finale",
     "sounds": [

@@ -129,7 +129,7 @@ public final class EntryPlugKinematics
             Vec3 outward=com.projectseele.entity.FirstBattleClip.point(spec,true,"socket_outward_blocks",t).subtract(p).normalize();
             Vec3 up=com.projectseele.entity.FirstBattleClip.point(spec,true,"socket_up_blocks",t).subtract(p).normalize();
             RigidTransform authored=RigidTransform.fromAxes(p,up.cross(outward).normalize(),up,outward);
-            return authored.interpolate(normal,com.projectseele.entity.FirstBattleClip.smooth((t-21.6F)/1.4F));
+            return authored.interpolate(normal,com.projectseele.entity.FirstBattleClip.smooth((t-com.projectseele.entity.FirstBattleClip.RETURN_TICK/20F)/1.4F));
         }
         return normal;
     }
