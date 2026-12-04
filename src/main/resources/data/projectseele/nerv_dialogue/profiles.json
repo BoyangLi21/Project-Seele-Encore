@@ -10,9 +10,6 @@
         "dialogue.projectseele.misato.duty.1",
         "dialogue.projectseele.misato.duty.2"
       ],
-      "city": [
-        "dialogue.projectseele.misato.city.0"
-      ],
       "sync": [
         "dialogue.projectseele.misato.sync.0",
         "dialogue.projectseele.misato.sync.1"
@@ -63,9 +60,6 @@
       "power": [
         "dialogue.projectseele.ritsuko.power.0"
       ],
-      "city": [
-        "dialogue.projectseele.ritsuko.city.0"
-      ],
       "campaign": [
         "dialogue.projectseele.ritsuko.campaign.0"
       ],
@@ -90,10 +84,6 @@
       "duty": [
         "dialogue.projectseele.fuyutsuki.duty.0",
         "dialogue.projectseele.fuyutsuki.duty.1"
-      ],
-      "city": [
-        "dialogue.projectseele.fuyutsuki.city.0",
-        "dialogue.projectseele.fuyutsuki.city.1"
       ],
       "campaign": [
         "dialogue.projectseele.fuyutsuki.campaign.0"
@@ -260,9 +250,6 @@
       ],
       "power": [
         "dialogue.projectseele.technician.power.0"
-      ],
-      "city": [
-        "dialogue.projectseele.technician.city.0"
       ],
       "campaign": [
         "dialogue.projectseele.technician.campaign.0"
@@ -798,9 +785,6 @@
       "duty": [
         "dialogue.projectseele.civilian.duty.0",
         "dialogue.projectseele.civilian.duty.1"
-      ],
-      "city": [
-        "dialogue.projectseele.civilian.city.0"
       ],
       "command_denied": [
         "dialogue.projectseele.civilian.command_denied.0"
