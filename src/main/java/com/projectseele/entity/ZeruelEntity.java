@@ -214,4 +214,15 @@ public class ZeruelEntity extends Monster implements Angel, SiegeAnchorAware, so
         }
         super.die(source);
     }
+    /** R66: a giant standing dry is not read cell by cell for fluids each tick (FluidSectionPresenceR53.dry). */
+    @Override
+    protected boolean updateInWaterStateAndDoFluidPushing()
+    {
+        if(com.projectseele.physics.FluidSectionPresenceR53.dry(this.level(),this.getBoundingBox()))
+        {
+            this.fluidHeight.clear();this.forgeFluidTypeHeight.clear();this.wasTouchingWater=false;
+            return false;
+        }
+        return super.updateInWaterStateAndDoFluidPushing();
+    }
 }
