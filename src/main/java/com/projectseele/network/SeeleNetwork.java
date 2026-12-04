@@ -39,7 +39,10 @@ public final class SeeleNetwork
     // peer would read as the old straight approach.
     // 96: no packet changes, but the prologue's timeline moved (a longer blast, leg B on the east boulevard) and the
     // client now walks the actor: a 95 peer would draw the blast, the cut and the walk at the wrong ticks and places.
-    private static final String PROTOCOL_VERSION = "97";
+    // 97 adds a synchronized flag on Sachiel: its arms drawn in for the street march (SachielSqueezeR66).
+    // 98: no packet changes, but that flag now means arms let down for a face-first walk where it meant a sideways
+    // edge: a 97 peer would draw the arms turned about their length while the Angel walks forward.
+    private static final String PROTOCOL_VERSION = "98";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),

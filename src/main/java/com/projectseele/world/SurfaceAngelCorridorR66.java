@@ -5,19 +5,22 @@ import java.util.List;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * R66: the line Sachiel's folded, side-stepping body (SachielSqueezeR66) takes down the city route's street, measured
- * against the installed city's blocks (posed hulls of both side-step clips at every phase, offline, 2026-12-02). The
- * authored route runs down the middle at x 10.5. A bus stop stands out to x 16 from z 182 to 198 and a shop front comes
- * out to x -1 from z 211, so the body keeps 3 blocks west from z 175 until its trailing foot is past the bus stop
- * (z 215), then slants back. Elsewhere the middle is clear. Only that plan's own Sachiel line is moved; the buildings
- * are not touched.
+ * R66: the line Sachiel walks face first, arms let down (SachielSqueezeR66), down the city route's street, measured
+ * against the installed city's blocks with the city raised (posed hulls of the advance clip at every step, 2026-12-03).
+ * The authored route runs down the middle at x 10.5. A bus stop stands out to x 16 from z 182 to 198, so the 14-wide
+ * box keeps 3 west from z 175 until it is past it (z 205); from z 223 to 311 the line takes the open ground east at
+ * x 19.5, where nothing stands within reach of its hands, and comes back to the middle by z 335 for the beam at the
+ * armour plate. The turns are diagonals of up to some 35 degrees. The canyons between the towers are 21 to 25 blocks
+ * wide and its hands are 34 apart, so north of z 185 and south of z 320 they still graze the tower fronts, up to 6
+ * blocks deep (the legs and trunk keep 2 clear everywhere); with the city lowered nothing is touched. Only that plan's
+ * own Sachiel line is moved; the buildings are not touched.
  */
 public final class SurfaceAngelCorridorR66
 {
     static final String PLAN="r52/original_city_surface_approaches",STREET_CHAPTER="sachiel";
     static final double STREET_X=10.5;
     /** (z, x) knots of the line, straight between them; the route's own points outside them stay where they are. */
-    static final double[][] LINE={{159.5,10.5},{175.5,7.5},{215.5,7.5},{239.5,10.5}};
+    static final double[][] LINE={{159.5,10.5},{167.5,8.5},{175.5,7.5},{199.5,7.5},{207.5,8.5},{215.5,14},{223.5,19.5},{311.5,19.5},{319.5,16},{327.5,12.5},{335.5,10.5}};
 
     /** The route as walked: the plan's points with the measured line's x where they lie on its stretch of the street. */
     public static List<Vec3> route(String plan,String chapter,List<Vec3> route)

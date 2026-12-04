@@ -35,13 +35,9 @@ public final class SurfaceAngelAssaultR52
         {data.notice="远端仍有未归档的原使徒，不重复生成。";data.setDirty();return null;}
         Mob boss=data.active.equals("sachiel")?ModEntities.SACHIEL.get().create(level):ModEntities.SHAMSHEL.get().create(level);
         if(boss==null)return null;
-        float yaw=site.yaw();
-        if(boss instanceof SachielEntity s)
-        {
-            // R66: it appears already edging down its street, arms in, so that it never turns or reaches out there.
-            s.setSqueezedR66(true);float sidle=sidleYaw(level,site,site.spawn(),site.route().get(Math.min(1,site.route().size()-1)));if(Float.isFinite(sidle))yaw=sidle;
-        }
-        boss.moveTo(site.spawn().x,site.spawn().y,site.spawn().z,yaw,0);boss.yBodyRot=boss.yHeadRot=yaw;
+        // R66: it appears with its arms already let down for the street (SachielSqueezeR66), so it never reaches out there.
+        if(boss instanceof SachielEntity s)s.setSqueezedR66(true);
+        boss.moveTo(site.spawn().x,site.spawn().y,site.spawn().z,site.yaw(),0);boss.yBodyRot=boss.yHeadRot=site.yaw();
         boss.setPersistenceRequired();boss.setNoAi(true);boss.addTag(tag);
         boss.getPersistentData().putLong("TvGenerationR45",data.generationR43);boss.getPersistentData().putUUID("TvOwnerR45",data.owner);
         boss.getPersistentData().putString("SurfaceLayoutR52",data.encounterLayoutR45);
@@ -66,12 +62,9 @@ public final class SurfaceAngelAssaultR52
      * Moving only sideways left it never on the ground, and a road kerb one eighth of a block high stopped it.
      */
     public static Vec3 marchStep(Mob boss,Vec3 point,double speed)
-    {return marchStep(boss,point,speed,Float.NaN);}
-    /** {@code facing}: the yaw it holds while it steps (R66 Sachiel edges sideways); NaN faces the way it goes. */
-    public static Vec3 marchStep(Mob boss,Vec3 point,double speed,float facing)
     {
         Vec3 delta=point.subtract(boss.position());Vec3 horizontal=delta.multiply(1,0,1);
-        float yaw=Float.isFinite(facing)?facing:(float)Math.toDegrees(Math.atan2(-delta.x,delta.z));boss.setYRot(net.minecraft.util.Mth.approachDegrees(boss.getYRot(),yaw,3));boss.yBodyRot=boss.yHeadRot=boss.getYRot();
+        float yaw=(float)Math.toDegrees(Math.atan2(-delta.x,delta.z));boss.setYRot(net.minecraft.util.Mth.approachDegrees(boss.getYRot(),yaw,3));boss.yBodyRot=boss.yHeadRot=boss.getYRot();
         boolean flies=boss instanceof ShamshelEntity;
         Vec3 step=flies?delta:horizontal;
         if(step.lengthSqr()<=1e-8)return null;
@@ -132,10 +125,8 @@ public final class SurfaceAngelAssaultR52
         {
             Vec3 point=site.route().get(cursor);retain(level,point);
             if(!level.isPositionEntityTicking(BlockPos.containing(point)))return boss;
-            float facing=Float.NaN;
-            if(boss instanceof SachielEntity s)
-            {s.setSqueezedR66(true);facing=sidleYaw(level,site,cursor>0?site.route().get(cursor-1):boss.position(),point);}
-            Vec3 moved=marchStep(boss,point,site.speed(),facing);
+            if(boss instanceof SachielEntity s)s.setSqueezedR66(true);
+            Vec3 moved=marchStep(boss,point,site.speed());
             if(moved!=null)
             {
                 if(boss instanceof SachielEntity s)SachielTacticsR34.recordMotion(s,moved);
@@ -160,12 +151,6 @@ public final class SurfaceAngelAssaultR52
         boolean started=boss instanceof SachielEntity sachiel?sachiel.beginArmorBeamR52(aim):boss instanceof ShamshelEntity shamshel&&shamshel.beginArmorSweepR52(aim);
         if(started){tag.putBoolean("SurfaceArmorAttackR52",true);tag.putBoolean("SurfaceArmorHitR52",false);tag.putBoolean("SurfaceArmorBeamFiredR52",false);tag.putLong("SurfaceArmorNextAttackR52",level.getGameTime()+site.attackPeriod());}
         return boss;
-    }
-    /** R66: Sachiel's sidelong facing on a leg of its route, toward the armour column's side (the route's end without one). */
-    private static float sidleYaw(ServerLevel level,SurfaceAngelPlanR52.Site site,Vec3 from,Vec3 to)
-    {
-        var aim=NervArmorColumnR50.surfaceAimR52(level).orElse(site.route().get(site.route().size()-1));
-        return SachielSqueezeR66.sidleYaw(from,to,aim);
     }
     /** Called only after the original ready defender and line of sight were accepted. */
     static boolean beginsCombatR53(String phase,double distanceSquared,double engagementRange)
