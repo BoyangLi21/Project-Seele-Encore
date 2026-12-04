@@ -94,7 +94,7 @@ public final class TvCampaignDirector
     {
         var level = level(player); if (level == null) return "ops.projectseele.campaign.operations_communications_are_unavailable_return_to_headquarters_and";
         var data = TvCampaignSavedData.get(level); var chapter = selected(player,data);
-        String constraint=SurfaceAngelPlanR52.handles(level,chapter.id())?SurfaceAngelPlanR52.startBlocker(level,chapter.id()):TvEncounterRulesR45.handles(chapter.id())?TvEncounterDirectorR45.startBlocker(level,chapter.id()):CityBattlefieldR29.obstruction(level);
+        String constraint=SurfaceAngelPlanR52.handles(level,chapter.id())?SurfaceAngelPlanR52.startBlocker(level,chapter.id()):TvEncounterRulesR45.handles(chapter.id())?TvEncounterDirectorR45.startBlocker(level,chapter.id()):"";
         String activity = data.active.isEmpty() ? "idle" : switch (data.phase)
         {
             case "alert", "approach", "combat", "combat_victory", "episode_archived", "cancel", "failure" -> data.phase;
@@ -513,8 +513,6 @@ public final class TvCampaignDirector
                 var eva = combatEvaR30(player);
                 double distance = (eva == null ? player.position() : eva.position()).distanceTo(site.hero);
                 bar.setName(Component.translatable("ops.projectseele.campaign.intercept_distance", OperationText.read(CityBattlefieldR29.name(level)), Math.round(distance))); bar.setProgress(1);
-                String blocked = CityBattlefieldR29.obstruction(level);
-                if (!blocked.isEmpty()) { bar.setName(OperationText.read(blocked)); continue; }
                 if (!TvSortiesR32.ready(eva) || distance > 90) continue;
                 load(level, BlockPos.containing(site.angel));
                 if(!level.isPositionEntityTicking(BlockPos.containing(site.angel)))continue;

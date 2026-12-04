@@ -112,9 +112,15 @@ public final class CityCreateDistrictR45
             if (!context.state.phase.equals("IDLE"))
             {
                 if (context.state.phase.equals("FAULT")) return new Tokyo3RetractionDirector.RequestResult(false, context.state.fault);
-                context.state.queued = target;
+                int endpoint = context.state.rollback ? context.state.journeySourceDepth : context.state.journeyTargetDepth;
+                int queued = queueDuringTrip(endpoint, context.state.queued, target);
+                if (queued == UNCHANGED)
+                    return new Tokyo3RetractionDirector.RequestResult(false, "Rigid city is already travelling to this endpoint.");
+                context.state.queued = queued;
                 context.persist();
-                return new Tokyo3RetractionDirector.RequestResult(true, "Rigid city reversal queued at the complete endpoint transaction boundary.");
+                return new Tokyo3RetractionDirector.RequestResult(true, queued < 0
+                        ? "Queued reversal cancelled; the rigid city keeps travelling to its endpoint."
+                        : "Rigid city reversal queued at the complete endpoint transaction boundary.");
             }
             if (context.state.depth == target)
             {
@@ -134,6 +140,18 @@ public final class CityCreateDistrictR45
             fault(failure);
             return new Tokyo3RetractionDirector.RequestResult(false, failure.toString());
         }
+    }
+
+    static final int UNCHANGED = -2;
+    /**
+     * The queued endpoint after an order for target arrives during a trip to endpoint: UNCHANGED, the reversal, or -1
+     * when it cancels a queued reversal. An order for the trip's own endpoint once came back as an accepted reversal,
+     * so staff re-ordering a lowering city every ten seconds read as a city turned around each time (2026-12-04).
+     */
+    static int queueDuringTrip(int endpoint, int queued, int target)
+    {
+        if (target != endpoint) return target;
+        return queued < 0 || queued == endpoint ? UNCHANGED : -1;
     }
 
     public static Tokyo3RetractionDirector.RequestResult requestCore(ServerLevel level, BlockPos core)

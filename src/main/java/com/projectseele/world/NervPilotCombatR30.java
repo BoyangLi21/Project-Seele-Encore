@@ -40,11 +40,6 @@ public final class NervPilotCombatR30
         // The ticket loads asynchronously; callers already wait for the original actor.
         l.getChunkSource().addRegionTicket(TICKET,c,3,c);
     }
-    private static NervStaffEntity officer(ServerLevel l,String skin)
-    {
-        var post=NervStaffDirector.roster(l).stream().filter(p->p.skin().equals(skin)).findFirst().orElse(null);if(post==null)return null;
-        retain(l,post.feet());var id=NervStaffSavedData.get(l).identity(post.id());return id!=null&&l.getEntity(id) instanceof NervStaffEntity npc?npc:null;
-    }
     private static void say(ServerPlayer commander,TrainingPilotEntity pilot,Brain b,String topic)
     {
         if(!topic.equals(b.tactic))com.projectseele.ProjectSeele.LOGGER.debug("NERV NPC {} tactic {}",pilot.getName().getString(),topic);
@@ -130,21 +125,13 @@ public final class NervPilotCombatR30
         {whyR66(sortie,"held: firstBattle="+eva.isFirstBattleActive()+" launch="+eva.isLaunchSequenceActive()+" logistics="+eva.isNervLogisticsLocked());eva.stopAutonomousR30();return;}
         whyR66(sortie,"active");
         eva.autonomousGuardR30(pilot);
-        String city=TvEncounterRulesR45.obstruction(l,d);
-        if(!city.isEmpty())
+        // The city's state is never a hold and staff never order it down for a fight (owner, 2026-12-04).
+        String site=TvEncounterRulesR45.obstruction(l,d);
+        if(!site.isEmpty())
         {
-            eva.stopAutonomousR30();d.notice=city;
-            if(!city.equals(b.held))
-            {b.held=city;com.projectseele.ProjectSeele.LOGGER.info("NERV NPC battlefield hold unit={} chapter={} reason={}",sortie.unit,d.active,city);}
-            if(l.getGameTime()>=b.nextOrder&&!CityBattlefieldR29.loweringRequested(l)
-                    &&(!TvEncounterRulesR45.handles(d.active)||TvEncounterSitesR45.site(l,d.active).map(TvEncounterSitesR45.Site::cityInterlock).orElse(false)))
-            {
-                var winter=officer(l,"fuyutsuki");
-                // Retry while the async entity section is still retained; a ten-second
-                // retry after a five-second ticket kept unloading the operator forever.
-                b.nextOrder=l.getGameTime()+(winter==null?10:winter.busy()?20:200);
-                if(winter!=null&&!winter.busy())NervStaffDialogue.converse(owner,winter,"城市降下");
-            }
+            eva.stopAutonomousR30();d.notice=site;
+            if(!site.equals(b.held))
+            {b.held=site;com.projectseele.ProjectSeele.LOGGER.info("NERV NPC battlefield hold unit={} chapter={} reason={}",sortie.unit,d.active,site);}
             return;
         }
         if(!b.held.isEmpty()){b.held="";com.projectseele.ProjectSeele.LOGGER.info("NERV NPC battlefield clear unit={} chapter={}",sortie.unit,d.active);}
