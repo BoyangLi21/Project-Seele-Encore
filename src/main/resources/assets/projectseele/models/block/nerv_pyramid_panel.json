@@ -1,8 +1,8 @@
 {
   "ambientocclusion": false,
   "textures": {
-    "all": "projectseele:block/nerv_pyramid_panel",
-    "particle": "projectseele:block/nerv_pyramid_panel"
+    "all": "minecraft:block/black_concrete",
+    "particle": "minecraft:block/black_concrete"
   },
   "elements": [
     {
