@@ -52,6 +52,14 @@ final class GeoFrontSurfaceCoverR65
     private static boolean readyAll = true, readyUnavailable;
     private static WeakReference<ClientLevel> readyLevel = new WeakReference<>(null);
     private static java.lang.invoke.MethodHandle sodium, sectionReady;
+    // R66 (12-05): a prologue ordered right after a join cuts to a stage whose chunks the server sends seconds later,
+    // and the cover waited for the eye's chunk to take its tints: the first shot showed the sky's colour. Before that
+    // chunk is here the cover is read with the city biome's own tints; once it is here, with the eye's, if they differ.
+    private static final boolean EARLY = !"false".equals(System.getProperty("projectseele.coverEarlyR66"));
+    private static final ResourceLocation CITY_BIOME = new ResourceLocation(ProjectSeele.MODID, "geofront_surface");
+    private static int[] tints;
+    private static boolean provisional;
+    private static CompletableFuture<Survey> retinting;
 
     private record Survey(int x, int z, int width, int height, int step, int floor, ByteBuffer data) {}
 
@@ -64,29 +72,59 @@ final class GeoFrontSurfaceCoverR65
             {
                 var file = mc.getResourceManager().getResource(RESOURCE);
                 if (file.isEmpty()) { disabled = true; return false; }
-                // the cover's tints are the eye's own, taken once: not before its chunk is here (the game answers
-                // for an absent chunk with the plains' colours, as on the first frame after a lift or a teleport)
-                if (!mc.level.getChunkSource().hasChunk(eye.getX() >> 4, eye.getZ() >> 4)) return false;
-                int foliage = BiomeColors.getAverageFoliageColor(mc.level, eye), grass = BiomeColors.getAverageGrassColor(mc.level, eye);
-                int water = BiomeColors.getAverageWaterColor(mc.level, eye);
+                // the cover's tints are the eye's own, taken once its chunk is here (the game answers for an absent
+                // chunk with the plains' colours, as on the first frame after a lift or a teleport)
+                int[] wanted = eyeTints(mc, eye);
+                provisional = wanted == null;
+                if (wanted == null && (!EARLY || (wanted = cityTints(mc, eye)) == null)) return false;
                 AreaMapLayer atlas = AreaMapAtlas.surface();
-                var hangars = AreaMapAtlas.byId("un_hangars");
                 groundAtlas = atlas;
-                loading = CompletableFuture.supplyAsync(() -> {
-                    try (var input = new DataInputStream(new BufferedInputStream(new GZIPInputStream(file.get().open()))))
-                    {
-                        return read(input, foliage, grass, water, atlas, hangars == null ? null : hangars.bounds());
-                    }
-                    catch (IOException e) { throw new java.io.UncheckedIOException(e); }
-                }, net.minecraft.Util.backgroundExecutor());
+                loading = load(file.get(), wanted, atlas);
             }
             if (!loading.isDone()) return false;
             try { survey = loading.join(); }
             catch (RuntimeException e) { disable(e); return false; }
             loading = null;
         }
+        else if (provisional)
+        {
+            int[] actual = eyeTints(mc, eye);
+            if (actual != null)
+            {
+                provisional = false;
+                var file = mc.getResourceManager().getResource(RESOURCE);
+                if (!java.util.Arrays.equals(actual, tints) && file.isPresent()) retinting = load(file.get(), actual, groundAtlas);
+            }
+        }
         return eye.getX() >= survey.x - RANGE && eye.getX() < survey.x + survey.width * survey.step + RANGE
                 && eye.getZ() >= survey.z - RANGE && eye.getZ() < survey.z + survey.height * survey.step + RANGE;
+    }
+
+    /** Foliage, grass and water round the eye, or null while its chunk is not here. */
+    private static int[] eyeTints(Minecraft mc, BlockPos eye)
+    {
+        if (!mc.level.getChunkSource().hasChunk(eye.getX() >> 4, eye.getZ() >> 4)) return null;
+        return new int[]{BiomeColors.getAverageFoliageColor(mc.level, eye), BiomeColors.getAverageGrassColor(mc.level, eye),
+                BiomeColors.getAverageWaterColor(mc.level, eye)};
+    }
+
+    private static int[] cityTints(Minecraft mc, BlockPos eye)
+    {
+        var biome = mc.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME).get(CITY_BIOME);
+        return biome == null ? null : new int[]{biome.getFoliageColor(), biome.getGrassColor(eye.getX(), eye.getZ()), biome.getWaterColor()};
+    }
+
+    private static CompletableFuture<Survey> load(net.minecraft.server.packs.resources.Resource file, int[] wanted, AreaMapLayer atlas)
+    {
+        tints = wanted;
+        var hangars = AreaMapAtlas.byId("un_hangars");
+        return CompletableFuture.supplyAsync(() -> {
+            try (var input = new DataInputStream(new BufferedInputStream(new GZIPInputStream(file.open()))))
+            {
+                return read(input, wanted[0], wanted[1], wanted[2], atlas, hangars == null ? null : hangars.bounds());
+            }
+            catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+        }, net.minecraft.Util.backgroundExecutor());
     }
 
     private static Survey read(DataInputStream in, int foliage, int grass, int water,
@@ -383,6 +421,7 @@ final class GeoFrontSurfaceCoverR65
             }
             glActiveTexture(GL_TEXTURE2);
             if (program == 0) upload();
+            else if (retinting != null && retinting.isDone()) retint();
             glUseProgram(program);
             glBindVertexArray(vao);
             glBindTexture(GL_TEXTURE_2D, texture);
@@ -473,7 +512,31 @@ final class GeoFrontSurfaceCoverR65
             glUniform4f(glGetUniformLocation(program, "MapBounds"), b.minX(), b.minZ(), b.width(), b.depth());
         }
         glUniform4i(glGetUniformLocation(program, "Grid"), survey.x, survey.z, survey.step, survey.floor);
-        ProjectSeele.LOGGER.info("GeoFront surface cover R65 ready: {} x {}, {} blocks per sample", survey.width, survey.height, survey.step);
+        ProjectSeele.LOGGER.info("GeoFront surface cover R65 ready: {} x {}, {} blocks per sample{}", survey.width, survey.height, survey.step,
+                provisional ? ", the city's tints until the eye's chunk is here" : "");
+    }
+
+    /** The survey read again with the eye's own tints, into the same texture (texture unit 2 is active). */
+    private static void retint()
+    {
+        Survey next;
+        try { next = retinting.join(); }
+        catch (RuntimeException e) { retinting = null; ProjectSeele.LOGGER.warn("GeoFront surface cover kept the city's tints", e); return; }
+        retinting = null;
+        int unpackBuffer = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING), rowLength = glGetInteger(GL_UNPACK_ROW_LENGTH);
+        int skipPixels = glGetInteger(GL_UNPACK_SKIP_PIXELS), skipRows = glGetInteger(GL_UNPACK_SKIP_ROWS);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, next.width, next.height, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, next.data);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, rowLength);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, skipPixels);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, skipRows);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+        MemoryUtil.memFree(next.data);
+        ProjectSeele.LOGGER.info("GeoFront surface cover R65 retinted with the eye's own biome");
     }
 
     private GeoFrontSurfaceCoverR65() {}
