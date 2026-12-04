@@ -115,11 +115,17 @@ public final class PilotViewSteadyR64
                 || eva.getCockpitSmashAnim(partial) > 0 || eva.getKnifeMotionType(partial) >= 0;
     }
 
-    /** Carried by the facility, an aircraft or a scripted scene, or down: the head is not walking, nothing to steady. */
+    /**
+     * Carried by the facility, an aircraft or a scripted scene, or down: the head is not walking, nothing to steady.
+     * R66: berserk too. Its roar, lunges and claws throw the head a dozen blocks and more within a few ticks, and
+     * none of them is a blow of the pilot's (striking): the eye was left up to the full reach above, behind and
+     * beside the head, outside the Unit, and its own shoulders and arms filled the plug's picture. The pilot rides
+     * the head as it goes.
+     */
     private static boolean held(EvaUnit01Entity eva)
     {
         return eva.isNervLogisticsLocked() || eva.isLaunchSequenceActive() || eva.hasActiveCarrierMotion()
                 || EvaMechanicalFrameR52.active(eva) || EvaAirTransportR31.active(eva) || EvaShutdownR30.displayed(eva)
-                || eva.isFirstBattleActive();
+                || eva.isFirstBattleActive() || eva.isBerserk();
     }
 }
