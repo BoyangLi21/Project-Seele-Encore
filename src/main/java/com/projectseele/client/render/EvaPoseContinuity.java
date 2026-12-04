@@ -57,6 +57,10 @@ final class EvaPoseContinuity
         Map<String, float[]> kickEntry;
         /** The simulation owned the body on the last frame drawn. */
         boolean physical;
+        /** R66 (settleLate): what the late layers added to each arm bone last frame, which of them worked, and the blend. */
+        Map<String, float[]> lateAdded, lateOffsets;
+        int lateWriters;
+        long lateNanos, lateStart;
         /** The undamped pose of the last frame of a running blend. */
         Map<String, float[]> lastTarget;
         long blendStart;
@@ -303,8 +307,9 @@ final class EvaPoseContinuity
                 StringBuilder b = new StringBuilder();
                 state.diagCounts.forEach((k, v) -> b.append(' ').append(k).append("=frames:").append(v[0])
                         .append("/pops:").append(v[1]).append("/held:").append(v[2]));
-                com.projectseele.ProjectSeele.LOGGER.info("POSE DIAG summary eva={}{} skinUploads={} skinDraws={}", entity.getUnitVariant(), b,
-                        RigidCapsuleGpu.posedUploads - state.diagUploads, RigidCapsuleGpu.posedDrawCalls - state.diagDraws);
+                com.projectseele.ProjectSeele.LOGGER.info("POSE DIAG summary eva={}{} skinUploads={} skinDraws={} totals: sharedDraws={} skinnedAhead={} in {} angelSkinned={} angelKept={}", entity.getUnitVariant(), b,
+                        RigidCapsuleGpu.posedUploads - state.diagUploads, RigidCapsuleGpu.posedDrawCalls - state.diagDraws,
+                        RigidCapsuleGpu.posedSharedDraws, SkinWorkersR66.parts, SkinWorkersR66.rounds, RiggedAngelLayer.skinnedDraws, RiggedAngelLayer.keptDraws);
                 state.diagUploads = RigidCapsuleGpu.posedUploads;
                 state.diagDraws = RigidCapsuleGpu.posedDrawCalls;
                 state.diagCounts.clear();
@@ -560,6 +565,117 @@ final class EvaPoseContinuity
             }
         }
     }
+
+    /**
+     * R66: the layers that pose the arms after the blend above (the arms kept out of a wall, the release from the
+     * rack, the hold on the shaft wall, the lance drawn and held, the climbing hands) were outside every blend. One
+     * of them starting or stopping changed the arms within one frame: a Unit standing at a wall with its rifle
+     * drawn in, told to lie down, had its left forearm turned 107 degrees and its upper arm 69 in the frame the
+     * wall layer stopped (transition tour, tick 941, 30 frames a second; the frames beside it turned 1 degree).
+     * Here each arm bone's turn since the blend (what those layers added this frame) is kept, and in the frame the
+     * set of layers at work changes, what they added the frame before is carried over and let go over LATE_NANOS.
+     * So it is where the same layers throw an arm LATE_POP or more in a frame, except in a blow: a blow stopped by
+     * a wall still stops in its frame.
+     * -Dprojectseele.lateBlendR66=false: as before.
+     * @param writers the layers at work this frame, a bit each
+     * @return whether a bone was turned here
+     */
+    static boolean settleLate(EvaUnit01Entity entity, BakedGeoModel model, int writers)
+    {
+        State state = LATE ? STATES.get(entity) : null;
+        if (state == null || state.last.isEmpty())
+        {
+            return false;
+        }
+        long now = com.projectseele.client.AircraftRenderClockR21.frameNanos();
+        boolean repeat = now == state.lateNanos;
+        if (!repeat)
+        {
+            Map<String, float[]> added = new HashMap<>();
+            for (String name : LATE_BONES)
+            {
+                GeoBone bone = model.getBone(name).orElse(null);
+                float[] base = state.last.get(name);
+                if (bone == null || base == null)
+                {
+                    continue;
+                }
+                Quaternionf turn = new Quaternionf().rotationZYX(base[2], base[1], base[0]).conjugate().mul(rotation(bone)).normalize();
+                added.put(name, new float[] {turn.x, turn.y, turn.z, turn.w});
+            }
+            boolean follows = state.lateAdded != null && now - state.lateNanos < STALE_NANOS;
+            // The layers at work unchanged: one of them may still throw an arm (rising from the ground beside a
+            // wall, a hand came into the wall and was drawn in to the belly at once, the forearm 112 degrees in
+            // the frame). Taken for a jump like any other, but not in a blow, which a wall stops where it meets it.
+            String[] parts = state.key.split("\\|", 2);
+            boolean changed = writers != state.lateWriters, blow = parts.length > 1 && strike(parts[1]);
+            if (follows && !state.physical && (changed || !blow && state.lateOffsets == null))
+            {
+                Map<String, float[]> offsets = new HashMap<>();
+                float most = 0;
+                for (var entry : added.entrySet())
+                {
+                    float[] was = state.lateAdded.get(entry.getKey()), is = entry.getValue();
+                    if (was == null)
+                    {
+                        continue;
+                    }
+                    // The bone stands at settled * is; turned on by this it stands at settled * was.
+                    Quaternionf delta = new Quaternionf(is[0], is[1], is[2], is[3]).conjugate().mul(new Quaternionf(was[0], was[1], was[2], was[3])).normalize();
+                    float degrees = (float) Math.toDegrees(delta.angle());
+                    most = Math.max(most, degrees > 180 ? 360 - degrees : degrees);
+                    offsets.put(entry.getKey(), new float[] {delta.x, delta.y, delta.z, delta.w, 0, 0, 0});
+                }
+                if (most > (changed ? LATE_LEAST : LATE_POP * Math.max(1.0F, (now - state.lateNanos) / (float) FRAME_NANOS)))
+                {
+                    state.lateOffsets = offsets;
+                    state.lateStart = now - lead(now - state.lateNanos, LATE_NANOS);
+                    if (DIAG)
+                    {
+                        com.projectseele.ProjectSeele.LOGGER.info("POSE LATE eva={} layers {} -> {} most {} key={}", entity.getUnitVariant(),
+                                state.lateWriters, writers, String.format("%.1f", most), state.key);
+                    }
+                }
+            }
+            state.lateAdded = added;
+            state.lateWriters = writers;
+            state.lateNanos = now;
+        }
+        if (state.lateOffsets == null)
+        {
+            return false;
+        }
+        float t = (now - state.lateStart) / (float) LATE_NANOS;
+        if (t >= 1)
+        {
+            state.lateOffsets = null;
+            return false;
+        }
+        Quaternionf identity = new Quaternionf();
+        float w = 1 - t * t * (3 - 2 * t);
+        for (var entry : state.lateOffsets.entrySet())
+        {
+            GeoBone bone = model.getBone(entry.getKey()).orElse(null);
+            if (bone == null)
+            {
+                continue;
+            }
+            float[] o = entry.getValue();
+            Vector3f euler = QuaternionChannels.euler(rotation(bone).mul(new Quaternionf(identity).slerp(new Quaternionf(o[0], o[1], o[2], o[3]), w)));
+            bone.setRotX(euler.x);
+            bone.setRotY(euler.y);
+            bone.setRotZ(euler.z);
+        }
+        return true;
+    }
+
+    private static final boolean LATE = !"false".equals(System.getProperty("projectseele.lateBlendR66"));
+    private static final String[] LATE_BONES = {"clavicle_l", "clavicle_r", "arm_l", "arm_r", "forearm_l", "forearm_r", "hand_l", "hand_r"};
+    /** How long what a late layer added is let go over, and the least turn (degrees) worth doing it for. */
+    private static final long LATE_NANOS = 180_000_000L;
+    private static final float LATE_LEAST = 4.0F;
+    /** With the same layers at work: what they add turning this far in a sixtieth of a second is a jump (degrees). */
+    private static final float LATE_POP = 30.0F;
 
     /** Blend length for a change of pose key "owner|weapon:pose[:...]". */
     /** How far before this frame a blend starts: the time since the last frame, and no more than a third of the blend. */

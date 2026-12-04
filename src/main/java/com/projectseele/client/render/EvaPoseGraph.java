@@ -412,12 +412,14 @@ public final class EvaPoseGraph
         // The blend from the pose before may have moved the pelvis and turned the legs: the feet go back where they stand.
         if(planted)EvaPlantedGaitR64.finishLegs(entity,model,modelToWorld);
         // R64 (M3): and its arms keep out of walls.
-        if(planted){EvaArmWallR64.apply(entity,model,modelToWorld,partialTick);EvaPoseContinuity.trace(entity,model,"arm.wall");}
+        // R66: which of the layers from here on had the pose this frame (EvaPoseContinuity.settleLate).
+        int late=0;
+        if(planted){EvaArmWallR64.apply(entity,model,modelToWorld,partialTick);EvaPoseContinuity.trace(entity,model,"arm.wall");late|=1;}
         // Follow-through, the joint limits and the settle each turn a shin: seated again before the soles are checked.
         seatHinges(model);
         if(!planted)EvaGroundContactR56.keepSolesUp(entity,model,modelToWorld);
         EvaRackReleaseR63.apply(entity,model,modelToWorld);
-        if(EvaRackReleaseR63.active(entity))EvaGroundContactR56.keepSolesUp(entity,model,modelToWorld);
+        if(EvaRackReleaseR63.active(entity)){EvaGroundContactR56.keepSolesUp(entity,model,modelToWorld);late|=2;}
         EvaPoseContinuity.trace(entity,model,"rack.release");
         // Last word on the joints: every layer above may have turned a forearm or shin (lag, limits,
         // continuity residuals decayed apart from rotation); seat each back on its real elbow/knee centre.
@@ -430,17 +432,24 @@ public final class EvaPoseGraph
         {
             var climbing=com.projectseele.entity.EvaBodyPose.sample(entity,partialTick);
             motionWrites=EvaMechanicalServicePoseR52.write(climbing,model,"DOGMA_WALL_GRIP");
+            late|=8;
         }
         // The same for the lance being drawn out of Lilith. From the tick the hand closes on it the lance is the
         // selected weapon, and the old arms controller would take the trunk, the arms and the lance bone itself.
         else if(com.projectseele.entity.EvaLanceDrawR66.active(entity))
+        {
             motionWrites=EvaLanceRigR66.draw(entity,model,partialTick);
+            late|=16;
+        }
         // And holding it afterwards, in the old lance stance: the left hand is brought onto the shaft.
         else if(entity.getWeapon()==EvaUnit01Entity.WEAPON_LANCE&&!entity.isPilotProne()&&armsControllerActive(entity))
+        {
             EvaLanceRigR66.held(entity,model,partialTick);
+            late|=32;
+        }
         // R66: in every other pose whose arms are the body's own, they and the weapon in hand keep out of walls,
         // and a blow stops where it meets one (EvaArmWallR64). After the lance's hold, which sets the other hand on it.
-        if(!planted&&EvaArmWallR64.runs(entity)){EvaArmWallR64.apply(entity,model,modelToWorld,partialTick);EvaPoseContinuity.trace(entity,model,"arm.wall.r66");}
+        if(!planted&&EvaArmWallR64.runs(entity)){EvaArmWallR64.apply(entity,model,modelToWorld,partialTick);EvaPoseContinuity.trace(entity,model,"arm.wall.r66");late|=1;}
         // R66: on a climb the hands are kept within what a wrist does (EvaClimbHandsR66). Last of all: the layers
         // above solve the arms again by the elbow alone, and the shaft wall's pose is written whole.
         if(com.projectseele.entity.EvaClimbHandsR66.climbing(entity))for(String side:new String[]{"l","r"})
@@ -450,6 +459,10 @@ public final class EvaPoseGraph
                     com.projectseele.entity.EvaClimbHandsR66.TWIST_MOST,com.projectseele.entity.EvaClimbHandsR66.FOREARM_SHARE,
                     com.projectseele.entity.EvaClimbHandsR66.BEND_MOST,new org.joml.Matrix4f(),side);
         }
+        if(com.projectseele.entity.EvaClimbHandsR66.climbing(entity))late|=128;
+        // R66: these layers come after the blend between poses, and what one of them did to the arms was gone in
+        // the frame it stopped (see settleLate). Eased, and the forearms seated on their elbows once more.
+        if(EvaPoseContinuity.settleLate(entity,model,late))seatHinges(model);
         EvaGroundContactR56.witnessLowestR63(entity,model,modelToWorld);
         EvaPowerAttachmentR25.capture(entity,model,modelToWorld,partialTick);
         EvaPoseTransition.recordFinal(entity,model);
