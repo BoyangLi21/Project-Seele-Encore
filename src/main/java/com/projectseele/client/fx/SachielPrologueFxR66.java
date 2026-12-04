@@ -1,11 +1,14 @@
 package com.projectseele.client.fx;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import com.projectseele.ProjectSeele;
+import com.projectseele.client.RamielTerrainDepthR64;
 import com.projectseele.client.SachielPrologueClientR66;
 import com.projectseele.client.render.EnergyGlowR24;
 import com.projectseele.client.render.PrologueMeshesR66;
@@ -42,7 +45,7 @@ import static com.projectseele.world.SachielPrologueTimelineR66.*;
  * condensation shells, the shock front and its dust wall racing over the ground, the stem and rolling cap of the mushroom
  * cloud, the base surge, the smoke that swallows the Angel and thins to show it regenerating against its own fire, and
  * smoke that lasts to the end. Fire is additive soft sprites, smoke translucent ones (the finale's original density
- * sprite), glows the energy ribbons; all drawn after particles, sized in blocks so they read from far away.
+ * sprite), glows the energy ribbons; all drawn after the weather (see LATE), sized in blocks so they read from far away.
  *
  * Owner 2026-12-02 (playing c849b834): the blast was not big or lasting enough; the fireball, the cloud and the dust
  * now stay about twice as long, the shroud hides the Angel completely until SachielPrologueTimelineR66.HIDE_UNTIL, and
@@ -52,6 +55,19 @@ import static com.projectseele.world.SachielPrologueTimelineR66.*;
 public final class SachielPrologueFxR66
 {
     private static final int MAX_PUFFS = 2600, MAX_STREAKS = 600;
+    /**
+     * Fire, smoke and glows go through buffers of their own and are drawn where they are issued, after the clouds and
+     * the weather. The owner, 2026-12-04, on the N² blast: clouds lay over the fireball and its smoke wherever one
+     * stood in the sky, however far behind it, and the rings on the ground showed through the ridge in front.
+     * - Through the level's shared buffers a draw this late is not made at all under Oculus: its explicit flushes do
+     *   nothing there, and what is still buffered is drawn in the NEXT frame, before the shader pack's deferred pass.
+     *   That pass lays its clouds and sky fog over every pixel whose depth is still the sky's, and these layers write
+     *   no depth. (Without a pack the game's own clouds, drawn after the particles, did the same.)
+     * - The far ground is Distant Horizons' and not in the world's depth: it is lent for these draws.
+     */
+    private static final MultiBufferSource.BufferSource LATE = MultiBufferSource.immediate(new BufferBuilder(1 << 18));
+    /** Review switch: the old path (the level's shared buffers after the particles, no far ground), to compare pictures. */
+    private static final boolean OLD_PATH = Boolean.getBoolean("projectseele.prologueFxOldPathR66");
     private static final List<Puff> PUFFS = new ArrayList<>();
     private static final List<Streak> STREAKS = new ArrayList<>();
     private static final List<Ring> RINGS = new ArrayList<>();
@@ -290,15 +306,41 @@ public final class SachielPrologueFxR66
             if (scene) drawMachines(event, mc.level);
             return;
         }
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (event.getStage() != (OLD_PATH ? RenderLevelStageEvent.Stage.AFTER_PARTICLES : RenderLevelStageEvent.Stage.AFTER_WEATHER)) return;
         if (!scene && PUFFS.isEmpty() && STREAKS.isEmpty() && RINGS.isEmpty()) return;
+        if (OLD_PATH)
+        {
+            draw(event, mc, mc.renderBuffers().bufferSource(), scene);
+            return;
+        }
+        // The game draws its weather with the camera's turn in the model-view matrix, and it is still there at this
+        // stage; the event's pose holds the same turn, and what is drawn at once would be turned twice.
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.setIdentity();
+        RenderSystem.applyModelViewMatrix();
+        // The scene is seen from hundreds of blocks away, over ground only Distant Horizons draws.
+        boolean farGround = scene && RamielTerrainDepthR64.beginScenery(event.getProjectionMatrix());
+        try
+        {
+            draw(event, mc, LATE, scene);
+        }
+        finally
+        {
+            if (farGround) RamielTerrainDepthR64.end();
+            view.popPose();
+            RenderSystem.applyModelViewMatrix();
+        }
+    }
+
+    private static void draw(RenderLevelStageEvent event, Minecraft mc, MultiBufferSource.BufferSource buffers, boolean scene)
+    {
         float partial = event.getPartialTick();
         Vec3 cam = event.getCamera().getPosition();
         Quaternionf rotation = event.getCamera().rotation();
         Vector3f right = rotation.transform(new Vector3f(1, 0, 0)), up = rotation.transform(new Vector3f(0, 1, 0));
         PoseStack poses = event.getPoseStack();
         Matrix4f pose = poses.last().pose();
-        var buffers = mc.renderBuffers().bufferSource();
         float daylight = Mth.clamp(mc.level.getSkyDarken(partial) * 1.1F, .35F, 1);
 
         // Smoke first (translucent, sorted), then fire and glows added on top.
