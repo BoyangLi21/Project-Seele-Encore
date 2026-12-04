@@ -57,6 +57,8 @@ public final class BattleMapClientR66
     private static final AtomicReference<Painted> PAINTED = new AtomicReference<>();
     private static boolean warnedEmbeddium, warnedShaders;
     private static long passNanos, passCount;
+    /** Review switch: a prologue viewer goes on drawing the broadcast under shaders, to measure what that does to the picture (FrameFlickerDiagR66). */
+    private static final boolean PROLOGUE_BROADCAST = Boolean.getBoolean("projectseele.prologueBroadcastR66");
     /** What the current (or last) broadcast pass was about, for its log line. */
     private static BattleBroadcastR66.Pose passPose;
     private static double[] passLook;
@@ -188,6 +190,15 @@ public final class BattleMapClientR66
             warnedShaders = true;
             return;
         }
+        // R66 (the owner, 2026-12-04: the screen kept flashing through the UN prologue seen from the command room).
+        // A shader pack's pipeline has one set of buffers: for a broadcast frame they are resized and cleared, and
+        // again for the frame after it, so whatever the pack carries from frame to frame (temporal anti-aliasing,
+        // its cloud and reflection history) starts over at every broadcast frame. On the review rig 90 of the 154
+        // prologue frames drawn right after a broadcast pass stood out from the frames round them, twice a second;
+        // with no passes one frame of the whole prologue did. The server no longer counts a prologue viewer as the
+        // room's audience (BattleMapDirectorR66); asked for another player's sake, his client sends nothing and the
+        // server asks someone else.
+        if (!PROLOGUE_BROADCAST && ShaderShadowPassR44.enabled() && SachielPrologueClientR66.directed()) return;
         EvaCommandFeedClient.captureBroadcastIfDue(event.renderTickTime, SeeleConfig.BROADCAST_FPS.get(),
                 SeeleConfig.BROADCAST_WIDTH.get(), overlay(minecraft));
     }
@@ -291,6 +302,12 @@ public final class BattleMapClientR66
      * tenth frame with the camera, the look point, the subject (on this client, where in the frame, drawn) and the
      * giants the pass drew.
      */
+    /** Broadcast frames this client has drawn so far (a review tool looks for flicker right after one). */
+    public static int passCount()
+    {
+        return (int) passCount;
+    }
+
     static void passCost(long nanos)
     {
         passNanos += nanos;

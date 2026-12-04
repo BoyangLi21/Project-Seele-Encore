@@ -249,6 +249,8 @@ public final class SachielPrologueR66Test
         String director = Files.readString(Path.of("src/main/java/com/projectseele/world/BattleMapDirectorR66.java"));
         check(director.contains("stage.holds(player, angelChunk) && stage.holds(player, cameraChunk)"), "A stage viewer can draw the broadcast");
         check(director.contains("holders.add(stage.cameraReach())"), "The broadcast camera stands over the stage's loaded ground");
+        // 2026-12-04: started from the command room, the prologue's only viewer was asked to draw the broadcast for himself.
+        check(director.contains("|| !prologue.watches(player))) viewers.add(player)"), "A prologue viewer is not the command room's audience");
         System.out.println("Sachiel UN prologue: " + LINES.size() + " lines over " + DURATION / 20 + " s, " + missiles + " missiles and "
                 + tracers + " tracers, route " + Math.round(route.length(0)) + "+" + Math.round(route.length(1)) + " blocks");
     }

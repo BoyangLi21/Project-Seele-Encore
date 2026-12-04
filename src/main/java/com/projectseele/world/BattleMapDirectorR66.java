@@ -65,6 +65,8 @@ public final class BattleMapDirectorR66
     private static UUID renderer;
     private static long assignedTick, lastFrameTick = Long.MIN_VALUE / 2;
     private static int shotNumber;
+    /** Review switch: a player watching the UN prologue still counts as the command room's audience (FrameFlickerDiagR66). */
+    private static final boolean PROLOGUE_AUDIENCE = Boolean.getBoolean("projectseele.prologueBroadcastR66");
     /** The Angel entities behind the last sample's Angel contacts, by contact index. */
     private static final List<Entity> SAMPLED = new ArrayList<>();
 
@@ -101,9 +103,14 @@ public final class BattleMapDirectorR66
         if (tick % UPDATE_TICKS != 0) return;
         ServerLevel level = server.getLevel(GeoFrontCommands.GEOFRONT);
         if (level == null) return;
+        // R66 (the owner, 2026-12-04: the screen kept flashing through the UN prologue started from the command room).
+        // A player whose view the prologue has taken stands in the room and sees none of its screens; counted as its
+        // audience, his own client was asked to draw the broadcast all through the prologue, for nobody.
+        PrologueStageR66 prologue = SachielPrologueR66.stage(level);
         List<ServerPlayer> viewers = new ArrayList<>();
         for (ServerPlayer player : level.players())
-            if (ServerboundEvaVideoFramePacket.isCommandViewer(level, player.position())) viewers.add(player);
+            if (ServerboundEvaVideoFramePacket.isCommandViewer(level, player.position())
+                    && (PROLOGUE_AUDIENCE || prologue == null || !prologue.watches(player))) viewers.add(player);
         if (viewers.isEmpty())
         {
             // Nobody watches: no sampling, no camera, nobody asked to draw.

@@ -30,6 +30,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.HitResult;
@@ -88,6 +89,14 @@ public final class SachielPrologueClientR66
     /** Sounds waiting for the distance between their source and the camera (the N² roar, far explosions). */
     private record Delayed(int tick, Vec3 at, Supplier<SoundEvent> sound, float gain, float pitch) {}
     private static final List<Delayed> DELAYED = new ArrayList<>();
+    /**
+     * The hand-back check (the owner, 2026-12-04: after the prologue the whole map round him stayed unloaded): how
+     * many chunks this client held round the player when the directed view began, and when to count them again
+     * after it ended. The last shot whose chunks were counted is {@link #shotCounted}.
+     */
+    private static int heldBefore = -1, shotCounted = -1;
+    private static long handBackCheck = Long.MIN_VALUE;
+    private static boolean handBackRetried;
 
     private SachielPrologueClientR66() {}
 
@@ -121,6 +130,10 @@ public final class SachielPrologueClientR66
         }
         if (packet.camera() && !camera)
         {
+            // The start packet is sent before the stage moves the window, so this is the player's own surroundings.
+            heldBefore = mc.player == null ? -1 : held(mc, mc.player.chunkPosition(), mc.options.getEffectiveRenderDistance())[0];
+            handBackCheck = Long.MIN_VALUE;
+            shotCounted = -1;
             camera = true;
             savedCamera = mc.options.getCameraType();
             if (mc.screen instanceof StaffConversationScreen) mc.setScreen(null);
@@ -131,11 +144,40 @@ public final class SachielPrologueClientR66
     {
         var mc = Minecraft.getInstance();
         if (camera && savedCamera != null) mc.options.setCameraType(savedCamera);
+        if (camera && mc.level != null) { handBackCheck = mc.level.getGameTime() + 100; handBackRetried = false; }
         active = camera = false;
         savedCamera = null;
         actorId = -1;
         route = null;
         DELAYED.clear();
+    }
+
+    /** Chunks the client holds in the square of {@code radius} round {@code centre}: held, cells, and the nearest missing one's offset. */
+    private static int[] held(Minecraft mc, ChunkPos centre, int radius)
+    {
+        int held = 0, cells = 0, nearX = 0, nearZ = 0, near = Integer.MAX_VALUE;
+        for (int dx = -radius; dx <= radius; dx++)
+            for (int dz = -radius; dz <= radius; dz++)
+            {
+                cells++;
+                if (mc.level.getChunkSource().hasChunk(centre.x + dx, centre.z + dz)) { held++; continue; }
+                if (dx * dx + dz * dz < near) { near = dx * dx + dz * dz; nearX = dx; nearZ = dz; }
+            }
+        return new int[] {held, cells, nearX, nearZ};
+    }
+
+    /** Five seconds after the directed view ends, and once more ten seconds later if chunks are still missing. */
+    private static void checkHandBack(Minecraft mc)
+    {
+        if (mc.level == null || mc.level != world || mc.player == null) { handBackCheck = Long.MIN_VALUE; return; }
+        if (mc.level.getGameTime() < handBackCheck) return;
+        int[] h = held(mc, mc.player.chunkPosition(), mc.options.getEffectiveRenderDistance());
+        boolean whole = h[0] >= heldBefore;
+        ProjectSeele.LOGGER.info("R66 Sachiel UN prologue hand-back: player chunk {} has {} of {} chunks in view, {} before the prologue, nearest missing {}{}",
+                mc.player.chunkPosition(), h[0], h[1], heldBefore, h[0] == h[1] ? "none" : "(" + h[2] + ", " + h[3] + ") from the player",
+                whole ? "" : handBackRetried ? " - STILL SHORT" : " - short, counting again in 10 s");
+        if (whole || handBackRetried) handBackCheck = Long.MIN_VALUE;
+        else { handBackRetried = true; handBackCheck = mc.level.getGameTime() + 200; }
     }
 
     /** The directed view is on: the camera, letterbox and Enter belong to the prologue. */
@@ -277,6 +319,7 @@ public final class SachielPrologueClientR66
         if (event.phase != TickEvent.Phase.END) return;
         var mc = Minecraft.getInstance();
         if (mc.level != null && !mc.isPaused()) SachielPrologueFxR66.tick(mc.level);
+        if (!active && handBackCheck != Long.MIN_VALUE) checkHandBack(mc);
         if (!active) return;
         if (mc.level == null || mc.level != world) { stop(); return; }
         advanceClock(mc);
@@ -297,6 +340,17 @@ public final class SachielPrologueClientR66
                     mc.level.hasChunkAt(BlockPos.containing(cam)), mc.level.getChunkSource().getLoadedChunksCount());
             ProjectSeele.LOGGER.info("R66 Sachiel UN prologue walk t={} clock={} server={} walked by client={} steps={} shock heard at={}", now, String.format("%.2f", clock),
                     mc.level.getGameTime() - origin, drivenId == actorId, steps, shockAt);
+        }
+        int shot = shotIndex(now);
+        if (camera && shot != shotCounted && (now + 2 >= DURATION || shotIndex(now + 2) != shot))
+        {
+            // The last ticks of a shot: everything the stage meant to show is on the client by now, or never will be.
+            shotCounted = shot;
+            Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+            var at = new ChunkPos(BlockPos.containing(cam));
+            int[] h = held(mc, at, 8);
+            ProjectSeele.LOGGER.info("R66 Sachiel UN prologue shot {} ends at t={}: camera chunk {} has {} of {} chunks within 8, nearest missing {}",
+                    shot, now, at, h[0], h[1], h[0] == h[1] ? "none" : "(" + h[2] + ", " + h[3] + ") from it");
         }
         continuous(mc, now, a);
         footsteps(mc, a);
