@@ -1954,6 +1954,14 @@ public final class EvaConnectedActionReview
         JsonArray position = new JsonArray();
         position.add(drawn.x); position.add(drawn.y); position.add(drawn.z);
         row.add("drawnPosition", position);
+        if (PILOT_VIEW_R63)
+        {
+            // R66 (review): where the pilot's camera stands and looks at this frame, for how evenly it follows its Unit.
+            var view = Minecraft.getInstance().gameRenderer.getMainCamera();
+            JsonArray seen = new JsonArray();
+            seen.add(view.getPosition().x); seen.add(view.getPosition().y); seen.add(view.getPosition().z); seen.add(view.getXRot()); seen.add(view.getYRot());
+            row.add("camera", seen);
+        }
         // How far below its entity the body is drawn this frame (zero or negative), and the entity at this frame.
         row.addProperty("stepOffset", com.projectseele.client.EvaStepSmoothingR57.offset(eva, partialTick));
         row.addProperty("entityY", eva.getPosition(partialTick).y);
