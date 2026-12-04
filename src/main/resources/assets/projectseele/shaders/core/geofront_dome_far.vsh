@@ -20,6 +20,8 @@ flat out vec4 rect;
 flat out vec4 colour;
 flat out vec3 meanTexel;
 out vec3 relative;
+// half a block behind the face: a point inside the block the face belongs to (blocks from the mesh's origin)
+out vec3 owner;
 
 void main() {
     vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1);
@@ -47,4 +49,7 @@ void main() {
     float shade = Face == 3 ? 1.0 : Face == 2 ? 0.55 : axis == 0 ? 0.8 : 0.68;
     colour = vec4(look.rgb * shade, look.a);
     relative = p - Camera;
+    vec3 inward = vec3(0.0);
+    inward[axis] = (Face & 1) == 1 ? -0.5 : 0.5;
+    owner = p + inward;
 }

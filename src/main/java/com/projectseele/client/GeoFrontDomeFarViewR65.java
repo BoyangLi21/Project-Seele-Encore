@@ -59,6 +59,9 @@ import static org.lwjgl.opengl.GL30.*;
 import static org.lwjgl.opengl.GL31.*;
 import static org.lwjgl.opengl.GL33.*;
 import static org.lwjgl.opengl.GL13.GL_TEXTURE1;
+import static org.lwjgl.opengl.GL13.GL_TEXTURE2;
+import static org.lwjgl.opengl.GL12.GL_TEXTURE_3D;
+import static org.lwjgl.opengl.GL12.GL_TEXTURE_BINDING_3D;
 
 /**
  * R65: the GeoFront cavity's far view. Distant Horizons cannot hold the cavity: with the vertical quality the pack
@@ -131,6 +134,8 @@ public final class GeoFrontDomeFarViewR65
     private static Matrix4f pendingView, pendingProjection, sceneProjection;
     private static boolean pendingSurface;
     private static float[] pendingCamera, pendingFog;
+    /** The camera in the world, as the real chunk renderer has it this frame (the hand-over to it: NativeSectionsR66). */
+    private static double[] eye = new double[3];
     private static TextureTarget target;
     private static int screenVao, screenVbo, farProgram, blitProgram;
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
@@ -284,6 +289,8 @@ public final class GeoFrontDomeFarViewR65
             }
             active = true;
             float camX = (float) (camera.x - originX), camY = (float) (camera.y - originY), camZ = (float) (camera.z - originZ);
+            eye = new double[]{camera.x, camera.y, camera.z};
+            NativeSectionsR66.refresh(mc, camera.x, camera.y, camera.z);
             Matrix4f view = new Matrix4f(event.getPoseStack().last().pose()).translate(-camX, -camY, -camZ);
             // the frame's own projection (field of view, bobbing) with a depth range that reaches across the cavity
             sceneProjection = new Matrix4f(event.getProjectionMatrix());
@@ -527,9 +534,23 @@ public final class GeoFrontDomeFarViewR65
         glUniform4f(glGetUniformLocation(farProgram, "FogColor"), fog[0], fog[1], fog[2], FOG_STRENGTH);
         glUniform3f(glGetUniformLocation(farProgram, "Camera"), camera[0], camera[1], camera[2]);
         glUniform1f(glGetUniformLocation(farProgram, "NearCut"), nearCut);
-        glUniform1f(glGetUniformLocation(farProgram, "NativeCore"), Math.max(16F, mc.options.getEffectiveRenderDistance() * 16F - 32F));
+        // The hand-over to the real chunks, section by section: Embeddium's reach is the render distance (its fog
+        // cut is off under a pack, and in the cavity the terrain fog ends past it: terrainFog).
+        int eyeX = (int) eye[0], eyeY = (int) eye[1], eyeZ = (int) eye[2];
+        glUniform3i(glGetUniformLocation(farProgram, "CameraBlock"), eyeX, eyeY, eyeZ);
+        glUniform3f(glGetUniformLocation(farProgram, "CameraFraction"), (float) (eye[0] - eyeX), (float) (eye[1] - eyeY), (float) (eye[2] - eyeZ));
+        glUniform3i(glGetUniformLocation(farProgram, "MeshOrigin"), (int) originX, (int) originY, (int) originZ);
+        glUniform3i(glGetUniformLocation(farProgram, "SectionOrigin"), NativeSectionsR66.originX(), NativeSectionsR66.originY(), NativeSectionsR66.originZ());
+        glUniform1f(glGetUniformLocation(farProgram, "NativeRange"), mc.options.getEffectiveRenderDistance() * 16F);
+        glUniform1f(glGetUniformLocation(farProgram, "NativeUp"), GeoFrontVerticalVisibilityR44.upwardReach());
         glUniform1i(glGetUniformLocation(farProgram, "Sampler0"), 0);
         glUniform1i(glGetUniformLocation(farProgram, "Looks"), 1);
+        glUniform1i(glGetUniformLocation(farProgram, "NativeSections"), 2);
+        glActiveTexture(GL_TEXTURE2);
+        int sections = glGetInteger(GL_TEXTURE_BINDING_3D), sectionSampler = glGetInteger(GL_SAMPLER_BINDING);
+        glBindTexture(GL_TEXTURE_3D, NativeSectionsR66.texture());
+        glBindSampler(2, 0);
+        glActiveTexture(GL_TEXTURE0);
         int origin = glGetUniformLocation(farProgram, "CellOrigin");
         glBindTexture(GL_TEXTURE_2D, mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getId());
         glActiveTexture(GL_TEXTURE1);
@@ -557,6 +578,9 @@ public final class GeoFrontDomeFarViewR65
         }
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_BUFFER, buffer);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_3D, sections);
+        glBindSampler(2, sectionSampler);
         glActiveTexture(GL_TEXTURE0);
         drawnCells = cellsDrawn;
         drawnQuads = quadsDrawn;

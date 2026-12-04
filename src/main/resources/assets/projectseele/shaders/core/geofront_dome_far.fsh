@@ -1,10 +1,20 @@
 #version 150
 
-// Far faces overlap the outer portion of the real terrain. The resolved depth selects the visible surface.
+// A far face gives way where the real chunk renderer has its block's section (NativeSectionsR66): the section is
+// meshed and inside Embeddium's own distance rule. Elsewhere it is drawn, and the resolved depth selects the surface.
 // Textures repeat once per block, using the unwrapped tiling coordinate to choose the mip level.
 uniform sampler2D Sampler0;
 uniform float NearCut;
-uniform float NativeCore;
+// one texel a section, 1 where the real renderer has it; SectionOrigin is the section at the first texel
+uniform sampler3D NativeSections;
+uniform ivec3 SectionOrigin;
+// the mesh origin's block, and the camera as Embeddium splits it: whole blocks (toward zero) and the rest
+uniform ivec3 MeshOrigin;
+uniform ivec3 CameraBlock;
+uniform vec3 CameraFraction;
+// the real renderer's reach in blocks, and how far above the camera the cavity's roof is kept (0: no further)
+uniform float NativeRange;
+uniform float NativeUp;
 uniform float FogStart;
 uniform float FogEnd;
 uniform vec4 FogColor;
@@ -17,14 +27,25 @@ flat in vec4 rect;
 flat in vec4 colour;
 flat in vec3 meanTexel;
 in vec3 relative;
+in vec3 owner;
 
 out vec4 fragColor;
 
+// OcclusionCuller.isWithinRenderDistance (Embeddium 0.3.31) with GeoFrontVerticalVisibilityR44's upward rule: the
+// nearest point of the section to the camera's whole block, less the camera's fraction; a cylinder, not a box.
+bool nativeSection(ivec3 section) {
+    ivec3 low = section * 16 - CameraBlock;
+    vec3 d = vec3(clamp(ivec3(0), low, low + 16)) - CameraFraction;
+    if (d.x * d.x + d.z * d.z >= NativeRange * NativeRange) return false;
+    if (abs(d.y) >= NativeRange && !(d.y > 0.0 && d.y < NativeUp)) return false;
+    ivec3 texel = section - SectionOrigin;
+    if (any(lessThan(texel, ivec3(0))) || any(greaterThanEqual(texel, textureSize(NativeSections, 0)))) return false;
+    return texelFetch(NativeSections, texel, 0).r > 0.5;
+}
+
 void main() {
-    // The native section grid overlaps the far mesh at the corners of the old radial cut.
-    if (length(relative) < NearCut || max(max(abs(relative.x), abs(relative.z)), abs(relative.y)) < NativeCore) {
-        discard;
-    }
+    // Inside NearCut no cell is drawn whole; past it the far face leaves only what the real renderer draws.
+    if (length(relative) < NearCut || nativeSection((ivec3(floor(owner)) + MeshOrigin) >> 4)) discard;
     vec3 c;
     if (colour.a > 0.25 && colour.a < 0.75) {
         c = Water.a > 0.5 ? Water.rgb : colour.rgb;

@@ -94,6 +94,11 @@ public final class GeoFrontVerticalVisibilityR44
         if(extra){additionalSections++;highestAdditional=Math.max(highestAdditional,y);}
         return extra;
     }
+    /** How far above the camera a section is kept past the render distance this frame, in blocks; 0 when the rule is off. */
+    public static float upwardReach()
+    {
+        return installed && active ? UPWARD_LIMIT : 0F;
+    }
     public static JsonObject snapshot()
     {
         var value=new JsonObject();value.addProperty("enabled",ENABLED);value.addProperty("installed",installed);
