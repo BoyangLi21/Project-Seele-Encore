@@ -335,7 +335,7 @@ R20 视频取自实际 Minecraft 帧缓冲，按原时间剪辑，无生成或�
 
 轨道、液压、锁闭、弹射及固定音高双鸣警报由本项目合成，没有截取 TV 音轨。初版连续滑音警报已按负责人反馈更换为短促的 660 Hz 双鸣，压低峰值和高次谐波。
 
-中文播报为本项目原创文本，使用 Microsoft Xiaoxiao 神经语音生成，不模仿具体配音演员。生成工具为 [edge-tts](https://github.com/rany2/edge-tts)，声线资料见 [Microsoft Speech 语言支持](https://learn.microsoft.com/azure/ai-services/speech-service/language-support?tabs=tts)。语音预先导出为本地 OGG，游戏运行时不联网合成；文本、参数、文件校验值和时长见 `artifacts/world_repair_r21/audio_v2`。重新生成以 `refine_facility_audio_r21.py` 为准，旧的 Huihui 版本仅留作比较备份。
+中文播报为本项目原创文本，使用 Microsoft Xiaoxiao 神经语音生成，不模仿具体配音演员。生成工具为 [edge-tts](https://github.com/rany2/edge-tts)，声线资料见 [Microsoft Speech 语言支持](https://learn.microsoft.com/azure/ai-services/speech-service/language-support?tabs=tts)。语音预先导出为本地 OGG，游戏运行时不联网合成；文本、参数、文件校验值和时长见 `artifacts/world_repair_r21/audio_v2`。重新生成以 `refine_facility_audio_r21.py` 为准，旧的 Huihui 版本仅留作比较备份。（这批中文播报已被 R45／R66 日语设施广播取代，`refine_facility_audio_r21.py` 自 2026-12-04 起拒绝运行，免得把普通话写回。）
 
 12 块设施导向板复用本项目的金属显示板几何与游戏字体，在实际固定墙面上安装，按真实岔路给出目的地和换层方式。它们使用独立的导向数据模式；车站原有时刻板仍读取真实 MTR 运行信息。
 
@@ -379,7 +379,7 @@ Lux3D 原始网格、本地涂装与蒙皮处理、Pro 原始交付和 Blender �
 ## R30 设施、广播与 UN 模型
 
 - `nerv_sign_post`、室内灯具细部和机场候机区配置为本项目编写的原创几何与布局；固定灯具和可切换指挥室照明不依靠后期抬亮截图。
-- `pa_signal_r30.ogg`、`pa_blue_r30.ogg`、`pa_alert_r30.ogg` 使用原创短句和 Microsoft 标准普通话神经语音，通过既有 edge-tts 环境生成；未使用原剧录音或模仿原配音演员。生成器 `tools/build_mission_audio_r30.py`，本机来源、时长和散列在 `artifacts/facility_r30/mission_audio/sources.json`。
+- `pa_signal_r30.ogg`、`pa_blue_r30.ogg`、`pa_alert_r30.ogg`：2026-12-04 按负责人"语音一律日语、只改中文字幕"改为日语（「異常反応を探知。」「パターン青、使徒です。」「総員、第一種戦闘配置。」，1.60 / 1.60 / 2.66 s），声音与 R66 设施广播相同：Microsoft Edge 在线 TTS `ja-JP-NanamiNeural`（音高 −2 Hz，语速 −4%，「パターン青」一句为放进 1.68 s 预算用 +0%），经 edge-tts 7.3.1 合成，−18 LUFS、峰值 −2 dBFS，100 Hz–8.5 kHz 带通。原文为本项目自写短句，未使用原剧录音或模仿配音演员；中文字幕未改。R30 版是普通话（Xiaoyi／Xiaoxiao）。这三条事件自 e93f851b（2026-09-23）起代码不再调用，只是仍注册、可用 `/playsound` 播放。生成器 `tools/build_mission_audio_r30.py`（只需 numpy 和 soundfile，`--voice mei` 为离线 Open JTalk "Mei"），本机来源、时长和散列在 `artifacts/facility_r30/mission_audio/sources.json`。
 - UN 原始网格分别来自本轮既有 Lux3D 任务 `3672326`、`3672329`。本地工具保留比例与原 UV，重新分区、制作独立骨架、关节、手指、光学部件、铭记和背部喷口，并在 Blender 中烘焙新涂装；不是将原始生成结果直接作为成品。原件、编辑模型与检查记录留在本机私有工件目录。
 - 材质按 [shaderLABS LabPBR 1.3](https://shaderlabs.org/wiki/LabPBR_Material_Standard) 编码，配有 4K 基色、粗糙度/金属度、LabPBR 和受供电状态控制的发光资源。法线贴图采用平法线，曲面细节由实际几何及顶点法线提供，未把平图宣称为细节烘焙。
 - R30 的五个 ZIP 是用户现有文件的私人部署备份。独立材质、光影包内保留已下载的作者原始 ZIP 和说明，不进入 Git，也不作为项目公开开源发布物。
@@ -388,7 +388,7 @@ Lux3D 原始网格、本地涂装与蒙皮处理、Pro 原始交付和 Blender �
 
 `data/projectseele/nerv_dialogue/profiles.json` 的 253 句为重新编写的项目原创中文对白，人物写法参考 TV 系列官方剧情介绍；具体来源和取舍见 [R31 对白记录](DIALOGUE_AUDIO_R31.md)。没有复制原剧完整台词。人物发言只显示文字。
 
-18 段设施广播由 `tools/build_facility_audio_r31.py` 使用标准 Microsoft Xiaoxiao 神经语音生成，原有事件名保持兼容，新增 `pa_combat_r31.ogg`。没有模仿具体演员、使用克隆音色或截取原剧录音。文本、参数、时长和 SHA-256 记录在本机 `artifacts/dialogue_audio_r31/sources.json`，样音为 `facility_pa_sample.mp3`。角色对白、设施广播和公共交通提示使用独立触发途径；R30 的角色报告语音已停止调用。
+18 段设施广播由 `tools/build_facility_audio_r31.py` 使用标准 Microsoft Xiaoxiao 神经语音生成，原有事件名保持兼容，新增 `pa_combat_r31.ogg`。没有模仿具体演员、使用克隆音色或截取原剧录音。文本、参数、时长和 SHA-256 记录在本机 `artifacts/dialogue_audio_r31/sources.json`，样音为 `facility_pa_sample.mp3`。角色对白、设施广播和公共交通提示使用独立触发途径；R30 的角色报告语音已停止调用。（这 18 段普通话已被 R45／R66 日语版取代，见下文"R66 设施广播"。）
 
 
 ## R32 gameplay motion (2026-09-23)
@@ -675,6 +675,7 @@ R66 起列车播报的日语、中文、英文三段都是预先合成的语音�
 - 机库里播放的带混响版本 `sounds/hangar_pa_*_r46.ogg` 用 R47 的同一个机库房间响应（`tools/build_audio_r47.py` 的早期反射加种子 4705 的扩散尾）重新烘焙。
 - 服务端排队用的时长写回 `audio/facility_voice_r45.json` 和 `audio/hangar_pa_reverb_r46.json`。有几段比 R45 长约 1 秒（pa_lock、pa_transfer、pa_ready），发射机械不等广播，广播重叠时后一段会像以前一样被跳过。
 - 生成器 `tools/build_facility_voice_r66.py --voice nanami`（环境变量 `EDGE_TTS_PATH` 指向 7.3.1），只依赖 numpy 和 soundfile，不需要 ffmpeg；联网不可用时 `--voice mei` 可用离线 Open JTalk "Mei"（CC BY 3.0）生成同样 18 段。原文、声音、时长、响度和 SHA-256 写在 `audio/facility_voice_r45.json`。
+- 2026-12-04 盘点（负责人："所有语音一律日语，只改中文字幕"）：随 mod 发布的人声只有这 18 段设施广播及其 18 段机库混响版、R30 的 3 段任务短句（当日改为日语，见上文 R30 节）和列车广播。前两类全部是日语 Nanami；列车广播按负责人意见作为交通播报保持日、中、英三段不变。角色对白、作战通信只显示文字，没有配音。
 
 ## R66 发射与 AT 力场音效（Codex 原创合成，负责人 2026-11-30 选定）
 
