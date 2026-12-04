@@ -95,6 +95,7 @@ public final class SeeleConfig
     // ----- common: strategic explosions -----
     public static final ForgeConfigSpec.IntValue N2_ARM_TICKS;
     public static final ForgeConfigSpec.IntValue STRATEGIC_BLOCKS_PER_TICK;
+    public static final ForgeConfigSpec.BooleanValue STRATEGIC_CRATERS;
     // ----- common: LCL -----
     public static final ForgeConfigSpec.DoubleValue LCL_HEAL_AMOUNT;
     public static final ForgeConfigSpec.IntValue LCL_HEAL_INTERVAL_TICKS;
@@ -428,6 +429,10 @@ public final class SeeleConfig
         STRATEGIC_BLOCKS_PER_TICK = common
                 .comment("Global terrain-edit budget for staged cannon/N2 craters. Lower values reduce tick spikes.")
                 .defineInRange("blocksPerTick", 2048, 128, 20000);
+        STRATEGIC_CRATERS = common
+                .comment("Whether the positron cannon and the N2 carve craters into the terrain. Off since 2026-12-03 (owner):",
+                        "like the Angels' blasts since 12-01 they hurt what they hit and leave the map as it is.")
+                .define("carveCraters", false);
         common.pop();
 
         common.push("lcl");

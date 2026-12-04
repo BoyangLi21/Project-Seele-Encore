@@ -44,6 +44,7 @@ public final class StrategicExplosionDirector
         int depth = SeeleConfig.CANNON_CRATER_DEPTH.get();
         applyBlast(level, impact, source, SeeleConfig.CANNON_EXPLOSION_RADIUS.get(),
                 SeeleConfig.CANNON_BLAST_DAMAGE.get().floatValue(), null);
+        if (!SeeleConfig.STRATEGIC_CRATERS.get()) return;
         ACTIVE.add(new CraterTask("POSITRON", level.dimension(), BlockPos.containing(impact),
                 radius, depth));
         ProjectSeele.LOGGER.info("Strategic POSITRON crater queued at {} radius={} depth={}",
@@ -62,6 +63,7 @@ public final class StrategicExplosionDirector
                 SeeleConfig.CANNON_BLAST_DAMAGE.get().floatValue() * 3.0F,
                 new com.projectseele.combat.AtFieldCueRulesR66.Attack(source.getUUID(),
                         com.projectseele.combat.AtFieldCueRulesR66.Heavy.N2, level.getGameTime()));
+        if (!SeeleConfig.STRATEGIC_CRATERS.get()) return;
         ACTIVE.add(new CraterTask("N2", level.dimension(), BlockPos.containing(impact),
                 radius, depth));
         ProjectSeele.LOGGER.warn("Strategic N2 crater queued at {} radius={} depth={}",

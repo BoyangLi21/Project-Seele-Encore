@@ -112,6 +112,7 @@ resources/
 | 狙击炮命中露核核心 | **210（两枪毙命，已计护甲减免）** | `positron_cannon.coreDamage`；命中壳=`mobDamage` 40；命中点爆炸半径 4 |
 | EVA重砸（右键，非炮模式） | 拳35/刀80，9格AOE，3s冷却 | 常量；炮模式右键=蓄力 |
 | 体型 | 拉米尔 12×12 / EVA 24 格（2026-07 用户拍板 ×2） | hitbox+渲染常量 |
+| 阳电子炮/N2 弹坑（2026-12-03 定） | **关**：只伤命中范围内的单位，不再炸地形（此前阳电子炮每发半径 64 深 32，N2 半径 192 深 96） | `strategic_explosions.carveCraters`（半径/深度仍是 `terrainRadius`/`craterDepth`） |
 | 步枪伤害/冷却/射程 | 16 / 25t / 96（对使徒被 AT Field 全弹开） | `positron_rifle.*` |
 | 警报总开关/音量 | true / 0.30（R65 前 0.45） | `ramiel.alarmEnabled`（音量为常量 `AlarmSoundInstance.VOLUME`；露天用城市版、室内按所在空间混响） |
 | 客户端特效强度/警报红屏 | 1.0 / true | `screen_effects.*` |
