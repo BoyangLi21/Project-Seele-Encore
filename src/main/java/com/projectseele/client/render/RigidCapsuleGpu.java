@@ -52,6 +52,9 @@ public final class RigidCapsuleGpu
     private static BufferBuilder uploadBuilder;
     public static long drawCalls;
     public static long posedUploads,posedDrawCalls;
+    /** R66: draws of a posed skin that used the other pass's buffer. -Dprojectseele.sharePassBuffersR66=false: none. */
+    public static long posedSharedDraws;
+    private static final boolean SHARE_PASSES=!"false".equals(System.getProperty("projectseele.sharePassBuffersR66"));
     public static long uploadBuilderCreations;
     public static long rigidExternalHits,rigidExternalMisses,externalStateEvictions;
     public static long rigidLightSwitches,rigidOverlaySwitches,rigidMaterialSwitches,rigidShadowSwitches;
@@ -147,7 +150,22 @@ public final class RigidCapsuleGpu
             }
         }
         states.last=state;
-        if(geometryUploadNeeded(cached,revision)||cached.light()!=light||cached.overlay()!=overlay
+        // R66: a shader pack draws a moving skin twice a frame, for its shadow map and for the picture, and each
+        // pass kept and filled a buffer of its own with the same bytes (the fill was 12.3% of the render thread on
+        // the combat tour). The pass that comes second draws the first one's buffer when that holds this very
+        // pose with the same baked light, overlay, tint and material, in the vertex format this pass's own buffer
+        // had. Anything else differing, it fills its own as before.
+        ExternalMesh twin=null;
+        if(SHARE_PASSES&&revision>0&&cached!=null&&cached.revision()!=revision)
+        {
+            var other=states.variants.get(new ExternalKey(texture,type,!shadow,light,overlay,
+                    Float.floatToRawIntBits(r),Float.floatToRawIntBits(g),Float.floatToRawIntBits(b),material));
+            if(other!=null&&other.revision()==revision&&other.light()==light&&other.overlay()==overlay
+                    &&other.red()==r&&other.green()==g&&other.blue()==b&&other.material().equals(material)
+                    &&!other.buffer().isInvalid()&&other.buffer().getFormat()==cached.buffer().getFormat())twin=other;
+        }
+        if(twin!=null){cached=twin;posedSharedDraws++;}
+        else if(geometryUploadNeeded(cached,revision)||cached.light()!=light||cached.overlay()!=overlay
                 ||cached.red()!=r||cached.green()!=g||cached.blue()!=b||!cached.material().equals(material))
         {
             int count=vertices.length/stride;

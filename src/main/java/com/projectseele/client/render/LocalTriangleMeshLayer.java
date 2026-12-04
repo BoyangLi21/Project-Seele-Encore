@@ -97,6 +97,8 @@ public class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRenderLa
     {
         if(!this.fullBright&&bone.getName().equals("root")&&animatable instanceof net.minecraft.world.entity.Entity entity)
             FirstBattlePoseRenderer.remember(entity,bone);
+        // R66: the first bone of a body. Whatever of its skin has to be done again is done now, side by side.
+        if(bone.getParent()==null&&SkinWorkersR66.available())skinAhead(animatable,bone,partialTick);
         if (bone.isHidden() || !this.partVisibility.test(animatable, bone))
         {
             return;
@@ -188,6 +190,64 @@ public class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRenderLa
         float z = (values[index + 2] + part.pivotZ()) / 16.0F;
         MeshVertexWriter.emitTinted(buffer,pose,normal,x,y,z,values[index+3],values[index+4],
                 packedLight,packedOverlay,-values[index+5],values[index+6],values[index+7],part.red(),part.green(),part.blue());
+    }
+
+    /** -Dprojectseele.skinCheckR66=true: every part skinned side by side is skinned again alone and compared. */
+    private static final boolean SKIN_CHECK=Boolean.getBoolean("projectseele.skinCheckR66");
+    private static long skinChecked,skinDiffered;
+
+    /** A part whose skin this frame's pose has changed: see {@link #skinAhead}. */
+    private static final class SkinJob
+    {
+        final MeshPart part;final GeoBone bone;final JointSkin skin;final PosedMeshCacheR52 cache;boolean done;
+        SkinJob(MeshPart part,GeoBone bone,JointSkin skin,PosedMeshCacheR52 cache){this.part=part;this.bone=bone;this.skin=skin;this.cache=cache;}
+    }
+
+    /**
+     * R66: skins every part of this body that its pose has changed, before the first of them is drawn, shared out
+     * over SkinWorkersR66. The parts are found as the bones will be walked (a hidden bone's part is not drawn, and
+     * not skinned here), and each is then found done when its bone comes up. A bone turned after this (a later
+     * writer in the same pass) is seen by its part's own cache, which skins that part again as it always did.
+     */
+    private void skinAhead(T animatable,GeoBone root,float partialTick)
+    {
+        MeshData mesh=getMesh(this.meshSelector.apply(animatable));
+        if(mesh==null||mesh.joints().isEmpty())return;
+        var jobs=new java.util.ArrayList<SkinJob>();
+        gatherSkins(animatable,mesh,root,partialTick,jobs);
+        if(jobs.size()<2)return;
+        Runnable[] tasks=new Runnable[jobs.size()];
+        for(int i=0;i<tasks.length;i++)
+        {
+            SkinJob job=jobs.get(i);
+            tasks[i]=()->job.done=skinVertices(mesh,job.part,job.bone,job.cache.commonAncestor())==job.skin.scratch();
+        }
+        SkinWorkersR66.run(tasks);
+        if(SKIN_CHECK)for(SkinJob job:jobs)if(job.done)
+        {
+            // Review: the same part once more on this thread alone; the two results are the same numbers or a part was shared.
+            float[] shared=job.skin.scratch().clone();
+            skinVertices(mesh,job.part,job.bone,job.cache.commonAncestor());
+            skinChecked++;
+            if(!java.util.Arrays.equals(shared,job.skin.scratch()))skinDiffered++;
+            if(skinChecked%20000==0||skinDiffered==1)com.projectseele.ProjectSeele.LOGGER.info("R66SKINCHECK parts {} differing {}",skinChecked,skinDiffered);
+        }
+        for(SkinJob job:jobs)if(job.done)job.cache.remember(job.skin);
+    }
+
+    private void gatherSkins(T animatable,MeshData mesh,GeoBone bone,float partialTick,java.util.List<SkinJob> jobs)
+    {
+        if(!bone.isHidden()&&this.partVisibility.test(animatable,bone))
+        {
+            MeshPart part=mesh.parts().get(bone.getName());
+            JointSkin skin=part==null?null:mesh.joints().get(bone.getName());
+            if(skin!=null)
+            {
+                PosedMeshCacheR52 cache=prepareSkin(animatable,bone,skin,partialTick);
+                if(!cache.sampled(skin))jobs.add(new SkinJob(part,bone,skin,cache));
+            }
+        }
+        if(!bone.isHidingChildren())for(GeoBone child:bone.getChildBones())gatherSkins(animatable,mesh,child,partialTick,jobs);
     }
 
     private static PosedMeshCacheR52 prepareSkin(Object owner,GeoBone bone,JointSkin skin,float partial)

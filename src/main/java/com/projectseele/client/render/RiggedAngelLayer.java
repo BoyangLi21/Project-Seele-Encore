@@ -25,6 +25,21 @@ public final class RiggedAngelLayer<T extends GeoAnimatable> extends GeoRenderLa
     private static final Set<ResourceLocation> ATTEMPTED=new HashSet<>();
     private final ResourceLocation resource;
     private record Model(String[] bones,float[] vertices,int[] indices,float[] weights,MeshCorners corners,float[] skinned) {}
+    /**
+     * R66: the last body skinned from a mesh, in the model's own space, with the bones it was skinned for. A shader
+     * pack draws an Angel twice a frame (shadow map, picture) from the same bones: the second time the blend is not
+     * worked out again. Two Angels of one mesh take turns at it and gain nothing.
+     * -Dprojectseele.angelSkinKeptR66=false: skinned on every draw, as before.
+     */
+    private static final class Kept
+    {
+        java.lang.ref.WeakReference<Object> body=new java.lang.ref.WeakReference<>(null);
+        float[] bones=new float[0],skinned=new float[0];
+    }
+    private static final Map<Model,Kept> KEPT=new IdentityHashMap<>();
+    private static final boolean KEEP=!"false".equals(System.getProperty("projectseele.angelSkinKeptR66"));
+    /** Review: draws that skinned, and draws that used what was kept. */
+    public static long skinnedDraws,keptDraws;
 
     public RiggedAngelLayer(GeoRenderer<T> renderer,ResourceLocation resource)
     {
@@ -90,6 +105,25 @@ public final class RiggedAngelLayer<T extends GeoAnimatable> extends GeoRenderLa
         boolean grounded=entity instanceof net.minecraft.world.entity.LivingEntity living&&AngelCombatPoseR31.needsGroundSupport(living);
         Matrix4f rootModel=grounded?EvaRigTransforms.model(root):null;float floor=Float.POSITIVE_INFINITY;
         float[] v=model.vertices,skinned=model.skinned;int[] sources=model.corners.sources();
+        // Everything the skinned body depends on: each bone against the root, whether it is stood on the ground,
+        // and the root itself then (the lift is worked out along it).
+        float[] pose=KEEP?new float[matrices.length*16+17]:null;
+        if(KEEP)
+        {
+            for(int i=0;i<matrices.length;i++)matrices[i].get(pose,i*16);
+            pose[matrices.length*16]=grounded?1:0;
+            if(grounded)rootModel.get(pose,matrices.length*16+1);
+            Kept kept=KEPT.get(model);
+            if(kept!=null&&kept.body.get()==entity&&kept.skinned.length==skinned.length&&Arrays.equals(kept.bones,pose))
+            {
+                System.arraycopy(kept.skinned,0,skinned,0,skinned.length);
+                Matrix4f drawn=stack.last().pose();Matrix3f drawnNormal=stack.last().normal();
+                for(int at=0;at<skinned.length;at+=6)MeshVertexWriter.transform(skinned,at,drawn,drawnNormal);
+                DirectMeshWriter.write(target,skinned,model.corners.inputs(),v,1,overlay,light);
+                keptDraws++;
+                return;
+            }
+        }
         for(int input=0;input<sources.length;input++)
         {
             int i=sources[input]*8,j=sources[input]*4;
@@ -130,13 +164,19 @@ public final class RiggedAngelLayer<T extends GeoAnimatable> extends GeoRenderLa
             // four fall directions. Translate the rigid assembly, never scale
             // limbs or run an approximate second skinning pass.
             Vector3f lift=grounded?inverseRoot.transformDirection(new Vector3f(0,.016F-floor,0)):null;
-            Matrix4f pose=stack.last().pose();Matrix3f normalPose=stack.last().normal();
-            for(int at=0;at<skinned.length;at+=6)
+            Matrix4f drawn=stack.last().pose();Matrix3f normalPose=stack.last().normal();
+            if(grounded)for(int at=0;at<skinned.length;at+=6){skinned[at]+=lift.x;skinned[at+1]+=lift.y;skinned[at+2]+=lift.z;}
+            if(KEEP)
             {
-                if(grounded){skinned[at]+=lift.x;skinned[at+1]+=lift.y;skinned[at+2]+=lift.z;}
-                MeshVertexWriter.transform(skinned,at,pose,normalPose);
+                Kept kept=KEPT.computeIfAbsent(model,made->new Kept());
+                if(kept.skinned.length!=skinned.length)kept.skinned=new float[skinned.length];
+                System.arraycopy(skinned,0,kept.skinned,0,skinned.length);
+                kept.bones=pose;
+                if(kept.body.get()!=entity)kept.body=new java.lang.ref.WeakReference<>(entity);
             }
+            for(int at=0;at<skinned.length;at+=6)MeshVertexWriter.transform(skinned,at,drawn,normalPose);
             DirectMeshWriter.write(target,skinned,model.corners.inputs(),v,1,overlay,light);
+            skinnedDraws++;
         }
     }
 }
