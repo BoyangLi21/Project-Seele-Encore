@@ -780,12 +780,20 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public EvaUnit01Entity(EntityType<? extends EvaUnit01Entity> type, Level level)
     {
         super(type, level);
-        // One stride onto a ledge up to about two fifths of its height, as a
-        // person steps onto a bench. The front sole is set on the ledge and
-        // the drawn body rises onto it (EvaStepSmoothingR57); taller ledges
-        // are climbed with Space.
-        this.setMaxUpStep(20F);
+        // One stride onto a ledge up to a sixth of its height, as a person
+        // steps onto a stair. The front sole is set on the ledge and the drawn
+        // body rises onto it (EvaStepSmoothingR57); taller ledges are climbed
+        // with Space.
+        this.setMaxUpStep(STEP_UP-1F);
     }
+
+    /**
+     * What the body steps up in a stride (blocks): maxUpStep and the step attribute's one. R66 (the owner,
+     * 2026-12-03): 21 until then, and a Unit walking at a building of five storeys went up onto its roof; a wood
+     * does not need it (its trees are walked through, EvaObstacleCollision.tree). EvaFieldActionsR45 climbs
+     * from here up.
+     */
+    public static final float STEP_UP=10F;
 
     public static AttributeSupplier.Builder createAttributes()
     {
@@ -4765,10 +4773,10 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     }
 
     /**
-     * R66 (the owner, 2026-12-02: standing by a building the legs cross, one up on it). The body steps up to 21
-     * blocks, onto a ledge as a man onto a bench, and vanilla takes the step wherever the box touches higher
-     * ground: a 17-block box brushing a building of five storeys went up onto its roof by a block of its edge,
-     * the body hung over the street, one foot on the roof and the other reaching twenty blocks down to the road.
+     * R66 (the owner, 2026-12-02: standing by a building the legs cross, one up on it). The body steps up to
+     * STEP_UP blocks (21 then), and vanilla takes the step wherever the box touches higher ground: a 17-block box
+     * brushing a building of five storeys went up onto its roof by a block of its edge, the body hung over the
+     * street, one foot on the roof and the other reaching twenty blocks down to the road.
      * The full step is taken only where something higher than a kerb stands under the middle of the body across
      * its way (EDGE_CORE either side of its centre, the box's whole length along it); otherwise a move steps a
      * kerb at most (EDGE_STEP) and the body goes along the building's side. Both sides of the connection ask the

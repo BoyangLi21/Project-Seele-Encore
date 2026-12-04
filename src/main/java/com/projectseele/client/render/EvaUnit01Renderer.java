@@ -607,6 +607,22 @@ public class EvaUnit01Renderer extends GeoEntityRenderer<EvaUnit01Entity>
                 ? UNIT02_WEAPONS_TEXTURE : COMMON_KNIFE_TEXTURE;
     }
 
+    /** R66: the mesh drawn on a weapon bone (lance, cannon, knife) for what the Unit holds now, or null (EvaArmWallR64). */
+    static ResourceLocation heldMeshR66(EvaUnit01Entity entity, String bone)
+    {
+        int weapon = entity.getWeapon();
+        return switch (bone)
+        {
+            case "knife" -> com.projectseele.entity.EvaWeaponHandlingR45.knifeVisible(entity, 0) ? knifeMeshResource(entity) : null;
+            case "cannon" -> weapon == EvaUnit01Entity.WEAPON_CANNON && !entity.hasFixedCannonR52() ? POSITRON_MESH
+                    : weapon == EvaUnit01Entity.WEAPON_RIFLE ? RIFLE_MESH : null;
+            case "lance" -> weapon == EvaUnit01Entity.WEAPON_LANCE ? lanceMeshResource(entity)
+                    : weapon == EvaUnit01Entity.WEAPON_SWORD_R45 && !entity.isExperimentalUnit() && entity.getUnitVariant() == 2
+                    ? new ResourceLocation(ProjectSeele.MODID, "mesh/eva02_longsword.mesh.json") : null;
+            default -> null;
+        };
+    }
+
     public static ResourceLocation lanceMeshResource(EvaUnit01Entity entity)
     {
         // Until Unit-02's dedicated weapon has its own reviewed stance, all

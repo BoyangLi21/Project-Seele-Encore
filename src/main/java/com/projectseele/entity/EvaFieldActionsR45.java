@@ -43,10 +43,10 @@ public final class EvaFieldActionsR45
     public static final String CLIMB="climb_up";
     /**
      * Ledges Space takes the EVA onto (blocks above its feet): lower ones it
-     * walks up; up to hip height it steps up, above that it climbs, up to
-     * what its hands reach overhead.
+     * walks up (CLIMB_LOW is the body's step); up to hip height it steps up,
+     * above that it climbs, up to what its hands reach overhead.
      */
-    private static final double CLIMB_LOW=20,CLIMB_HIGH=64;
+    private static final double CLIMB_LOW=EvaUnit01Entity.STEP_UP,CLIMB_HIGH=64;
     private static boolean stableOwner(EvaUnit01Entity e)
     {return stableOwner(e,false);}
     private static boolean stableOwner(EvaUnit01Entity e,boolean climbing)

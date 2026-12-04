@@ -412,7 +412,7 @@ public final class EvaPoseGraph
         // The blend from the pose before may have moved the pelvis and turned the legs: the feet go back where they stand.
         if(planted)EvaPlantedGaitR64.finishLegs(entity,model,modelToWorld);
         // R64 (M3): and its arms keep out of walls.
-        if(planted){EvaArmWallR64.apply(entity,model,modelToWorld);EvaPoseContinuity.trace(entity,model,"arm.wall");}
+        if(planted){EvaArmWallR64.apply(entity,model,modelToWorld,partialTick);EvaPoseContinuity.trace(entity,model,"arm.wall");}
         // Follow-through, the joint limits and the settle each turn a shin: seated again before the soles are checked.
         seatHinges(model);
         if(!planted)EvaGroundContactR56.keepSolesUp(entity,model,modelToWorld);
@@ -438,6 +438,9 @@ public final class EvaPoseGraph
         // And holding it afterwards, in the old lance stance: the left hand is brought onto the shaft.
         else if(entity.getWeapon()==EvaUnit01Entity.WEAPON_LANCE&&!entity.isPilotProne()&&armsControllerActive(entity))
             EvaLanceRigR66.held(entity,model,partialTick);
+        // R66: in every other pose whose arms are the body's own, they and the weapon in hand keep out of walls,
+        // and a blow stops where it meets one (EvaArmWallR64). After the lance's hold, which sets the other hand on it.
+        if(!planted&&EvaArmWallR64.runs(entity)){EvaArmWallR64.apply(entity,model,modelToWorld,partialTick);EvaPoseContinuity.trace(entity,model,"arm.wall.r66");}
         // R66: on a climb the hands are kept within what a wrist does (EvaClimbHandsR66). Last of all: the layers
         // above solve the arms again by the elbow alone, and the shaft wall's pose is written whole.
         if(com.projectseele.entity.EvaClimbHandsR66.climbing(entity))for(String side:new String[]{"l","r"})

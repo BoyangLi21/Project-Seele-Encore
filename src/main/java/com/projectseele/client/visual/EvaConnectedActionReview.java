@@ -44,13 +44,26 @@ public final class EvaConnectedActionReview
     private static final boolean STEPS=Boolean.getBoolean("projectseele.tourStepsR57");
     private static final boolean CLIMB=Boolean.getBoolean("projectseele.tourClimbR57");
     /**
-     * -Dprojectseele.tourBuildingR66=true (tourEnd=340): a building 18 high (under the body's step of 21) along the
-     * left of the lane, its side a block clear of the standing box; the Unit walks ahead drifting into it (ticks 40
-     * to 130), through four trees (oak and fancy oak, grown by their features), stands, then walks straight onto a
-     * step 20 high across the lane (200 to 300). R66: the box going up onto a roof by its edge, the legs, a wood,
-     * a full step.
+     * -Dprojectseele.tourBuildingR66=true (tourEnd=400): a building 18 high along the left of the lane, its side a
+     * block clear of the standing box; the Unit walks ahead drifting into it (ticks 40 to 130), through four trees
+     * (oak and fancy oak, grown by their features), stands, then walks straight on (200 to 360) over a kerb 2 high,
+     * up a step 10 high across the lane (the body's whole step, EvaUnit01Entity.STEP_UP), and against a ledge 12
+     * higher on it, which stops it: there Space once (the step up, EvaFieldActionsR45). R66: the box going up onto
+     * a roof by its edge, the legs, a wood, the step lowered from 21 to 10 (the owner, 2026-12-03). R66BUILDINGTOUR
+     * lines say where it is every five ticks.
      */
     private static final boolean BUILDING_R66=Boolean.getBoolean("projectseele.tourBuildingR66");
+    private static double buildingZR66=Double.NaN;
+    private static int buildingJumpR66=-1;
+    /**
+     * -Dprojectseele.tourWallR66=true (tourEnd=900, with -Dprojectseele.armWallDiagR66=true): a street 21 blocks wide
+     * between two walls of glass 70 high, as Tokyo-3's between its towers (the box 17 wide has two blocks either
+     * side). With each of fists, knife, lance, rifle and positron cannon in turn the Unit walks along it, stands,
+     * turns to face the left-hand wall (east) two blocks off and stands, and with fists, knife and lance strikes it. R66
+     * (the owner, 2026-12-03): the arms and the weapon keep out of the walls, a blow stops at the wall with sparks.
+     */
+    private static final boolean WALL_R66=Boolean.getBoolean("projectseele.tourWallR66");
+    private static double wallZR66=Double.NaN;
     /**
      * -Dprojectseele.tourPerchR66=true (tourEnd=260, with -Dprojectseele.perchLogR66=true): a platform 20 high across
      * the lane, 30 to 60 blocks ahead. The Unit walks onto it (the full step), across it, and stops once its middle is
@@ -268,7 +281,7 @@ public final class EvaConnectedActionReview
             // A tour that built terrain clears it two ticks before its end; the
             // server needs time to run those commands before the client stops,
             // or half a hill stays in the save and blocks every later tour.
-            if (tick >= TOUR_END + (HILL || STEEP_R64 || STREET_R64 || STEPS || CLIMB || BUILDING_R66 || PERCH_R66 ? TERRAIN_GRACE : HOME_GRACE_R64)) finish(mc, "complete");
+            if (tick >= TOUR_END + (HILL || STEEP_R64 || STREET_R64 || STEPS || CLIMB || BUILDING_R66 || PERCH_R66 || WALL_R66 ? TERRAIN_GRACE : HOME_GRACE_R64)) finish(mc, "complete");
             return;
         }
         if (RIFLE)
@@ -656,6 +669,7 @@ public final class EvaConnectedActionReview
         if(LEAP_R64){leapR64(mc,eva);positionCamera(mc,eva);return;}
         if(HILL){hillR60(mc,lane(eva));positionCamera(mc,eva);return;}
         if(STEEP_R64){steepR64(mc,eva,lane(eva));positionCamera(mc,eva);return;}
+        if(WALL_R66){wallR66(mc,eva,lane(eva));positionCamera(mc,eva);return;}
         if(STREET_R64){streetR64(mc,eva,lane(eva));positionCamera(mc,eva);return;}
         if(STRIKE){strikeR60(mc,eva);positionCamera(mc,eva);return;}
         if(ATF){atFieldR63(mc,eva);positionCamera(mc,eva);return;}
@@ -673,7 +687,7 @@ public final class EvaConnectedActionReview
         if(ANSWER){answerR63(mc,eva);positionCamera(mc,eva);return;}
         if(STOMP){stompR63(mc,eva);positionCamera(mc,eva);return;}
         int t=tick+TOUR_START;
-        boolean move=PERCH_R66?t>=40&&!perchStopR66(eva):BUILDING_R66?t>=40&&t<130||t>=200&&t<300:CLIMB?t>=40&&t<104||t>=134&&t<166||t>=222&&t<236
+        boolean move=PERCH_R66?t>=40&&!perchStopR66(eva):BUILDING_R66?t>=40&&t<130||t>=200&&t<360:CLIMB?t>=40&&t<104||t>=134&&t<166||t>=222&&t<236
                 :t>=40&&t<Math.max(140,DASH_END+10)||t>=360&&t<420||t>=500&&t<580||t>=720&&t<800
                 ||t>=840&&t<900||t>=1000&&t<1060||t>=1270&&t<1330||t>=1470&&t<1530;
         mc.options.keyUp.setDown(move);mc.player.input.up=move;mc.player.input.forwardImpulse=move?1:0;mc.player.zza=move?1:0;mc.player.xxa=0;
@@ -721,16 +735,30 @@ public final class EvaConnectedActionReview
             String block=at(1)?" minecraft:stone":" minecraft:air";
             // The building: from a block past the box's left side (lane + 8.5) outward, 22 high, along the walk.
             mc.player.connection.sendCommand("fill "+(x+10)+" -60 -100 "+(x+24)+" -43 -30"+block);
-            // The step across the lane further on.
-            mc.player.connection.sendCommand("fill "+(x-24)+" -60 6 "+(x+24)+" -41 30"+block);
+            // Further on across the lane: a kerb 2 high, a step 10 high (the body's whole step) and on it a ledge 12 higher.
+            mc.player.connection.sendCommand("fill "+(x-24)+" -60 -20 "+(x+24)+" -59 -17"+block);
+            mc.player.connection.sendCommand("fill "+(x-24)+" -60 6 "+(x+24)+" -51 40"+block);
+            mc.player.connection.sendCommand("fill "+(x-24)+" -50 18 "+(x+24)+" -39 40"+block);
             if(at(1))for(String tree:new String[]{"oak "+(x-2)+" -60 -70","fancy_oak "+(x+3)+" -60 -55","oak "+(x-6)+" -60 -45","fancy_oak "+(x+1)+" -60 -32"})
             {
                 String[] parts=tree.split(" ");
                 mc.player.connection.sendCommand("place feature minecraft:"+parts[0]+" "+parts[1]+" "+parts[2]+" "+parts[3]);
             }
-            else mc.player.connection.sendCommand("fill "+(x-14)+" -60 -80 "+(x+9)+" -30 -20 minecraft:air replace #minecraft:logs");
-            if(!at(1))mc.player.connection.sendCommand("fill "+(x-14)+" -60 -80 "+(x+9)+" -30 -20 minecraft:air replace #minecraft:leaves");
+            // In two halves along the walk: a fill takes at most 32768 blocks, and the whole wood is 45384.
+            else for(String tag:new String[]{"logs","leaves"})for(String z:new String[]{" -80 "," -50 "})
+                mc.player.connection.sendCommand("fill "+(x-14)+" -60"+z+(x+9)+" -30 "+(z.equals(" -80 ")?-51:-20)+" minecraft:air replace #minecraft:"+tag);
         }
+        if(BUILDING_R66&&t>=40&&t%5==0)
+        {
+            // Stopped against the ledge on the step (its feet on the step, no headway in five ticks): Space, once.
+            if(buildingJumpR66<0&&t>=200&&move&&eva.getY()>-50.5&&eva.getY()<-49.5&&!Double.isNaN(buildingZR66)&&Math.abs(eva.getZ()-buildingZR66)<.3)
+                buildingJumpR66=t;
+            buildingZR66=eva.getZ();
+            com.projectseele.ProjectSeele.LOGGER.info("R66BUILDINGTOUR t {} z {} y {} ground {} input {} step {} climb {}",t,
+                    String.format(java.util.Locale.ROOT,"%.2f",eva.getZ()),String.format(java.util.Locale.ROOT,"%.2f",eva.getY()),eva.onGround(),move,
+                    String.format(java.util.Locale.ROOT,"%.1f",eva.getStepHeight()),com.projectseele.entity.EvaFieldActionsR45.active(eva));
+        }
+        if(BUILDING_R66)mc.options.keyJump.setDown(buildingJumpR66>=0&&t>=buildingJumpR66&&t<buildingJumpR66+3);
         // A plain jump, then one with the hammer and one with the kick.
         if(JUMP)mc.options.keyJump.setDown(t>=50&&t<53||t>=100&&t<103||t>=150&&t<153);
         // The jump leaves the ground after its squat (seven ticks).
@@ -846,6 +874,32 @@ public final class EvaConnectedActionReview
      * tourEnd=340 for a run (460 for a walk). The log carries R64STEEP lines: when it reached the top, when it
      * was dropped.
      */
+    private static void wallR66(Minecraft mc,EvaUnit01Entity eva,int x)
+    {
+        int t=tick;
+        if(at(1))wallZR66=eva.getZ();
+        int z0=(int)Math.floor(wallZR66);
+        if(at(1)||at(TOUR_END-2))
+        {
+            // The street's inside is x-10 to x+10: the unit's middle (x+0.5) is 10.5 from either wall.
+            String block=at(1)?" minecraft:glass":" minecraft:air";
+            for(int side:new int[]{-11,11})mc.player.connection.sendCommand("fill "+(x+side)+" -60 "+(z0-20)+" "+(x+side)+" 9 "+(z0+240)+block);
+        }
+        // Each weapon's part: armed at its start, walks from +40 to +70 (the turn back from the part before done,
+        // or it walks off askew toward a wall), faces the left-hand wall from +80 to +150.
+        String[] weapons={"fists","knife","lance","rifle","cannon"};
+        int part=Math.min(weapons.length-1,Math.max(0,(t-1)/180)),local=t-1-part*180;
+        if(local==0)mc.player.connection.sendCommand(ARM+weapons[part]);
+        boolean walk=local>=40&&local<70;
+        mc.options.keyUp.setDown(walk);mc.player.input.up=walk;mc.player.input.forwardImpulse=walk?1:0;mc.player.zza=walk?1:0;mc.player.xxa=0;
+        mc.options.keySprint.setDown(false);
+        mc.player.setYRot(local>=80&&local<150?-90:0);mc.player.setXRot(0);
+        if(part<=2&&(local==110||local==122||local==134))send(ServerboundEvaControlPacket.ACTION_MELEE);
+        if(t%5==0)com.projectseele.ProjectSeele.LOGGER.info("R66WALLTOUR t {} weapon {} local {} x {} z {} yaw {}",t,weapons[part],local,
+                String.format(java.util.Locale.ROOT,"%.2f",eva.getX()),String.format(java.util.Locale.ROOT,"%.2f",eva.getZ()),
+                String.format(java.util.Locale.ROOT,"%.0f",eva.getYRot()));
+    }
+
     private static final boolean STEEP_R64=Boolean.getBoolean("projectseele.tourSteepR64");
     private static final String STEEP_GAIT_R64=System.getProperty("projectseele.tourSteepGaitR64","run");
     private static final int STEEP_FOOT_R64=-60,STEEP_RISE_R64=130,STEEP_TOP_R64=40;
