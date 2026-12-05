@@ -42,7 +42,10 @@ public final class SeeleNetwork
     // 97 adds a synchronized flag on Sachiel: its arms drawn in for the street march (SachielSqueezeR66).
     // 98: no packet changes, but that flag now means arms let down for a face-first walk where it meant a sideways
     // edge: a 97 peer would draw the arms turned about their length while the Angel walks forward.
-    private static final String PROTOCOL_VERSION = "98";
+    // 99 adds the prologue viewer's "first shot whole" (ServerboundSachielPrologueReadyR66), and the start packet's
+    // elapsed may be -1: the show waits on its first frame while the stage's chunks reach the viewers. A 98 peer has
+    // no packet for the one and would run the clock from -1 on the other.
+    private static final String PROTOCOL_VERSION = "99";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
@@ -241,6 +244,9 @@ public final class SeeleNetwork
         CHANNEL.messageBuilder(ClientboundLaunchSurfacingR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ClientboundLaunchSurfacingR66::encode).decoder(ClientboundLaunchSurfacingR66::new)
                 .consumerMainThread(ClientboundLaunchSurfacingR66::handle).add();
+        CHANNEL.messageBuilder(ServerboundSachielPrologueReadyR66.class,id++,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ServerboundSachielPrologueReadyR66::encode).decoder(ServerboundSachielPrologueReadyR66::new)
+                .consumerMainThread(ServerboundSachielPrologueReadyR66::handle).add();
         com.projectseele.world.DeadSeaReadingR45.installBridge((player,challenge)->CHANNEL.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),new ClientboundDeadSeaReadChallengeR45(
                         challenge.nonce(),challenge.revision(),challenge.pages())));

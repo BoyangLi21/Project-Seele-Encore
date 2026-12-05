@@ -43,10 +43,29 @@ public final class SachielPrologueR66
     private static final double EFFECT_RANGE = 900;
     /** When the stage moves with the shots, it loads the next shot's chunks this long before the cut. */
     private static final int PRELOAD = 60;
+    /**
+     * The opening (R66, the owner 2026-12-05: the stage first, the static only when that runs late). The order is
+     * given; the show waits on its first frame while the stage's chunks go to every viewer's client and are built in
+     * the first shot's view, the clients covering it with the feed's static (SachielPrologueClientR66). It begins
+     * when every viewer has said its picture is whole (ServerboundSachielPrologueReadyR66), or after
+     * {@link #OPENING_MOST} ticks with the clients still covering what is missing.
+     * -Dprojectseele.prologueOpeningWaitR66=false begins at once, as before.
+     * The first picture took 93-114 ticks right after a join and 123-139 right after coming back from the overworld
+     * on the review rig (12-05). Past the limit the show runs under the static, its first lines unseen, so the limit
+     * sits above the slowest measured; the static lasts as long either way.
+     */
+    private static final boolean OPENING_WAIT = !"false".equals(System.getProperty("projectseele.prologueOpeningWaitR66"));
+    private static final int OPENING_MOST = 160;
 
     private static final class Run
     {
-        final long started, generation;
+        final long generation;
+        /** The show's tick 0; while it waits on its first frame, the tick now. */
+        long started;
+        /** The show runs; false while it waits on its first frame for the viewers ({@link #OPENING_MOST}). */
+        boolean rolling;
+        int waited;
+        final Set<UUID> ready = new HashSet<>();
         final Route route;
         final Vec3 centre;
         final Vec3[] shotCentres = new Vec3[CUTS.length];
@@ -114,6 +133,7 @@ public final class SachielPrologueR66
         data.sachielPrologueSeenR66 = true;
         data.setDirty();
         var run = new Run(level, level.getGameTime(), data.generationR43, route);
+        run.rolling = !OPENING_WAIT;
         RUNS.put(level, run);
         Vec3 from = route.along(0, 0);
         retain(level, from);
@@ -134,9 +154,46 @@ public final class SachielPrologueR66
             if (level.addFreshEntity(actor)) { run.actor = actor.getUUID(); run.actorId = actor.getId(); run.stage.pair(actor); }
         }
         tell(level, run, true);
-        ProjectSeele.LOGGER.info("R66 Sachiel UN prologue started: generation={} actor={} legA={}..{} legB={}..{} jump={} stage moves={}",
-                run.generation, run.actor == null ? "refused" : actor.getId(), from, route.along(0, route.length(0)), route.along(1, 0), route.end(), route.jumps(), run.moves);
+        // Nobody to wait for: no participant watches with the camera.
+        if (!run.rolling && run.watching.isEmpty()) roll(level, run, "no viewer");
+        ProjectSeele.LOGGER.info("R66 Sachiel UN prologue started: generation={} actor={} legA={}..{} legB={}..{} jump={} stage moves={} opening {}",
+                run.generation, run.actor == null ? "refused" : actor.getId(), from, route.along(0, route.length(0)), route.along(1, 0), route.end(), route.jumps(), run.moves,
+                run.rolling ? "at once" : "after the viewers' first picture, " + OPENING_MOST + " ticks at most");
         return true;
+    }
+
+    /** A viewer's client holds the first shot whole (ServerboundSachielPrologueReadyR66). */
+    public static void ready(ServerPlayer player)
+    {
+        var run = RUNS.get(player.serverLevel());
+        if (run != null && !run.rolling && run.watching.contains(player.getUUID())) run.ready.add(player.getUUID());
+    }
+
+    /** The show begins: its clock starts from this tick, and every client is told again (bystanders for the first time). */
+    private static void roll(ServerLevel level, Run run, String why)
+    {
+        run.rolling = true;
+        run.started = level.getGameTime();
+        run.told.clear();
+        tell(level, run, true);
+        ProjectSeele.LOGGER.info("R66 Sachiel UN prologue opened after {} ticks on its first frame ({}): {} of {} viewers ready, stage {}",
+                run.waited, why, run.ready.size(), run.watching.size(), run.stage.report());
+    }
+
+    /** One tick of the wait on the first frame: the stage goes on sending; the clock stays at 0. */
+    private static void waitOpening(ServerLevel level, Run run)
+    {
+        run.started = level.getGameTime();
+        run.waited++;
+        if (run.waited % 40 == 0) tell(level, run, true);
+        List<ServerPlayer> watching = new ArrayList<>();
+        boolean all = true;
+        for (var player : level.players())
+            if (run.watching.contains(player.getUUID())) { watching.add(player); all &= run.ready.contains(player.getUUID()); }
+        run.stage.tick(watching);
+        if (watching.isEmpty()) roll(level, run, "no viewer left");
+        else if (all) roll(level, run, "every picture whole");
+        else if (run.waited >= OPENING_MOST) roll(level, run, "the most it waits");
     }
 
     /** Enter in the cinematic or /seele sortie skip: only a mission participant (or an operator) may cut it short. */
@@ -169,6 +226,11 @@ public final class SachielPrologueR66
             if (!"sachiel".equals(data.active) || !"alert".equals(data.phase) || data.generationR43 != run.generation)
             {
                 finish(level, run, false);
+                continue;
+            }
+            if (!run.rolling)
+            {
+                waitOpening(level, run);
                 continue;
             }
             int elapsed = (int) (level.getGameTime() - run.started);
@@ -243,7 +305,8 @@ public final class SachielPrologueR66
      */
     private static void tell(ServerLevel level, Run run, boolean active)
     {
-        int elapsed = (int) (level.getGameTime() - run.started);
+        // -1: the show waits on its first frame; only the participants are told, so that their camera goes there.
+        int elapsed = run.rolling ? (int) (level.getGameTime() - run.started) : -1;
         var participants = new HashSet<>(CombatCommandBriefR47.recipients(level, null));
         int actorId = run.actorId;
         double[] route = run.route.encode();
@@ -257,7 +320,7 @@ public final class SachielPrologueR66
             }
             boolean camera = participants.contains(player);
             double distance = Math.sqrt(player.position().subtract(run.centre).horizontalDistanceSqr());
-            if (run.told.contains(player.getUUID()) || !camera && distance > EFFECT_RANGE) continue;
+            if (run.told.contains(player.getUUID()) || !camera && (distance > EFFECT_RANGE || !run.rolling)) continue;
             if (camera) run.watching.add(player.getUUID());
             SeeleNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new ClientboundSachielPrologueR66(true, camera, elapsed, actorId, route));
             run.told.add(player.getUUID());
@@ -267,7 +330,7 @@ public final class SachielPrologueR66
     private static void finish(ServerLevel level, Run run, boolean handBack)
     {
         RUNS.remove(level);
-        int elapsed = (int) (level.getGameTime() - run.started);
+        int elapsed = run.rolling ? (int) (level.getGameTime() - run.started) : 0;
         run.stage.close();
         for (UUID id : run.owned) { Entity e = level.getEntity(id); if (e != null) e.discard(); }
         tell(level, run, false);

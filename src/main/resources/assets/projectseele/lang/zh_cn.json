@@ -3583,6 +3583,7 @@
   "hud.projectseele.prologue.skip": "Enter · 跳过序幕",
   "hud.projectseele.prologue.subtitle": "%s：%s",
   "hud.projectseele.prologue.signal": "信号中断 · 正在重新连接",
+  "hud.projectseele.prologue.acquire": "联合国军监视影像 · 接入中",
   "subtitles.projectseele.prologue_impact": "导弹在屏障上炸开",
   "subtitles.projectseele.prologue_craft_explosion": "飞机爆炸",
   "subtitles.projectseele.prologue_crash": "残骸坠地",

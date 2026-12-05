@@ -3583,6 +3583,7 @@
   "hud.projectseele.prologue.skip": "Enter · Skip prologue",
   "hud.projectseele.prologue.subtitle": "%s: %s",
   "hud.projectseele.prologue.signal": "SIGNAL LOST · RECONNECTING",
+  "hud.projectseele.prologue.acquire": "UN SURVEILLANCE FEED · ACQUIRING",
   "subtitles.projectseele.prologue_impact": "Missile bursts on a barrier",
   "subtitles.projectseele.prologue_craft_explosion": "Aircraft explodes",
   "subtitles.projectseele.prologue_crash": "Wreck crashes",

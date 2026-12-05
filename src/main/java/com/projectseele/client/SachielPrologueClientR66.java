@@ -97,6 +97,26 @@ public final class SachielPrologueClientR66
     private static int heldBefore = -1, shotCounted = -1;
     private static long handBackCheck = Long.MIN_VALUE;
     private static boolean handBackRetried;
+    /**
+     * The opening (R66, the owner 2026-12-05: the stage first, the static only when that runs late). The stage's
+     * chunks reach this client and are built in the first shot's view over its first seconds; until then that shot
+     * is pieces of ground over white (under a shader pack the far view is left out near the camera). The server waits
+     * on the first frame ({@code holding}: start packets with elapsed -1) while the camera stands there and the
+     * ground is built; static lies over the picture, as over a cut, from the moment the view is taken. Once the near
+     * ground in view is drawn (DhNearFillR61.whole) this client tells the server, which begins the show when every
+     * viewer has, or after its own limit; the static lifts as the show begins with the picture whole, or, when the
+     * server began first, once the picture is whole and {@link #COVER_AFTER} ticks of the show at most.
+     * {@link #COVER_LEAST} ticks at least. {@code coverFrom} and {@code rolledAt} are game ticks (the view taken, the
+     * show begun); {@code coverTo} is the prologue's clock when the static began to lift (NaN before).
+     * -Dprojectseele.prologueOpeningCoverR66=false leaves the static out (the wait on the server still happens).
+     */
+    private static final boolean COVER = !"false".equals(System.getProperty("projectseele.prologueOpeningCoverR66"));
+    /** Review switch: a log line every 5 ticks of what the opening goes by, until the static lifts. */
+    private static final boolean COVER_TRACE = Boolean.getBoolean("projectseele.prologueOpeningTraceR66");
+    private static final int COVER_LEAST = 10, COVER_AFTER = 80, COVER_FADE = 12;
+    private static double coverTo = Double.NaN;
+    private static long coverFrom = Long.MIN_VALUE, rolledAt = Long.MIN_VALUE;
+    private static boolean holding, readySent;
 
     private SachielPrologueClientR66() {}
 
@@ -109,20 +129,25 @@ public final class SachielPrologueClientR66
         try { next = Route.decode(packet.route()); }
         catch (RuntimeException bad) { ProjectSeele.LOGGER.warn("R66 prologue route rejected", bad); return; }
         boolean fresh = !active || world != mc.level;
+        // elapsed -1: the show waits on its first frame for the stage (the opening above).
+        int elapsed = Math.max(0, packet.elapsed());
+        boolean wasHolding = holding;
+        holding = packet.elapsed() < 0;
         if (fresh)
         {
             blast = null; lastActor = null; steps = -1; shockAt = -1; drivenId = -1; clocked = false;
             DELAYED.clear(); SachielPrologueFxR66.clear();
-            processed = packet.elapsed() - 1;
+            processed = elapsed - 1;
         }
+        if (wasHolding && !holding) rolledAt = mc.level.getGameTime();
         world = mc.level;
         active = true;
         route = next;
         // The start packet comes again every two seconds: only the clock's target moves, never the clock itself.
-        origin = mc.level.getGameTime() - packet.elapsed();
+        origin = mc.level.getGameTime() - elapsed;
         actorId = packet.actor();
         SachielTacticsR34.walkSource = WALK;
-        if (blast == null && packet.elapsed() > N2_BLAST)
+        if (blast == null && elapsed > N2_BLAST)
         {
             // Joined after the mine went off: the cloud still stands where the actor stood.
             Vec3 at = SachielPrologueTimelineR66.actor(route, N2_BLAST);
@@ -134,6 +159,10 @@ public final class SachielPrologueClientR66
             heldBefore = mc.player == null ? -1 : held(mc, mc.player.chunkPosition(), mc.options.getEffectiveRenderDistance())[0];
             handBackCheck = Long.MIN_VALUE;
             shotCounted = -1;
+            coverTo = Double.NaN;
+            coverFrom = mc.level.getGameTime();
+            rolledAt = holding ? Long.MIN_VALUE : coverFrom;
+            readySent = false;
             camera = true;
             savedCamera = mc.options.getCameraType();
             if (mc.screen instanceof StaffConversationScreen) mc.setScreen(null);
@@ -145,7 +174,7 @@ public final class SachielPrologueClientR66
         var mc = Minecraft.getInstance();
         if (camera && savedCamera != null) mc.options.setCameraType(savedCamera);
         if (camera && mc.level != null) { handBackCheck = mc.level.getGameTime() + 100; handBackRetried = false; }
-        active = camera = false;
+        active = camera = holding = false;
         savedCamera = null;
         actorId = -1;
         route = null;
@@ -164,6 +193,41 @@ public final class SachielPrologueClientR66
                 if (dx * dx + dz * dz < near) { near = dx * dx + dz * dz; nearX = dx; nearZ = dz; }
             }
         return new int[] {held, cells, nearX, nearZ};
+    }
+
+    /**
+     * One tick of the opening: tells the server once the first picture is whole (or this client cannot tell), and
+     * lifts the static once the show has begun and the picture is whole, or {@link #COVER_AFTER} ticks into the show.
+     */
+    private static void opening(Minecraft mc)
+    {
+        long now = mc.level.getGameTime(), since = now - coverFrom;
+        int whole = DhNearFillR61.whole(mc.gameRenderer.getMainCamera().getPosition());
+        if (COVER_TRACE && since % 5 == 0)
+            ProjectSeele.LOGGER.info("R66 Sachiel UN prologue opening trace t={} holding={} whole={} fill={} chunks={}", since, holding, whole,
+                    String.format("%.2f", DhNearFillR61.current()), mc.level.getChunkSource().getLoadedChunksCount());
+        if (since < COVER_LEAST) return;
+        if (whole != 0 && !readySent)
+        {
+            readySent = true;
+            com.projectseele.network.SeeleNetwork.CHANNEL.sendToServer(new com.projectseele.network.ServerboundSachielPrologueReadyR66());
+            ProjectSeele.LOGGER.info("R66 Sachiel UN prologue opening: first picture {} after {} ticks on the stage{}", whole > 0 ? "whole" : "not judged (no Embeddium)",
+                    since, holding ? ", told the server" : " (the show had begun)");
+        }
+        if (holding || rolledAt == Long.MIN_VALUE) return;
+        boolean late = now - rolledAt >= COVER_AFTER;
+        if (whole == 0 && !late) return;
+        coverTo = clock;
+        ProjectSeele.LOGGER.info("R66 Sachiel UN prologue opening cover lifted {} ticks after the view was taken, {} after the show began ({})",
+                since, now - rolledAt, whole != 0 ? "picture whole" : "the most it stays into the show");
+    }
+
+    /** The opening cover's strength now: 1 until the picture is whole, then down to 0 over {@link #COVER_FADE} ticks. */
+    private static float cover(double t)
+    {
+        if (!COVER || !camera) return 0;
+        if (Double.isNaN(coverTo)) return 1;
+        return 1 - (float) Mth.smoothstep(Mth.clamp((t - coverTo) / COVER_FADE, 0, 1));
     }
 
     /** Five seconds after the directed view ends, and once more ten seconds later if chunks are still missing. */
@@ -205,6 +269,7 @@ public final class SachielPrologueClientR66
     /** One client tick of the prologue's clock: a tick forward, pulled a little toward the server's time. */
     private static void advanceClock(Minecraft mc)
     {
+        if (holding) { clock = clockBefore = 0; clocked = true; return; }
         double target = mc.level.getGameTime() - origin;
         clockBefore = clock;
         if (!clocked || Math.abs(target - clock) > 30) { clock = clockBefore = target; clocked = true; return; }
@@ -330,6 +395,9 @@ public final class SachielPrologueClientR66
         driveActor(mc);
         Vec3 a = actorAt(1);
         lastActor = a;
+        if (camera && Double.isNaN(coverTo)) opening(mc);
+        // On the first frame nothing happens yet: no events, sounds or steps before the show begins.
+        if (holding) return;
         for (int t = Math.max(processed + 1, now - 40); t <= now; t++) events(mc, t, a);
         processed = Math.max(processed, now);
         if (now % 400 == 210)
@@ -733,8 +801,9 @@ public final class SachielPrologueClientR66
         double t = elapsed(partial);
         float flash = n2Flash(t);
         if (flash > 0) g.fill(0, 0, width, height, (Math.round(flash * 255) << 24) | 0xFFF8EC);
-        float noise = signalLoss(t);
-        if (noise > 0) staticScreen(gui, g, width, height, noise, t);
+        float noise = signalLoss(t), cover = cover(t);
+        if (noise > 0 || cover > 0) staticScreen(gui, g, width, height, Math.max(noise, cover), t,
+                cover > noise ? "hud.projectseele.prologue.acquire" : "hud.projectseele.prologue.signal");
         float k = letterbox(t);
         int bars = Math.round(height * .1F * k), alpha = Math.round(k * 235);
         g.fill(0, 0, width, bars, alpha << 24);
@@ -754,8 +823,8 @@ public final class SachielPrologueClientR66
         for (var row : rows) { g.drawString(font, row, (width - font.width(row)) / 2, y, 0xFFFFFFFF, false); y += 10; }
     };
 
-    /** The picture breaking up over the cut: grey snow, rolling bars and the feed's lost-signal caption. */
-    private static void staticScreen(net.minecraftforge.client.gui.overlay.ForgeGui gui, net.minecraft.client.gui.GuiGraphics g, int width, int height, float k, double t)
+    /** The picture breaking up over the cut, or not yet come at the opening: grey snow, rolling bars and the feed's caption. */
+    private static void staticScreen(net.minecraftforge.client.gui.overlay.ForgeGui gui, net.minecraft.client.gui.GuiGraphics g, int width, int height, float k, double t, String caption)
     {
         int a = Math.round(k * 255);
         g.fill(0, 0, width, height, (Math.min(255, a) << 24) | 0x101214);
@@ -770,7 +839,7 @@ public final class SachielPrologueClientR66
         g.fill(0, band, width, band + height / 9, (Math.round(k * 90) << 24) | 0xD0D4D8);
         if (k > .6F)
         {
-            String text = I18n.get("hud.projectseele.prologue.signal");
+            String text = I18n.get(caption);
             var font = gui.getFont();
             g.drawString(font, text, (width - font.width(text)) / 2, height / 2 - 4, 0xFFE8ECEE, false);
         }

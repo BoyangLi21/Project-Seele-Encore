@@ -11,6 +11,7 @@ import java.util.function.Supplier;
  * R66 Sachiel UN prologue: start (with the camera for mission participants, effects only for others) or stop. The
  * client runs SachielPrologueTimelineR66 from {@code elapsed} on {@code route} (SachielPrologueTimelineR66.Route.encode:
  * leg A's point count, then x, y, z of both legs' points); {@code actor} is the walking actor's entity id.
+ * {@code elapsed} -1: the show waits on its first frame while the stage reaches the viewers (SachielPrologueR66).
  */
 public record ClientboundSachielPrologueR66(boolean active, boolean camera, int elapsed, int actor, double[] route)
 {

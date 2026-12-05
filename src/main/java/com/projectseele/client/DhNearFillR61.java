@@ -45,6 +45,14 @@ public final class DhNearFillR61
     private static int idleSamples = STALLED_SAMPLES;
     private static long progressed;
     private static volatile Vec3 sampledAt;
+    /** What the last sample from the eye found: some near ground in view not drawn yet. */
+    private static volatile boolean eyeMissing = true;
+    /**
+     * Samples from the eye in a row that counted the ground in view column by column (not the shortcut for an eye
+     * without sky, nor too few columns to judge) and found none of it missing.
+     */
+    private static volatile int eyeWhole;
+    private static boolean eyeCounted;
 
     /** The pack reads this as each picture begins. */
     public static double current()
@@ -55,6 +63,19 @@ public final class DhNearFillR61
         if (last != null && !feedPass()
                 && Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(last) > JUMP * JUMP) return 1;
         return fill;
+    }
+
+    /**
+     * The near ground in view is drawn (the Sachiel prologue's opening waits for it, R66): 1 when the last two samples,
+     * the last taken from within a jump of {@code camera}, counted the ground in view and found nothing missing, 0 when
+     * not, -1 when it cannot tell (no Embeddium). One sample is not enough: on the rig (x0, 12-05) one said "nothing
+     * missing" over a stage with 35 of 51 columns drawn, 2.5 s before the rest came.
+     */
+    public static int whole(Vec3 camera)
+    {
+        if (unavailable || !bind()) return -1;
+        Vec3 last = sampledAt;
+        return last != null && camera.distanceToSqr(last) <= JUMP * JUMP && !eyeMissing && eyeWhole >= 2 ? 1 : 0;
     }
 
     /** The command feed draws the world again inside a frame from a camera of its own, far from the eye. */
@@ -82,6 +103,11 @@ public final class DhNearFillR61
             return;
         }
         fill = missing ? 1F : Math.max(0F, fill - RELEASE_PER_SAMPLE);
+        if (!feedPass())
+        {
+            eyeMissing = missing;
+            eyeWhole = !missing && eyeCounted ? eyeWhole + 1 : 0;
+        }
     }
 
     private static boolean nearTerrainMissing(Minecraft minecraft, Frustum frustum, Vec3 camera, Object renderer)
@@ -96,6 +122,7 @@ public final class DhNearFillR61
         {
             arrived = sampledAt == null || camera.distanceToSqr(sampledAt) > JUMP * JUMP;
             sampledAt = camera;
+            eyeCounted = false;
         }
         if (!level.canSeeSky(BlockPos.containing(camera)))
         {
@@ -128,6 +155,7 @@ public final class DhNearFillR61
             }
         }
         if (!eye) return columns >= MINIMUM_COLUMNS && built < columns * BUILT_FRACTION;
+        eyeCounted = columns >= MINIMUM_COLUMNS;
         LongOpenHashSet before = waiting;
         waiting = found;
         found = before;
