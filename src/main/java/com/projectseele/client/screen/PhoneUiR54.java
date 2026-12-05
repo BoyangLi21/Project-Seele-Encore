@@ -61,7 +61,13 @@ final class PhoneUiR54
 
     static int text(GuiGraphics g,Font font,Theme theme,String content,int x,int y,int w,int h,int scroll)
     {
-        List<FormattedCharSequence> rows=font.split(Component.literal(content),Math.max(20,w-12));
+        return text(g,font,theme,Component.literal(content),x,y,w,h,scroll);
+    }
+
+    /** Styled text keeps its own colours; unstyled parts take the theme's text colour. */
+    static int text(GuiGraphics g,Font font,Theme theme,Component content,int x,int y,int w,int h,int scroll)
+    {
+        List<FormattedCharSequence> rows=font.split(content,Math.max(20,w-12));
         int count=Math.max(1,h/12);int start=Math.max(0,Math.min(scroll,rows.size()-count));
         if(h>0)
         {
