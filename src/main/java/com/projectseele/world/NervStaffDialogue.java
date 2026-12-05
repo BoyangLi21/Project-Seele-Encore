@@ -87,10 +87,9 @@ public final class NervStaffDialogue
     {
         if(text.equals("TOPIC:chat"))
         {
-            var campaign=TvCampaignSavedData.get(player.serverLevel());
-            boolean busy=npc.busy()||!campaign.active.isEmpty()
-                    &&!Set.of("cancel","failure","combat_victory","episode_archived").contains(campaign.phase);
-            reply(player,npc,StaffDialogueCatalogR24.next(player,StaffDialogueCatalogR24.profile(npc),npc.staffRole(),busy?"chat_busy":"chat_idle"));
+            var scene=DialogueContextR66.of(player.serverLevel());
+            boolean busy=npc.busy()||scene.contains(DialogueContextR66.MISSION);
+            reply(player,npc,StaffDialogueCatalogR24.next(player,StaffDialogueCatalogR24.profile(npc),npc.staffRole(),busy?"chat_busy":"chat_idle",scene));
             return 1;
         }
         if(text.startsWith("ROUTE:"))
