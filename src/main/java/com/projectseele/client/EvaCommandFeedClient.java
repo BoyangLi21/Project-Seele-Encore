@@ -982,7 +982,7 @@ public final class EvaCommandFeedClient
 
     /**
      * The S20 main screen with the battle screens on (owner's layout of 2026-11-30): the live broadcast hangs at the
-     * top, 24 blocks wide on the old slots' slope, or the plan map while no broadcast arrives. Screen 0's button
+     * top, 30 blocks wide on the old slots' slope, or the plan map while no broadcast arrives. Screen 0's button
      * powers it; the MAGI hologram (screens 1 and 2) and the flat board are drawn after the other screens.
      */
     private static void renderS20BattleScreens(RenderLevelStageEvent event, ClientLevel level, Minecraft minecraft,
