@@ -52,9 +52,9 @@ public final class RigidCapsuleGpu
     private static BufferBuilder uploadBuilder;
     public static long drawCalls;
     public static long posedUploads,posedDrawCalls;
-    /** R66: draws of a posed skin that used the other pass's buffer. -Dprojectseele.sharePassBuffersR66=false: none. */
+    /** R66: draws of a posed skin that used the other pass's buffer. Off by default (no measured gain, 12-05); -Dprojectseele.sharePassBuffersR66=true turns it on. */
     public static long posedSharedDraws;
-    private static final boolean SHARE_PASSES=!"false".equals(System.getProperty("projectseele.sharePassBuffersR66"));
+    private static final boolean SHARE_PASSES="true".equals(System.getProperty("projectseele.sharePassBuffersR66"));
     public static long uploadBuilderCreations;
     public static long rigidExternalHits,rigidExternalMisses,externalStateEvictions;
     public static long rigidLightSwitches,rigidOverlaySwitches,rigidMaterialSwitches,rigidShadowSwitches;
