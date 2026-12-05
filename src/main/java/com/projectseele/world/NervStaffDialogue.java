@@ -199,6 +199,15 @@ public final class NervStaffDialogue
             }
             default ->
             {
+                // R66 (owner 12-05): the talk topics (button or typed, "现在状态如何") answer from the live world in one
+                // reply. The synch lab's researchers keep their own measuring report, the UN crew their own directions.
+                if(intent.kind()==StaffIntentR24.Kind.TOPIC&&PhoneTopicsR66.TOPICS.contains(intent.subject())
+                        &&!(intent.subject().equals("directions")&&npc.staffRole().startsWith("un_"))
+                        &&!(intent.subject().equals("sync")&&Set.of("r47/experiment/researcher_0","r47/experiment/researcher_1").contains(npc.memberId())))
+                {
+                    var rows=PhoneTopicsR66.answer(intent.subject(),PhoneTopicsR66.observe(player,npc));
+                    if(!rows.isEmpty()){reply(player,npc,OperationText.encode(PhoneTopicsR66.render(rows)));return 1;}
+                }
                 if(intent.subject().equals("status"))
                 {
                     for(int v=0;v<3;v++)
