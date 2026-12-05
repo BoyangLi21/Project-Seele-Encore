@@ -75,10 +75,24 @@ public final class NervEmptyCarrierTransferR52
     /** Actual source actor/pose is read first. A failed proof leaves its last
      * accepted frame, saved fraction and physical leases untouched. */
     public static boolean ensure(ServerLevel level,Original original,String targetPort,UUID companionFlight,CompoundTag flightData)
+    {return run(level,original,targetPort,companionFlight,flightData,false);}
+    /** R66: while the aircraft's receiver hatch opens, the gates of the rack's leg open with it. The rack itself
+     * still neither moves nor rises until that hatch is open: before, its gates only began then, and the owner
+     * watched the hatch open and waited 24 s for four gates out of sight. */
+    public static void openGatesAheadR66(ServerLevel level,Original original,String targetPort,UUID companionFlight,CompoundTag flightData)
+    {run(level,original,targetPort,companionFlight,flightData,true);}
+    /** Every gate is driven on each call, so the gates of one leg open together; ready once all of them are open. */
+    static boolean driveAllR66(Collection<String> ids,java.util.function.Predicate<String> gate)
+    {
+        boolean ready=true;
+        for(String id:ids)if(!gate.test(id))ready=false;
+        return ready;
+    }
+    private static boolean run(ServerLevel level,Original original,String targetPort,UUID companionFlight,CompoundTag flightData,boolean gatesOnly)
     {
         var before=flightData.getCompound(KEY);int fromIndex=before.getInt("Index");String fromStage=before.getString("Stage");boolean fresh=before.isEmpty();
         boolean ready;
-        try{flightData.remove("EmptyCarrierWaitR53");ready=ensureSource(level,original,targetPort,companionFlight,flightData);}
+        try{flightData.remove("EmptyCarrierWaitR53");ready=ensureSource(level,original,targetPort,companionFlight,flightData,gatesOnly);}
         catch(java.io.IOException|IllegalArgumentException|IllegalStateException missing){flightData.putString("EmptyCarrierWaitR53",missing.getMessage()==null?missing.toString():missing.getMessage());ready=false;}
         // R66: one line per leg or stage, so a long wait can be read back from the log.
         var after=flightData.getCompound(KEY);
@@ -140,7 +154,7 @@ public final class NervEmptyCarrierTransferR52
         }
         return ticks;
     }
-    private static boolean ensureSource(ServerLevel level,Original original,String targetPort,UUID companionFlight,CompoundTag flightData)throws java.io.IOException
+    private static boolean ensureSource(ServerLevel level,Original original,String targetPort,UUID companionFlight,CompoundTag flightData,boolean gatesOnly)throws java.io.IOException
     {
         var context=NervRouteRuntimeR52.flightContext(level);var controller=NervOriginalCarrierR52.controller(level,original);if(context==null||controller==null)return false;
         var directory=context.directory();var port=directory.ports().get(targetPort);if(port==null||!port.reverseRoutes().containsKey(original.variant()))return false;
@@ -185,6 +199,7 @@ public final class NervEmptyCarrierTransferR52
         else stationary=CarrierMountProfileR53.read(controller,1).shallowBay()&&(rise<1||NervR50CarrierModeR53.launchDeckDropR53(current,0)==-64)?NervOriginalCarrierR52.proposeReceiverActuatorR53(level,controller,rise,rise,own):NervOriginalCarrierR52.proposeActuator(level,controller,rise,rise,own);
         if(!geometryLease(level,original,controller,companionFlight,state,held,stationary)){flightData.putString("EmptyCarrierWaitR53","stationary/lease");flightData.put(KEY,state);return false;}
         if(!context.owner().prepareEmptyCarrierGatesR52(level,original,controller.getUUID(),Set.copyOf(leg.doors()),flightData)){flightData.putString("EmptyCarrierWaitR53","opening:"+leg.doors());flightData.put(KEY,state);return false;}
+        if(gatesOnly){flightData.put(KEY,state);return false;}
         for(String id:leg.resources())if(!context.nativeAccess().resourceReady(id,directory.resource(id).kind()==ResourceKind.DOOR)){flightData.putString("EmptyCarrierWaitR53","operating:"+id);flightData.put(KEY,state);return false;}
         if(index==legs.size()&&NervAirTransportManifestR52.same(current,endpoint)&&rise==1){
             if(!context.owner().finishEmptyStationIdleR52(level,original,controller.getUUID(),flightData)){flightData.put(KEY,state);return false;}

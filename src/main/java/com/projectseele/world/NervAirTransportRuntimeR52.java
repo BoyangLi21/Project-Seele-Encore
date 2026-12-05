@@ -1117,10 +1117,20 @@ public final class NervAirTransportRuntimeR52
             // because a later hold() saves the record's own copy of this data.
             j=j.update(j.leg(),j.age(),j.phase(),j.carrying(),j.payloadTransferred(),j.spaces(),j.mechanisms(),data,j.waiting());save(j);return j;
         }
+        /** R66: the empty rack's gates open while the receiver hatch does, not after it. */
+        void rackGatesAheadR66(Job j,Mission m,CompoundTag data)
+        {
+            // Only while prepareDoors is driving the hatch (it saved PREPARE); a held lease waits as before.
+            var latest=saved.job(j.task());
+            if(manifest.receiver(m.receiver()).delivery()||latest==null||latest.phase()!=Phase.PREPARE)return;
+            if(emptyTicketDueR66(j.task()))emptyCarrierTicketsR66(latest,m,data);
+            NervEmptyCarrierTransferR52.openGatesAheadR66(level,j.original(),m.receiver(),j.task(),data);
+            save(latest.update(latest.leg(),latest.age(),latest.phase(),latest.carrying(),latest.payloadTransferred(),latest.spaces(),latest.mechanisms(),data,latest.waiting()));
+        }
         void unclamp(Job j,Mission m,NervFlightProofR52.FlightPickupPreview p,Frame current,CompoundTag data)
         {
             if(j.age()>20||!j.carrying()||current.rig().deployment()!=1||Math.abs(current.rig().jaws()-j.age()/20F)>1e-6){hold(j,"实际卸载夹具与保存时钟不同，原载荷保持承托");return;}
-            var doorPreparation=prepareDoors(j,p,current,data,receiverDoors(m));j=doorPreparation.job();if(!doorPreparation.ready())return;
+            var doorPreparation=prepareDoors(j,p,current,data,receiverDoors(m));j=doorPreparation.job();if(!doorPreparation.ready()){rackGatesAheadR66(j,m,data);return;}
             if(!manifest.receiver(m.receiver()).delivery()&&level.getGameTime()%20==0&&!emptyCarrierTicketsR66(j,m,data))
             {save(j.update(0,j.age(),Phase.RELEASE,true,false,j.spaces(),j.mechanisms(),data,"等待回收架轨道支承载入"));return;}
             if(!manifest.receiver(m.receiver()).delivery()&&!NervEmptyCarrierTransferR52.ensure(level,j.original(),m.receiver(),j.task(),data))
