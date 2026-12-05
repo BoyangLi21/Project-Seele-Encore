@@ -631,6 +631,7 @@ public final class EvaCommandFeedClient
     {
         captureDemanded = false;
         BattleMapClientR66.reset();
+        CommandAlarmClientR66.reset();
         cityPhysicalRetractionFraction = 0;
         cityPhase = "STANDBY"; cityDepth = cityTargetDepth = 0; cityMaximumDepth = 1;
         cityTextureDirty = true;
@@ -944,6 +945,11 @@ public final class EvaCommandFeedClient
                             S20CommandPresentationDirector.CITY_STATUS_Z)),
                     CITY_TEXTURE_ID, minecraft, 38.0F, 12.5F,
                     180.0F, 0.0F, SCREEN_VISIBILITY[4]);
+        }
+        if (s20)
+        {
+            float main = battle ? SCREEN_VISIBILITY[0] * SCREEN_VISIBILITY[0] * (3.0F - 2.0F * SCREEN_VISIBILITY[0]) : 0.0F;
+            CommandAlarmClientR66.render(event.getPoseStack(), event.getCamera(), minecraft, level, main);
         }
         if (s20 && battle)
         {

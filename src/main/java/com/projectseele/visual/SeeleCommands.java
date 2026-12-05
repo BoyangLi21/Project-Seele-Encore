@@ -62,6 +62,7 @@ public final class SeeleCommands
                 .then(com.projectseele.world.CarTrainR66.carTrainCommand().requires(ADMIN))
                 .then(Commands.literal("admin").requires(ADMIN)
                         .then(NervCrewCommands.serverCommand())
+                        .then(com.projectseele.alarm.AngelAlarmSystem.alarmCommand())
                         .then(NervAirLiftR30.transportCommand())
                         .then(NervNpcResetR53.npcCommand())
                         .then(NervTransitRecoveryR53.transitCommand())

@@ -5,10 +5,13 @@ import java.util.Iterator;
 import java.util.Set;
 import java.util.UUID;
 
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.projectseele.ProjectSeele;
 import com.projectseele.network.ClientboundAlarmPacket;
 import com.projectseele.network.SeeleNetwork;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
@@ -31,6 +34,8 @@ public final class AngelAlarmSystem
     private static final Set<Mob> TRACKED = new HashSet<>();
     /** Holds the alarm for a TV combat mission, whatever its Angels target (they fight EVAs, and never creative players). */
     private static final UUID MISSION = UUID.nameUUIDFromBytes("projectseele:tv-mission-alarm-r64".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    /** Holds the alarm by an operator's order (/seele admin alarm on) until he lifts it; outlives Angels and missions. */
+    private static final UUID MANUAL = UUID.nameUUIDFromBytes("projectseele:admin-alarm-r66".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
     private AngelAlarmSystem() {}
 
@@ -46,7 +51,7 @@ public final class AngelAlarmSystem
             TRACKED.add(angel);
             if (wasIdle && angel.level().getServer() != null)
             {
-                broadcastStart(angel.level().getServer(), angel);
+                broadcastStart(angel.level().getServer(), angel, null);
             }
         }
     }
@@ -86,7 +91,7 @@ public final class AngelAlarmSystem
         {
             boolean wasIdle = ENGAGED.isEmpty();
             ENGAGED.add(MISSION);
-            if (wasIdle) broadcastStart(server, null);
+            if (wasIdle) broadcastStart(server, null, "combat mission alert");
         }
         else if (!mission && ENGAGED.remove(MISSION))
         {
@@ -112,7 +117,49 @@ public final class AngelAlarmSystem
         TRACKED.clear();
     }
 
-    private static void broadcastStart(MinecraftServer server, Mob angel)
+    /** /seele admin alarm on|off|status: sounds or lifts the alarm by hand, to check the siren and the command room. */
+    public static LiteralArgumentBuilder<CommandSourceStack> alarmCommand()
+    {
+        return Commands.literal("alarm")
+                .executes(context -> status(context.getSource()))
+                .then(Commands.literal("status").executes(context -> status(context.getSource())))
+                .then(Commands.literal("on").executes(context -> manual(context.getSource(), true)))
+                .then(Commands.literal("off").executes(context -> manual(context.getSource(), false)));
+    }
+
+    private static int status(CommandSourceStack source)
+    {
+        int angels = (int) ENGAGED.stream().filter(id -> !id.equals(MISSION) && !id.equals(MANUAL)).count();
+        source.sendSuccess(() -> Component.translatable("ops.projectseele.alarm.status",
+                Component.translatable(ENGAGED.isEmpty() ? "ops.projectseele.alarm.state_off" : "ops.projectseele.alarm.state_on"),
+                angels, Component.translatable(ENGAGED.contains(MISSION) ? "ops.projectseele.alarm.yes" : "ops.projectseele.alarm.no"),
+                Component.translatable(ENGAGED.contains(MANUAL) ? "ops.projectseele.alarm.yes" : "ops.projectseele.alarm.no")), false);
+        return ENGAGED.isEmpty() ? 0 : 1;
+    }
+
+    private static int manual(CommandSourceStack source, boolean on)
+    {
+        MinecraftServer server = source.getServer();
+        if (on)
+        {
+            if (!com.projectseele.config.SeeleConfig.ALARM_ENABLED.get())
+            {
+                source.sendFailure(Component.translatable("ops.projectseele.alarm.disabled"));
+                return 0;
+            }
+            boolean wasIdle = ENGAGED.isEmpty();
+            ENGAGED.add(MANUAL);
+            if (wasIdle) broadcastStart(server, null, "operator order");
+            source.sendSuccess(() -> Component.translatable("ops.projectseele.alarm.manual_on"), true);
+            return 1;
+        }
+        if (ENGAGED.remove(MANUAL) && ENGAGED.isEmpty()) broadcastStop(server);
+        source.sendSuccess(() -> Component.translatable(ENGAGED.isEmpty() ? "ops.projectseele.alarm.manual_off"
+                : "ops.projectseele.alarm.manual_off_held"), true);
+        return 1;
+    }
+
+    private static void broadcastStart(MinecraftServer server, Mob angel, String reason)
     {
         Component title = Component.translatable("title.projectseele.angel_alarm")
                 .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD);
@@ -133,14 +180,14 @@ public final class AngelAlarmSystem
         SeeleNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.ALL.noArg(),
                 new ClientboundAlarmPacket(true));
         // R65: the siren's on and off are the checkpoints for "does the alarm end when the Angel dies".
-        ProjectSeele.LOGGER.info("Angel alarm on: {}", angel == null ? "combat mission alert" : net.minecraft.world.entity.EntityType.getKey(angel.getType()) + " " + angel.getUUID());
+        ProjectSeele.LOGGER.info("Angel alarm on: {}", angel == null ? reason : net.minecraft.world.entity.EntityType.getKey(angel.getType()) + " " + angel.getUUID());
     }
 
     private static void broadcastStop(MinecraftServer server)
     {
         SeeleNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.ALL.noArg(),
                 new ClientboundAlarmPacket(false));
-        ProjectSeele.LOGGER.info("Angel alarm off: no engaged Angel and no combat mission holds it");
+        ProjectSeele.LOGGER.info("Angel alarm off: no engaged Angel, combat mission or operator order holds it");
     }
 
     /** Grants a mod advancement; silently ignores ones that do not exist yet. */
