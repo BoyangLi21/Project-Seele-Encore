@@ -576,6 +576,7 @@ final class EvaPoseContinuity
      * set of layers at work changes, what they added the frame before is carried over and let go over LATE_NANOS.
      * So it is where the same layers throw an arm LATE_POP or more in a frame, except in a blow: a blow stopped by
      * a wall still stops in its frame.
+     * A throw that comes while one is still being let go is laid over what is left of that one.
      * -Dprojectseele.lateBlendR66=false: as before.
      * @param writers the layers at work this frame, a bit each
      * @return whether a bone was turned here
@@ -609,10 +610,19 @@ final class EvaPoseContinuity
             // the frame). Taken for a jump like any other, but not in a blow, which a wall stops where it meets it.
             String[] parts = state.key.split("\\|", 2);
             boolean changed = writers != state.lateWriters, blow = parts.length > 1 && strike(parts[1]);
-            if (follows && !state.physical && (changed || !blow && state.lateOffsets == null))
+            if (follows && !state.physical && (changed || !blow))
             {
                 Map<String, float[]> offsets = new HashMap<>();
                 float most = 0;
+                // A blend still running: what is left of it is kept under the new one. (A second throw inside the
+                // 180 ms of the first went through whole: rising beside the wall, the upper arm 89 degrees in a frame,
+                // two ticks after the first throw had been taken up.)
+                float left = 0;
+                if (state.lateOffsets != null)
+                {
+                    float u = (now - state.lateStart) / (float) LATE_NANOS;
+                    left = u >= 1 ? 0 : 1 - u * u * (3 - 2 * u);
+                }
                 for (var entry : added.entrySet())
                 {
                     float[] was = state.lateAdded.get(entry.getKey()), is = entry.getValue();
@@ -624,6 +634,11 @@ final class EvaPoseContinuity
                     Quaternionf delta = new Quaternionf(is[0], is[1], is[2], is[3]).conjugate().mul(new Quaternionf(was[0], was[1], was[2], was[3])).normalize();
                     float degrees = (float) Math.toDegrees(delta.angle());
                     most = Math.max(most, degrees > 180 ? 360 - degrees : degrees);
+                    float[] old = left > 0 ? state.lateOffsets.get(entry.getKey()) : null;
+                    if (old != null)
+                    {
+                        delta.mul(new Quaternionf().slerp(new Quaternionf(old[0], old[1], old[2], old[3]), left)).normalize();
+                    }
                     offsets.put(entry.getKey(), new float[] {delta.x, delta.y, delta.z, delta.w, 0, 0, 0});
                 }
                 if (most > (changed ? LATE_LEAST : LATE_POP * Math.max(1.0F, (now - state.lateNanos) / (float) FRAME_NANOS)))
