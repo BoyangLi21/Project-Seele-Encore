@@ -260,6 +260,11 @@ def shader_payload(path):
         text = patched.get(sun.MEMBER, source.read(sun.MEMBER).decode('utf8'))
         if sun.patch_text(text) != text:
             patched[sun.MEMBER] = sun.patch_text(text)
+        # R66: the far view's leaves take the brightness of the same trees as real chunks (the owner, 12-05).
+        leaves = tool_module('shader_far_leaves_r66')
+        text = patched.get(leaves.MEMBER, source.read(leaves.MEMBER).decode('utf8'))
+        if leaves.patch_text(text) != text:
+            patched[leaves.MEMBER] = leaves.patch_text(text)
         # R66: LCL takes the water material in every PBR profile (the default one shaded block.32001 as ice).
         lcl = tool_module('shader_lcl_water_r66')
         text = patched.get(lcl.MATERIALS, source.read(lcl.MATERIALS).decode('utf8'))
