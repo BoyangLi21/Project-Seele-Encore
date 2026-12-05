@@ -172,8 +172,18 @@ public final class CityCoordinationR44
     }
     public static String participantLine(int unit,boolean accepted)
     {
-        if(accepted)return switch(unit){case 0->"丽：掩护位置，确认了。我在那里待命。";case 1->"真嗣：父亲，我明白了。开火的条件……到时候请再提醒我一次。";default->"明日香：支援位置早就记住了。需要接应的时候，叫本小姐就行！";};
-        return switch(unit){case 0->"丽：我还不知道条件和掩护位置。请告诉我。";case 1->"真嗣：父亲……我要做什么？能先把计划告诉我吗？";default->"明日香：计划都没说清楚就要人上？我的位置在哪？";};
+        return switch (unit)
+        {
+            case 0 -> accepted
+                    ? "ops.projectseele.city.rei_i_ve_noted_the_cover_position_i"
+                    : "ops.projectseele.city.rei_tell_me_the_conditions_and_my_cover";
+            case 1 -> accepted
+                    ? "ops.projectseele.city.shinji_father_i_understand_before_i_fire_tell"
+                    : "ops.projectseele.city.shinji_father_could_you_tell_me_the_plan";
+            default -> accepted
+                    ? "ops.projectseele.city.asuka_i_know_my_support_position_call_me"
+                    : "ops.projectseele.city.asuka_explain_the_plan_first_where_s_my";
+        };
     }
     private static String participantRequest(ServerPlayer player,ServerLevel level,CityCoordinationSavedDataR44 data,String action,UUID expected)
     {

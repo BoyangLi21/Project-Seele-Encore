@@ -13,14 +13,14 @@
   },
   {
     "name": "pa_insert",
-    "text": "エントリープラグ、挿入します。",
-    "subtitle_cn": "开始插入插入栓。",
+    "text": "了解。エントリープラグ、挿入。",
+    "subtitle_cn": "明白，插入插入栓",
     "voice": "Microsoft Edge online TTS, ja-JP-NanamiNeural, via edge-tts 7.3.1, rate -4%, pitch -2Hz",
-    "seconds": 2.423646,
-    "minimum_sequence_ticks": 55,
+    "seconds": 3.746313,
+    "minimum_sequence_ticks": 81,
     "loudness_lufs": -19.0,
-    "sha256": "efd765634398cee59a099f89d06408eb684b5c162ec42ccf7174bdf73313757c",
-    "source": "R66 original NERV facility wording after the TV launch procedure; synthetic voice, no actor imitation or TV audio",
+    "sha256": "5b5d7ccaefef3ea46470921210baef04f634807e34f15335fa70158f32a67bcf",
+    "source": "TV episode 01 subtitle-aligned announcement; synthetic voice",
     "installed": true
   },
   {
@@ -61,14 +61,14 @@
   },
   {
     "name": "pa_ready",
-    "text": "射出台ロック。進路クリア。発進待機。",
-    "subtitle_cn": "射出台锁定。进路清空。等待发射。",
+    "text": "発進準備完了。",
+    "subtitle_cn": "发射准备完成",
     "voice": "Microsoft Edge online TTS, ja-JP-NanamiNeural, via edge-tts 7.3.1, rate -4%, pitch -2Hz",
-    "seconds": 5.302521,
-    "minimum_sequence_ticks": 113,
+    "seconds": 1.690208,
+    "minimum_sequence_ticks": 40,
     "loudness_lufs": -19.0,
-    "sha256": "eaca21825547b51820e9a44e7ce072edd3fd47c629a30cf63e7fdb316193fbc8",
-    "source": "R66 original NERV facility wording after the TV launch procedure; synthetic voice, no actor imitation or TV audio",
+    "sha256": "f3a9df35d4076f906bf81ae15c9cacf871020c005b8f09ef0e0fc4cfee78dc87",
+    "source": "TV episode 01 subtitle-aligned announcement; synthetic voice",
     "installed": true
   },
   {

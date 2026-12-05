@@ -29,7 +29,7 @@ BASE_RATE, PITCH, MEI_SPEED = -4, '-2Hz', .97
 # event: (Japanese spoken text, Chinese subtitle as shipped in zh_cn.json (not written here), length budget in seconds)
 LINES = {
     'pa_signal_r30': ('異常反応を探知。', '发现异常反应。', 1.68),
-    'pa_blue_r30': ('パターン青、使徒です。', '波形蓝色，是使徒。', 1.68),
+    'pa_blue_r30': ('照合完了、青。', '验证工作完成，分析图样为蓝色', 1.68),
     'pa_alert_r30': ('総員、第一種戦闘配置。', '全员进入第一战斗配置。', 4.5),
 }
 
@@ -105,7 +105,8 @@ def main():
         rows.append(dict(name=name, text=japanese, subtitle_cn=chinese, voice=label, **setting, seconds=round(seconds, 6),
                          budget_seconds=limit, loudness_lufs=round(loudness(check), 2),
                          sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
-                         source='Original project wording; synthetic voice, no TV recording or actor voice imitation.'))
+                         source=('TV episode 05 subtitle-aligned announcement; synthetic voice' if name == 'pa_blue_r30' else
+                                 'Original project wording; synthetic voice, no TV recording or actor voice imitation.')))
         print(name, japanese, round(seconds, 3), 's', setting, rows[-1]['loudness_lufs'], 'LUFS', flush=True)
     (OUT / 'sources.json').write_text(json.dumps(rows, ensure_ascii=False, indent=2) + '\n', 'utf8')
     print('R30 mission lines', len(rows), 'clips,', label)

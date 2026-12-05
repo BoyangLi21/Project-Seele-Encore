@@ -7,8 +7,8 @@
   },
   {
     "name": "hangar_pa_insert_r46",
-    "seconds": 5.023625,
-    "minimum_sequence_ticks": 107,
+    "seconds": 6.346291666666667,
+    "minimum_sequence_ticks": 133,
     "peak": 0.72
   },
   {
@@ -31,8 +31,8 @@
   },
   {
     "name": "hangar_pa_ready_r46",
-    "seconds": 7.9025,
-    "minimum_sequence_ticks": 165,
+    "seconds": 4.2901875,
+    "minimum_sequence_ticks": 92,
     "peak": 0.72
   },
   {

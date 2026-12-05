@@ -59,11 +59,11 @@ def resample(x, rate):
 # event: (Japanese spoken text, Chinese subtitle, English subtitle)
 LINES = {
     'pa_prepare': ('発進準備。アンビリカルブリッジ収納。', '发射准备。脐带桥收回。', 'Launch preparation. Umbilical bridge retracting.'),
-    'pa_insert': ('エントリープラグ、挿入します。', '开始插入插入栓。', 'Inserting the entry plug.'),
+    'pa_insert': ('了解。エントリープラグ、挿入。', '明白，插入插入栓', 'Roger. Inserting entry plug.'),
     'pa_lock': ('プラグ固定。エルシーエル注入。', '插入栓固定。注入 LCL。', 'Plug locked. Filling with LCL.'),
     'pa_drain': ('冷却水を排出します。', '排出冷却水。', 'Draining the coolant.'),
     'pa_transfer': ('拘束具解除。射出口へ移送。レール上から退避してください。', '拘束具解除。机体移往射出口。请撤离轨道。', 'Restraints released. Moving the unit to the launch port. Clear the track.'),
-    'pa_ready': ('射出台ロック。進路クリア。発進待機。', '射出台锁定。进路清空。等待发射。', 'Catapult locked. Path clear. Standing by for launch.'),
+    'pa_ready': ('発進準備完了。', '发射准备完成', 'Ready for launch.'),
     'pa_recover': ('地上より機体を収容。リフト周辺から離れてください。', '从地面收容机体。请远离升降台。', 'Retrieving the unit from the surface. Stay clear of the lift.'),
     'pa_return': ('機体、ケイジへ戻します。', '机体送回机库。', 'Sending the unit back to the cage.'),
     'pa_fill': ('拘束具固定。冷却水、注入開始。', '拘束具固定。开始注入冷却水。', 'Restraints locked. Coolant filling.'),
@@ -137,13 +137,15 @@ def nanami(texts):
 
     async def run():
         for name, text in texts.items():
-            path = raw / (name + '.mp3')
+            text_id = hashlib.sha256(text.encode('utf8')).hexdigest()[:12]
+            path = raw / (name + '_' + text_id + '.mp3')
             if not path.is_file() or path.stat().st_size < 1000:
                 await edge_tts.Communicate(text, 'ja-JP-NanamiNeural', rate='-4%', pitch='-2Hz').save(str(path))
     asyncio.run(run())
     result = {}
     for name in texts:
-        audio, rate = sf.read(raw / (name + '.mp3'))
+        text_id = hashlib.sha256(texts[name].encode('utf8')).hexdigest()[:12]
+        audio, rate = sf.read(raw / (name + '_' + text_id + '.mp3'))
         if audio.ndim > 1:
             audio = audio.mean(axis=1)
         result[name] = resample(audio, rate) if rate != RATE else audio
@@ -205,7 +207,8 @@ def main():
         rows.append(dict(name=name, text=japanese, subtitle_cn=chinese, voice=label, seconds=round(seconds, 6),
                          minimum_sequence_ticks=int(seconds * 20 + .999) + 6, loudness_lufs=round(loudness(dry), 2),
                          sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
-                         source='R66 original NERV facility wording after the TV launch procedure; synthetic voice, no actor imitation or TV audio',
+                         source=('TV episode 01 subtitle-aligned announcement; synthetic voice' if name in ('pa_insert', 'pa_ready') else
+                                 'R66 original NERV facility wording after the TV launch procedure; synthetic voice, no actor imitation or TV audio'),
                          installed=True))
         room = fftconvolve(dry, ir)
         room = room - room.mean(); room = room * .72 / max(1e-6, np.abs(room).max())
