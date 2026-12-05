@@ -9,6 +9,7 @@ import com.mojang.math.Axis;
 import com.projectseele.ProjectSeele;
 import com.projectseele.client.map.CommandAlarmR66;
 import com.projectseele.client.map.CommandScreensR66;
+import com.projectseele.client.render.BatchOrderR66;
 import com.projectseele.client.render.ModelRenderTypesR49;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -34,8 +35,9 @@ import org.joml.Vector3f;
  * screens' translucent type; what glows goes in an additive type that Oculus hands to the pack's emissive program
  * (gbuffers_spidereyes, unlit and bloomed). Black in the glow layer adds nothing, so the glow carries its own
  * falloff in the texture and its brightness in the vertex colour, with alpha always full: the pack blends that layer
- * SRC_ALPHA ONE, vanilla ONE ONE. Both types share one sheet; the lit one is begun first, which keeps it under the
- * glow in Oculus's batched entity buffers, where endBatch of a single type does nothing.</p>
+ * SRC_ALPHA ONE, vanilla ONE ONE. Both types share one sheet. The glow must be drawn after the lit layer it lies on,
+ * which Oculus's batched buffers keep only inside a group (BatchOrderR66): without one the glow came out first and
+ * the band filters (alpha 235) and panel faces covered it.</p>
  */
 final class CommandAlarmClientR66
 {
@@ -74,28 +76,36 @@ final class CommandAlarmClientR66
         Vec3 eye = camera.getPosition();
         Vec3 offset = FacilityFrameClientR52.headquarters(world, Vec3.ZERO);
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
-
-        RenderType litType = ModelRenderTypesR49.commandScreen(TEXTURE);
-        VertexConsumer lit = buffers.getBuffer(litType);
-        for (int i = 0; i < CommandAlarmR66.beacons(); i++) beaconBody(lit, poses, eye, offset, world, i);
-        float shown = ease(level);
-        if (level > 0.003F)
+        boolean group = BatchOrderR66.begin(buffers);
+        try
         {
-            for (int[] band : BANDS) band(lit, poses, eye, offset, band, BAND_COVER, 0.02F, 255, 255, 255, Math.round(235 * level));
-            for (double x : CommandAlarmR66.PANEL_X) panel(lit, poses, eye, offset, x, PANEL_BACK, 0.0F, 255, 255, 255, Math.round(255 * level), shown);
-        }
-        buffers.endBatch(litType);
-        if (level <= 0.003F) return;
+            RenderType litType = ModelRenderTypesR49.commandScreen(TEXTURE);
+            VertexConsumer lit = buffers.getBuffer(litType);
+            for (int i = 0; i < CommandAlarmR66.beacons(); i++) beaconBody(lit, poses, eye, offset, world, i);
+            float shown = ease(level);
+            if (level > 0.003F)
+            {
+                int cover = grey(CommandAlarmR66.shade(CommandAlarmR66.BAND_COVER_LOW, blink));
+                for (int[] band : BANDS) band(lit, poses, eye, offset, band, BAND_COVER, 0.02F, cover, cover, cover, Math.round(235 * level));
+                for (double x : CommandAlarmR66.PANEL_X) panel(lit, poses, eye, offset, x, PANEL_BACK, 0.0F, 255, 255, 255, Math.round(255 * level), shown);
+            }
+            buffers.endBatch(litType);
+            if (level <= 0.003F) return;
 
-        RenderType glowType = ModelRenderTypesR49.commandGlow(TEXTURE);
-        VertexConsumer glow = buffers.getBuffer(glowType);
-        float band = level * (CommandAlarmR66.BAND_LOW + (1 - CommandAlarmR66.BAND_LOW) * blink);
-        for (int[] run : BANDS) band(glow, poses, eye, offset, run, BAND_GLOW, 0.04F, grey(band), grey(band), grey(band), 255);
-        float sign = level * (CommandAlarmR66.PANEL_LOW + (1 - CommandAlarmR66.PANEL_LOW) * blink);
-        for (double x : CommandAlarmR66.PANEL_X) panel(glow, poses, eye, offset, x, PANEL_GLOW, 0.03F, grey(sign), grey(sign), grey(sign), 255, shown);
-        if (mainScreen > 0.003F) border(glow, poses, eye, offset, sign * mainScreen);
-        for (int i = 0; i < CommandAlarmR66.beacons(); i++) beaconLight(glow, poses, camera, eye, offset, i, millis);
-        buffers.endBatch(glowType);
+            RenderType glowType = ModelRenderTypesR49.commandGlow(TEXTURE);
+            VertexConsumer glow = buffers.getBuffer(glowType);
+            float band = level * CommandAlarmR66.shade(CommandAlarmR66.BAND_LOW, blink);
+            for (int[] run : BANDS) band(glow, poses, eye, offset, run, BAND_GLOW, 0.04F, grey(band), grey(band), grey(band), 255);
+            float sign = level * CommandAlarmR66.shade(CommandAlarmR66.PANEL_LOW, blink);
+            for (double x : CommandAlarmR66.PANEL_X) panel(glow, poses, eye, offset, x, PANEL_GLOW, 0.03F, grey(sign), grey(sign), grey(sign), 255, shown);
+            if (mainScreen > 0.003F) border(glow, poses, eye, offset, sign * mainScreen);
+            for (int i = 0; i < CommandAlarmR66.beacons(); i++) beaconLight(glow, poses, camera, eye, offset, i, millis);
+            buffers.endBatch(glowType);
+        }
+        finally
+        {
+            BatchOrderR66.end(buffers, group);
+        }
     }
 
     private static float ease(float x)

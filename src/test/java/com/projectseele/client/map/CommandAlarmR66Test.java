@@ -42,6 +42,11 @@ public final class CommandAlarmR66Test
         check(Math.abs(lit / (double) CommandAlarmR66.BLINK_MS - CommandAlarmR66.BLINK_LIT) < 0.05,
                 "The flash is lit for its share of the cycle");
         check(CommandAlarmR66.blink(-1) == CommandAlarmR66.blink(CommandAlarmR66.BLINK_MS - 1), "The flash repeats");
+        float low = CommandAlarmR66.BAND_COVER_LOW;
+        check(CommandAlarmR66.shade(low, 0) == low && Math.abs(CommandAlarmR66.shade(low, 1) - 1) < 1e-6,
+                "A flashing layer runs from its low shade to full");
+        check(low <= 0.35F && CommandAlarmR66.BAND_LOW <= 0.1F,
+                "Between flashes the band's filter falls to a third or less and its glow nearly out");
 
         float level = 0;
         for (int frame = 0; frame < 60 && level < 1; frame++) level = CommandAlarmR66.ease(level, true, 1 / 60F);

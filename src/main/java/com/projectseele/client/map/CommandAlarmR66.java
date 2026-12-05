@@ -38,6 +38,8 @@ public final class CommandAlarmR66
     public static final float BLINK_LIT = 0.55F;
     /** Panel and band glow while the flash is down, as a share of full. */
     public static final float PANEL_LOW = 0.22F, BAND_LOW = 0.08F;
+    /** The band's red filter flashes too: its shade while the flash is down (the rig saw a steady filter as no flash). */
+    public static final float BAND_COVER_LOW = 0.3F;
     /** Seconds the whole alert takes to come up and to go out. */
     public static final float RISE_SECONDS = 0.35F, FALL_SECONDS = 1.2F;
 
@@ -55,6 +57,12 @@ public final class CommandAlarmR66
     {
         float c = Math.floorMod(millis, BLINK_MS) / (float) BLINK_MS;
         return smooth(c / 0.05F) * (1.0F - smooth((c - BLINK_LIT) / 0.08F));
+    }
+
+    /** Shade of a flashing layer at a flash brightness: {@code low} while the flash is down, full while it is up. */
+    public static float shade(float low, float blink)
+    {
+        return low + (1.0F - low) * blink;
     }
 
     /** Beacon {@code index}'s reflector heading in radians at a moment; the four start a quarter turn apart. */
