@@ -100,7 +100,7 @@ public final class NervAirTransportRuntimeR52
         }
         return OperationText.encode(message);
     }
-    private static String phaseLabelR52(Phase phase){return switch(phase){case PREPARE->"准备中";case TAKEOFF,FERRY->"前往接载点";case APPROACH,CLAMP->"接载中";case ASCEND,STOW,CRUISE->"运输中";case UNSTOW,DESCEND,HANDOFF,RELEASE->"交接中";case RETREAT->"退出接应点";case RETURN,LAND->"返场中";case HOLD->"等待";case COMPLETE->"已完成";case CANCELLED->"已取消";};}
+    static String phaseLabelR52(Phase phase){return switch(phase){case PREPARE->"准备中";case TAKEOFF,FERRY->"前往接载点";case APPROACH,CLAMP->"接载中";case ASCEND,STOW,CRUISE->"运输中";case UNSTOW,DESCEND,HANDOFF,RELEASE->"交接中";case RETREAT->"退出接应点";case RETURN,LAND->"返场中";case HOLD->"等待";case COMPLETE->"已完成";case CANCELLED->"已取消";};}
     // Hold reasons stay precise in the job record and debug log. One that uses
     // internal wording reaches players only as a plain line; first key wins.
     private static final java.util.regex.Pattern INTERNAL_WAIT_R54=java.util.regex.Pattern.compile(
@@ -231,6 +231,7 @@ public final class NervAirTransportRuntimeR52
         final ServerLevel level;final NervAirTransportManifestR52 manifest;final NervAirframeGeometryR52 geometry;final NervAirTransportStateR52 saved;
         final Map<UUID,NervFlightProofR52.FlightPickupPreview> previews=new HashMap<>();
         private final Map<UUID,Long> emptyTicketedR66=new HashMap<>();
+        private final Map<UUID,TransportReportR66.Memory> reportMemoryR66=new HashMap<>();
         /** Tickets last 100 ticks; renew them at most once a second per job. */
         boolean emptyTicketDueR66(UUID task)
         {long now=level.getGameTime();Long last=emptyTicketedR66.get(task);if(last!=null&&now-last<20&&now>=last)return false;emptyTicketedR66.put(task,now);return true;}
@@ -542,32 +543,34 @@ public final class NervAirTransportRuntimeR52
             }
             closingGatesSeededR64=true;
             NervAirRescueApproachR53.settleParked(level);
-            long now=System.currentTimeMillis();
+            long now=level.getGameTime();
             for(var j:saved.jobs())
             {
-                if(!j.active()&&!j.hasStatusReport())continue;
-                String note=phaseLabelR52(j.phase())+" · "+humanWaitingR52(j.waiting());
-                // Retry/recovery can alternate between HOLD and the same
-                // phase. Each task reports each meaningful state only once.
-                if(j.statusReported(note))continue;
-                long last=j.lastStatusReportTime();
-                if(j.active()&&now-last<1500&&now>=last)continue;
+                // R66: four moments of a flight reach the chat, its waits go over the hotbar (TransportReportR66).
+                if(!j.active()){reportMemoryR66.remove(j.task());continue;}
                 var owner=level.getServer().getPlayerList().getPlayer(j.original().owner());
-                var plane=level.getEntity(j.aircraft());
-                if(owner==null||!(plane instanceof UNTransportEntity aircraft))continue;
-                var data=j.ownerData();
-                var reported=data.getList("ReportSeenR54",Tag.TAG_STRING);
-                if(j.hasStatusReport())
+                if(owner==null||!(level.getEntity(j.aircraft()) instanceof UNTransportEntity aircraft))continue;
+                var say=TransportReportR66.step(reportMemoryR66.computeIfAbsent(j.task(),task->new TransportReportR66.Memory()),now,
+                        j.phase(),j.carrying(),j.reportMomentR66(),humanWaitingR52(j.waiting()),j::reportSaidR66);
+                var unit=OperationText.unit(j.original().variant());
+                var receiver=manifest.receiver(j.receiver());
+                String to=receiver!=null&&!receiver.delivery()?"rack":"drop";
+                switch(say.moment())
                 {
-                    var previous=StringTag.valueOf(j.lastStatusReportNote());
-                    if(!reported.contains(previous))reported.add(previous);
+                    case DEPART->owner.sendSystemMessage(Component.translatable("ops.projectseele.airroutes.depart",aircraft.serial(),unit));
+                    case LIFTED->owner.sendSystemMessage(Component.translatable("ops.projectseele.airroutes.lifted_"+to,unit));
+                    case ARRIVED->owner.sendSystemMessage(Component.translatable("ops.projectseele.airroutes.arrived_"+to,aircraft.serial(),unit));
+                    case HANDED->owner.sendSystemMessage(Component.translatable("ops.projectseele.airroutes.handed_"+to,unit));
+                    case NONE->{}
                 }
-                var key=StringTag.valueOf(note);
-                owner.sendSystemMessage(Component.translatable("ops.projectseele.airroutes.report",
-                        aircraft.serial(), plane.blockPosition().toShortString(), OperationText.unit(j.original().variant()),
-                        OperationText.read(phaseLabelR52(j.phase())), OperationText.read(humanWaitingR52(j.waiting()))));
-                reported.add(key);data.put("ReportSeenR54",reported);
-                data.putLong("ReportAtR53",now);data.putString("ReportNoteR53",note);
+                if(say.note()!=null)owner.sendSystemMessage(Component.translatable("ops.projectseele.airroutes.wait_note",
+                        aircraft.serial(),unit,aircraft.blockPosition().toShortString(),OperationText.read(say.note())));
+                if(say.bar()!=null)owner.displayClientMessage(Component.translatable("ops.projectseele.airroutes.wait_bar",
+                        aircraft.serial(),unit,OperationText.read(say.bar())),true);
+                if(!say.chat())continue;
+                var data=j.ownerData();
+                if(say.moment()!=TransportReportR66.Moment.NONE)data.putInt("ReportMomentR66",say.moment().ordinal());
+                if(say.note()!=null){var said=data.getList("ReportSaidR66",Tag.TAG_STRING);said.add(StringTag.valueOf(say.note()));data.put("ReportSaidR66",said);}
                 save(j.update(j.leg(),j.age(),j.phase(),j.carrying(),j.payloadTransferred(),j.spaces(),j.mechanisms(),data,j.waiting()));
             }
         }
