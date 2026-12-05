@@ -84,8 +84,9 @@ public final class PilotRadioR28
     {
         String topic = topic(pilot);
         if (topic.equals("silent")) return "……";
-        return rotate ? StaffDialogueCatalogR24.next(player, profile(pilot.getAssignedVariant()), "technician", topic)
-                : StaffDialogueCatalogR24.line(profile(pilot.getAssignedVariant()), "technician", topic, player.tickCount / 600);
+        var scene = DialogueContextR66.of((ServerLevel) pilot.level());
+        return rotate ? StaffDialogueCatalogR24.next(player, profile(pilot.getAssignedVariant()), "technician", topic, scene)
+                : StaffDialogueCatalogR24.line(profile(pilot.getAssignedVariant()), "technician", topic, scene, player.tickCount / 600);
     }
 
     /** Explicit short conversation; observers never alter pilot or airframe state. */
@@ -99,7 +100,8 @@ public final class PilotRadioR28
             case "return", "returning", "disembark" -> "chat_return";
             default -> "chat_busy";
         };
-        return StaffDialogueCatalogR24.next(player,profile(pilot.getAssignedVariant()),"technician",topic);
+        return StaffDialogueCatalogR24.next(player,profile(pilot.getAssignedVariant()),"technician",topic,
+                DialogueContextR66.of((ServerLevel)pilot.level()));
     }
 
     public static void tick(TrainingPilotEntity pilot)
@@ -116,9 +118,10 @@ public final class PilotRadioR28
         if (topic.equals("silent")) { voice.pending = ""; voice.topic = topic; return; }
         if (!topic.equals(voice.topic))
         {
-            boolean initialIdle = voice.topic.isEmpty() && topic.equals("standby");
+            // R66: standby lines answer a call ("是要我做什么吗"); reaching the standby room is already said by "disembark".
+            boolean idle = topic.equals("standby");
             voice.topic = topic;
-            voice.pending = initialIdle ? "" : topic;
+            voice.pending = idle ? "" : topic;
             voice.expires = now + 160;
             voice.next = Math.min(voice.next, voice.lastSpoken + 120);
         }

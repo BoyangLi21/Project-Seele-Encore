@@ -71,6 +71,37 @@ public final class StaffDialogueCatalogR24
         return "dialogue.projectseele.fallback";
     }
 
+    /**
+     * R66 (owner 12-05): a topic's plain lines plus every "topic@context" list whose context holds now. A line that
+     * belongs to one scene of the series (a ramen order, a dinner, a beer after work) sits only in its context's list,
+     * so it is never said anywhere else. Contexts come from {@link DialogueContextR66}.
+     */
+    static List<String> pool(Map<String, Map<String, List<String>>> source, String skin, String role, String topic, Set<String> contexts)
+    {
+        for (String key : List.of(skin, role, "technician"))
+        {
+            var topics = source.getOrDefault(key, Map.of());
+            List<String> lines = new ArrayList<>(topics.getOrDefault(topic, List.of()));
+            for (String context : new TreeSet<>(contexts)) lines.addAll(topics.getOrDefault(topic + "@" + context, List.of()));
+            if (!lines.isEmpty()) return lines;
+        }
+        return List.of();
+    }
+
+    public static String line(String skin, String role, String topic, Set<String> contexts, int variation)
+    {
+        var lines = pool(profiles, skin, role, topic, contexts);
+        return lines.isEmpty() ? "dialogue.projectseele.fallback" : lines.get(Math.floorMod(variation, lines.size()));
+    }
+
+    public static String next(net.minecraft.server.level.ServerPlayer player, String skin, String role, String topic, Set<String> contexts)
+    {
+        String key = "SeeleDialogueR28_" + skin + "_" + topic;
+        int index = player.getPersistentData().getInt(key);
+        player.getPersistentData().putInt(key, index == Integer.MAX_VALUE ? 0 : index + 1);
+        return line(skin, role, topic, contexts, index);
+    }
+
     /** Data packs may supply either a translation key or their own literal prose. */
     public static Component component(String line)
     {

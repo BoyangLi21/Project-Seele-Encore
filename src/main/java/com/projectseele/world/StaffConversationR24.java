@@ -333,7 +333,13 @@ public final class StaffConversationR24
     {
         EvaLogisticsDirector.loadControlTarget(player.serverLevel(),unit);
         var pilot=TrainingPilotDirector.existingPilotR45(player.serverLevel(),unit);
-        return StaffDialogueCatalogR24.pilotReply(unit, pilot == null ? "dialogue.projectseele.awaiting_channel" : PilotRadioR28.response(player,pilot,false));
+        if(pilot==null)return StaffDialogueCatalogR24.pilotReply(unit,"dialogue.projectseele.awaiting_channel");
+        // R66 (owner 12-05): "询问驾驶员状态" first says where the unit and its pilot are, then the pilot answers.
+        var status=EvaLogisticsDirector.status(player.serverLevel(),unit);
+        var answer=Component.translatable("ops.projectseele.phone_topic.pilot_status",OperationText.unit(unit),
+                NervStaffDialogue.phaseText(status.phase()),Component.translatable(PhoneTopicsR66.pilotStateKey(PilotRadioR28.topic(pilot))));
+        return OperationText.encode(answer.append("\n").append(StaffDialogueCatalogR24.replyComponent(
+                StaffDialogueCatalogR24.pilotReply(unit,PilotRadioR28.response(player,pilot,false)))));
     }
 
     public static int contact(ServerPlayer player, String name)

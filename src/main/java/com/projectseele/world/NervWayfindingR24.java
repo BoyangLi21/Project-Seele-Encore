@@ -176,6 +176,14 @@ public final class NervWayfindingR24
         int start=nearest(player,graph);if(start<0)return "ops.projectseele.route.you_are_outside_the_surveyed_public_passages";
         return OperationText.format("ops.projectseele.route.current_zone", OperationText.read(zone(graph,graph.nodes[start])));
     }
+    /** R66 phone: the walk guidance this player follows now, as "destination · next step", or empty. */
+    public static String activeGuidance(ServerPlayer player)
+    {
+        var selection=ACTIVE.getOrDefault(player.server,Map.of()).get(player.getUUID());
+        if(selection==null||selection.level!=player.level())return "";
+        var guidance=guide(player,selection.goal);if(guidance.isEmpty())return "";
+        return OperationText.encode(Component.empty().append(OperationText.read(guidance.get().destination)).append("  ·  ").append(OperationText.read(guidance.get().instruction)));
+    }
     public static Optional<Guide> guide(ServerPlayer player,String goal)
     {
         if(goal.equals("nearest_lift"))return nearestLift(player);

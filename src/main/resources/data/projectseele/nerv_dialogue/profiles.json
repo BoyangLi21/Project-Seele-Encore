@@ -32,7 +32,13 @@
       ],
       "chat_idle": [
         "dialogue.projectseele.misato.chat_idle.0",
-        "dialogue.projectseele.misato.chat_idle.1",
+        "dialogue.projectseele.misato.chat_idle.3",
+        "dialogue.projectseele.misato.chat_idle.4"
+      ],
+      "chat_idle@meal": [
+        "dialogue.projectseele.misato.chat_idle.1"
+      ],
+      "chat_idle@night": [
         "dialogue.projectseele.misato.chat_idle.2"
       ],
       "chat_busy": [
@@ -271,6 +277,9 @@
       ],
       "standby": [
         "dialogue.projectseele.shinji.standby.0",
+        "dialogue.projectseele.shinji.standby.3"
+      ],
+      "standby@mission": [
         "dialogue.projectseele.shinji.standby.1",
         "dialogue.projectseele.shinji.standby.2"
       ],
@@ -404,17 +413,21 @@
       ],
       "chat_idle": [
         "dialogue.projectseele.shinji.chat_idle.0",
-        "dialogue.projectseele.shinji.chat_idle.1",
-        "dialogue.projectseele.shinji.chat_idle.2",
         "dialogue.projectseele.shinji.chat_idle.3"
+      ],
+      "chat_idle@evening": [
+        "dialogue.projectseele.shinji.chat_idle.1",
+        "dialogue.projectseele.shinji.chat_idle.2"
       ],
       "chat_busy": [
         "dialogue.projectseele.shinji.chat_busy.0",
         "dialogue.projectseele.shinji.chat_busy.1"
       ],
       "chat_return": [
-        "dialogue.projectseele.shinji.chat_return.0",
         "dialogue.projectseele.shinji.chat_return.1"
+      ],
+      "chat_return@after_win": [
+        "dialogue.projectseele.shinji.chat_return.0"
       ]
     },
     "rei": {
@@ -548,7 +561,9 @@
       "chat_idle": [
         "dialogue.projectseele.rei.chat_idle.0",
         "dialogue.projectseele.rei.chat_idle.1",
-        "dialogue.projectseele.rei.chat_idle.2",
+        "dialogue.projectseele.rei.chat_idle.2"
+      ],
+      "chat_idle@meal": [
         "dialogue.projectseele.rei.chat_idle.3"
       ],
       "chat_busy": [
