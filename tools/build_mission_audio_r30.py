@@ -2,9 +2,9 @@
 
 Owner, 2026-12-04: every voice in the mod is Japanese; Chinese appears only in the subtitles. The R30 lines were
 Mandarin (zh-CN-XiaoyiNeural / XiaoxiaoNeural); this writes the same three events and file names in Japanese:
-sounds/pa_signal_r30.ogg, pa_blue_r30.ogg, pa_alert_r30.ogg. No code has played them since e93f851b (2026-09-23):
-the alert's character lines are chat text and the building-wide announcement is pa_combat_r31
-(tools/build_facility_voice_r66.py). They are still registered, so /playsound reaches them.
+sounds/pa_signal_r30.ogg, pa_blue_r30.ogg, pa_alert_r30.ogg. Nothing played them from e93f851b (2026-09-23) until
+2026-12-05, when the owner put them back as the facility PA of the Angel alert: TvMissionAlertR30 says them with the
+alert's first three reports, 35 ticks apart, so the first two must stay inside their 1.68 s budgets.
 
 Voice: --voice nanami (default) is the facility PA voice, ja-JP-NanamiNeural, rate -4%, pitch -2Hz, through
 edge-tts; 7.2.8 is refused by the service since 2026-11-29, so point EDGE_TTS_PATH at 7.3.1 or newer.
