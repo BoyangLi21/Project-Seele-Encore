@@ -171,8 +171,20 @@ public final class CombatVoiceR66
         state.next = now + GAP;
         var text = Component.translatable(line.key(), argument);
         var name = speaker(line.speaker(), eva);
-        for (var player : recipients) NervStaffDialogue.say(player, name, text);
+        // R66: through each listener's plug queue, in turn with the command room's other lines.
+        PlugCommsR66.radio(level, eva, recipients, name, text, line.key(), priority(moment));
         return true;
+    }
+
+    /** How urgent a moment's line is in the plug's queue: a body or a cable lost cuts in, the rest waits its turn. */
+    static PlugCommsQueueR66.Priority priority(Moment moment)
+    {
+        return switch (moment)
+        {
+            case HEAVY_DAMAGE, POWER_LOW, CABLE_CUT, ALLY_DOWN, RETREAT -> PlugCommsQueueR66.Priority.CRITICAL;
+            case ENGAGE, CORE_EXPOSED, TARGET_DOWN, CABLE_PURGED, CABLE_LIMIT -> PlugCommsQueueR66.Priority.HIGH;
+            default -> PlugCommsQueueR66.Priority.NORMAL;
+        };
     }
 
     private static Line pick(List<Line> pool, String previous)
@@ -183,7 +195,7 @@ public final class CombatVoiceR66
         return line;
     }
 
-    private static Component unit(EvaUnit01Entity eva)
+    static Component unit(EvaUnit01Entity eva)
     {
         int slot = TvSortiesR32.slot(eva);
         return slot >= 0 && slot <= 2 ? Component.translatable("radio.projectseele.unit." + slot) : Component.literal(TvSortiesR32.name(slot));

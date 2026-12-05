@@ -67,6 +67,7 @@ public final class NervLaunchFeedbackR53
             feedback.putLong("BurstAt",now);
             // R66: the owner's catapult cue alone (it replaced the electric burst, hydraulic launch, catapult, blast and thunder layers).
             LaunchAudioR66.play(LaunchAudioR66.Cue.CATAPULT,level,eva,soundPoint,ownerData,task);
+            PlugCommsR66.event(eva,"launch");
         }
         // A single startup cloud remained behind the accelerating 60 m body.
         // Emit a short continuous pressure release at the measured moving heads,

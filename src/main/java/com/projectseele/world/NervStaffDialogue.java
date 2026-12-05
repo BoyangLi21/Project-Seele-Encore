@@ -26,6 +26,7 @@ public final class NervStaffDialogue
         // Named characters use chat only. Facility PA is a separate sound circuit.
         player.sendSystemMessage(Component.literal("「").append(name).append("」 ").withStyle(ChatFormatting.AQUA)
                 .append(line.copy().withStyle(ChatFormatting.WHITE)));
+        PlugCommsR66.heard(player, line);
     }
     public static void reply(ServerPlayer player,NervStaffEntity npc,String line)
     {
