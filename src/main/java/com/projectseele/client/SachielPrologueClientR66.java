@@ -106,14 +106,15 @@ public final class SachielPrologueClientR66
      * ground in view is drawn (DhNearFillR61.whole) this client tells the server, which begins the show when every
      * viewer has, or after its own limit; the static lifts as the show begins with the picture whole, or, when the
      * server began first, once the picture is whole and {@link #COVER_AFTER} ticks of the show at most.
-     * {@link #COVER_LEAST} ticks at least. {@code coverFrom} and {@code rolledAt} are game ticks (the view taken, the
+     * {@link #COVER_LEAST} ticks at least, {@link #COVER_MOST} ticks from the view taken at most (the owner 2026-12-05:
+     * five seconds of static at the longest). {@code coverFrom} and {@code rolledAt} are game ticks (the view taken, the
      * show begun); {@code coverTo} is the prologue's clock when the static began to lift (NaN before).
      * -Dprojectseele.prologueOpeningCoverR66=false leaves the static out (the wait on the server still happens).
      */
     private static final boolean COVER = !"false".equals(System.getProperty("projectseele.prologueOpeningCoverR66"));
     /** Review switch: a log line every 5 ticks of what the opening goes by, until the static lifts. */
     private static final boolean COVER_TRACE = Boolean.getBoolean("projectseele.prologueOpeningTraceR66");
-    private static final int COVER_LEAST = 10, COVER_AFTER = 80, COVER_FADE = 12;
+    private static final int COVER_LEAST = 10, COVER_AFTER = 80, COVER_MOST = 100, COVER_FADE = 12;
     private static double coverTo = Double.NaN;
     private static long coverFrom = Long.MIN_VALUE, rolledAt = Long.MIN_VALUE;
     private static boolean holding, readySent;
@@ -215,7 +216,7 @@ public final class SachielPrologueClientR66
                     since, holding ? ", told the server" : " (the show had begun)");
         }
         if (holding || rolledAt == Long.MIN_VALUE) return;
-        boolean late = now - rolledAt >= COVER_AFTER;
+        boolean late = now - rolledAt >= COVER_AFTER || since >= COVER_MOST;
         if (whole == 0 && !late) return;
         coverTo = clock;
         ProjectSeele.LOGGER.info("R66 Sachiel UN prologue opening cover lifted {} ticks after the view was taken, {} after the show began ({})",

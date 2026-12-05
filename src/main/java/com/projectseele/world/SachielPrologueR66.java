@@ -55,7 +55,7 @@ public final class SachielPrologueR66
      * sits above the slowest measured; the static lasts as long either way.
      */
     private static final boolean OPENING_WAIT = !"false".equals(System.getProperty("projectseele.prologueOpeningWaitR66"));
-    private static final int OPENING_MOST = 160;
+    private static final int OPENING_MOST = 100;
 
     private static final class Run
     {
