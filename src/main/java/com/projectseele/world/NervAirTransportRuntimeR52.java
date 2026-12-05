@@ -509,6 +509,15 @@ public final class NervAirTransportRuntimeR52
         }
         void save(Job j){var lease=ground()==null?null:ground().pool().queryFlight(j.task());if(lease!=null)j=j.update(j.leg(),j.age(),j.phase(),j.carrying(),j.payloadTransferred(),lease.spaces(),lease.mechanisms(),j.ownerData(),j.waiting());saved.put(j);}
         void hold(Job j,String reason){com.projectseele.ProjectSeele.LOGGER.debug("R52 flight hold task={} reason={}",j.task(),reason);save(j.hold(reason));}
+        /** R66: the rack's leg stays open from the rack's READY to the ground lease (RecoveryHandoverDoorsR66). */
+        Set<String> handoverDoorsR66(Job j)
+        {
+            var receiver=manifest.receiver(j.receiver());var data=j.ownerData();
+            if(receiver==null||!RecoveryHandoverDoorsR66.holdsOpen(receiver.delivery(),data.getString("FlightStage"),data.getCompound("EmptyCarrierTransferR52").getString("Stage")))return Set.of();
+            var directory=ground().directory();String id=receiver.reverseRoutes().get(j.original().variant());var route=id==null?null:directory.route(id);
+            var leg=route==null||route.legs().isEmpty()?null:directory.leg(route.legs().get(0));
+            return leg==null?Set.of():Set.copyOf(leg.doors());
+        }
         void tick()
         {
             if(ground()==null||!saved.fault().isEmpty())return;flightProofAttemptsR53.clear();for(var j:saved.jobs())if(j.active())
@@ -523,7 +532,7 @@ public final class NervAirTransportRuntimeR52
             }
             for(var aircraft:manifest.aircraft().values())try{pulseStoppedRotors(aircraft);}catch(IllegalArgumentException|IllegalStateException invalid){var j=saved.aircraft(aircraft.entity());if(j!=null)hold(j,"原旋翼实际停止样本验证失败："+invalid.getMessage());}
             // Retain only gates leased by the current passage. A distant held pickup must not leave the entire shaft open.
-            var used=new HashSet<String>();for(var j:saved.jobs())if(j.active())used.addAll(j.mechanisms());
+            var used=new HashSet<String>();for(var j:saved.jobs())if(j.active()){used.addAll(j.mechanisms());used.addAll(handoverDoorsR66(j));}
             long gateTime=level.getGameTime();
             for(var resource:manifest.directory().declaredResources().values())
             {
