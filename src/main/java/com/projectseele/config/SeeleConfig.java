@@ -20,6 +20,9 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.BooleanValue BROADCAST_WITH_SHADERS;
     public static final ForgeConfigSpec.IntValue BROADCAST_FPS;
     public static final ForgeConfigSpec.IntValue BROADCAST_WIDTH;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_SHADOWS;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_ASYNC_READBACK;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_ONLY_IN_VIEW;
     public static final ForgeConfigSpec.IntValue BATTLE_MAP_FPS;
     public static final ForgeConfigSpec.ConfigValue<String> LANCE_FORK_SHARE;
 
@@ -658,6 +661,18 @@ public final class SeeleConfig
         BROADCAST_WIDTH = client
                 .comment("Broadcast frame width in pixels, rounded to 16; height is 16:9.")
                 .defineInRange("broadcastWidth", 640, 320, 960);
+        BROADCAST_SHADOWS = client
+                .comment("With a shader pack: also draw the pack's shadow map for each broadcast frame. Off, broadcast frames skip that pass",
+                        "and show no cast shadows (everything sunlit); the frames you play in keep theirs. Needs OpenGL 4.4, else ignored.",
+                        "These broadcast switches take effect when this file is saved, without a restart.")
+                .define("broadcastShadows", true);
+        BROADCAST_ASYNC_READBACK = client
+                .comment("Collect each broadcast frame from the graphics card one frame later instead of waiting for the card to finish it.")
+                .define("broadcastAsyncReadback", false);
+        BROADCAST_ONLY_IN_VIEW = client
+                .comment("Single player only: draw broadcast frames while the main screen is in view; out of view, one frame every",
+                        "four seconds keeps the broadcast with this client.")
+                .define("broadcastOnlyInView", false);
         BATTLE_MAP_FPS = client
                 .comment("How often the command room's wireframe battle map is redrawn (on a background thread) while it is on screen.")
                 .defineInRange("mapFps", 4, 1, 10);

@@ -157,6 +157,12 @@ public final class EvaCommandFeedClient
     private static final AtomicBoolean BROADCAST_IN_FLIGHT = new AtomicBoolean();
     private static long nextBroadcastNanos;
     private static long screensDrawnNanos;
+    /** Switch broadcastOnlyInView: when the broadcast screen was last in this client's view, and the last pass. */
+    private static long broadcastSeenNanos, lastBroadcastPassNanos;
+    /** Out of view, a pass this often keeps the server's renderer grace (BattleBroadcastR66.RENDER_GRACE_TICKS, 5 s). */
+    private static final long SPARSE_BROADCAST_NANOS = 4_000_000_000L;
+    private static final long BROADCAST_SEEN_NANOS = 500_000_000L;
+    private static long broadcastWorldNanos, broadcastReadNanos;
     private static final DynamicTexture[] TEXTURES =
             new DynamicTexture[CHANNELS];
     private static final long[] LAST_FRAME_NANOS = new long[CHANNELS];
@@ -370,21 +376,28 @@ public final class EvaCommandFeedClient
      * camera setup puts everything back. The frame is captioned and compressed off the render thread and uploaded
      * on channel 3; a client that also stands at the command-room screens shows it at once.
      */
-    static void captureBroadcastIfDue(float partialTick, int fps, int width, String[] captions)
+    static void captureBroadcastIfDue(float partialTick, int fps, int width, String[] captions, boolean sparse,
+                                      boolean async)
     {
         Minecraft minecraft = Minecraft.getInstance();
         long now = net.minecraft.Util.getNanos();
         long interval = 1_000_000_000L / Math.max(1, fps);
-        if (now < nextBroadcastNanos || captureRenderPass || !BROADCAST_IN_FLIGHT.compareAndSet(false, true))
+        if (now < nextBroadcastNanos || captureRenderPass
+                || sparse && now - lastBroadcastPassNanos < SPARSE_BROADCAST_NANOS
+                || !BROADCAST_IN_FLIGHT.compareAndSet(false, true))
         {
             return;
         }
         nextBroadcastNanos = Math.max(nextBroadcastNanos + interval, now + interval / 4);
+        lastBroadcastPassNanos = now;
+        int generation = CONNECTION_GENERATION.get();
+        boolean local = now - screensDrawnNanos < 2_000_000_000L;
         NativeImage full;
         long started = System.nanoTime();
         try
         {
-            full = renderBroadcastFrame(minecraft, partialTick, width);
+            full = renderBroadcastFrame(minecraft, partialTick, width,
+                    async ? new BroadcastReadbackR66.Frame(generation, captions, local) : null);
         }
         catch (RuntimeException exception)
         {
@@ -392,13 +405,35 @@ public final class EvaCommandFeedClient
             ProjectSeele.LOGGER.warn("Unable to draw the NERV broadcast", exception);
             return;
         }
-        BattleMapClientR66.passCost(System.nanoTime() - started);
-        int generation = CONNECTION_GENERATION.get();
-        boolean local = net.minecraft.Util.getNanos() - screensDrawnNanos < 2_000_000_000L;
-        Util.ioPool().execute(() -> encodeAndSendBroadcast(minecraft, generation, full, captions, local));
+        BattleMapClientR66.passCost(System.nanoTime() - started, broadcastWorldNanos, broadcastReadNanos);
+        if (full != null) Util.ioPool().execute(() -> encodeAndSendBroadcast(minecraft, generation, full, captions, local));
     }
 
-    private static NativeImage renderBroadcastFrame(Minecraft minecraft, float partialTick, int requestedWidth)
+    /** Switch broadcastOnlyInView: the broadcast screen was inside this client's view a moment ago. */
+    static boolean broadcastInView()
+    {
+        return net.minecraft.Util.getNanos() - broadcastSeenNanos < BROADCAST_SEEN_NANOS;
+    }
+
+    /** A frame collected by BroadcastReadbackR66: rows top down, 0xRRGGBB with any alpha. */
+    static void sendBroadcast(int generation, int[] pixels, int width, int height, String[] captions, boolean local)
+    {
+        Minecraft minecraft = Minecraft.getInstance();
+        Util.ioPool().execute(() ->
+        {
+            for (int index = 0; index < pixels.length; index++) pixels[index] |= 0xFF000000;
+            encodeAndSendBroadcast(minecraft, generation, pixels, width, height, captions, local);
+        });
+    }
+
+    static void broadcastDropped()
+    {
+        BROADCAST_IN_FLIGHT.set(false);
+    }
+
+    /** Draws the broadcast; read back at once, or with {@code later} set handed to BroadcastReadbackR66 (null returned). */
+    private static NativeImage renderBroadcastFrame(Minecraft minecraft, float partialTick, int requestedWidth,
+                                                    BroadcastReadbackR66.Frame later)
     {
         RenderTarget mainTarget = minecraft.getMainRenderTarget();
         int width = Math.max(320, requestedWidth / 16 * 16), height = width * 9 / 16;
@@ -433,8 +468,15 @@ public final class EvaCommandFeedClient
             broadcastTarget.setClearColor(0.0F, 0.0F, 0.0F, 1.0F);
             broadcastTarget.clear(Minecraft.ON_OSX);
             broadcastTarget.bindWrite(true);
+            long world = System.nanoTime();
             minecraft.gameRenderer.renderLevel(partialTick, Util.getNanos(), new PoseStack());
-            return Screenshot.takeScreenshot(broadcastTarget);
+            long read = System.nanoTime();
+            broadcastWorldNanos = read - world;
+            NativeImage full = null;
+            if (later != null) BroadcastReadbackR66.issue(broadcastTarget, later);
+            else full = Screenshot.takeScreenshot(broadcastTarget);
+            broadcastReadNanos = System.nanoTime() - read;
+            return full;
         }
         finally
         {
@@ -463,10 +505,26 @@ public final class EvaCommandFeedClient
     private static void encodeAndSendBroadcast(Minecraft minecraft, int generation, NativeImage full,
                                                String[] captions, boolean local)
     {
+        int width = full.getWidth(), height = full.getHeight();
+        int[] pixels;
         try (full)
         {
-            int width = full.getWidth(), height = full.getHeight();
-            int[] pixels = full.getPixelsRGBA();
+            pixels = full.getPixelsRGBA();
+        }
+        catch (RuntimeException exception)
+        {
+            BROADCAST_IN_FLIGHT.set(false);
+            ProjectSeele.LOGGER.warn("Unable to encode the NERV broadcast", exception);
+            return;
+        }
+        encodeAndSendBroadcast(minecraft, generation, pixels, width, height, captions, local);
+    }
+
+    private static void encodeAndSendBroadcast(Minecraft minecraft, int generation, int[] pixels, int width, int height,
+                                               String[] captions, boolean local)
+    {
+        try
+        {
             var raster = new com.projectseele.client.map.MonitorRasterR66(width, height, pixels);
             com.projectseele.client.map.BattleMapViewR66.stampBroadcast(raster, captions[0], captions[1], captions[2]);
             EvaFrameCodec.Encoded encoded = encodeJpeg(pixels, width, height);
@@ -860,6 +918,7 @@ public final class EvaCommandFeedClient
         boolean battle = BattleMapClientR66.battleScreens();
         boolean live = CommandScreensR66.live(TEXTURES[BROADCAST] != null, LAST_FRAME_NANOS[BROADCAST], now);
         screensDrawnNanos = now;
+        if (!(s20 && battle) && !broadcastRenderPass) broadcastSeenNanos = now;
         if (battle)
         {
             BattleMapClientR66.prepareMaps(minecraft);
@@ -994,6 +1053,12 @@ public final class EvaCommandFeedClient
         renderScreen(event.getPoseStack(), camera, centre, slotTexture(content, 0, now), minecraft,
                 CommandScreensR66.BROADCAST_WIDTH, CommandScreensR66.BROADCAST_HEIGHT, S20_SCREEN_YAW,
                 CommandScreensR66.SLOPE_PITCH, SCREEN_VISIBILITY[0]);
+        double halfHeight = CommandScreensR66.BROADCAST_HEIGHT / 2.0D;
+        double pitch = Math.toRadians(CommandScreensR66.SLOPE_PITCH);
+        var screen = new net.minecraft.world.phys.AABB(centre, centre).inflate(CommandScreensR66.BROADCAST_WIDTH / 2.0D,
+                halfHeight * Math.abs(Math.cos(pitch)), halfHeight * Math.abs(Math.sin(pitch)));
+        if (!broadcastRenderPass && event.getFrustum() != null && event.getFrustum().isVisible(screen))
+            broadcastSeenNanos = now;
     }
 
     private static void renderReserveHall(RenderLevelStageEvent event,Minecraft minecraft)
@@ -1008,6 +1073,7 @@ public final class EvaCommandFeedClient
         boolean battle=BattleMapClientR66.battleScreens();
         boolean live=CommandScreensR66.live(TEXTURES[BROADCAST]!=null,LAST_FRAME_NANOS[BROADCAST],now);
         screensDrawnNanos=now;
+        if(!broadcastRenderPass)broadcastSeenNanos=now;
         if(battle)BattleMapClientR66.prepareMaps(minecraft);
         // All five rasters face the operator desks. Leave the east aisle behind their solid backing.
         double face=246.97D;
