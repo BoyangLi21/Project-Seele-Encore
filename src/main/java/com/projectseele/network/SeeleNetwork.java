@@ -45,7 +45,8 @@ public final class SeeleNetwork
     // 99 adds the prologue viewer's "first shot whole" (ServerboundSachielPrologueReadyR66), and the start packet's
     // elapsed may be -1: the show waits on its first frame while the stage's chunks reach the viewers. A 98 peer has
     // no packet for the one and would run the clock from -1 on the other.
-    private static final String PROTOCOL_VERSION = "99";
+    // 100 adds the airliners held during a mission (ClientboundFlightHoldR66), which a 99 peer has no packet for.
+    private static final String PROTOCOL_VERSION = "100";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
@@ -247,6 +248,9 @@ public final class SeeleNetwork
         CHANNEL.messageBuilder(ServerboundSachielPrologueReadyR66.class,id++,NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ServerboundSachielPrologueReadyR66::encode).decoder(ServerboundSachielPrologueReadyR66::new)
                 .consumerMainThread(ServerboundSachielPrologueReadyR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundFlightHoldR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundFlightHoldR66::encode).decoder(ClientboundFlightHoldR66::new)
+                .consumerMainThread(ClientboundFlightHoldR66::handle).add();
         com.projectseele.world.DeadSeaReadingR45.installBridge((player,challenge)->CHANNEL.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),new ClientboundDeadSeaReadChallengeR45(
                         challenge.nonce(),challenge.revision(),challenge.pages())));
