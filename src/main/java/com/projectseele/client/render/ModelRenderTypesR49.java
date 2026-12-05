@@ -15,6 +15,7 @@ public final class ModelRenderTypesR49 extends RenderType
     private static final Map<ResourceLocation, RenderType> OPTICS = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> LIT_OPTICS = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> COMMAND_SCREENS = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> COMMAND_GLOW = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> GROUND_COVER = new HashMap<>();
     private record TriangleTexture(ResourceLocation texture, boolean smooth) { }
     private static final Map<TriangleTexture, RenderType> TRIANGLES = new HashMap<>();
@@ -78,6 +79,20 @@ public final class ModelRenderTypesR49 extends RenderType
                         .setTransparencyState(TRANSLUCENT_TRANSPARENCY).setCullState(NO_CULL)
                         .setLightmapState(LIGHTMAP).setOverlayState(OVERLAY)
                         .createCompositeState(true)));
+    }
+
+    /**
+     * Additive glow on the command-room walls and screens: the eyes shader, so Oculus draws it with the pack's
+     * emissive program; smooth sampling and both sides, unlike vanilla's eyes type.
+     */
+    public static RenderType commandGlow(ResourceLocation texture)
+    {
+        return COMMAND_GLOW.computeIfAbsent(texture, key -> create("eyes",
+                DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 256, false, true,
+                CompositeState.builder().setShaderState(RENDERTYPE_EYES_SHADER)
+                        .setTextureState(new TextureStateShard(key, true, false))
+                        .setTransparencyState(ADDITIVE_TRANSPARENCY).setCullState(NO_CULL)
+                        .setWriteMaskState(COLOR_WRITE).createCompositeState(false)));
     }
 
     static RenderType entityTriangles(ResourceLocation texture)
@@ -154,7 +169,7 @@ public final class ModelRenderTypesR49 extends RenderType
     static void clear()
     {
         TYPES.clear();SOLID.clear();OPTICS.clear();LIT_OPTICS.clear();
-        COMMAND_SCREENS.clear();GROUND_COVER.clear();
+        COMMAND_SCREENS.clear();COMMAND_GLOW.clear();GROUND_COVER.clear();
         TRIANGLES.clear();TRIANGLE_OPTICS.clear();TRIANGLE_LIT_OPTICS.clear();
         TRIANGLE_SOLID.clear();
     }

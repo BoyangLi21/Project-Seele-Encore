@@ -57,6 +57,7 @@ public final class BattleMapClientR66
     private static final AtomicReference<Painted> PAINTED = new AtomicReference<>();
     private static boolean warnedEmbeddium, warnedShaders;
     private static long passNanos, passCount;
+    private static final com.projectseele.client.map.BroadcastCostR66 COST = new com.projectseele.client.map.BroadcastCostR66();
     /** Review switch: a prologue viewer goes on drawing the broadcast under shaders, to measure what that does to the picture (FrameFlickerDiagR66). */
     private static final boolean PROLOGUE_BROADCAST = Boolean.getBoolean("projectseele.prologueBroadcastR66");
     /** What the current (or last) broadcast pass was about, for its log line. */
@@ -171,8 +172,10 @@ public final class BattleMapClientR66
     @SubscribeEvent
     public static void renderTick(TickEvent.RenderTickEvent event)
     {
-        if (event.phase != TickEvent.Phase.START || !fresh(RENDER_STALE_NANOS)
-                || (flags & ClientboundBattleMapR66.RENDER) == 0 || shot == null) return;
+        if (event.phase != TickEvent.Phase.START) return;
+        COST.frameStart(System.nanoTime());
+        BroadcastReadbackR66.poll();
+        if (!fresh(RENDER_STALE_NANOS) || (flags & ClientboundBattleMapR66.RENDER) == 0 || shot == null) return;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null || minecraft.isPaused()
                 || !SeeleConfig.BROADCAST_RENDER.get()) return;
@@ -199,8 +202,23 @@ public final class BattleMapClientR66
         // room's audience (BattleMapDirectorR66); asked for another player's sake, his client sends nothing and the
         // server asks someone else.
         if (!PROLOGUE_BROADCAST && ShaderShadowPassR44.enabled() && SachielPrologueClientR66.directed()) return;
-        EvaCommandFeedClient.captureBroadcastIfDue(event.renderTickTime, SeeleConfig.BROADCAST_FPS.get(),
-                SeeleConfig.BROADCAST_WIDTH.get(), overlay(minecraft));
+        int fps = SeeleConfig.BROADCAST_FPS.get(), width = SeeleConfig.BROADCAST_WIDTH.get();
+        boolean async = SeeleConfig.BROADCAST_ASYNC_READBACK.get();
+        // Out of view only where no other player can be waiting for the frames.
+        boolean inViewOnly = SeeleConfig.BROADCAST_ONLY_IN_VIEW.get() && minecraft.hasSingleplayerServer()
+                && !minecraft.getSingleplayerServer().isPublished();
+        String closed = COST.switches(String.format(Locale.ROOT,
+                "shaders %s, shadows %s, async readback %s, only in view %s, %d fps, %d px",
+                onOff(ShaderShadowPassR44.enabled()), onOff(SeeleConfig.BROADCAST_SHADOWS.get()), onOff(async),
+                onOff(inViewOnly), fps, width));
+        if (closed != null) ProjectSeele.LOGGER.info(closed);
+        EvaCommandFeedClient.captureBroadcastIfDue(event.renderTickTime, fps, width, overlay(minecraft),
+                inViewOnly && !EvaCommandFeedClient.broadcastInView(), async);
+    }
+
+    private static String onOff(boolean value)
+    {
+        return value ? "on" : "off";
     }
 
     /** The broadcast's on-screen captions: camera, subject and distance, local time. */
@@ -308,7 +326,7 @@ public final class BattleMapClientR66
         return (int) passCount;
     }
 
-    static void passCost(long nanos)
+    static void passCost(long nanos, long worldNanos, long readNanos)
     {
         passNanos += nanos;
         passCount++;
@@ -317,6 +335,9 @@ public final class BattleMapClientR66
             ProjectSeele.LOGGER.info("NERV broadcast: {} frames drawn, mean pass {} ms", passCount,
                     String.format(Locale.ROOT, "%.1f", passNanos / 1e6 / passCount));
         }
+        COST.pass(nanos, worldNanos, readNanos);
+        String window = COST.afterPass();
+        if (window != null) ProjectSeele.LOGGER.info(window);
         BattleBroadcastR66.Pose pose = passPose;
         if (pose == null || (passShot == loggedShot && passCount % 10 != 0)) return;
         loggedShot = passShot;
@@ -329,6 +350,12 @@ public final class BattleMapClientR66
                 pose.pitch(), pose.fov(), at[0], at[1], at[2], passSubject,
                 passSubjectId == Integer.MIN_VALUE ? "" : passSubjectDrawn ? "drawn" : "NOT drawn", passGiantsDrawn,
                 PASS_DRAWN, minecraft.levelRenderer.getEntityStatistics(), passDayNight, nanos / 1e6));
+    }
+
+    /** A broadcast frame read back later (BroadcastReadbackR66) was copied out of the card at this cost. */
+    static void collectCost(long nanos)
+    {
+        COST.collect(nanos);
     }
 
     /**

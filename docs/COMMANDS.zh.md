@@ -78,6 +78,7 @@
 | `/seele un defense\|power` | 切换 UN 基地防御系统、防御能源网 |
 | `/seele admin server [status]` | 服务器、地图接入、驾驶舱画面和岗位概况 |
 | `/seele admin server audit` | 出击前的有界检查，不重建地图 |
+| `/seele admin alarm [status]\|on\|off` | 使徒警报的状态；手动拉响或解除警报（警报声、红屏、指挥室的警报灯和警报屏一起），检查指挥室用。手动警报一直保持到 `off`，不受使徒和作战任务影响；服务器配置 `ramiel.alarmEnabled = false` 时拉不响 |
 | `/seele admin transport status\|force_recover` | NERV 运输状态；强制回收卡住的运输任务 |
 | `/seele admin npc reset <all\|名字>` | 恢复已登记 NPC 的生命和岗位 |
 | `/seele admin transit status\|resume` | 地表列车状态；让空线路恢复发车 |

@@ -20,12 +20,14 @@ public final class CommandScreensR66
 
     /*
      * S20 positions, in the S20 frame before the headquarters offset (this save adds (0,-93,0)). The broadcast stays
-     * on the old slots' 27.3 degree plane, centred on the old top slot and widened from 15 to 24 blocks; the hall is
-     * open from x 7 to 49 at that height. The board keeps its centre column and lies flat a fifth of a block over
-     * the lit glass floor of the well (whose top is at y -437), a table for the hologram above it.
+     * on the old slots' 27.3 degree plane, 30 blocks wide (24 until R66's alert panels): it grows up the slope from
+     * the 24-block screen's lower edge (y -413.0, z 324.23), so the hologram's captions below it keep their view, and
+     * its top stays 8 blocks under the ceiling. The hall is open from x 7 to 49 at that height and the alert panels
+     * (CommandAlarmR66) stand 0.75 blocks off either side. The board keeps its centre column and lies flat a fifth
+     * of a block over the lit glass floor of the well (whose top is at y -437), a table for the hologram above it.
      */
-    public static final double BROADCAST_X = 28.0D, BROADCAST_Y = -407.0D, BROADCAST_Z = 327.33D;
-    public static final float BROADCAST_WIDTH = 24.0F, BROADCAST_HEIGHT = BROADCAST_WIDTH * 9.0F / 16.0F;
+    public static final double BROADCAST_X = 28.0D, BROADCAST_Y = -405.5D, BROADCAST_Z = 328.104D;
+    public static final float BROADCAST_WIDTH = 30.0F, BROADCAST_HEIGHT = BROADCAST_WIDTH * 9.0F / 16.0F;
     public static final float SLOPE_PITCH = -27.3F;
     public static final double TABLE_X = 28.0D, TABLE_Y = -436.8D, TABLE_Z = 331.623D;
     public static final float TABLE_WIDTH = 15.0F, TABLE_LENGTH = 40.5F;

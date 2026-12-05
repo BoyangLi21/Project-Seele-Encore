@@ -56,7 +56,8 @@
     "CreateContraptionFlagsMixin",
     "CityExactUnionCreateMixinR45",
     "CitySavedOwnerUnionMixinR45",
-    "CinemaServerLockstepMixin"
+    "CinemaServerLockstepMixin",
+    "MtrFlightHoldR66Mixin"
   ],
   "client": [
     "client.LivingEntityLerpAccessorR65",
@@ -77,6 +78,7 @@
     "client.GeoFrontMissionSunR54Mixin",
     "client.SurfaceDayNightOculusR66Mixin",
     "client.OculusBroadcastTickR66Mixin",
+    "client.OculusBroadcastShadowR66Mixin",
     "client.CaptureTargetViewportR66Mixin",
     "client.LightTextureRefreshR66Accessor",
     "client.RamielDistantProjectionR52Mixin",
