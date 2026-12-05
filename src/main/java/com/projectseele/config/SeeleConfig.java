@@ -152,6 +152,7 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.DoubleValue COCKPIT_LCL_TINT;
     public static final ForgeConfigSpec.BooleanValue COCKPIT_CHAT_PANEL;
     public static final ForgeConfigSpec.BooleanValue COCKPIT_CANNON_SIGHT;
+    public static final ForgeConfigSpec.BooleanValue COCKPIT_LAUNCH_BOARD;
     public static final ForgeConfigSpec.BooleanValue YASHIMA_BLACKOUT;
     public static final ForgeConfigSpec.BooleanValue SURFACE_DAY_NIGHT;
     public static final ForgeConfigSpec.BooleanValue FAR_TOWERS_FROM_DH;
@@ -641,6 +642,9 @@ public final class SeeleConfig
         COCKPIT_CANNON_SIGHT = client
                 .comment("First person in the plug: the positron cannon is aimed through the sight that comes down over the pilot (marks for the barrel, the charge and the target's core, the shot's figures, the gun's service). Off: the scope of R63.")
                 .define("cannonSight", true);
+        COCKPIT_LAUNCH_BOARD = client
+                .comment("First person in the plug: the launch board, an upright console at the right under the comms console: the three Units as points of their colours on their lines from the cage through the transfer to the launch shaft, and their states. Its key (I unless rebound) shows and hides it, and sets this.")
+                .define("launchBoard", true);
         client.pop();
 
         client.push("command_room");

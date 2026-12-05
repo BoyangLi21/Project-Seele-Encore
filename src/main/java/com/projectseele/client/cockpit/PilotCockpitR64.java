@@ -414,6 +414,7 @@ public final class PilotCockpitR64
             // What lies on the panes, then the windows: behind the LCL, in front of the frame.
             PlugDisplayR66.drawFar(plug, projection, partial);
             PlugDisplayR66.drawWindows(plug);
+            PlugLaunchBoardR66.draw(plug, STATE.pitch, STATE.yaw);
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             RenderSystem.disableBlend();
         }
