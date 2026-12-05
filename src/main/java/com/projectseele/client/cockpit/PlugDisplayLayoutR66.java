@@ -228,6 +228,37 @@ public final class PlugDisplayLayoutR66
         {
             painted = false;
         }
+
+        /** When it was last painted (the least there is while it never was). */
+        public long last()
+        {
+            return painted ? last : Long.MIN_VALUE;
+        }
+    }
+
+    /**
+     * R66: which of the windows due a repaint are painted this frame, at most {@code most} of them: the one that
+     * waited longest first (the wall's order among equals). In the wall's order the power and the Unit, whose figures
+     * move every frame, took both turns of every frame at a launch's frame rate and the comms window never had one.
+     *
+     * @param due  the window wants painting
+     * @param last when each window was last painted (Throttle.last)
+     */
+    public static int[] turns(boolean[] due, long[] last, int most)
+    {
+        int[] order = new int[Math.min(most, due.length)];
+        boolean[] taken = new boolean[due.length];
+        int count = 0;
+        while (count < order.length)
+        {
+            int pick = -1;
+            for (int id = 0; id < due.length; id++)
+                if (due[id] && !taken[id] && (pick < 0 || last[id] < last[pick])) pick = id;
+            if (pick < 0) break;
+            taken[pick] = true;
+            order[count++] = pick;
+        }
+        return java.util.Arrays.copyOf(order, count);
     }
 
     /**

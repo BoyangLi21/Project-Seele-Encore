@@ -286,7 +286,7 @@ public final class PlugDisplayR66
         }
         else lastCable = -1;
 
-        List<PilotChatPanelR64.Shown> said = PilotChatPanelR64.current(now);
+        List<PlugChatLogR66.Entry> said = PilotChatPanelR64.current(now);
         List<String[]> alerts = alerts(eva, partial, now);
         boolean unitUp = eva != null && !activation && booted;
         WANT[POWER] = unitUp;
@@ -313,35 +313,43 @@ public final class PlugDisplayR66
         PAINTERS[MAP] = eva == null || !PlugMapR66.ready() ? null : c -> map(c, eva);
         if (eva != null) live(eva, partial);
         voiceBorn = -1;
-        for (PilotChatPanelR64.Shown line : said)
-            if (line.kind == PlugChatSourceR64.Kind.PERSON || line.kind == PlugChatSourceR64.Kind.COMMAND) voiceBorn = line.born;
+        for (PlugChatLogR66.Entry line : said)
+            if ((line.kind == PlugChatSourceR64.Kind.PERSON || line.kind == PlugChatSourceR64.Kind.COMMAND) && PlugChatLogR66.speaking(line, now)) voiceBorn = line.born;
         boolean blinking = !alerts.isEmpty() && "1".equals(alerts.get(0)[2]);
         blink = blinking ? (now / 250 % 2 == 0 ? 1 : .45F) : 1;
 
-        int painted = 0;
+        // R66: every window says whether it is due; the ones that waited longest are painted first. Taking them in
+        // the order of the wall let the power and the Unit, whose figures move every frame, have both turns of
+        // every frame at a launch's frame rate, and the comms window was never painted.
+        boolean[] due = new boolean[COUNT];
+        long[] last = new long[COUNT];
+        int[] keyed = new int[COUNT];
+        Keys[] canvases = new Keys[COUNT];
         for (int id = 0; id < COUNT; id++)
         {
             SHOWN[id] += ((WANT[id] ? 1 : 0) - SHOWN[id]) * ease(dt, id == EJECT || id == ALERTS ? .06F : .14F);
             if (SHOWN[id] < .01F || PAINTERS[id] == null) continue;
             Place place = wall[id];
             GUARD[id] += (PlugDisplayLayoutR66.guard(place, pitch, yaw) - GUARD[id]) * ease(dt, .10F);
-            if (painted >= PAINTS_PER_FRAME) continue;
             Keys keys = new Keys(mc.font);
             PAINTERS[id].paint(keys);
-            int key = keys.key * 31 + scale;
-            boolean moving = id == COMMS && fading(said, now);
-            if (!THROTTLES[id].due(now, key, moving)) continue;
+            keyed[id] = keys.key * 31 + scale;
+            canvases[id] = keys;
+            due[id] = THROTTLES[id].due(now, keyed[id], id == COMMS && fading(said, now));
+            last[id] = THROTTLES[id].last();
+        }
+        for (int id : PlugDisplayLayoutR66.turns(due, last, PAINTS_PER_FRAME))
+        {
             paint(mc, id, PAINTERS[id]);
-            ACCENT[id] = keys.accent;
-            GROUNDED[id] = keys.grounded;
-            THROTTLES[id].painted(now, key);
-            painted++;
+            ACCENT[id] = canvases[id].accent;
+            GROUNDED[id] = canvases[id].grounded;
+            THROTTLES[id].painted(now, keyed[id]);
         }
     }
 
-    private static boolean fading(List<PilotChatPanelR64.Shown> said, long now)
+    private static boolean fading(List<PlugChatLogR66.Entry> said, long now)
     {
-        for (PilotChatPanelR64.Shown line : said) if (PilotChatPanelR64.strength(line, now) < 1) return true;
+        for (PlugChatLogR66.Entry line : said) if (PlugChatLogR66.changing(line, now)) return true;
         return false;
     }
 
@@ -651,16 +659,16 @@ public final class PlugDisplayR66
     }
 
     /** What is said to the pilot: who says it and what, the newest last, the oldest giving way when the rows run out. */
-    private static void comms(Canvas c, List<PilotChatPanelR64.Shown> said, long now)
+    private static void comms(Canvas c, List<PlugChatLogR66.Entry> said, long now)
     {
         int w = WIDE[COMMS], most = (HIGH[COMMS] - 13) / 10;
-        List<PilotChatPanelR64.Shown> shown = new ArrayList<>();
+        List<PlugChatLogR66.Entry> shown = new ArrayList<>();
         List<List<String>> rows = new ArrayList<>();
         List<String> tags = new ArrayList<>();
         int total = 0;
         for (int i = said.size() - 1; i >= 0; i--)
         {
-            PilotChatPanelR64.Shown entry = said.get(i);
+            PlugChatLogR66.Entry entry = said.get(i);
             String tag = "(" + PilotChatPanelR64.label(entry) + "):";
             List<String> parts = PlugChatRowsR64.split(entry.body, c.width(tag + " "), w - 10, Math.min(3, most), sign -> c.width(String.valueOf((char) sign)));
             if (total + parts.size() > most) break;
@@ -673,27 +681,28 @@ public final class PlugDisplayR66
             chrome(c, w, 25, 0xFF6E7A78);
             c.text(I18n.get(PlugChatSourceR64.KEY_HEADER), 5, 3, 0xFF8E9A96);
             c.fill(5, 13, w - 5, 14, 0x40BCC8C4);
-            String radio = I18n.get("hud.projectseele.radio_key", Keybinds.COMMAND_RADIO.getTranslatedKeyMessage().getString());
+            // The key in brackets: a bare "O" before the words read as a count of nought.
+            String radio = I18n.get("hud.projectseele.cockpit.comms_key", Keybinds.COMMAND_RADIO.getTranslatedKeyMessage().getString());
             line(c, I18n.get("hud.projectseele.cockpit.comms_idle"), 5, 15, w - 14 - c.width(radio), 0xFF6E7A78);
             right(c, radio, w - 5, 15, 0xFF8E9A96);
             return;
         }
         float strongest = 0;
-        PilotChatPanelR64.Shown voice = null;
-        for (PilotChatPanelR64.Shown entry : shown)
+        PlugChatLogR66.Entry voice = null;
+        for (PlugChatLogR66.Entry entry : shown)
         {
-            strongest = Math.max(strongest, PilotChatPanelR64.strength(entry, now));
-            if (entry.kind == PlugChatSourceR64.Kind.PERSON || entry.kind == PlugChatSourceR64.Kind.COMMAND) voice = entry;
+            strongest = Math.max(strongest, PlugChatLogR66.strength(entry, now));
+            if ((entry.kind == PlugChatSourceR64.Kind.PERSON || entry.kind == PlugChatSourceR64.Kind.COMMAND) && PlugChatLogR66.speaking(entry, now)) voice = entry;
         }
         int h = 13 + total * 10;
         chrome(c, w, h, ink(strongest, voice != null ? RED : AMBER));
-        if (voice != null) c.text(I18n.get("hud.projectseele.chat.sound_only"), 5, 3, ink(PilotChatPanelR64.strength(voice, now), RED));
+        if (voice != null) c.text(I18n.get("hud.projectseele.chat.sound_only"), 5, 3, ink(PlugChatLogR66.strength(voice, now), RED));
         else c.text(I18n.get(PlugChatSourceR64.KEY_HEADER), 5, 3, ink(strongest, MUTED));
         int y = 13;
         for (int i = 0; i < shown.size(); i++)
         {
-            PilotChatPanelR64.Shown entry = shown.get(i);
-            float strength = PilotChatPanelR64.strength(entry, now);
+            PlugChatLogR66.Entry entry = shown.get(i);
+            float strength = PlugChatLogR66.strength(entry, now);
             int who = switch (entry.kind) { case PLAYER -> WHITE; case PERSON -> CYAN; case COMMAND -> AMBER; case SYSTEM -> MUTED; };
             int what = entry.kind == PlugChatSourceR64.Kind.SYSTEM ? PLAIN : WHITE;
             List<String> parts = rows.get(i);

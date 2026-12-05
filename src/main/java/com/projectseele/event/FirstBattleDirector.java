@@ -98,6 +98,7 @@ public final class FirstBattleDirector
         eva.beginFirstBattle(spec,angel.getId());angel.beginFirstBattle(spec,eva.getId());
         tickets(level,record);pilot.displayClientMessage(Component.translatable("message.projectseele.first_battle.autonomous"),true);
         com.projectseele.world.NervStaffDialogue.say(pilot,"赤木律子 · 指挥通信","ops.projectseele.first.autonomous_radio");
+        com.projectseele.world.PlugCommsR66.event(eva,"finale_start");
         sound(level,FirstBattleClip.point(spec,true,"eye_blocks",0),ModSounds.EVA_BERSERK_ROAR.get(),2.3F);
         ProjectSeele.LOGGER.info("R10 FIRST BATTLE START hero={} angel={} pilot={} health={}",record.eva,record.angel,record.pilot,record.originalHealth);return true;
     }
@@ -377,6 +378,7 @@ public final class FirstBattleDirector
                     com.projectseele.world.AtFieldAudioR66.heavyContact(angel,new com.projectseele.combat.AtFieldCueRulesR66.Attack(
                             eva.getUUID(),com.projectseele.combat.AtFieldCueRulesR66.Heavy.FIRST_BATTLE_PRY,beat),field,beat!=28);
                 if(record.age==FirstBattleClip.eventTick(99))sound(level,field,ModSounds.EVA_AT_TEAR.get(),1.8F);
+                if(record.age==FirstBattleClip.eventTick(53))com.projectseele.world.PlugCommsR66.event(eva,"finale_pry");
                 // Field rupture is a tear/contact cue. The cross belongs only
                 // to Sachiel's final self-destruction, not this earlier hit.
                 // R66 (owner 2026-12-04, the execution redone): the blows hang on the clip's own beats.
@@ -390,6 +392,7 @@ public final class FirstBattleDirector
                 }
                 // the arm it holds breaks at the elbow
                 if(record.age==FirstBattleClip.beatTick("snap")){Vec3 p=FirstBattleClip.point(record.spec,false,FirstBattleClip.hasCurve(false,"elbow_l_blocks")?"elbow_l_blocks":"hand_l_blocks",seconds);sound(level,p,ModSounds.FIRST_BATTLE_SNAP.get(),2.2F);chips(level,p,true);}
+                if(record.age==FirstBattleClip.beatTick("snap"))com.projectseele.world.PlugCommsR66.event(eva,"finale_snap");
                 if(record.age==FirstBattleClip.beatTick("kick")){Vec3 p=FirstBattleClip.point(record.spec,true,"foot_l_blocks",seconds);sound(level,p,ModSounds.EVA_IMPACT.get(),2.0F);chips(level,p,false);}
                 if(record.age==FirstBattleClip.landingTick())sound(level,eva.position(),ModSounds.EVA_LAND.get(),2.1F);
                 // Sachiel's back hits the ground
@@ -415,6 +418,7 @@ public final class FirstBattleDirector
                 if(record.age>=FirstBattleClip.DEATH_TICK&&!record.deathResolved)finishAngel(level,data,eva,angel,pilot);
                 if(record.age>=FirstBattleClip.DURATION_TICKS)
                 {
+                    com.projectseele.world.PlugCommsR66.event(eva,"finale_after");
                     TvCampaignDirector.firstBattleComplete(level,data.missionOwner==null?record.pilot:data.missionOwner,record.angel);
                     eva.completeFirstBattle();if(angel!=null)angel.endFirstBattle();
                     publishControlReturn(level,eva,pilot);if(angel!=null)publishState(level,angel,pilot);
@@ -434,6 +438,7 @@ public final class FirstBattleDirector
         // Every player in the dimension sees the finale, not only those near the battle.
         com.projectseele.network.SeeleNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.DIMENSION.with(level::dimension),finale);
         if(angel!=null)angel.finishFirstBattle(eva,pilot);
+        com.projectseele.world.PlugCommsR66.event(eva,"finale_end");
         ProjectSeele.LOGGER.info("R10 FIRST BATTLE DEATH ONCE angel={} pilot={} age={}",record.angel,record.pilot,record.age);
     }
     private static void publishState(ServerLevel level,Entity actor,ServerPlayer pilot)

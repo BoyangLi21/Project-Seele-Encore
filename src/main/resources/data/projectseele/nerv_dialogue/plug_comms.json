@@ -1,0 +1,954 @@
+{
+  "comment": "R66 plug comms (PlugCommsR66): what the command room says at the real turning points of a sortie. Lines are radio.projectseele.comms.* in the lang files; generated from the comms table, keep them in step.",
+  "events": {
+    "activation": {
+      "priority": "normal",
+      "cooldown": 1200,
+      "flow": true,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.activation.0"
+            },
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.activation.1",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.activation.2"
+            },
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.activation.3"
+            }
+          ]
+        }
+      ]
+    },
+    "activated": {
+      "priority": "normal",
+      "cooldown": 1200,
+      "flow": true,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.activated.0"
+            },
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.activated.1",
+              "args": [
+                "sync"
+              ]
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.activated.2"
+            },
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.activated.3",
+              "args": [
+                "sync"
+              ]
+            }
+          ]
+        },
+        {
+          "voices": [
+            "player",
+            "shinji"
+          ],
+          "missions": [
+            "sachiel"
+          ],
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.activated.0"
+            },
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.activated.4",
+              "args": [
+                "sync"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "ready": {
+      "priority": "normal",
+      "cooldown": 1200,
+      "flow": true,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.ready.0",
+              "args": [
+                "unit"
+              ]
+            },
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.ready.1"
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.ready.2",
+              "args": [
+                "unit"
+              ]
+            },
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.ready.3"
+            }
+          ]
+        },
+        {
+          "missions": [
+            "sachiel"
+          ],
+          "beats": [
+            {
+              "speaker": "fuyutsuki",
+              "line": "radio.projectseele.comms.ready.4"
+            },
+            {
+              "speaker": "gendo",
+              "line": "radio.projectseele.comms.ready.5"
+            }
+          ]
+        },
+        {
+          "voices": [
+            "shinji"
+          ],
+          "beats": [
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.ready.6"
+            },
+            {
+              "speaker": "pilot",
+              "line": "radio.projectseele.comms.ready.7"
+            }
+          ]
+        },
+        {
+          "voices": [
+            "rei"
+          ],
+          "beats": [
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.ready.8"
+            },
+            {
+              "speaker": "pilot",
+              "line": "radio.projectseele.comms.ready.9"
+            }
+          ]
+        },
+        {
+          "voices": [
+            "asuka"
+          ],
+          "beats": [
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.ready.10"
+            },
+            {
+              "speaker": "pilot",
+              "line": "radio.projectseele.comms.ready.11"
+            }
+          ]
+        }
+      ]
+    },
+    "launch": {
+      "priority": "high",
+      "cooldown": 1200,
+      "flow": true,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.launch.0"
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.launch.1",
+              "args": [
+                "unit"
+              ]
+            },
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.launch.2"
+            }
+          ]
+        },
+        {
+          "voices": [
+            "asuka"
+          ],
+          "beats": [
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.launch.0"
+            },
+            {
+              "speaker": "pilot",
+              "line": "radio.projectseele.comms.launch.3"
+            }
+          ]
+        }
+      ]
+    },
+    "surface": {
+      "priority": "high",
+      "cooldown": 1200,
+      "flow": true,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.surface.0",
+              "args": [
+                "unit"
+              ]
+            },
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.surface.1"
+            },
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.surface.2",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.surface.3",
+              "args": [
+                "unit"
+              ]
+            },
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.surface.4"
+            }
+          ]
+        },
+        {
+          "voices": [
+            "player",
+            "shinji"
+          ],
+          "missions": [
+            "sachiel"
+          ],
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.surface.1"
+            },
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.surface.5"
+            },
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.surface.6"
+            }
+          ]
+        },
+        {
+          "voices": [
+            "rei"
+          ],
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.surface.1"
+            },
+            {
+              "speaker": "pilot",
+              "line": "radio.projectseele.comms.surface.7"
+            }
+          ]
+        },
+        {
+          "voices": [
+            "asuka"
+          ],
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.surface.1"
+            },
+            {
+              "speaker": "pilot",
+              "line": "radio.projectseele.comms.surface.8"
+            }
+          ]
+        }
+      ]
+    },
+    "approach": {
+      "priority": "normal",
+      "cooldown": -1,
+      "flow": false,
+      "variants": [
+        {
+          "missions": [
+            "!ramiel",
+            "!sachiel"
+          ],
+          "beats": [
+            {
+              "speaker": "aoba",
+              "line": "radio.projectseele.comms.approach.0",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        },
+        {
+          "missions": [
+            "!ramiel",
+            "!sachiel"
+          ],
+          "beats": [
+            {
+              "speaker": "aoba",
+              "line": "radio.projectseele.comms.approach.1"
+            },
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.approach.2",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "contact": {
+      "priority": "high",
+      "cooldown": -1,
+      "flow": false,
+      "variants": [
+        {
+          "missions": [
+            "!ramiel",
+            "!sachiel"
+          ],
+          "beats": [
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.contact.0",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        },
+        {
+          "missions": [
+            "!ramiel",
+            "!sachiel"
+          ],
+          "beats": [
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.contact.1"
+            }
+          ]
+        }
+      ]
+    },
+    "neutralize": {
+      "priority": "normal",
+      "cooldown": -1,
+      "flow": false,
+      "variants": [
+        {
+          "missions": [
+            "!ramiel"
+          ],
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.neutralize.0",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        },
+        {
+          "missions": [
+            "!ramiel"
+          ],
+          "beats": [
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.neutralize.1"
+            }
+          ]
+        }
+      ]
+    },
+    "field_lost": {
+      "priority": "critical",
+      "cooldown": 900,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.field_lost.0",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.field_lost.1",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "angel_wounded": {
+      "priority": "normal",
+      "cooldown": -1,
+      "flow": false,
+      "variants": [
+        {
+          "missions": [
+            "!ramiel"
+          ],
+          "beats": [
+            {
+              "speaker": "aoba",
+              "line": "radio.projectseele.comms.angel_wounded.0"
+            }
+          ]
+        },
+        {
+          "missions": [
+            "!ramiel"
+          ],
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.angel_wounded.1"
+            }
+          ]
+        }
+      ]
+    },
+    "angel_critical": {
+      "priority": "high",
+      "cooldown": -1,
+      "flow": false,
+      "variants": [
+        {
+          "missions": [
+            "!ramiel"
+          ],
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.angel_critical.0"
+            },
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.angel_critical.1",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        },
+        {
+          "missions": [
+            "!ramiel"
+          ],
+          "beats": [
+            {
+              "speaker": "aoba",
+              "line": "radio.projectseele.comms.angel_critical.2"
+            }
+          ]
+        }
+      ]
+    },
+    "angel_regen": {
+      "priority": "normal",
+      "cooldown": 1200,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.angel_regen.0"
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.angel_regen.1"
+            }
+          ]
+        }
+      ]
+    },
+    "weapon_rifle": {
+      "priority": "normal",
+      "cooldown": 1200,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.weapon_rifle.0",
+              "args": [
+                "unit"
+              ]
+            },
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.weapon_rifle.1"
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.weapon_rifle.2"
+            }
+          ]
+        }
+      ]
+    },
+    "weapon_knife": {
+      "priority": "normal",
+      "cooldown": 1200,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.weapon_knife.0"
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.weapon_knife.1"
+            }
+          ]
+        }
+      ]
+    },
+    "weapon_cannon": {
+      "priority": "normal",
+      "cooldown": 1200,
+      "flow": false,
+      "variants": [
+        {
+          "missions": [
+            "!ramiel"
+          ],
+          "beats": [
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.weapon_cannon.0"
+            },
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.weapon_cannon.1"
+            }
+          ]
+        }
+      ]
+    },
+    "weapon_lance": {
+      "priority": "normal",
+      "cooldown": 1200,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "fuyutsuki",
+              "line": "radio.projectseele.comms.weapon_lance.0"
+            },
+            {
+              "speaker": "gendo",
+              "line": "radio.projectseele.comms.weapon_lance.1"
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.weapon_lance.2"
+            }
+          ]
+        }
+      ]
+    },
+    "weapon_sword": {
+      "priority": "normal",
+      "cooldown": 1200,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.weapon_sword.0",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        },
+        {
+          "voices": [
+            "asuka"
+          ],
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.weapon_sword.0",
+              "args": [
+                "unit"
+              ]
+            },
+            {
+              "speaker": "pilot",
+              "line": "radio.projectseele.comms.weapon_sword.1"
+            }
+          ]
+        }
+      ]
+    },
+    "weapon_shield": {
+      "priority": "normal",
+      "cooldown": 1200,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.weapon_shield.0"
+            }
+          ]
+        }
+      ]
+    },
+    "weapon_n2": {
+      "priority": "critical",
+      "cooldown": 1200,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.weapon_n2.0",
+              "args": [
+                "unit"
+              ]
+            },
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.weapon_n2.1"
+            }
+          ]
+        }
+      ]
+    },
+    "finale_start": {
+      "priority": "high",
+      "cooldown": 2400,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.finale_start.0"
+            }
+          ]
+        }
+      ]
+    },
+    "finale_pry": {
+      "priority": "high",
+      "cooldown": 2400,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.finale_pry.0"
+            },
+            {
+              "speaker": "ritsuko",
+              "line": "radio.projectseele.comms.finale_pry.1"
+            }
+          ]
+        }
+      ]
+    },
+    "finale_snap": {
+      "priority": "high",
+      "cooldown": 2400,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "fuyutsuki",
+              "line": "radio.projectseele.comms.finale_snap.0"
+            }
+          ]
+        }
+      ]
+    },
+    "finale_end": {
+      "priority": "high",
+      "cooldown": 2400,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.finale_end.0"
+            }
+          ]
+        }
+      ]
+    },
+    "finale_after": {
+      "priority": "high",
+      "cooldown": 2400,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.finale_after.0"
+            },
+            {
+              "speaker": "misato",
+              "line": "radio.projectseele.comms.finale_after.1"
+            }
+          ]
+        }
+      ]
+    },
+    "mission_won": {
+      "priority": "normal",
+      "cooldown": -1,
+      "flow": false,
+      "variants": [
+        {
+          "missions": [
+            "!sachiel"
+          ],
+          "beats": [
+            {
+              "speaker": "fuyutsuki",
+              "line": "radio.projectseele.comms.mission_won.0"
+            },
+            {
+              "speaker": "gendo",
+              "line": "radio.projectseele.comms.mission_won.1"
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "aoba",
+              "line": "radio.projectseele.comms.mission_won.2"
+            },
+            {
+              "speaker": "fuyutsuki",
+              "line": "radio.projectseele.comms.mission_won.3"
+            },
+            {
+              "speaker": "gendo",
+              "line": "radio.projectseele.comms.mission_won.4"
+            }
+          ]
+        }
+      ]
+    },
+    "commander_aside": {
+      "priority": "low",
+      "cooldown": -1,
+      "flow": false,
+      "variants": [
+        {
+          "beats": [
+            {
+              "speaker": "fuyutsuki",
+              "line": "radio.projectseele.comms.commander_aside.0"
+            },
+            {
+              "speaker": "gendo",
+              "line": "radio.projectseele.comms.commander_aside.1"
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "aoba",
+              "line": "radio.projectseele.comms.commander_aside.2"
+            },
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.commander_aside.3"
+            }
+          ]
+        },
+        {
+          "voices": [
+            "shinji"
+          ],
+          "beats": [
+            {
+              "speaker": "fuyutsuki",
+              "line": "radio.projectseele.comms.commander_aside.4"
+            },
+            {
+              "speaker": "gendo",
+              "line": "radio.projectseele.comms.commander_aside.5"
+            }
+          ]
+        }
+      ]
+    },
+    "status_report": {
+      "priority": "low",
+      "cooldown": 1200,
+      "flow": false,
+      "variants": [
+        {
+          "power": "external",
+          "beats": [
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.status_report.0",
+              "args": [
+                "unit"
+              ]
+            }
+          ]
+        },
+        {
+          "power": "internal",
+          "beats": [
+            {
+              "speaker": "hyuga",
+              "line": "radio.projectseele.comms.status_report.1",
+              "args": [
+                "unit",
+                "seconds"
+              ]
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "maya",
+              "line": "radio.projectseele.comms.status_report.2",
+              "args": [
+                "sync"
+              ]
+            }
+          ]
+        },
+        {
+          "beats": [
+            {
+              "speaker": "aoba",
+              "line": "radio.projectseele.comms.status_report.3"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
