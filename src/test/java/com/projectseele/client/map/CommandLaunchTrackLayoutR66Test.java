@@ -11,7 +11,8 @@ import com.projectseele.world.LaunchBoardR66.Unit;
 import com.projectseele.world.LaunchTrackR66;
 
 /**
- * Run with AllChecks (R66): the command room's launch-track screen lays the routes out in its map box at one scale,
+ * Run with AllChecks (R66): the command room's launch-track screen lays the routes out in its map box (heights at most
+ * VERTICAL times the lengths' scale),
  * every Unit's line beside the others' at its own offset, the exits' names inside the screen and clear of each other,
  * the exits, the banks and the cage marked; a Unit without a job is drawn to the surface launch; no routes, no network.
  * Its words are few and English (the owner, 2026-12-06): the exits' names are the only labels, every status has its
@@ -67,6 +68,7 @@ public final class CommandLaunchTrackLayoutR66Test
     {
         CommandLaunchTrackLayoutR66 l = CommandLaunchTrackLayoutR66.of(routes(false), WIDTH);
         check(!l.empty() && l.reference == 1, "EVA-01's departures draw the network");
+        check(l.scaleUp >= l.scale - 1e-6F && l.scaleUp <= l.scale * VERTICAL + 1e-4F, "heights drawn larger than lengths, within VERTICAL: " + l.scale + " " + l.scaleUp);
         for (Line line : l.lines)
         {
             check(line != null, "every route is laid out");

@@ -9,7 +9,8 @@ import com.projectseele.world.LaunchTrackR66;
 
 /**
  * Where the command room's launch-track screen (CommandLaunchTrackClientR66) puts things, in its own units (W by H,
- * y down): the routes from the side (LaunchTrackR66.drawn) fitted into the map box at one scale, each Unit's line set
+ * y down): the routes from the side (LaunchTrackR66.drawn) fitted into the map box, heights drawn up to VERTICAL times
+ * the lengths' scale where the box has the room, each Unit's line set
  * off beside the others', the break marks on shortened runs, and the exits' names placed clear of the lines and of
  * each other. The grey network is one Unit's three departures (EVA-01's where it has all three); the coloured lines
  * are each Unit's own.
@@ -34,6 +35,8 @@ public final class CommandLaunchTrackLayoutR66
     private static final float CLEAR = .8F, OVER_NAME = 3.4F;
     /** Room kept round the network inside the box: at the sides, over it for the exits' names, under it for the cage's and banks' marks. */
     private static final float SIDE = 8, OVER = 10, UNDER = 9;
+    /** How far heights may be drawn larger than lengths, so a wide network still fills the box upward. */
+    public static final float VERTICAL = 2.5F;
     private static final int[] REFERENCES = {1, 0, 2};
 
     /** The width of a text at a size, in units (the screen's font). */
@@ -76,7 +79,8 @@ public final class CommandLaunchTrackLayoutR66
     public final Line[] lines, shifted;
     /** The Unit whose departures draw the grey network, or -1 where no Unit has a route. */
     public final int reference;
-    public final float scale, originX, originY;
+    /** Units per drawn metre, along and up. */
+    public final float scale, scaleUp, originX, originY;
     /** Break marks on the network's shortened runs: x0, y0, x1, y1. */
     public final List<float[]> breaks = new ArrayList<>();
     /** The network's exits: x, y per bank (null where missing). */
@@ -113,16 +117,17 @@ public final class CommandLaunchTrackLayoutR66
         reference = best;
         if (best < 0)
         {
-            scale = originX = originY = 0;
+            scale = scaleUp = originX = originY = 0;
             cage = null;
             return;
         }
         float roomU = BOX_X1 - BOX_X0 - 2 * SIDE, roomV = BOX_Y1 - BOX_Y0 - OVER - UNDER;
         float du = Math.max(1, u1 - u0), dv = Math.max(1, v1 - v0);
         scale = Math.min(roomU / du, roomV / dv);
+        scaleUp = Math.min(roomV / dv, scale * VERTICAL);
         // Centred in what the fit leaves.
         originX = BOX_X0 + SIDE + (roomU - du * scale) / 2 - u0 * scale;
-        originY = BOX_Y1 - UNDER - (roomV - dv * scale) / 2 + v0 * scale;
+        originY = BOX_Y1 - UNDER - (roomV - dv * scaleUp) / 2 + v0 * scaleUp;
         for (int i = 0; i < count; i++)
         {
             if (drawn[i] == null) continue;
@@ -132,7 +137,7 @@ public final class CommandLaunchTrackLayoutR66
             for (int j = 0; j < n; j++)
             {
                 x[j] = originX + d.u()[j] * scale;
-                y[j] = originY - d.v()[j] * scale;
+                y[j] = originY - d.v()[j] * scaleUp;
             }
             lines[i] = new Line(x, y, d.d(), d.shortened(), d.length());
             shifted[i] = offset(lines[i], OFFSET[i / LaunchTrackR66.BANKS]);
