@@ -578,14 +578,18 @@ public final class BattleMapViewR66
         String place = frame.underground() ? "GEOFRONT" : "TOKYO-3 / HAKONE";
         if (style == OBLIQUE)
         {
-            r.text(16, 12, "MAGI TACTICAL MAP", 3, AMBER);
-            r.text(16, 44, clip(pattern, 40), 2, patternColour);
+            // A raster narrower than the main map's (the reserve hall's corner screen) takes a smaller title, and
+            // its lines are cut to its width.
+            boolean narrow = r.width < NARROW;
+            int columns = columns(r.width);
+            r.text(16, narrow ? 16 : 12, "MAGI TACTICAL MAP", narrow ? 2 : 3, AMBER);
+            r.text(16, 44, clip(pattern, columns), 2, patternColour);
             r.fillRect(16, headerBottom - 4, r.width - 32, 2, MonitorRasterR66.dim(AMBER, 0.6D));
             r.fillRect(16, footerTop, r.width - 32, 2, MonitorRasterR66.dim(AMBER, 0.6D));
             int y = footerTop + 10, row = 0;
             String where = String.format(Locale.ROOT, "%s  X%+d Z%+d  %dM", place, Math.round(frame.x()),
                     Math.round(frame.z()), Math.round(frame.radius() * 2));
-            r.text(16, y, clip(where, 40), 2, DIM);
+            r.text(16, y, clip(where, columns), 2, DIM);
             y += 18;
             List<Contact> rows = new ArrayList<>(contacts);
             rows.sort((a, b) -> a.kind() != b.kind() ? Integer.compare(a.kind(), b.kind()) : Integer.compare(a.index(), b.index()));
@@ -594,14 +598,15 @@ public final class BattleMapViewR66
                 if (row >= 5) break;
                 int colour = c.kind() == BattleBroadcastR66.KIND_ANGEL ? RED : UNIT[Math.floorMod(c.index(), UNIT.length)];
                 String off = listed.contains(c) ? (c.underground() ? " [GEOFRONT]" : " [OFF MAP]") : "";
-                r.text(16, y, clip(c.name() + "  " + c.status() + off, 40), 2, colour);
+                r.text(16, y, clip(c.name() + "  " + c.status() + off, columns), 2, colour);
                 y += 18;
                 row++;
             }
             if (caption != null && caption.broadcast() != null)
             {
-                int w = MonitorRasterR66.textWidth(caption.broadcast(), 2);
-                r.text(r.width - 16 - w, 18, caption.broadcast(), 2, caption.broadcast().startsWith("LIVE") ? RED : DIM);
+                String said = narrow ? clip(caption.broadcast(), (r.width - 16 - NARROW_TITLE_END - 12 + 2) / 12) : caption.broadcast();
+                int w = MonitorRasterR66.textWidth(said, 2);
+                r.text(r.width - 16 - w, 18, said, 2, caption.broadcast().startsWith("LIVE") ? RED : DIM);
             }
         }
         else
@@ -645,6 +650,17 @@ public final class BattleMapViewR66
             if (length <= radius * 0.5D) best = length;
         }
         return best;
+    }
+
+    /** Rasters narrower than this draw the oblique map's caption small (drawCaption). */
+    public static final int NARROW = 480;
+    /** Where a narrow raster's title ends, at x 16 in scale 2. */
+    static final int NARROW_TITLE_END = 16 + 17 * 12 - 2;
+
+    /** Characters of scale-2 text a caption line holds between margins of 16: 40 on the main map's 512. */
+    static int columns(int width)
+    {
+        return Math.min(40, (width - 32 + 2) / 12);
     }
 
     static String clip(String text, int columns)

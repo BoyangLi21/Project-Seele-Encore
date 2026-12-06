@@ -157,6 +157,20 @@ public final class BattleMapViewR66Test
         int teal = count(main, 0, 0, 512, 630, c -> MonitorRasterR66.blue(c) > 120 && MonitorRasterR66.red(c) < 60);
         check(teal == 0, "No water in this frame, none drawn");
 
+        // The reserve hall's corner screen: the same map on a narrow raster, its caption clear of its title.
+        MonitorRasterR66 narrow = new MonitorRasterR66(426, 630);
+        BattleMapViewR66.paint(narrow, BattleMapViewR66.OBLIQUE, shown, HILLS, contacts,
+                new BattleMapViewR66.Caption(true, "LIVE HELI-1 OVER TOKYO-3 SOUTH"), 0L);
+        int title = count(narrow, 16, 14, BattleMapViewR66.NARROW_TITLE_END, 32,
+                c -> MonitorRasterR66.red(c) > 200 && MonitorRasterR66.green(c) > 120);
+        check(title > 60, "The narrow map writes its title small: " + title);
+        int under = count(narrow, 16, 10, BattleMapViewR66.NARROW_TITLE_END + 8, 36,
+                c -> MonitorRasterR66.red(c) > 200 && MonitorRasterR66.green(c) < 90);
+        check(under == 0, "The narrow map's live caption stays right of its title: " + under);
+        int live = count(narrow, BattleMapViewR66.NARROW_TITLE_END + 8, 10, 426, 36,
+                c -> MonitorRasterR66.red(c) > 200 && MonitorRasterR66.green(c) < 90);
+        check(live > 30, "The narrow map still writes the live caption: " + live);
+
         // The plan fallback, a GeoFront frame and unknown terrain all paint without failing.
         MonitorRasterR66 flat = new MonitorRasterR66(640, 360);
         BattleMapViewR66.paint(flat, BattleMapViewR66.PLAN, shown, HILLS, contacts, new BattleMapViewR66.Caption(true, null), 0L);

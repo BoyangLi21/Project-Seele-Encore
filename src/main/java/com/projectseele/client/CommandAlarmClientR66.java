@@ -8,7 +8,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projectseele.ProjectSeele;
 import com.projectseele.client.map.CommandAlarmR66;
-import com.projectseele.client.map.CommandScreensR66;
+import com.projectseele.client.map.CommandRoomR66;
 import com.projectseele.client.render.BatchOrderR66;
 import com.projectseele.client.render.ModelRenderTypesR49;
 import net.minecraft.client.Camera;
@@ -28,8 +28,9 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * Draws the S20 command room's Angel alert (CommandAlarmR66) on the same signal as the siren (ClientAlarmState).
- * Called by EvaCommandFeedClient with the room's screens, before the translucent chunk layer.
+ * Draws a command room's Angel alert (CommandAlarmR66) on the same signal as the siren (ClientAlarmState), where its
+ * frame (CommandRoomR66) puts the panels, the broadcast's frame, the light bands and the beacons. Called by
+ * EvaCommandFeedClient with the room's screens, before the translucent chunk layer.
  *
  * <p>Two layers: what is lit like the screens (panel faces, band filters, the beacons' steel and glass) goes in the
  * screens' translucent type; what glows goes in an additive type that Oculus hands to the pack's emissive program
@@ -48,13 +49,13 @@ final class CommandAlarmClientR66
             BAND_COVER = region(108, 848, 8, 64), BAND_GLOW = region(132, 848, 8, 64), LENS_GLOW = region(156, 848, 24, 32),
             HALO = region(192, 848, 64, 64), BEAM = region(264, 849, 128, 30);
     private static final int GLOW_R = 255, GLOW_G = 40, GLOW_B = 28;
-    private static final float BORDER_GAP = 0.06F, BORDER_WIDTH = 0.22F, BEAM_STRENGTH = 0.6F, FLARE_SIZE = 2.6F;
+    private static final float BEAM_STRENGTH = 0.6F, FLARE_SIZE = 2.6F;
     private static final long BAND_RESCAN_NANOS = 2_000_000_000L;
 
     private static float level;
     private static long lastNanos;
-    /** Light band runs found in the walls: {wall block x, first z, last z + 1}, in the S20 frame. */
-    private static final List<int[]> BANDS = new ArrayList<>();
+    /** The S20 room's light band runs, found in its walls (the S20 frame). */
+    private static final List<CommandRoomR66.Band> BANDS = new ArrayList<>();
     private static ClientLevel bandLevel;
     private static long nextBandScan;
     private static boolean loggedBands;
@@ -64,30 +65,36 @@ final class CommandAlarmClientR66
     /**
      * @param mainScreen power of the main screen this frame (0 when it is not drawn), for the red frame round it
      */
-    static void render(PoseStack poses, Camera camera, Minecraft minecraft, ClientLevel world, float mainScreen)
+    static void render(PoseStack poses, Camera camera, Minecraft minecraft, ClientLevel world, float mainScreen,
+                       CommandRoomR66 room)
     {
         long now = net.minecraft.Util.getNanos();
         float seconds = lastNanos == 0L ? 0.0F : Math.min(0.25F, (now - lastNanos) / 1e9F);
         lastNanos = now;
         level = CommandAlarmR66.ease(level, ClientAlarmState.isActive(), seconds);
-        scanBands(world, now);
+        List<CommandRoomR66.Band> bands = room.bands;
+        if (bands == null)
+        {
+            scanBands(world, now);
+            bands = BANDS;
+        }
         long millis = net.minecraft.Util.getMillis();
         float blink = CommandAlarmR66.blink(millis);
         Vec3 eye = camera.getPosition();
-        Vec3 offset = FacilityFrameClientR52.headquarters(world, Vec3.ZERO);
+        Vec3 offset = room.headquarters ? FacilityFrameClientR52.headquarters(world, Vec3.ZERO) : Vec3.ZERO;
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         boolean group = BatchOrderR66.begin(buffers);
         try
         {
             RenderType litType = ModelRenderTypesR49.commandScreen(TEXTURE);
             VertexConsumer lit = buffers.getBuffer(litType);
-            for (int i = 0; i < CommandAlarmR66.beacons(); i++) beaconBody(lit, poses, eye, offset, world, i);
+            for (CommandRoomR66.Beacon beacon : room.beacons) beaconBody(lit, poses, eye, offset, world, beacon, room.beaconBaseY);
             float shown = ease(level);
             if (level > 0.003F)
             {
                 int cover = grey(CommandAlarmR66.shade(CommandAlarmR66.BAND_COVER_LOW, blink));
-                for (int[] band : BANDS) band(lit, poses, eye, offset, band, BAND_COVER, 0.02F, cover, cover, cover, Math.round(235 * level));
-                for (double x : CommandAlarmR66.PANEL_X) panel(lit, poses, eye, offset, x, PANEL_BACK, 0.0F, 255, 255, 255, Math.round(255 * level), shown);
+                for (CommandRoomR66.Band band : bands) band(lit, poses, eye, offset, band, BAND_COVER, 0.02F, cover, cover, cover, Math.round(235 * level));
+                for (CommandRoomR66.Panel panel : room.alerts) panel(lit, poses, eye, offset, panel, PANEL_BACK, 0.0F, 255, 255, 255, Math.round(255 * level), shown);
             }
             buffers.endBatch(litType);
             if (level <= 0.003F) return;
@@ -95,11 +102,12 @@ final class CommandAlarmClientR66
             RenderType glowType = ModelRenderTypesR49.commandGlow(TEXTURE);
             VertexConsumer glow = buffers.getBuffer(glowType);
             float band = level * CommandAlarmR66.shade(CommandAlarmR66.BAND_LOW, blink);
-            for (int[] run : BANDS) band(glow, poses, eye, offset, run, BAND_GLOW, 0.04F, grey(band), grey(band), grey(band), 255);
+            for (CommandRoomR66.Band run : bands) band(glow, poses, eye, offset, run, BAND_GLOW, 0.04F, grey(band), grey(band), grey(band), 255);
             float sign = level * CommandAlarmR66.shade(CommandAlarmR66.PANEL_LOW, blink);
-            for (double x : CommandAlarmR66.PANEL_X) panel(glow, poses, eye, offset, x, PANEL_GLOW, 0.03F, grey(sign), grey(sign), grey(sign), 255, shown);
-            if (mainScreen > 0.003F) border(glow, poses, eye, offset, sign * mainScreen);
-            for (int i = 0; i < CommandAlarmR66.beacons(); i++) beaconLight(glow, poses, camera, eye, offset, i, millis);
+            for (CommandRoomR66.Panel panel : room.alerts) panel(glow, poses, eye, offset, panel, PANEL_GLOW, 0.03F, grey(sign), grey(sign), grey(sign), 255, shown);
+            if (mainScreen > 0.003F) border(glow, poses, eye, offset, room, sign * mainScreen);
+            for (int i = 0; i < room.beacons.size(); i++)
+                beaconLight(glow, poses, camera, eye, offset, room.beacons.get(i), room.beaconBaseY, i, millis);
             buffers.endBatch(glowType);
         }
         finally
@@ -140,7 +148,9 @@ final class CommandAlarmClientR66
                 if (glass && start == Integer.MIN_VALUE) start = z;
                 if (!glass && start != Integer.MIN_VALUE)
                 {
-                    BANDS.add(new int[] {wall, start, z});
+                    boolean west = wall == CommandAlarmR66.BAND_WEST_WALL;
+                    BANDS.add(new CommandRoomR66.Band(false, west ? wall + 1 : wall, west ? 1 : -1, start, z,
+                            CommandAlarmR66.BAND_BOTTOM, CommandAlarmR66.BAND_TOP + 1));
                     found += z - start;
                     start = Integer.MIN_VALUE;
                 }
@@ -154,32 +164,43 @@ final class CommandAlarmClientR66
     }
 
     /** One band run's quad on the wall face, {@code lift} out from it. */
-    private static void band(VertexConsumer out, PoseStack poses, Vec3 eye, Vec3 offset, int[] run, float[] uv, float lift,
-                             int r, int g, int b, int a)
+    private static void band(VertexConsumer out, PoseStack poses, Vec3 eye, Vec3 offset, CommandRoomR66.Band run, float[] uv,
+                             float lift, int r, int g, int b, int a)
     {
-        boolean west = run[0] == CommandAlarmR66.BAND_WEST_WALL;
-        double x = (west ? run[0] + 1 + lift : run[0] - lift) + offset.x - eye.x;
-        double y0 = CommandAlarmR66.BAND_BOTTOM + offset.y - eye.y, y1 = CommandAlarmR66.BAND_TOP + 1 + offset.y - eye.y;
-        double z0 = run[1] + offset.z - eye.z, z1 = run[2] + offset.z - eye.z;
+        double face = run.face() + run.normal() * lift;
+        double y0 = run.bottom() + offset.y - eye.y, y1 = run.top() + offset.y - eye.y;
         Matrix4f m = poses.last().pose();
         Matrix3f n = poses.last().normal();
-        float nx = west ? 1 : -1, um = (uv[0] + uv[2]) / 2;
-        vertex(out, m, n, x, y1, z0, um, uv[1], r, g, b, a, LightTexture.FULL_BRIGHT, nx, 0, 0);
-        vertex(out, m, n, x, y1, z1, um, uv[1], r, g, b, a, LightTexture.FULL_BRIGHT, nx, 0, 0);
-        vertex(out, m, n, x, y0, z1, um, uv[3], r, g, b, a, LightTexture.FULL_BRIGHT, nx, 0, 0);
-        vertex(out, m, n, x, y0, z0, um, uv[3], r, g, b, a, LightTexture.FULL_BRIGHT, nx, 0, 0);
+        float um = (uv[0] + uv[2]) / 2;
+        int light = LightTexture.FULL_BRIGHT;
+        if (run.alongX())
+        {
+            double z = face + offset.z - eye.z, x0 = run.from() + offset.x - eye.x, x1 = run.to() + offset.x - eye.x;
+            float nz = run.normal();
+            vertex(out, m, n, x0, y1, z, um, uv[1], r, g, b, a, light, 0, 0, nz);
+            vertex(out, m, n, x1, y1, z, um, uv[1], r, g, b, a, light, 0, 0, nz);
+            vertex(out, m, n, x1, y0, z, um, uv[3], r, g, b, a, light, 0, 0, nz);
+            vertex(out, m, n, x0, y0, z, um, uv[3], r, g, b, a, light, 0, 0, nz);
+            return;
+        }
+        double x = face + offset.x - eye.x, z0 = run.from() + offset.z - eye.z, z1 = run.to() + offset.z - eye.z;
+        float nx = run.normal();
+        vertex(out, m, n, x, y1, z0, um, uv[1], r, g, b, a, light, nx, 0, 0);
+        vertex(out, m, n, x, y1, z1, um, uv[1], r, g, b, a, light, nx, 0, 0);
+        vertex(out, m, n, x, y0, z1, um, uv[3], r, g, b, a, light, nx, 0, 0);
+        vertex(out, m, n, x, y0, z0, um, uv[3], r, g, b, a, light, nx, 0, 0);
     }
 
-    /** An alert panel on the main screen's slope; it opens and closes from its middle like the screens beside it. */
-    private static void panel(VertexConsumer out, PoseStack poses, Vec3 eye, Vec3 offset, double x, float[] uv, float lift,
-                              int r, int g, int b, int a, float open)
+    /** An alert panel beside the main screen, in its plane; it opens and closes from its middle like the screens beside it. */
+    private static void panel(VertexConsumer out, PoseStack poses, Vec3 eye, Vec3 offset, CommandRoomR66.Panel at, float[] uv,
+                              float lift, int r, int g, int b, int a, float open)
     {
         poses.pushPose();
-        poses.translate(x + offset.x - eye.x, CommandAlarmR66.PANEL_Y + offset.y - eye.y, CommandAlarmR66.PANEL_Z + offset.z - eye.z);
-        poses.mulPose(Axis.YP.rotationDegrees(180.0F));
-        poses.mulPose(Axis.XP.rotationDegrees(CommandScreensR66.SLOPE_PITCH));
+        poses.translate(at.x() + offset.x - eye.x, at.y() + offset.y - eye.y, at.z() + offset.z - eye.z);
+        poses.mulPose(Axis.YP.rotationDegrees(at.yaw()));
+        poses.mulPose(Axis.XP.rotationDegrees(at.pitch()));
         poses.scale(1.0F, Math.max(0.015F, open), 1.0F);
-        float hw = CommandAlarmR66.PANEL_WIDTH / 2, hh = CommandAlarmR66.PANEL_HEIGHT / 2;
+        float hw = at.width() / 2, hh = at.height() / 2;
         Matrix4f m = poses.last().pose();
         Matrix3f n = poses.last().normal();
         vertex(out, m, n, -hw, -hh, lift, uv[0], uv[3], r, g, b, a, LightTexture.FULL_BRIGHT, 0, 0, 1);
@@ -190,15 +211,15 @@ final class CommandAlarmClientR66
     }
 
     /** A thin red frame just outside the main screen's edge, flashing with the panels. */
-    private static void border(VertexConsumer out, PoseStack poses, Vec3 eye, Vec3 offset, float k)
+    private static void border(VertexConsumer out, PoseStack poses, Vec3 eye, Vec3 offset, CommandRoomR66 room, float k)
     {
+        CommandRoomR66.Panel screen = room.broadcast;
         poses.pushPose();
-        poses.translate(CommandScreensR66.BROADCAST_X + offset.x - eye.x, CommandScreensR66.BROADCAST_Y + offset.y - eye.y,
-                CommandScreensR66.BROADCAST_Z + offset.z - eye.z);
-        poses.mulPose(Axis.YP.rotationDegrees(180.0F));
-        poses.mulPose(Axis.XP.rotationDegrees(CommandScreensR66.SLOPE_PITCH));
-        float hw = CommandScreensR66.BROADCAST_WIDTH / 2 + BORDER_GAP, hh = CommandScreensR66.BROADCAST_HEIGHT / 2 + BORDER_GAP;
-        float w = BORDER_WIDTH;
+        poses.translate(screen.x() + offset.x - eye.x, screen.y() + offset.y - eye.y, screen.z() + offset.z - eye.z);
+        poses.mulPose(Axis.YP.rotationDegrees(screen.yaw()));
+        poses.mulPose(Axis.XP.rotationDegrees(screen.pitch()));
+        float hw = screen.width() / 2 + room.frameGap, hh = screen.height() / 2 + room.frameGap;
+        float w = room.frameWidth;
         int r = Math.round(GLOW_R * k), g = Math.round(GLOW_G * k), b = Math.round(GLOW_B * k);
         Matrix4f m = poses.last().pose();
         Matrix3f n = poses.last().normal();
@@ -219,24 +240,23 @@ final class CommandAlarmClientR66
     }
 
     /**
-     * A beacon in its own frame: x out of the wall, y up, z along it (the east wall's frame is the west one turned
-     * half round). Origin at the dome's axis on top of the bracket.
+     * A beacon in its own frame: x out of the wall, y up, z along it (CommandRoomR66.Beacon's turn). Origin at the
+     * dome's axis on top of the bracket.
      */
-    private static void beaconFrame(PoseStack poses, Vec3 eye, Vec3 offset, int index)
+    private static void beaconFrame(PoseStack poses, Vec3 eye, Vec3 offset, CommandRoomR66.Beacon at, double baseY)
     {
-        double[] at = CommandAlarmR66.beacon(index);
-        poses.translate(at[0] + offset.x - eye.x, CommandAlarmR66.BEACON_BASE_Y + offset.y - eye.y, at[1] + offset.z - eye.z);
-        if (at[2] < 0) poses.mulPose(Axis.YP.rotationDegrees(180.0F));
+        poses.translate(at.x() + offset.x - eye.x, baseY + offset.y - eye.y, at.z() + offset.z - eye.z);
+        poses.mulPose(Axis.YP.rotationDegrees(at.yaw()));
     }
 
     /** The steel bracket and base, and the dome glass, lit by the room. */
-    private static void beaconBody(VertexConsumer out, PoseStack poses, Vec3 eye, Vec3 offset, ClientLevel world, int index)
+    private static void beaconBody(VertexConsumer out, PoseStack poses, Vec3 eye, Vec3 offset, ClientLevel world,
+                                   CommandRoomR66.Beacon at, double baseY)
     {
-        double[] at = CommandAlarmR66.beacon(index);
-        int light = LevelRenderer.getLightColor(world, BlockPos.containing(at[0] + offset.x,
-                CommandAlarmR66.BEACON_BASE_Y + 0.3D + offset.y, at[1] + offset.z));
+        int light = LevelRenderer.getLightColor(world, BlockPos.containing(at.x() + offset.x, baseY + 0.3D + offset.y,
+                at.z() + offset.z));
         poses.pushPose();
-        beaconFrame(poses, eye, offset, index);
+        beaconFrame(poses, eye, offset, at, baseY);
         Matrix4f m = poses.last().pose();
         Matrix3f n = poses.last().normal();
         float reach = (float) CommandAlarmR66.BEACON_REACH;
@@ -249,11 +269,12 @@ final class CommandAlarmClientR66
     }
 
     /** The dome lit from inside by the turning reflector, its two beams, and the flare when a beam faces the viewer. */
-    private static void beaconLight(VertexConsumer out, PoseStack poses, Camera camera, Vec3 eye, Vec3 offset, int index, long millis)
+    private static void beaconLight(VertexConsumer out, PoseStack poses, Camera camera, Vec3 eye, Vec3 offset,
+                                    CommandRoomR66.Beacon at, double baseY, int index, long millis)
     {
         double heading = CommandAlarmR66.beaconAngle(millis, index);
         poses.pushPose();
-        beaconFrame(poses, eye, offset, index);
+        beaconFrame(poses, eye, offset, at, baseY);
         Matrix4f m = poses.last().pose();
         Matrix3f n = poses.last().normal();
         float[] faces = new float[8];
@@ -261,8 +282,7 @@ final class CommandAlarmClientR66
         prism(out, m, n, CommandAlarmR66.DOME_RADIUS + 0.012F, 0.0F, CommandAlarmR66.DOME_HEIGHT, LENS_GLOW,
                 LightTexture.FULL_BRIGHT, GLOW_R, GLOW_G, GLOW_B, 255, faces);
         float cy = CommandAlarmR66.DOME_HEIGHT * 0.55F;
-        double[] at = CommandAlarmR66.beacon(index);
-        Vec3 centre = new Vec3(at[0], CommandAlarmR66.BEACON_BASE_Y + cy, at[1]).add(offset);
+        Vec3 centre = new Vec3(at.x(), baseY + cy, at.z()).add(offset);
         // Across the horizontal only: the reflector spreads the beam up and down, so a viewer on the floor far below
         // still catches the flash as it sweeps past his bearing.
         Vec3 toEye = new Vec3(eye.x - centre.x, 0.0D, eye.z - centre.z).normalize();
@@ -275,7 +295,8 @@ final class CommandAlarmClientR66
             if (shown <= 0.01F) continue;
             float k = level * shown * BEAM_STRENGTH;
             beam(out, m, n, cy, dx, dz, Math.round(GLOW_R * k), Math.round(GLOW_G * k), Math.round(GLOW_B * k));
-            facing = Math.max(facing, shown * (toEye.x * dx + toEye.z * dz) * at[2]);
+            double[] world = at.world(dx, dz);
+            facing = Math.max(facing, shown * (toEye.x * world[0] + toEye.z * world[1]));
         }
         poses.popPose();
         float k = level * CommandAlarmR66.flare(facing);

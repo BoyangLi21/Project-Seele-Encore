@@ -17,6 +17,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.projectseele.ProjectSeele;
 import com.projectseele.client.map.BattleHologramR66;
+import com.projectseele.client.map.CommandRoomR66;
 import com.projectseele.client.map.CommandScreensR66;
 import com.projectseele.config.SeeleConfig;
 import com.projectseele.entity.EvaUnit01Entity;
@@ -104,15 +105,10 @@ public final class EvaCommandFeedClient
             {-27.3F, -27.3F, -27.3F};
     private static final float[] V2_SCREEN_WIDTH =
             {4.5F, 4.5F, 4.5F};
-    /*
-     * The upper authored mask is a tall 17x35 sloped plane.  Three landscape
-     * pilot feeds therefore stack along its long axis instead of becoming
-     * three tiny tiles across its narrow width.
-     */
-    private static final double[] S20_SCREEN_X = {28.0D, 28.0D, 28.0D};
-    /** How far up the main screen's slope (CommandScreensR66) each pilot feed's centre lies, 10 blocks apart. */
-    private static final double[] S20_SCREEN_ALONG = {6.865D, -3.145D, -13.155D};
     private static final float S20_SCREEN_YAW = 180.0F;
+    /** The reserve hall's city status strip under its pilot feeds (as before R66's frame: 14 x 4.6, its centre at y -459.67). */
+    private static final double RESERVE_CITY_Y = -459.67D;
+    private static final float RESERVE_CITY_WIDTH = 14.0F, RESERVE_CITY_HEIGHT = 4.60F;
     /**
      * The measured mask lies at -68.8 degrees, which is almost flat: its
      * normal points nearly straight at the ceiling, so an operator standing in
@@ -915,7 +911,7 @@ public final class EvaCommandFeedClient
 
         if (reserve)
         {
-            renderReserveHall(event,minecraft);
+            renderReserveHall(event,minecraft,level);
             return;
         }
 
@@ -979,11 +975,11 @@ public final class EvaCommandFeedClient
         if (!(s20 && battle) && !broadcastRenderPass) broadcastSeenNanos = now;
         if (battle)
         {
-            BattleMapClientR66.prepareMaps(minecraft);
+            BattleMapClientR66.prepareMaps(minecraft, false);
         }
         if (s20 && battle)
         {
-            renderS20BattleScreens(event, level, minecraft, camera, live, now);
+            renderBroadcast(event, level, minecraft, camera, live, now, CommandRoomR66.S20);
         }
         for (int variant = 0; variant < 3 && !(s20 && battle); variant++)
         {
@@ -992,16 +988,9 @@ public final class EvaCommandFeedClient
             float[] rows = CommandScreensR66.rows(content, BattleMapClientR66.OBLIQUE_ASPECT);
             if (s20)
             {
-                Vec3 centre = FacilityFrameClientR52.headquarters(level,new Vec3(
-                        S20_SCREEN_X[variant],
-                        CommandScreensR66.slopeY(S20_SCREEN_ALONG[variant]),
-                        CommandScreensR66.slopeZ(S20_SCREEN_ALONG[variant])));
-                renderScreen(event.getPoseStack(), camera, centre,
-                        texture, minecraft, 15.0F,
-                        15.0F * ServerboundEvaVideoFramePacket.FRAME_HEIGHT
-                                / ServerboundEvaVideoFramePacket.FRAME_WIDTH,
-                        S20_SCREEN_YAW, CommandScreensR66.SLOPE_PITCH,
-                        SCREEN_VISIBILITY[variant]);
+                CommandRoomR66.Panel feed = CommandRoomR66.S20.feeds.get(variant);
+                renderScreen(event.getPoseStack(), camera, place(level, CommandRoomR66.S20, feed), texture, minecraft,
+                        feed.width(), feed.height(), feed.yaw(), feed.pitch(), SCREEN_VISIBILITY[variant]);
             }
             else if (facilityV2)
             {
@@ -1066,8 +1055,8 @@ public final class EvaCommandFeedClient
         if (s20)
         {
             float main = battle ? SCREEN_VISIBILITY[0] * SCREEN_VISIBILITY[0] * (3.0F - 2.0F * SCREEN_VISIBILITY[0]) : 0.0F;
-            CommandAlarmClientR66.render(event.getPoseStack(), event.getCamera(), minecraft, level, main);
-            com.projectseele.client.map.CommandLaunchTrackClientR66.render(event.getPoseStack(), camera, minecraft, level);
+            CommandAlarmClientR66.render(event.getPoseStack(), event.getCamera(), minecraft, level, main, CommandRoomR66.S20);
+            com.projectseele.client.map.CommandLaunchTrackClientR66.render(event.getPoseStack(), camera, minecraft, level, CommandRoomR66.S20);
         }
         if (s20 && battle)
         {
@@ -1098,61 +1087,96 @@ public final class EvaCommandFeedClient
         };
     }
 
-    /**
-     * The S20 main screen with the battle screens on (owner's layout of 2026-11-30): the live broadcast hangs at the
-     * top, 30 blocks wide on the old slots' slope, or the plan map while no broadcast arrives. Screen 0's button
-     * powers it; the MAGI hologram (screens 1 and 2) and the flat board are drawn after the other screens.
-     */
-    private static void renderS20BattleScreens(RenderLevelStageEvent event, ClientLevel level, Minecraft minecraft,
-                                               Vec3 camera, boolean live, long now)
+    /** Where a room's screen stands in this world: its frame's position, with the headquarters offset where it takes one. */
+    private static Vec3 place(ClientLevel level, CommandRoomR66 room, CommandRoomR66.Panel panel)
     {
-        Vec3 centre = FacilityFrameClientR52.headquarters(level, new Vec3(CommandScreensR66.BROADCAST_X,
-                CommandScreensR66.BROADCAST_Y, CommandScreensR66.BROADCAST_Z));
-        int content = CommandScreensR66.content(CommandScreensR66.LAYOUT_S20, 0, true, live);
-        renderScreen(event.getPoseStack(), camera, centre, slotTexture(content, 0, now), minecraft,
-                CommandScreensR66.BROADCAST_WIDTH, CommandScreensR66.BROADCAST_HEIGHT, S20_SCREEN_YAW,
-                CommandScreensR66.SLOPE_PITCH, SCREEN_VISIBILITY[0]);
-        double halfHeight = CommandScreensR66.BROADCAST_HEIGHT / 2.0D;
-        double pitch = Math.toRadians(CommandScreensR66.SLOPE_PITCH);
-        var screen = new net.minecraft.world.phys.AABB(centre, centre).inflate(CommandScreensR66.BROADCAST_WIDTH / 2.0D,
-                halfHeight * Math.abs(Math.cos(pitch)), halfHeight * Math.abs(Math.sin(pitch)));
-        if (!broadcastRenderPass && event.getFrustum() != null && event.getFrustum().isVisible(screen))
-            broadcastSeenNanos = now;
+        Vec3 at = new Vec3(panel.x(), panel.y(), panel.z());
+        return room.headquarters ? FacilityFrameClientR52.headquarters(level, at) : at;
     }
 
-    private static void renderReserveHall(RenderLevelStageEvent event,Minecraft minecraft)
+    /**
+     * A room's main screen with the battle screens on: the live broadcast, or the plan map while no broadcast arrives.
+     * Screen 0's button powers it. Both rooms show the one broadcast texture; the pass that draws it runs while a
+     * room's broadcast screen is in this client's view (switch broadcastOnlyInView), not once per room.
+     */
+    private static void renderBroadcast(RenderLevelStageEvent event, ClientLevel level, Minecraft minecraft, Vec3 camera,
+                                        boolean live, long now, CommandRoomR66 room)
     {
+        CommandRoomR66.Panel screen = room.broadcast;
+        Vec3 centre = place(level, room, screen);
+        int content = CommandScreensR66.content(CommandScreensR66.LAYOUT_S20, 0, true, live);
+        renderScreen(event.getPoseStack(), camera, centre, slotTexture(content, 0, now), minecraft, screen.width(),
+                screen.height(), screen.yaw(), screen.pitch(), SCREEN_VISIBILITY[0]);
+        if (broadcastRenderPass || event.getFrustum() == null) return;
+        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE;
+        double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+        for (double[] corner : screen.corners())
+        {
+            minX = Math.min(minX, corner[0]); minY = Math.min(minY, corner[1]); minZ = Math.min(minZ, corner[2]);
+            maxX = Math.max(maxX, corner[0]); maxY = Math.max(maxY, corner[1]); maxZ = Math.max(maxZ, corner[2]);
+        }
+        Vec3 shift = centre.subtract(screen.x(), screen.y(), screen.z());
+        var box = new net.minecraft.world.phys.AABB(minX, minY, minZ, maxX, maxY, maxZ).move(shift).inflate(0.05D);
+        if (event.getFrustum().isVisible(box)) broadcastSeenNanos = now;
+    }
+
+    /**
+     * The reserve hall (ReserveCommandHall, lights on), on its frame (CommandRoomR66.RESERVE; owner 2026-12-06): on the
+     * black front wall the broadcast with the alert panels beside it while the battle screens are on, else the three
+     * pilot feeds with the city status under them; the launch-route screen in the right front corner; in the left
+     * front corner the MAGI tactical map (the S20 hologram's stand-in, on its button) with the battle screens on, else
+     * the pilot status board.
+     */
+    private static void renderReserveHall(RenderLevelStageEvent event, Minecraft minecraft, ClientLevel level)
+    {
+        CommandRoomR66 room = CommandRoomR66.RESERVE;
         ensureStandbyTextures(minecraft);
         ensureTacticalTexture(minecraft);
         ensureCityTexture(minecraft);
         updateCommandScreenTransitions();
-        long now=net.minecraft.Util.getNanos();
-        Vec3 camera=event.getCamera().getPosition();
-        var poses=event.getPoseStack();
-        boolean battle=BattleMapClientR66.battleScreens();
-        boolean live=CommandScreensR66.live(TEXTURES[BROADCAST]!=null,LAST_FRAME_NANOS[BROADCAST],now);
-        screensDrawnNanos=now;
-        if(!broadcastRenderPass)broadcastSeenNanos=now;
-        if(battle)BattleMapClientR66.prepareMaps(minecraft);
-        // All five rasters face the operator desks. Leave the east aisle behind their solid backing.
-        double face=246.97D;
-        float videoWidth=5.5F;
-        for (int unit=0;unit<3;unit++)
+        long now = net.minecraft.Util.getNanos();
+        Vec3 camera = event.getCamera().getPosition();
+        var poses = event.getPoseStack();
+        boolean battle = BattleMapClientR66.battleScreens();
+        boolean live = CommandScreensR66.live(TEXTURES[BROADCAST] != null, LAST_FRAME_NANOS[BROADCAST], now);
+        screensDrawnNanos = now;
+        if (!battle && !broadcastRenderPass) broadcastSeenNanos = now;
+        if (battle)
         {
-            var centre=new Vec3(face,-455.70D,390.25D+6.25D*unit);
-            int content=CommandScreensR66.content(CommandScreensR66.LAYOUT_SMALL,unit,battle,live);
-            float[] rows=CommandScreensR66.rows(content,BattleMapClientR66.OBLIQUE_ASPECT);
-            renderScreen(poses,camera,centre,slotTexture(content,unit,now),minecraft,videoWidth,
-                    videoWidth*ServerboundEvaVideoFramePacket.FRAME_HEIGHT/ServerboundEvaVideoFramePacket.FRAME_WIDTH,
-                    -90,0,SCREEN_VISIBILITY[unit],rows[0],rows[1]);
+            BattleMapClientR66.prepareMaps(minecraft, true);
+            renderBroadcast(event, level, minecraft, camera, live, now, room);
         }
-        float scale=0.18F;
-        var tactical=new Vec3(face,-457.75D,385.65D);
-        renderScreen(poses,camera,tactical,TACTICAL_TEXTURE_ID,minecraft,15.0F*scale,40.5F*scale,
-                -90,0,SCREEN_VISIBILITY[3]);
-        renderPilotStatusBoard(poses,camera,minecraft,SCREEN_VISIBILITY[3],tactical,90,0,scale);
-        renderScreen(poses,camera,new Vec3(face,-459.67D,396.5D),CITY_TEXTURE_ID,minecraft,14.0F,4.60F,
-                -90,0,SCREEN_VISIBILITY[4]);
+        else
+        {
+            for (int unit = 0; unit < 3; unit++)
+            {
+                CommandRoomR66.Panel feed = room.feeds.get(unit);
+                renderScreen(poses, camera, place(level, room, feed), feedTexture(unit, now), minecraft, feed.width(),
+                        feed.height(), feed.yaw(), feed.pitch(), SCREEN_VISIBILITY[unit]);
+            }
+            CommandRoomR66.Panel city = room.feeds.get(1);
+            renderScreen(poses, camera, new Vec3(city.x(), RESERVE_CITY_Y, city.z()), CITY_TEXTURE_ID, minecraft,
+                    RESERVE_CITY_WIDTH, RESERVE_CITY_HEIGHT, city.yaw(), 0.0F, SCREEN_VISIBILITY[4]);
+        }
+        CommandRoomR66.Panel corner = room.tactical;
+        Vec3 cornerAt = place(level, room, corner);
+        if (battle)
+        {
+            renderScreen(poses, camera, cornerAt, BattleMapClientR66.CORNER_ID, minecraft, corner.width(), corner.height(),
+                    corner.yaw(), corner.pitch(), SCREEN_VISIBILITY[1]);
+        }
+        else if (tacticalTexture != null)
+        {
+            // The board keeps its own proportions at the corner screen's height.
+            float scale = corner.height() / 40.5F;
+            renderScreen(poses, camera, cornerAt, TACTICAL_TEXTURE_ID, minecraft, 15.0F * scale, 40.5F * scale,
+                    corner.yaw(), corner.pitch(), SCREEN_VISIBILITY[3]);
+            renderPilotStatusBoard(poses, camera, minecraft, SCREEN_VISIBILITY[3], cornerAt, corner.yaw() + 180.0F,
+                    -corner.pitch(), scale);
+        }
+        float main = battle ? SCREEN_VISIBILITY[0] * SCREEN_VISIBILITY[0] * (3.0F - 2.0F * SCREEN_VISIBILITY[0]) : 0.0F;
+        CommandAlarmClientR66.render(poses, event.getCamera(), minecraft, level, main, room);
+        com.projectseele.client.map.CommandLaunchTrackClientR66.render(poses, camera, minecraft, level, room);
     }
 
     /** Receives the server-sampled fleet telemetry for the tactical board. */

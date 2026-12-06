@@ -38,6 +38,10 @@ public final class BattleMapClientR66
     public static final float OBLIQUE_ASPECT = OBLIQUE_WIDTH / (float) OBLIQUE_HEIGHT;
     public static final ResourceLocation OBLIQUE_ID = new ResourceLocation(ProjectSeele.MODID, "dynamic/battle_map_r66");
     public static final ResourceLocation PLAN_ID = new ResourceLocation(ProjectSeele.MODID, "dynamic/battle_plan_r66");
+    /** The oblique map again in the reserve hall's corner screen's shape (CommandRoomR66), painted only while it is shown. */
+    public static final int CORNER_WIDTH = 426, CORNER_HEIGHT = 630;
+    public static final ResourceLocation CORNER_ID = new ResourceLocation(ProjectSeele.MODID, "dynamic/battle_map_corner_r66");
+    private static final long CORNER_WANTED_NANOS = 2_000_000_000L;
     private static final long PACKET_STALE_NANOS = 30_000_000_000L, RENDER_STALE_NANOS = 2_000_000_000L;
     private static final long LOOK_EASE_NANOS = 250_000_000L;
 
@@ -50,10 +54,11 @@ public final class BattleMapClientR66
     private static BattleMapViewR66.Frame shownFrame;
     private static long frameNanos;
 
-    private static DynamicTexture oblique, plan;
-    private static long nextPaintNanos;
+    private static DynamicTexture oblique, plan, corner;
+    private static long nextPaintNanos, cornerWantedNanos;
     private static final AtomicBoolean PAINTING = new AtomicBoolean();
-    private record Painted(NativeImage oblique, NativeImage plan) {}
+    /** {@code corner} is null when no corner screen asked for it. */
+    private record Painted(NativeImage oblique, NativeImage plan, NativeImage corner) {}
     private static final AtomicReference<Painted> PAINTED = new AtomicReference<>();
     private static boolean warnedEmbeddium, warnedShaders;
     private static long passNanos, passCount;
@@ -360,16 +365,20 @@ public final class BattleMapClientR66
     }
 
     /**
-     * Keeps the two map textures current while a screen shows them: a finished background paint is uploaded here,
-     * on the render thread, and the next paint starts once the configured interval has passed.
+     * Keeps the map textures current while a screen shows them: a finished background paint is uploaded here, on the
+     * render thread, and the next paint starts once the configured interval has passed. {@code withCorner}: a corner
+     * screen shows the map this frame, so the next paints draw its shape too.
      */
-    public static void prepareMaps(Minecraft minecraft)
+    public static void prepareMaps(Minecraft minecraft, boolean withCorner)
     {
+        long now = net.minecraft.Util.getNanos();
+        if (withCorner) cornerWantedNanos = now;
         Painted done = PAINTED.getAndSet(null);
         if (done != null)
         {
             oblique = upload(minecraft, oblique, OBLIQUE_ID, done.oblique());
             plan = upload(minecraft, plan, PLAN_ID, done.plan());
+            if (done.corner() != null) corner = upload(minecraft, corner, CORNER_ID, done.corner());
         }
         if (oblique == null)
         {
@@ -377,7 +386,7 @@ public final class BattleMapClientR66
             oblique = upload(minecraft, null, OBLIQUE_ID, blank(OBLIQUE_WIDTH, OBLIQUE_HEIGHT));
             plan = upload(minecraft, null, PLAN_ID, blank(PLAN_WIDTH, PLAN_HEIGHT));
         }
-        long now = net.minecraft.Util.getNanos();
+        if (withCorner && corner == null) corner = upload(minecraft, null, CORNER_ID, blank(CORNER_WIDTH, CORNER_HEIGHT));
         if (now < nextPaintNanos || !PAINTING.compareAndSet(false, true)) return;
         nextPaintNanos = now + 1_000_000_000L / SeeleConfig.BATTLE_MAP_FPS.get();
         List<BattleBroadcastR66.Contact> snapshot = contacts;
@@ -390,6 +399,7 @@ public final class BattleMapClientR66
         String broadcast = broadcastCaption();
         BattleMapViewR66.Caption caption = new BattleMapViewR66.Caption(battle, broadcast);
         long millis = net.minecraft.Util.getMillis();
+        boolean paintCorner = now - cornerWantedNanos < CORNER_WANTED_NANOS;
         Util.backgroundExecutor().execute(() ->
         {
             try
@@ -399,11 +409,19 @@ public final class BattleMapClientR66
                 BattleMapViewR66.paint(main, BattleMapViewR66.OBLIQUE, frame, terrain, snapshot, caption, millis);
                 MonitorRasterR66 flat = new MonitorRasterR66(PLAN_WIDTH, PLAN_HEIGHT);
                 BattleMapViewR66.paint(flat, BattleMapViewR66.PLAN, frame, terrain, snapshot, caption, millis);
-                Painted old = PAINTED.getAndSet(new Painted(image(main), image(flat)));
+                NativeImage tall = null;
+                if (paintCorner)
+                {
+                    MonitorRasterR66 side = new MonitorRasterR66(CORNER_WIDTH, CORNER_HEIGHT);
+                    BattleMapViewR66.paint(side, BattleMapViewR66.OBLIQUE, frame, terrain, snapshot, caption, millis);
+                    tall = image(side);
+                }
+                Painted old = PAINTED.getAndSet(new Painted(image(main), image(flat), tall));
                 if (old != null)
                 {
                     old.oblique().close();
                     old.plan().close();
+                    if (old.corner() != null) old.corner().close();
                 }
             }
             catch (RuntimeException failure)

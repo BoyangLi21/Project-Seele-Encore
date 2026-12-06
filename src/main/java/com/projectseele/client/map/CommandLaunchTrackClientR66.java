@@ -50,10 +50,11 @@ import org.lwjgl.opengl.GL11;
  * launch area, their real states under them, on and off with a key).
  * <p>
  * The board and each Unit's route are the server's (LaunchBoardServerR66 sends ClientboundLaunchTrackR66 to the
- * players in the command room), the routes' shape the save's R52 directory, seen from the side
+ * players in either command room), the routes' shape the save's R52 directory, seen from the side
  * (LaunchTrackR66, CommandLaunchTrackLayoutR66). The face is painted into a texture of its own before the frame, when
- * what it says changes and at most twenty times a second while a point glides; the room draws it as one more
- * screen (EvaCommandFeedClient calls render). The cockpit board's key (I unless rebound) shows and hides it while
+ * what it says changes and at most twenty times a second while a point glides; each room draws it as one more
+ * screen where its frame puts it (CommandRoomR66: in the S20 room over the right side gallery, in the reserve hall
+ * in the right front corner; EvaCommandFeedClient calls render). The cockpit board's key (I unless rebound) shows and hides it while
  * this client is in the room and not in a plug; the choice is the client config's command_room.launchTrack and is
  * kept. Nobody else's screen changes.
  * <p>
@@ -64,15 +65,6 @@ import org.lwjgl.opengl.GL11;
 public final class CommandLaunchTrackClientR66
 {
     public static final ResourceLocation ID = new ResourceLocation(ProjectSeele.MODID, "command_launch_track_r66");
-    /*
-     * In the S20 frame before the headquarters offset: upright, facing the HQ camera and the operators' seats as the
-     * main screen does, over the right side gallery as they see it, in front of the hologram's Units caption (the
-     * owner's choice of two, 2026-12-06). Checked on the rig's copy of the world: no block in it, all of it seen from
-     * the HQ camera, the HQ spot and the three seats, and from them it covers none of the hologram, its captions, the
-     * main screen or the alert panels.
-     */
-    public static final double X = 10.8D, Y = -415.65D, Z = 308.0D;
-    public static final float WIDTH = 6.4F, HEIGHT = 9.5F;
     /** Texels per unit of the face (CommandLaunchTrackLayoutR66.W by H units). */
     private static final int SCALE = 4;
     private static final long ROOM_NANOS = 1_500_000_000L, GLIDE_MILLIS = 50;
@@ -117,7 +109,7 @@ public final class CommandLaunchTrackClientR66
         return SeeleConfig.COMMAND_LAUNCH_TRACK.get();
     }
 
-    /** The S20 room drew its screens for this client a moment ago. */
+    /** A command room drew its screens for this client a moment ago. */
     private static boolean inRoom()
     {
         return seen != 0 && Util.getNanos() - seen < ROOM_NANOS;
@@ -219,16 +211,19 @@ public final class CommandLaunchTrackClientR66
 
     // ----- in the room -----
 
-    /** With the room's screens (EvaCommandFeedClient, the S20 room, before the translucent chunk layer). */
-    public static void render(PoseStack poses, Vec3 camera, Minecraft mc, ClientLevel level)
+    /** With a room's screens (EvaCommandFeedClient, before the translucent chunk layer), where its frame puts this one. */
+    public static void render(PoseStack poses, Vec3 camera, Minecraft mc, ClientLevel level, CommandRoomR66 room)
     {
         seen = Util.getNanos();
         float eased = shown * shown * (3 - 2 * shown);
         if (eased <= .003F || target == null || painted == 0) return;
-        Vec3 centre = FacilityFrameClientR52.headquarters(level, new Vec3(X, Y, Z));
+        CommandRoomR66.Panel at = room.track;
+        Vec3 centre = new Vec3(at.x(), at.y(), at.z());
+        if (room.headquarters) centre = FacilityFrameClientR52.headquarters(level, centre);
         poses.pushPose();
         poses.translate(centre.x - camera.x, centre.y - camera.y, centre.z - camera.z);
-        poses.mulPose(Axis.YP.rotationDegrees(180));
+        poses.mulPose(Axis.YP.rotationDegrees(at.yaw()));
+        poses.mulPose(Axis.XP.rotationDegrees(at.pitch()));
         // Power on and off as the room's other screens: the raster opens and collapses from its middle.
         poses.scale(1, Math.max(.015F, eased), 1);
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
@@ -236,7 +231,7 @@ public final class CommandLaunchTrackClientR66
         VertexConsumer consumer = buffers.getBuffer(type);
         Matrix4f pose = poses.last().pose();
         Matrix3f normal = poses.last().normal();
-        float hw = WIDTH / 2, hh = HEIGHT / 2;
+        float hw = at.width() / 2, hh = at.height() / 2;
         // The painted texture's rows run from its foot up.
         vertex(consumer, pose, normal, -hw, -hh, 0, 0, eased);
         vertex(consumer, pose, normal, hw, -hh, 1, 0, eased);
