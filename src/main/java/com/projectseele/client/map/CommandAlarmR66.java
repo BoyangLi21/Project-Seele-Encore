@@ -20,7 +20,7 @@ public final class CommandAlarmR66
      * on x 28, the hall on 28.5), and 0.75 to such a screen.
      */
     public static final double[] PANEL_X = {10.0D, 46.0D};
-    public static final double PANEL_Y = -405.5D, PANEL_Z = 328.104D;
+    public static final double PANEL_Y = CommandScreensR66.BROADCAST_Y, PANEL_Z = CommandScreensR66.BROADCAST_Z;
     public static final float PANEL_WIDTH = 4.5F, PANEL_HEIGHT = 16.875F;
 
     public static final int BAND_WEST_WALL = 6, BAND_EAST_WALL = 50, BAND_BOTTOM = -410, BAND_TOP = -406;

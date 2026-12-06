@@ -110,12 +110,9 @@ public final class EvaCommandFeedClient
      * three tiny tiles across its narrow width.
      */
     private static final double[] S20_SCREEN_X = {28.0D, 28.0D, 28.0D};
-    private static final double[] S20_SCREEN_Y =
-            {-406.90D, -415.795D, -424.69D};
-    private static final double[] S20_SCREEN_Z =
-            {327.38D, 322.793D, 318.20D};
+    /** How far up the main screen's slope (CommandScreensR66) each pilot feed's centre lies, 10 blocks apart. */
+    private static final double[] S20_SCREEN_ALONG = {6.865D, -3.145D, -13.155D};
     private static final float S20_SCREEN_YAW = 180.0F;
-    private static final float S20_UPPER_SCREEN_PITCH = -27.3F;
     /**
      * The measured mask lies at -68.8 degrees, which is almost flat: its
      * normal points nearly straight at the ceiling, so an operator standing in
@@ -997,13 +994,13 @@ public final class EvaCommandFeedClient
             {
                 Vec3 centre = FacilityFrameClientR52.headquarters(level,new Vec3(
                         S20_SCREEN_X[variant],
-                        S20_SCREEN_Y[variant],
-                        S20_SCREEN_Z[variant]));
+                        CommandScreensR66.slopeY(S20_SCREEN_ALONG[variant]),
+                        CommandScreensR66.slopeZ(S20_SCREEN_ALONG[variant])));
                 renderScreen(event.getPoseStack(), camera, centre,
                         texture, minecraft, 15.0F,
                         15.0F * ServerboundEvaVideoFramePacket.FRAME_HEIGHT
                                 / ServerboundEvaVideoFramePacket.FRAME_WIDTH,
-                        S20_SCREEN_YAW, S20_UPPER_SCREEN_PITCH,
+                        S20_SCREEN_YAW, CommandScreensR66.SLOPE_PITCH,
                         SCREEN_VISIBILITY[variant]);
             }
             else if (facilityV2)
