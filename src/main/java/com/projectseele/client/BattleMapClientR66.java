@@ -165,7 +165,7 @@ public final class BattleMapClientR66
     public static void fov(ViewportEvent.ComputeFov event)
     {
         BattleBroadcastR66.Pose pose = broadcastPose((float) event.getPartialTick());
-        if (pose != null) event.setFOV(pose.fov());
+        if (pose != null) event.setFOV(EvaCommandFeedClient.broadcastFov(pose.fov()));
     }
 
     /** Draws a broadcast frame before the normal frame when this client is the camera and allowed to be. */
@@ -203,17 +203,17 @@ public final class BattleMapClientR66
         // server asks someone else.
         if (!PROLOGUE_BROADCAST && ShaderShadowPassR44.enabled() && SachielPrologueClientR66.directed()) return;
         int fps = SeeleConfig.BROADCAST_FPS.get(), width = SeeleConfig.BROADCAST_WIDTH.get();
-        boolean async = SeeleConfig.BROADCAST_ASYNC_READBACK.get();
+        boolean async = SeeleConfig.BROADCAST_ASYNC_READBACK.get(), windowSize = SeeleConfig.BROADCAST_WINDOW_SIZE.get();
         // Out of view only where no other player can be waiting for the frames.
         boolean inViewOnly = SeeleConfig.BROADCAST_ONLY_IN_VIEW.get() && minecraft.hasSingleplayerServer()
                 && !minecraft.getSingleplayerServer().isPublished();
         String closed = COST.switches(String.format(Locale.ROOT,
-                "shaders %s, shadows %s, async readback %s, only in view %s, %d fps, %d px",
+                "shaders %s, shadows %s, async readback %s, only in view %s, window size %s, %d fps, %d px",
                 onOff(ShaderShadowPassR44.enabled()), onOff(SeeleConfig.BROADCAST_SHADOWS.get()), onOff(async),
-                onOff(inViewOnly), fps, width));
+                onOff(inViewOnly), onOff(windowSize), fps, width));
         if (closed != null) ProjectSeele.LOGGER.info(closed);
         EvaCommandFeedClient.captureBroadcastIfDue(event.renderTickTime, fps, width, overlay(minecraft),
-                inViewOnly && !EvaCommandFeedClient.broadcastInView(), async);
+                inViewOnly && !EvaCommandFeedClient.broadcastInView(), async, windowSize);
     }
 
     private static String onOff(boolean value)
@@ -273,9 +273,8 @@ public final class BattleMapClientR66
         }
         passSubjectId = subject.getId();
         var centre = subject.getBoundingBox().getCenter();
-        var target = EvaCommandFeedClient.captureTargetOverride();
-        double[] screen = screen(pose, centre.x, centre.y, centre.z,
-                target == null ? 16F / 9F : target.viewWidth / (float) target.viewHeight);
+        // The frame that goes out is 16:9 at the camera's field of view, whatever size the pass was drawn at.
+        double[] screen = screen(pose, centre.x, centre.y, centre.z, 16F / 9F);
         passSubject = String.format(Locale.ROOT, "%s #%d %.0fm screen (%.2f, %.2f)", primary.name(), subject.getId(),
                 Math.sqrt(subject.distanceToSqr(pose.x(), pose.y(), pose.z())), screen[0], screen[1]);
     }

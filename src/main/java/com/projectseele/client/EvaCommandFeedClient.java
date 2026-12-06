@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -54,6 +55,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
 
 /**
  * Captures an independent first-person optical view and renders authenticated
@@ -153,6 +156,9 @@ public final class EvaCommandFeedClient
     private static RenderTarget captureTargetOverride;
     private static boolean captureRenderPass;
     private static TextureTarget broadcastTarget;
+    /** Switch broadcastWindowSize: the window-sized frame halved on the card, then the frame that is read back. */
+    private static final TextureTarget[] BROADCAST_HALVES = new TextureTarget[3];
+    private static TextureTarget broadcastOut;
     private static boolean broadcastRenderPass;
     private static final AtomicBoolean BROADCAST_IN_FLIGHT = new AtomicBoolean();
     private static long nextBroadcastNanos;
@@ -377,7 +383,7 @@ public final class EvaCommandFeedClient
      * on channel 3; a client that also stands at the command-room screens shows it at once.
      */
     static void captureBroadcastIfDue(float partialTick, int fps, int width, String[] captions, boolean sparse,
-                                      boolean async)
+                                      boolean async, boolean windowSize)
     {
         Minecraft minecraft = Minecraft.getInstance();
         long now = net.minecraft.Util.getNanos();
@@ -396,7 +402,7 @@ public final class EvaCommandFeedClient
         long started = System.nanoTime();
         try
         {
-            full = renderBroadcastFrame(minecraft, partialTick, width,
+            full = renderBroadcastFrame(minecraft, partialTick, width, windowSize,
                     async ? new BroadcastReadbackR66.Frame(generation, captions, local) : null);
         }
         catch (RuntimeException exception)
@@ -431,15 +437,18 @@ public final class EvaCommandFeedClient
         BROADCAST_IN_FLIGHT.set(false);
     }
 
-    /** Draws the broadcast; read back at once, or with {@code later} set handed to BroadcastReadbackR66 (null returned). */
+    /**
+     * Draws the broadcast; read back at once, or with {@code later} set handed to BroadcastReadbackR66 (null returned).
+     * With {@code windowSize} the world is drawn at the window's size (a shader pack then keeps its buffers as they
+     * are) and shrunk on the card to {@code requestedWidth}.
+     */
     private static NativeImage renderBroadcastFrame(Minecraft minecraft, float partialTick, int requestedWidth,
-                                                    BroadcastReadbackR66.Frame later)
+                                                    boolean windowSize, BroadcastReadbackR66.Frame later)
     {
         RenderTarget mainTarget = minecraft.getMainRenderTarget();
         int width = Math.max(320, requestedWidth / 16 * 16), height = width * 9 / 16;
-        if (broadcastTarget == null) broadcastTarget = new TextureTarget(width, height, true, Minecraft.ON_OSX);
-        else if (broadcastTarget.viewWidth != width || broadcastTarget.viewHeight != height)
-            broadcastTarget.resize(width, height, Minecraft.ON_OSX);
+        int drawWidth = windowSize ? mainTarget.width : width, drawHeight = windowSize ? mainTarget.height : height;
+        broadcastTarget = sized(broadcastTarget, drawWidth, drawHeight, true);
         CameraType originalCamera = minecraft.options.getCameraType();
         boolean bob = minecraft.options.bobView().get();
         double tilt = minecraft.options.damageTiltStrength().get();
@@ -472,9 +481,10 @@ public final class EvaCommandFeedClient
             minecraft.gameRenderer.renderLevel(partialTick, Util.getNanos(), new PoseStack());
             long read = System.nanoTime();
             broadcastWorldNanos = read - world;
+            RenderTarget frame = windowSize ? shrinkBroadcast(broadcastTarget, width, height) : broadcastTarget;
             NativeImage full = null;
-            if (later != null) BroadcastReadbackR66.issue(broadcastTarget, later);
-            else full = Screenshot.takeScreenshot(broadcastTarget);
+            if (later != null) BroadcastReadbackR66.issue(frame, later);
+            else full = Screenshot.takeScreenshot(frame);
             broadcastReadNanos = System.nanoTime() - read;
             return full;
         }
@@ -500,6 +510,57 @@ public final class EvaCommandFeedClient
     {
         ((com.projectseele.mixin.client.LightTextureRefreshR66Accessor) minecraft.gameRenderer.lightTexture())
                 .seele$setUpdateLightTexture(true);
+    }
+
+    private static TextureTarget sized(TextureTarget target, int width, int height, boolean depth)
+    {
+        if (target == null) return new TextureTarget(width, height, depth, Minecraft.ON_OSX);
+        if (target.viewWidth != width || target.viewHeight != height) target.resize(width, height, Minecraft.ON_OSX);
+        return target;
+    }
+
+    /**
+     * Switch broadcastWindowSize: the middle 16:9 of the window-sized frame, shrunk to width x height. Halved while it
+     * is twice the width or more (each halving takes the mean of 2 x 2 pixels), then one last linear step.
+     */
+    private static RenderTarget shrinkBroadcast(RenderTarget source, int width, int height)
+    {
+        int cropWidth = Math.min(source.width, source.height * 16 / 9), cropHeight = Math.min(source.height, source.width * 9 / 16);
+        int x0 = (source.width - cropWidth) / 2, y0 = (source.height - cropHeight) / 2, x1 = x0 + cropWidth, y1 = y0 + cropHeight;
+        RenderTarget from = source;
+        for (int step = 0; step < BROADCAST_HALVES.length && x1 - x0 >= width * 2; step++)
+        {
+            int w = (x1 - x0) / 2, h = (y1 - y0) / 2;
+            TextureTarget half = BROADCAST_HALVES[step] = sized(BROADCAST_HALVES[step], w, h, false);
+            blit(from, x0, y0, x1, y1, half, w, h);
+            from = half;
+            x0 = y0 = 0;
+            x1 = w;
+            y1 = h;
+        }
+        broadcastOut = sized(broadcastOut, width, height, false);
+        blit(from, x0, y0, x1, y1, broadcastOut, width, height);
+        return broadcastOut;
+    }
+
+    private static void blit(RenderTarget from, int x0, int y0, int x1, int y1, RenderTarget to, int width, int height)
+    {
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, from.frameBufferId);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, to.frameBufferId);
+        GlStateManager._glBlitFrameBuffer(x0, y0, x1, y1, 0, 0, width, height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
+    }
+
+    /**
+     * Switch broadcastWindowSize: a window narrower than 16:9 keeps its middle 16:9, so the pass draws a taller view
+     * (vertical field of view, degrees) for the camera's own field to fill the part that is kept.
+     */
+    public static double broadcastFov(double fov)
+    {
+        RenderTarget target = broadcastRenderPass ? captureTargetOverride : null;
+        if (target == null || target.viewHeight <= 0) return fov;
+        double aspect = target.viewWidth / (double) target.viewHeight;
+        if (aspect >= 16.0D / 9.0D - 1.0E-3D) return fov;
+        return Math.toDegrees(2.0D * Math.atan(Math.tan(Math.toRadians(fov) / 2.0D) * (16.0D / 9.0D) / aspect));
     }
 
     private static void encodeAndSendBroadcast(Minecraft minecraft, int generation, NativeImage full,

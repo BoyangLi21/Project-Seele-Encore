@@ -20,6 +20,7 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.BooleanValue BROADCAST_WITH_SHADERS;
     public static final ForgeConfigSpec.IntValue BROADCAST_FPS;
     public static final ForgeConfigSpec.IntValue BROADCAST_WIDTH;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_WINDOW_SIZE;
     public static final ForgeConfigSpec.BooleanValue BROADCAST_SHADOWS;
     public static final ForgeConfigSpec.BooleanValue BROADCAST_ASYNC_READBACK;
     public static final ForgeConfigSpec.BooleanValue BROADCAST_ONLY_IN_VIEW;
@@ -665,6 +666,11 @@ public final class SeeleConfig
         BROADCAST_WIDTH = client
                 .comment("Broadcast frame width in pixels, rounded to 16; height is 16:9.")
                 .defineInRange("broadcastWidth", 640, 320, 960);
+        BROADCAST_WINDOW_SIZE = client
+                .comment("Draw each broadcast frame at the size of the game window and shrink it to broadcastWidth on the graphics card.",
+                        "A shader pack keeps one set of buffers at the window's size; a frame of any other size makes it resize all of",
+                        "them, and back again for the next frame (about 20 ms at 1920x1080). A window that is not 16:9 gives its middle 16:9.")
+                .define("broadcastWindowSize", true);
         BROADCAST_SHADOWS = client
                 .comment("With a shader pack: also draw the pack's shadow map for each broadcast frame. Off, broadcast frames skip that pass",
                         "and show no cast shadows (everything sunlit); the frames you play in keep theirs. Needs OpenGL 4.4, else ignored.",
