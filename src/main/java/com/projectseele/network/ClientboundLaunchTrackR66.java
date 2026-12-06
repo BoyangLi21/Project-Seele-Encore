@@ -12,7 +12,8 @@ import net.minecraftforge.network.NetworkEvent;
 /**
  * The command room's launch-track screen (R66): the launch board as the cockpit has it (ClientboundLaunchBoardR66's
  * bytes), each Unit's route (its bank, and whether it is a recovery), and, the first time a player is told and after the
- * directory changes, the routes themselves (LaunchTrackR66.Routes, about thirteen kilobytes for the nine departures).
+ * directory changes, the routes themselves (LaunchTrackR66.Routes: in the R53 save the nine departures keep 83 points,
+ * about a kilobyte).
  */
 public record ClientboundLaunchTrackR66(LaunchBoardR66.Board board, int[] choices, LaunchTrackR66.Routes routes)
 {

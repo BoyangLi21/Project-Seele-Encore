@@ -479,10 +479,20 @@ public final class CommandLaunchTrackClientR66
             fill(x1 - w / 2, y0 + w / 2, x1 + w / 2, y1 - w / 2, argb);
         }
 
+        /** The interface's quads are culled when wound the other way from fill's (down the left, then up the right): turned round here. */
         void quad(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy, int argb)
         {
             Matrix4f pose = g.pose().last().pose();
             VertexConsumer c = quads();
+            float area = ax * by - bx * ay + bx * cy - cx * by + cx * dy - dx * cy + dx * ay - ax * dy;
+            if (area > 0)
+            {
+                float x = bx, y = by;
+                bx = dx;
+                by = dy;
+                dx = x;
+                dy = y;
+            }
             c.vertex(pose, ax, ay, 0).color(argb).endVertex();
             c.vertex(pose, bx, by, 0).color(argb).endVertex();
             c.vertex(pose, cx, cy, 0).color(argb).endVertex();
