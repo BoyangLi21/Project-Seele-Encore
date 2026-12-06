@@ -106,6 +106,16 @@ public final class CommandLaunchTrackLayoutR66Test
         }
         check(l.labels.stream().map(Label::text).toList().equals(List.of(EXITS)), "the exits' names are the map's only labels: " + l.labels);
         check(!l.breaks.isEmpty(), "shortened runs carry break marks");
+        // The owner's close-ups read "CAΩE": the name must stay clear of every Unit's point waiting in the cage.
+        Label name = l.cageLabel;
+        check(name != null && name.text().equals(CAGE) && name.y() + name.size() <= BOX_Y1 + 2 && name.x() >= 2, "the cage's name in the box: " + name);
+        for (Line line : l.shifted)
+        {
+            if (line == null) continue;
+            float px = line.x()[0], py = line.y()[0];
+            float nx = Math.max(name.x(), Math.min(px, name.x() + name.width())), ny = Math.max(name.y(), Math.min(py, name.y() + name.size()));
+            check(Math.hypot(px - nx, py - ny) > DOT, "the cage's name clear of a waiting point: " + px + ", " + py + " " + name);
+        }
         check(l.bank(0, 0) == LaunchTrackR66.DEFAULT_BANK && l.bank(2, LaunchTrackR66.choice(3, true)) == 3, "a job's bank, else the surface launch");
     }
 
@@ -115,7 +125,7 @@ public final class CommandLaunchTrackLayoutR66Test
         check(l.reference == 0, "a Unit missing a route gives the network to the next");
         check(l.bank(1, 0) == 1 && l.bank(1, LaunchTrackR66.choice(2, false)) == 1, "a missing route falls back to one the Unit has");
         CommandLaunchTrackLayoutR66 none = CommandLaunchTrackLayoutR66.of(null, WIDTH);
-        check(none.empty() && none.network(1) == null && none.labels.isEmpty() && none.bank(0, 0) == 0, "no routes, no network");
+        check(none.empty() && none.network(1) == null && none.labels.isEmpty() && none.cageLabel == null && none.bank(0, 0) == 0, "no routes, no network");
     }
 
     /** The terminal's words: English, upper case, short. */

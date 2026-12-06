@@ -359,7 +359,8 @@ public final class CommandLaunchTrackClientR66
             }
             float[] c = l.cage;
             outline(c[0] - 3.5F, c[1] - 4.8F, c[0] + 1.2F, c[1] + 2.6F, .5F, MUTED);
-            text(CAGE, c[0] - 1.2F, c[1] + 3.6F, MUTED, CAGE_SIZE, CENTRE);
+            CommandLaunchTrackLayoutR66.Label name = l.cageLabel;
+            text(name.text(), name.x(), name.y(), MUTED, name.size(), LEFT);
             for (int bank = 1; bank <= LaunchTrackR66.BANKS; bank++)
             {
                 float[] b = l.banks[bank - 1];
@@ -396,7 +397,7 @@ public final class CommandLaunchTrackClientR66
                 if (at[i] == null) continue;
                 LaunchBoardR66.Unit unit = board.unit(i);
                 float lit = unit.held() && now / 250 % 2 == 0 ? .35F : 1;
-                disc(at[i][0], at[i][1], 3.0F, INK);
+                disc(at[i][0], at[i][1], DOT, INK);
                 disc(at[i][0], at[i][1], 2.3F, fade(UNIT[i], lit));
                 if (!unit.surface() && SHOWN_AT[i] < LaunchBoardR66.TRANSFER)
                 {

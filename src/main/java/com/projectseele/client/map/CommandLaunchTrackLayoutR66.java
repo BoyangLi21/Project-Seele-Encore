@@ -28,13 +28,15 @@ public final class CommandLaunchTrackLayoutR66
     /** Each Unit's line beside the others, across its travel: 00 to the right of it, 02 to the left. */
     public static final float[] OFFSET = {-1.7F, 0, 1.7F};
     public static final float EXIT_SIZE = 5.0F, CAGE_SIZE = 4.4F, BANK_SIZE = 4.0F;
+    /** A Unit's point: its dark ring's radius, in units. */
+    public static final float DOT = 3.0F;
     public static final String TITLE = "EVA LAUNCH ROUTES", NO_ROUTES = "NO ROUTE DATA", CAGE = "CAGE", HOLD = "HOLD";
     /** The exits of banks 1, 2 and 3. */
     public static final String[] EXITS = {"GEOFRONT", "TOKYO-3", "HAKONE"};
     /** How far a label keeps from a line, in units; an exit's name over it clears a Unit's point at the exit. */
     private static final float CLEAR = .8F, OVER_NAME = 3.4F;
     /** Room kept round the network inside the box: at the sides, over it for the exits' names, under it for the cage's and banks' marks. */
-    private static final float SIDE = 8, OVER = 10, UNDER = 9;
+    private static final float SIDE = 8, OVER = 10, UNDER = 11;
     /** How far heights may be drawn larger than lengths, so a wide network still fills the box upward. */
     public static final float VERTICAL = 2.5F;
     private static final int[] REFERENCES = {1, 0, 2};
@@ -89,6 +91,8 @@ public final class CommandLaunchTrackLayoutR66
     public final float[][] banks = new float[LaunchTrackR66.BANKS][];
     /** The cage (the network's first point); null without a network. */
     public final float[] cage;
+    /** The cage's name, under the Units' points where they wait in it; null without a network. */
+    public final Label cageLabel;
     /** The exits' names. */
     public final List<Label> labels = new ArrayList<>();
 
@@ -119,6 +123,7 @@ public final class CommandLaunchTrackLayoutR66
         {
             scale = scaleUp = originX = originY = 0;
             cage = null;
+            cageLabel = null;
             return;
         }
         float roomU = BOX_X1 - BOX_X0 - 2 * SIDE, roomV = BOX_Y1 - BOX_Y0 - OVER - UNDER;
@@ -158,7 +163,12 @@ public final class CommandLaunchTrackLayoutR66
         }
 
         cage = new float[]{network(firstBank()).x[0], network(firstBank()).y[0]};
-        taken.add(new float[]{cage[0] - 4, cage[1] - 5.5F, cage[0] + 6, cage[1] + 4.2F + CAGE_SIZE});
+        // Every Unit waits in the cage at its own line's foot: the name goes under the lowest of their points.
+        float under = cage[1] + 3.6F;
+        for (Line line : shifted) if (line != null) under = Math.max(under, line.y[0] + DOT + .6F);
+        float cageWide = width.of(CAGE, CAGE_SIZE);
+        cageLabel = new Label(CAGE, cage[0] - 1.2F - cageWide / 2, under, CAGE_SIZE, cageWide);
+        taken.add(new float[]{cage[0] - 4, cage[1] - 5.5F, cage[0] + 6, under + CAGE_SIZE + .6F});
         for (int bank = 1; bank <= LaunchTrackR66.BANKS; bank++)
         {
             Line line = network(bank);
