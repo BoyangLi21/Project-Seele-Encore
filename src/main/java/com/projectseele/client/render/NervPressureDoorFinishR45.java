@@ -64,18 +64,29 @@ final class NervPressureDoorFinishR45
         }
     }
 
+    /**
+     * How far the seal sits inside the jamb and lintel. Where those are blocks, a seal face lying on their faces
+     * (x = +-1.5, y = 2) z-fought the terrain and flickered once the leaves had retracted.
+     */
+    static final double SEAL_RECESS = .02;
+
+    /** The seal strips as {x, y, z, width, height, depth}: the two jambs, then the lintel. */
+    static final double[][] SEAL_BOXES = {
+            {-1.535 - SEAL_RECESS, 0, -.18, .035, 2, .36},
+            {1.5 + SEAL_RECESS, 0, -.18, .035, 2, .36},
+            {-1.535, 2 + SEAL_RECESS, -.18, 3.07, .035, .36}};
+
     static void frame(PoseStack stack, MultiBufferSource buffers, int light, float progress)
     {
         VertexConsumer out = buffers.getBuffer(RenderType.entitySolid(METAL));
         // The pressure seal, flange and fixed lintel are outside the three-lane opening.
+        for (double[] seal : SEAL_BOXES)
+            box(stack, out, light, seal[0], seal[1], seal[2], seal[3], seal[4], seal[5], 0x142322);
         for (int side : new int[] {-1, 1})
         {
-            double inner = side < 0 ? -1.535 : 1.5;
-            box(stack, out, light, inner, 0, -.18, .035, 2, .36, 0x142322);
             box(stack, out, light, side < 0 ? -1.74 : 1.55, 0, -.25, .19, 2.20, .50, 0x415754);
             box(stack, out, light, side < 0 ? -1.78 : 1.74, 0, -.29, .04, 2.24, .58, 0x233735);
         }
-        box(stack, out, light, -1.535, 2, -.18, 3.07, .035, .36, 0x142322);
         box(stack, out, light, -1.74, 2.05, -.25, 3.48, .15, .50, 0x415754);
         box(stack, out, light, -1.78, 2.20, -.29, 3.56, .04, .58, 0x233735);
         for (int side : new int[] {-1, 1})
