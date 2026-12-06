@@ -1083,12 +1083,14 @@ public final class EvaConnectedActionReview
      */
     private static final boolean GAIT=Boolean.getBoolean("projectseele.tourGaitR64");
     private static final int GAIT_FAST_R64=Integer.getInteger("projectseele.tourGaitFastR64",30),GAIT_FAST_AT_R64=Integer.getInteger("projectseele.tourGaitFastAtR64",350);
+    /** -Dprojectseele.tourYawR66=<degrees>: the gait tour walks, runs and turns this much further round (to measure it in more than one facing). */
+    private static final float TOUR_YAW_R66=Float.parseFloat(System.getProperty("projectseele.tourYawR66","0"));
     private static void gaitR64(Minecraft mc)
     {
         int t=tick,at=GAIT_FAST_AT_R64;
         boolean walk=t>=30&&t<160,run=t>=200&&t<310,fast=t>=at&&t<at+GAIT_FAST_R64,move=walk||run||fast;
         mc.options.keyUp.setDown(move);mc.player.input.up=move;mc.player.input.forwardImpulse=move?1:0;mc.player.zza=move?1:0;mc.player.xxa=0;
-        mc.player.setYRot(t>=170&&t<320?180:at>350&&t>=320&&t<335?90:0);mc.player.setXRot(0);
+        mc.player.setYRot(TOUR_YAW_R66+(t>=170&&t<320?180:at>350&&t>=320&&t<335?90:0));mc.player.setXRot(0);
         // The client re-syncs held sprint and dash to the real keys, so hold them.
         mc.options.keySprint.setDown(run||fast);
         com.projectseele.client.Keybinds.EVA_DASH.setDown(t>=at+4&&t<at+GAIT_FAST_R64);
