@@ -116,5 +116,20 @@ final class TvPylonClampsR66
         }
     }
 
+    /**
+     * -Dprojectseele.reviewReleaseR66=<ticks>: review only. Every parked restraint draws its release over and over, one
+     * cycle in so many game ticks: closed for the first 30%, opening to the end over the next 60% (slowly at first, so
+     * that stills two seconds apart catch the shoes letting go), open for the rest. Nothing moves on the server and the
+     * Unit stays where it stands; only the housings and their shoes are drawn so, to film the release in the hangar.
+     */
+    private static final int REVIEW_RELEASE=Integer.getInteger("projectseele.reviewReleaseR66",0);
+    static float reviewRestraint(float closed,long gameTime,float partialTick)
+    {
+        if(REVIEW_RELEASE<=0)return closed;
+        double phase=(gameTime%REVIEW_RELEASE+partialTick)/REVIEW_RELEASE;
+        double u=Math.max(0,Math.min(1,(phase-.3)/.6));
+        return (float)(1-u*u);
+    }
+
     private TvPylonClampsR66(){}
 }

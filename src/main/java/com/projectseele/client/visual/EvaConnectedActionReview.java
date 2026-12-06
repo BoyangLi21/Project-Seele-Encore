@@ -134,6 +134,15 @@ public final class EvaConnectedActionReview
      * at step 10 or at -Dprojectseele.launchWatchCommandAt=<step>.
      */
     private static final String LAUNCH_WATCH_COMMAND=System.getProperty("projectseele.launchWatchCommand");
+    /**
+     * -Dprojectseele.launchWatchVisitR66=true: during a watch the player (a spectator in the facility copy) is taken
+     * behind the review camera's place, again every five seconds, so that the toured unit is loaded where it stands
+     * and the camera records it, a still every two seconds (the hangar's restraint from -Dprojectseele.reviewCamX/Y/Z).
+     * =near: only once the unit has come within 150 blocks of the player. A reset waits until the unit's hangar is
+     * loaded: launchWatchCommand takes the player there first and the visit begins when the reset has brought it home.
+     */
+    private static final String LAUNCH_WATCH_VISIT=System.getProperty("projectseele.launchWatchVisitR66");
+    private static int visitFrom=-1;
     private static int realStage,realStageAt,realFreeTicks;
     private static final int STRIKE_LEAD=20,STRIKE_CYCLE=140;
     /** Each case: air (1) or ground (0), blocks ahead of the body, blocks to its right, blocks up, the target. */
@@ -384,6 +393,39 @@ public final class EvaConnectedActionReview
                 ||eva!=null&&!eva.isExperimentalUnit()&&eva.getUnitVariant()==UNIT_VARIANT;
     }
 
+    private static void watchVisitR66(Minecraft mc,Path world,int step)
+    {
+        var server=mc.getSingleplayerServer();
+        EvaUnit01Entity watched=null;
+        for(Entity entity:mc.level.entitiesForRendering())
+            if(entity instanceof EvaUnit01Entity unit&&!unit.isExperimentalUnit()&&unit.getUnitVariant()==UNIT_VARIANT)watched=unit;
+        if(visitFrom<0)
+        {
+            if(LAUNCH_WATCH_VISIT.equals("near")&&(watched==null||watched.distanceTo(mc.player)>150))return;
+            visitFrom=step;
+            ProjectSeele.LOGGER.info("Real launch review: visit from step {}",step);
+        }
+        if((step-visitFrom)%100==0)
+        {
+            var id=mc.player.getUUID();int variant=UNIT_VARIANT;
+            double x=1.3*Double.parseDouble(System.getProperty("projectseele.reviewCamX","60")),y=Double.parseDouble(System.getProperty("projectseele.reviewCamY","32")),
+                    z=1.3*Double.parseDouble(System.getProperty("projectseele.reviewCamZ","48"));
+            server.execute(()->
+            {
+                var level=server.getLevel(com.projectseele.world.FacilitySchemaV2.DIMENSION);
+                var unit=level==null?null:com.projectseele.world.EvaLogisticsDirector.canonicalUnit(level,variant);
+                var player=server.getPlayerList().getPlayer(id);
+                if(unit!=null&&player!=null)player.teleportTo(level,unit.getX()+x,unit.getY()+y,unit.getZ()+z,player.getYRot(),player.getXRot());
+            });
+        }
+        if(watched==null||step-visitFrom<20)return;
+        entityId=watched.getId();
+        positionCamera(mc,watched);
+        if(serverStart<0)serverStart=server.getTickCount();
+        tick=server.getTickCount()-serverStart;
+        openPoses(mc,world);
+    }
+
     private static void realStage(int stage,int step)
     {
         ProjectSeele.LOGGER.info("Real launch review: stage {} at step {}",stage,step);
@@ -440,6 +482,7 @@ public final class EvaConnectedActionReview
             // Nothing is asked of the facility: where the toured unit is and what holds it, every half second.
             if(LAUNCH_WATCH_RESET!=null&&step==10)link.sendCommand("seele eva reset "+LAUNCH_WATCH_RESET);
             if(LAUNCH_WATCH_COMMAND!=null&&step==Integer.getInteger("projectseele.launchWatchCommandAt",10))link.sendCommand(LAUNCH_WATCH_COMMAND);
+            if(LAUNCH_WATCH_VISIT!=null)watchVisitR66(mc,world,step);
             if(step%10==0)
             {
                 var server=mc.getSingleplayerServer();int variant=UNIT_VARIANT;String job=route.length()>90?route.substring(0,90):route;
@@ -447,7 +490,9 @@ public final class EvaConnectedActionReview
                 {
                     var level=server.getLevel(com.projectseele.world.FacilitySchemaV2.DIMENSION);
                     var unit=level==null?null:com.projectseele.world.EvaLogisticsDirector.canonicalUnit(level,variant);
-                    ProjectSeele.LOGGER.info("Real launch review: watch step={} unit={} job={}",step,unit==null?"not loaded"
+                    var gantry=unit==null?null:level.getEntitiesOfClass(com.projectseele.entity.NervCarrierPlatformEntity.class,unit.getBoundingBox().inflate(16),
+                            g->g.isRestraintGantry()&&g.getUnitVariant()==variant).stream().findFirst().orElse(null);
+                    ProjectSeele.LOGGER.info("Real launch review: watch step={} restraint={} unit={} job={}",step,gantry==null?"none":String.format("%.3f",gantry.getRestraintProgress()),unit==null?"not loaded"
                             :String.format("y %.2f vy %.2f ground %s noGravity %s locked %s frame %s riders %d under %s",unit.getY(),unit.getDeltaMovement().y,
                                     unit.onGround(),unit.isNoGravity(),unit.isNervLogisticsLocked(),com.projectseele.entity.EvaMechanicalFrameR52.active(unit),
                                     unit.getPassengers().size(),level.getBlockState(unit.blockPosition().below()).getBlock().getDescriptionId()),job);
@@ -1875,7 +1920,7 @@ public final class EvaConnectedActionReview
             camera.setInvisible(true);
             camera.setNoGravity(true);
         }
-        Vec3 target = eva.position().add(0, Double.parseDouble(System.getProperty("projectseele.reviewAimY","28")), 0);
+        Vec3 target = eva.position().add(Double.parseDouble(System.getProperty("projectseele.reviewAimX","0")), Double.parseDouble(System.getProperty("projectseele.reviewAimY","28")), Double.parseDouble(System.getProperty("projectseele.reviewAimZ","0")));
         Vec3 position = eva.position().add(RIFLE && eva.getUnitVariant() == 0 ? -60 : Double.parseDouble(System.getProperty("projectseele.reviewCamX","60")), Double.parseDouble(System.getProperty("projectseele.reviewCamY","32")), Double.parseDouble(System.getProperty("projectseele.reviewCamZ","48")));
         if ((FX || ATF) && camPos != null) { position = camPos; target = camAim; }
         // Close follow of the fists: -Dprojectseele.reviewTrackHand=<distance>.
