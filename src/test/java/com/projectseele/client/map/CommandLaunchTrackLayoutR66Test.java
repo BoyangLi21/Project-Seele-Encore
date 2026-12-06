@@ -6,12 +6,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.projectseele.world.LaunchBoardR66;
+import com.projectseele.world.LaunchBoardR66.Status;
+import com.projectseele.world.LaunchBoardR66.Unit;
 import com.projectseele.world.LaunchTrackR66;
 
 /**
  * Run with AllChecks (R66): the command room's launch-track screen lays the routes out in its map box at one scale,
- * every Unit's line beside the others' at its own offset, every label inside the screen and clear of the others, the
- * exits, the banks and the cage marked; a Unit without a job is drawn to the surface launch; no routes, no network.
+ * every Unit's line beside the others' at its own offset, the exits' names inside the screen and clear of each other,
+ * the exits, the banks and the cage marked; a Unit without a job is drawn to the surface launch; no routes, no network.
+ * Its words are few and English (the owner, 2026-12-06): the exits' names are the only labels, every status has its
+ * en_us word, and a Unit's row reads as one line, its job's exit only while it has one.
  */
 public final class CommandLaunchTrackLayoutR66Test
 {
@@ -58,11 +62,10 @@ public final class CommandLaunchTrackLayoutR66Test
     }
 
     private static final Width WIDTH = (text, size) -> text.length() * size * .75F;
-    private static final String[] NAMES = {"GeoFront", "Tokyo-3", "Hakone"};
 
     private static void laidOut()
     {
-        CommandLaunchTrackLayoutR66 l = CommandLaunchTrackLayoutR66.of(routes(false), NAMES, WIDTH);
+        CommandLaunchTrackLayoutR66 l = CommandLaunchTrackLayoutR66.of(routes(false), WIDTH);
         check(!l.empty() && l.reference == 1, "EVA-01's departures draw the network");
         for (Line line : l.lines)
         {
@@ -89,8 +92,7 @@ public final class CommandLaunchTrackLayoutR66Test
             Line network = l.network(bank);
             check(l.exits[bank - 1][1] == network.y()[network.size() - 1], "an exit is its route's end");
         }
-        check(l.cage[0] == l.network(1).x()[0] && l.transfer != null, "the cage at the routes' foot");
-        int lengths = 0;
+        check(l.cage[0] == l.network(1).x()[0], "the cage at the routes' foot");
         for (Label a : l.labels)
         {
             check(a.x() >= 2 && a.x() + a.width() <= W - 2 && a.y() >= BOX_Y0 - 2 && a.y() + a.size() <= BOX_Y1 + 2,
@@ -99,28 +101,61 @@ public final class CommandLaunchTrackLayoutR66Test
                 if (a != b)
                     check(a.x() >= b.x() + b.width() || b.x() >= a.x() + a.width() || a.y() >= b.y() + b.size() + .6F || b.y() >= a.y() + a.size() + .6F,
                             "labels clear of each other: " + a + " " + b);
-            if (a.backed()) lengths++;
         }
-        check(lengths >= 2, "the long shortened runs carry their lengths: " + lengths);
-        check(l.labels.stream().anyMatch(a -> a.text().equals("y +175")) && l.labels.stream().anyMatch(a -> a.text().equals("y -466")),
-                "the exits carry their heights");
+        check(l.labels.stream().map(Label::text).toList().equals(List.of(EXITS)), "the exits' names are the map's only labels: " + l.labels);
         check(!l.breaks.isEmpty(), "shortened runs carry break marks");
         check(l.bank(0, 0) == LaunchTrackR66.DEFAULT_BANK && l.bank(2, LaunchTrackR66.choice(3, true)) == 3, "a job's bank, else the surface launch");
     }
 
     private static void gaps()
     {
-        CommandLaunchTrackLayoutR66 l = CommandLaunchTrackLayoutR66.of(routes(true), NAMES, WIDTH);
+        CommandLaunchTrackLayoutR66 l = CommandLaunchTrackLayoutR66.of(routes(true), WIDTH);
         check(l.reference == 0, "a Unit missing a route gives the network to the next");
         check(l.bank(1, 0) == 1 && l.bank(1, LaunchTrackR66.choice(2, false)) == 1, "a missing route falls back to one the Unit has");
-        CommandLaunchTrackLayoutR66 none = CommandLaunchTrackLayoutR66.of(null, NAMES, WIDTH);
+        CommandLaunchTrackLayoutR66 none = CommandLaunchTrackLayoutR66.of(null, WIDTH);
         check(none.empty() && none.network(1) == null && none.labels.isEmpty() && none.bank(0, 0) == 0, "no routes, no network");
+    }
+
+    /** The terminal's words: English, upper case, short. */
+    private static void words()
+    {
+        for (Status status : Status.values())
+        {
+            String word = word(status);
+            check(!word.isEmpty() && word.length() <= 8 && word.equals(word.toUpperCase(java.util.Locale.ROOT)) && word.chars().allMatch(c -> c >= 32 && c < 127),
+                    "a status has a short English word: " + status + " " + word);
+        }
+        for (String text : new String[]{TITLE, NO_ROUTES, CAGE, HOLD, EXITS[0], EXITS[1], EXITS[2]})
+            check(text.chars().allMatch(c -> c >= 32 && c < 127), "the face's words are English: " + text);
+    }
+
+    /** The owner's rows (2026-12-06), and the rest of what a row may say. */
+    private static void rows()
+    {
+        int none = 0, toHakone = LaunchTrackR66.choice(3, false), toTokyo = LaunchTrackR66.choice(2, false), back = LaunchTrackR66.choice(1, true);
+        check(row(0, new Unit(Status.GATES, 30, false, false, LaunchBoardR66.NO_FIGURE), none).text().equals("00  GATES"), "a Unit in its cage");
+        check(row(1, new Unit(Status.TRANSFER, LaunchBoardR66.STEPS + 37, false, false, 58), none).text().equals("01  XFER  58%"), "a share");
+        check(row(2, new Unit(Status.LAUNCHING, 2 * LaunchBoardR66.STEPS + 26, false, false, 41), toHakone).text().equals("02  LAUNCH  41%  \u2192 HAKONE"),
+                "a launch to its exit: " + row(2, new Unit(Status.LAUNCHING, 2 * LaunchBoardR66.STEPS + 26, false, false, 41), toHakone).text());
+        check(row(0, new Unit(Status.STANDBY, 0, false, false, LaunchBoardR66.NO_FIGURE), none).text().equals("00  STANDBY"), "standby, no job");
+        check(row(1, new Unit(Status.LAUNCH_STANDBY, 2 * LaunchBoardR66.STEPS, false, true, LaunchBoardR66.NO_FIGURE), toTokyo).text()
+                .equals("01  READY  HOLD  \u2192 TOKYO-3"), "held at the bank");
+        check(row(2, new Unit(Status.LAUNCHING, 2 * LaunchBoardR66.STEPS + 5, false, false, LaunchBoardR66.COUNTDOWN + 2), toHakone).figure().equals("T-2"),
+                "a countdown");
+        check(row(0, new Unit(Status.DEPLOYED, LaunchBoardR66.PLACES, true, false, LaunchBoardR66.NO_FIGURE), toTokyo).text().equals("00  OUT  TOKYO-3"),
+                "out on the surface: the exit alone");
+        check(row(1, new Unit(Status.RECOVERING, LaunchBoardR66.STEPS + 10, false, false, 30), back).text().equals("01  RECOVER  30%  \u2190 GEOFRONT"),
+                "on the way back: from the exit");
+        check(row(2, new Unit(Status.NONE, 0, false, false, LaunchBoardR66.NO_FIGURE), toHakone).text().equals("02  N/A"), "no Unit, no exit");
+        check(row(1, null, none).text().equals("01  --"), "no board yet");
     }
 
     public static void main(String[] args)
     {
         laidOut();
         gaps();
+        words();
+        rows();
         System.out.println("CommandLaunchTrackLayoutR66Test: " + checks + " checks passed");
     }
 }

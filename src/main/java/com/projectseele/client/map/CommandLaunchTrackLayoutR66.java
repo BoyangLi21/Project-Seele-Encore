@@ -1,34 +1,39 @@
 package com.projectseele.client.map;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 import com.projectseele.world.LaunchBoardR66;
 import com.projectseele.world.LaunchTrackR66;
 
 /**
  * Where the command room's launch-track screen (CommandLaunchTrackClientR66) puts things, in its own units (W by H,
- * a twentieth of a block, y down): the routes from the side (LaunchTrackR66.drawn) fitted into the map box at one
- * scale, each Unit's line set off beside the others', the break marks on shortened runs, and the labels placed clear
- * of the lines and of each other. The grey network is one Unit's three departures (EVA-01's where it has all three);
- * the coloured lines are each Unit's own.
+ * y down): the routes from the side (LaunchTrackR66.drawn) fitted into the map box at one scale, each Unit's line set
+ * off beside the others', the break marks on shortened runs, and the exits' names placed clear of the lines and of
+ * each other. The grey network is one Unit's three departures (EVA-01's where it has all three); the coloured lines
+ * are each Unit's own.
+ * <p>
+ * The face is a NERV terminal's (the owner, 2026-12-06: "上面文字少一点，而且都用英文"): its few words are English
+ * whatever the game's language, the board's statuses as the en_us board has them (word), and a Unit's row is one line
+ * (row): its number, its status, its figure, and where its job goes only while it has one.
  * <p>
  * Pure: CommandLaunchTrackLayoutR66Test holds it.
  */
 public final class CommandLaunchTrackLayoutR66
 {
     public static final int W = 108, H = 160;
-    public static final float BOX_X0 = 5, BOX_Y0 = 21, BOX_X1 = 103, BOX_Y1 = 97;
+    public static final float BOX_X0 = 5, BOX_Y0 = 17, BOX_X1 = 103, BOX_Y1 = 116;
     /** Each Unit's line beside the others, across its travel: 00 to the right of it, 02 to the left. */
     public static final float[] OFFSET = {-1.7F, 0, 1.7F};
-    /** A shortened run at least this long (metres) carries its real length. */
-    public static final float LABELLED = 150;
-    public static final float LENGTH_SIZE = 3.8F, EXIT_SIZE = 4.6F, ALT_SIZE = 3.6F, STRETCH_SIZE = 4.4F, BANK_SIZE = 3.8F;
-    /** How far a label keeps from a line, in units. */
-    private static final float CLEAR = .8F;
+    public static final float EXIT_SIZE = 5.0F, CAGE_SIZE = 4.4F, BANK_SIZE = 4.0F;
+    public static final String TITLE = "EVA LAUNCH ROUTES", NO_ROUTES = "NO ROUTE DATA", CAGE = "CAGE", HOLD = "HOLD";
+    /** The exits of banks 1, 2 and 3. */
+    public static final String[] EXITS = {"GEOFRONT", "TOKYO-3", "HAKONE"};
+    /** How far a label keeps from a line, in units; an exit's name over it clears a Unit's point at the exit. */
+    private static final float CLEAR = .8F, OVER_NAME = 3.4F;
+    /** Room kept round the network inside the box: at the sides, over it for the exits' names, under it for the cage's and banks' marks. */
+    private static final float SIDE = 8, OVER = 10, UNDER = 9;
     private static final int[] REFERENCES = {1, 0, 2};
 
     /** The width of a text at a size, in units (the screen's font). */
@@ -51,8 +56,20 @@ public final class CommandLaunchTrackLayoutR66
         }
     }
 
-    /** A text: its top-left corner, its size, whether it stands on a patch of the ground (over the lines). */
-    public record Label(String text, float x, float y, float size, float width, boolean backed) {}
+    /** A text: its top-left corner, its size and width. */
+    public record Label(String text, float x, float y, float size, float width) {}
+
+    /** A Unit's row: its number, its status, its figure (a share, a countdown or HOLD) and where its job goes; empty where none. */
+    public record Row(String number, String status, String figure, String where)
+    {
+        /** As the row reads, two spaces between its parts. */
+        public String text()
+        {
+            StringBuilder out = new StringBuilder(number);
+            for (String part : new String[]{status, figure, where}) if (!part.isEmpty()) out.append("  ").append(part);
+            return out.toString();
+        }
+    }
 
     public final LaunchTrackR66.Profile[] profiles;
     /** unit * BANKS + bank - 1: the route as it lies, and set off for its Unit. Null where the directory has none. */
@@ -66,11 +83,12 @@ public final class CommandLaunchTrackLayoutR66
     public final float[][] exits = new float[LaunchTrackR66.BANKS][];
     /** The network's banks: x, y per bank (null where missing or not stopped). */
     public final float[][] banks = new float[LaunchTrackR66.BANKS][];
-    /** The cage (the network's first point), and where the transfer's name goes; null without a network. */
-    public final float[] cage, transfer;
+    /** The cage (the network's first point); null without a network. */
+    public final float[] cage;
+    /** The exits' names. */
     public final List<Label> labels = new ArrayList<>();
 
-    private CommandLaunchTrackLayoutR66(LaunchTrackR66.Routes routes, String[] exitNames, Width width)
+    private CommandLaunchTrackLayoutR66(LaunchTrackR66.Routes routes, Width width)
     {
         int count = LaunchBoardR66.UNITS * LaunchTrackR66.BANKS;
         profiles = routes == null ? new LaunchTrackR66.Profile[count] : routes.profiles().clone();
@@ -96,13 +114,15 @@ public final class CommandLaunchTrackLayoutR66
         if (best < 0)
         {
             scale = originX = originY = 0;
-            cage = transfer = null;
+            cage = null;
             return;
         }
-        // The fit leaves room round the network for the exits' names above it and the banks' marks below it.
-        scale = Math.min((BOX_X1 - BOX_X0 - 16) / Math.max(1, u1 - u0), (BOX_Y1 - BOX_Y0 - 22) / Math.max(1, v1 - v0));
-        originX = BOX_X0 + 8 - u0 * scale;
-        originY = BOX_Y1 - 9 + v0 * scale;
+        float roomU = BOX_X1 - BOX_X0 - 2 * SIDE, roomV = BOX_Y1 - BOX_Y0 - OVER - UNDER;
+        float du = Math.max(1, u1 - u0), dv = Math.max(1, v1 - v0);
+        scale = Math.min(roomU / du, roomV / dv);
+        // Centred in what the fit leaves.
+        originX = BOX_X0 + SIDE + (roomU - du * scale) / 2 - u0 * scale;
+        originY = BOX_Y1 - UNDER - (roomV - dv * scale) / 2 + v0 * scale;
         for (int i = 0; i < count; i++)
         {
             if (drawn[i] == null) continue;
@@ -133,7 +153,7 @@ public final class CommandLaunchTrackLayoutR66
         }
 
         cage = new float[]{network(firstBank()).x[0], network(firstBank()).y[0]};
-        taken.add(new float[]{cage[0] - 4, cage[1] - 5.5F, cage[0] + 6, cage[1] + 8.5F});
+        taken.add(new float[]{cage[0] - 4, cage[1] - 5.5F, cage[0] + 6, cage[1] + 4.2F + CAGE_SIZE});
         for (int bank = 1; bank <= LaunchTrackR66.BANKS; bank++)
         {
             Line line = network(bank);
@@ -148,46 +168,28 @@ public final class CommandLaunchTrackLayoutR66
                 taken.add(new float[]{b[0] - 2.5F, b[1] - 2.6F, b[0] + 2.5F, b[1] + 3.4F + BANK_SIZE + .6F});
             }
         }
-        Line first = network(firstBank());
-        LaunchTrackR66.Profile firstProfile = profiles[reference * LaunchTrackR66.BANKS + firstBank() - 1];
-        float[] t = first.at((firstProfile.phased() ? firstProfile.ready() : firstProfile.total() * .2) * .45);
-        transfer = new float[]{t[0] - 3, t[1] - 7.5F};
-        taken.add(new float[]{transfer[0] - 6, transfer[1], transfer[0] + 6, transfer[1] + STRETCH_SIZE + .6F});
 
-        // The exits' names and heights: above the exit, else to its left, else to its right.
+        // The exits' names: above the exit, else to its left, else to its right.
         for (int bank = 1; bank <= LaunchTrackR66.BANKS; bank++)
         {
             float[] e = exits[bank - 1];
             if (e == null) continue;
-            LaunchTrackR66.Profile p = profiles[reference * LaunchTrackR66.BANKS + bank - 1];
-            String name = exitNames[bank - 1], height = String.format(Locale.ROOT, "y %+d", Math.round(p.y()[p.y().length - 1]));
-            float wn = width.of(name, EXIT_SIZE), wh = width.of(height, ALT_SIZE), wide = Math.max(wn, wh);
+            String name = EXITS[bank - 1];
+            float wide = width.of(name, EXIT_SIZE);
             float centre = Math.max(2 + wide / 2, Math.min(W - 2 - wide / 2, e[0]));
             float[][] choices = {
-                    {centre - wide / 2, e[1] - 7.6F - ALT_SIZE, centre + wide / 2, e[1] - 2.2F},
-                    {e[0] - 6 - wide, e[1] - 1 - EXIT_SIZE, e[0] - 6, e[1] + 4.2F},
-                    {e[0] + 6, e[1] - 1 - EXIT_SIZE, e[0] + 6 + wide, e[1] + 4.2F}};
+                    {centre - wide / 2, e[1] - OVER_NAME - EXIT_SIZE, centre + wide / 2, e[1] - OVER_NAME},
+                    {e[0] - 6 - wide, e[1] - 1 - EXIT_SIZE, e[0] - 6, e[1] - 1},
+                    {e[0] + 6, e[1] - 1 - EXIT_SIZE, e[0] + 6 + wide, e[1] - 1}};
             int pick = 0;
             for (int c = 0; c < choices.length; c++)
                 if (inside(choices[c]) && free(choices[c], taken, near)) { pick = c; break; }
             float[] box = choices[pick];
             taken.add(box);
-            if (pick == 0)
-            {
-                labels.add(new Label(name, centre - wn / 2, e[1] - 2.2F - EXIT_SIZE, EXIT_SIZE, wn, false));
-                labels.add(new Label(height, centre - wh / 2, e[1] - 7.6F - ALT_SIZE, ALT_SIZE, wh, false));
-            }
-            else
-            {
-                float right = box[2];
-                boolean left = pick == 1;
-                labels.add(new Label(name, left ? right - wn : box[0], e[1] - 1 - EXIT_SIZE, EXIT_SIZE, wn, false));
-                labels.add(new Label(height, left ? right - wh : box[0], e[1] + 4.2F - ALT_SIZE, ALT_SIZE, wh, false));
-            }
+            labels.add(new Label(name, box[0], box[1], EXIT_SIZE, wide));
         }
 
-        // Break marks on every shortened run of the network, and the real length of the long ones beside them.
-        Set<String> said = new HashSet<>();
+        // Break marks on every shortened run of the network.
         for (int bank = 1; bank <= LaunchTrackR66.BANKS; bank++)
         {
             Line line = network(bank);
@@ -205,36 +207,14 @@ public final class CommandLaunchTrackLayoutR66
                     float ax = nx * 3.4F - tx * 1.2F, ay = ny * 3.4F - ty * 1.2F;
                     breaks.add(new float[]{cx + ax, cy + ay, cx - ax, cy - ay});
                 }
-                if (line.length[j] < LABELLED) continue;
-                String text = Math.round(line.length[j]) + "m";
-                if (!said.add(text)) continue;
-                float w = width.of(text, LENGTH_SIZE);
-                for (float oy : new float[]{-2.3F, -5.5F, 1.0F, -9.0F, 4.5F})
-                {
-                    boolean placed = false;
-                    for (float ox : new float[]{3.0F, -3.0F, 5.5F, -5.5F})
-                    {
-                        float lx = mx + ox - (ox < 0 ? w : 0), ly = my + oy;
-                        float[] box = {lx, ly, lx + w, ly + LENGTH_SIZE + .6F};
-                        if (box[0] > 2 && box[2] < W - 2 && free(box, taken, near))
-                        {
-                            taken.add(box);
-                            labels.add(new Label(text, lx, ly, LENGTH_SIZE, w, true));
-                            placed = true;
-                            break;
-                        }
-                    }
-                    if (placed) break;
-                }
             }
         }
     }
 
-    /** The layout of these routes (null routes: no network, the screen says so), with the exits' names in its language. */
-    public static CommandLaunchTrackLayoutR66 of(LaunchTrackR66.Routes routes, String[] exitNames, Width width)
+    /** The layout of these routes (null routes: no network, the screen says so). */
+    public static CommandLaunchTrackLayoutR66 of(LaunchTrackR66.Routes routes, Width width)
     {
-        if (exitNames.length != LaunchTrackR66.BANKS) throw new IllegalArgumentException("a name for each exit");
-        return new CommandLaunchTrackLayoutR66(routes, exitNames, width);
+        return new CommandLaunchTrackLayoutR66(routes, width);
     }
 
     public boolean empty()
@@ -256,6 +236,53 @@ public final class CommandLaunchTrackLayoutR66
         if (lines[unit * LaunchTrackR66.BANKS + wanted - 1] != null) return wanted;
         for (int bank = 1; bank <= LaunchTrackR66.BANKS; bank++) if (lines[unit * LaunchTrackR66.BANKS + bank - 1] != null) return bank;
         return 0;
+    }
+
+    /** A status as the terminal says it: the en_us board's word, whatever the game's language. */
+    public static String word(LaunchBoardR66.Status status)
+    {
+        return switch (status)
+        {
+            case NONE -> "N/A";
+            case STANDBY -> "STANDBY";
+            case PREPARING -> "PREP";
+            case ENTRY -> "ENTRY";
+            case DRAINING -> "DRAIN";
+            case GATES -> "GATES";
+            case RELEASE -> "RELEASE";
+            case RESETTING -> "RESET";
+            case TRANSFER -> "XFER";
+            case LAUNCH_STANDBY -> "READY";
+            case LAUNCHING -> "LAUNCH";
+            case OUTLET -> "OUTLET";
+            case DEPLOYED -> "OUT";
+            case COMBAT -> "COMBAT";
+            case AIRLIFT_WAIT -> "AIR WAIT";
+            case AIRLIFT -> "AIRLIFT";
+            case RECOVERING -> "RECOVER";
+            case STOWING -> "STOW";
+            case CANCELLED -> "ABORT";
+            case FAULT -> "FAULT";
+            case BERSERK -> "BERSERK";
+            case NO_POWER -> "NO POWER";
+        };
+    }
+
+    /**
+     * A Unit's row (null: the board has not come). Its job's exit only while it has one: out on the surface the exit
+     * alone, on the way back an arrow from it, else an arrow to it.
+     */
+    public static Row row(int variant, LaunchBoardR66.Unit unit, int choice)
+    {
+        String number = String.format(Locale.ROOT, "%02d", variant);
+        if (unit == null) return new Row(number, "--", "", "");
+        String figure = unit.held() ? HOLD : unit.countdown() ? "T-" + (unit.figure() - LaunchBoardR66.COUNTDOWN)
+                : unit.percent() ? unit.figure() + "%" : "";
+        int bank = LaunchTrackR66.bank(choice);
+        String where = "";
+        if (bank != 0 && unit.status() != LaunchBoardR66.Status.NONE)
+            where = unit.surface() ? EXITS[bank - 1] : (LaunchTrackR66.recovery(choice) ? "← " : "→ ") + EXITS[bank - 1];
+        return new Row(number, word(unit.status()), figure, where);
     }
 
     private int firstBank()

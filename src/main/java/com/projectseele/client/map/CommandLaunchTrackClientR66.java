@@ -3,7 +3,6 @@ package com.projectseele.client.map;
 import static com.projectseele.client.map.CommandLaunchTrackLayoutR66.*;
 
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.Objects;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -30,7 +29,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -58,6 +56,9 @@ import org.lwjgl.opengl.GL11;
  * screen (EvaCommandFeedClient calls render). The cockpit board's key (I unless rebound) shows and hides it while
  * this client is in the room and not in a plug; the choice is the client config's command_room.launchTrack and is
  * kept. Nobody else's screen changes.
+ * <p>
+ * Its words are a NERV terminal's, English whatever the game's language, and few (the owner: "上面文字少一点，而且都用英文"):
+ * the title, the exits, the cage and the banks on the map, and a line per Unit (CommandLaunchTrackLayoutR66.row).
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID, value = Dist.CLIENT)
 public final class CommandLaunchTrackClientR66
@@ -65,21 +66,20 @@ public final class CommandLaunchTrackClientR66
     public static final ResourceLocation ID = new ResourceLocation(ProjectSeele.MODID, "command_launch_track_r66");
     /*
      * In the S20 frame before the headquarters offset: upright, facing the HQ camera and the operators' seats as the
-     * main screen does, right of the hologram table as they see it, over the hologram's Units caption (x 7.5..18.5,
-     * top y -421 at z 324) and under the main screen's foot from every seat. Checked on the rig's copy of the world:
-     * no block in it or in the sight lines from the HQ camera, the HQ spot and the three seats, and from them it covers
-     * neither the hologram nor its captions.
+     * main screen does, over the right side gallery as they see it, in front of the hologram's Units caption (the
+     * owner's choice of two, 2026-12-06). Checked on the rig's copy of the world: no block in it, all of it seen from
+     * the HQ camera, the HQ spot and the three seats, and from them it covers none of the hologram, its captions, the
+     * main screen or the alert panels.
      */
-    public static final double X = 13.9D, Y = -416.6D, Z = 328.0D;
-    public static final float WIDTH = 5.4F, HEIGHT = 8.0F;
+    public static final double X = 10.8D, Y = -415.65D, Z = 308.0D;
+    public static final float WIDTH = 6.4F, HEIGHT = 9.5F;
     /** Texels per unit of the face (CommandLaunchTrackLayoutR66.W by H units). */
     private static final int SCALE = 4;
     private static final long ROOM_NANOS = 1_500_000_000L, GLIDE_MILLIS = 50;
     private static final int AMBER = 0xFFE8A058, MUTED = 0xFFBCC8C4, GREY = 0xFF8A8178, RED = 0xFFF16B51, GREEN = 0xFFA6C49A,
-            ORANGE = 0xFFFF7A00, GROUND = 0xF00A1012, INK = 0xFF080C0E, RULE = 0xFF465050, LEGEND = 0xFF787870,
-            SUBTITLE = 0xFF967850, HINT = 0xFF6E7A78, NETWORK_WIDE = 0xFF3A4242, NETWORK = 0xFF5C6462, BREAK = 0xFFC8C4B4,
-            LENGTH = 0xFFA09C8C, HEIGHT_TEXT = 0xFF787468, BANK = 0xFF969284, HATCH = 0xFF968C78, HATCH_TICK = 0xFF6E685C,
-            STEP_EDGE = 0xFF3C4242, SECOND = 0xFF969284;
+            ORANGE = 0xFFFF7A00, GROUND = 0xF00A1012, INK = 0xFF080C0E, RULE = 0xFF465050, HINT = 0xFF6E7A78,
+            NETWORK_WIDE = 0xFF3A4242, NETWORK = 0xFF5C6462, BREAK = 0xFFC8C4B4, BANK = 0xFF969284, HATCH = 0xFF968C78,
+            HATCH_TICK = 0xFF6E685C, STEP_EDGE = 0xFF3C4242, WHERE = 0xFF969284, HELD_DARK = 0xFF6E5A3C;
     /** The Units' colours: 00 orange, 01 purple, 02 red, as the cockpit's board and the room's feeds have them. */
     private static final int[] UNIT = {0xFFE88F26, 0xFF903ECD, 0xFFD22D34};
     private static final int LEFT = 0, CENTRE = 1, RIGHT = 2;
@@ -88,7 +88,8 @@ public final class CommandLaunchTrackClientR66
     private static final int[] CHOICES = new int[LaunchBoardR66.UNITS];
     private static LaunchTrackR66.Routes routes;
     private static CommandLaunchTrackLayoutR66 layout;
-    private static String layoutLanguage = "";
+    /** The font the layout measured its names with (the forced Unicode font is wider). */
+    private static boolean layoutUnicode;
     private static final float[] SHOWN_AT = new float[LaunchBoardR66.UNITS];
     private static boolean placed;
     /** How much of the screen shows (it fades in and out with its key). */
@@ -186,19 +187,16 @@ public final class CommandLaunchTrackClientR66
             target.setFilterMode(GL11.GL_LINEAR);
             mc.getTextureManager().register(ID, new Face());
         }
-        String language = mc.options.languageCode;
-        if (layout == null || !language.equals(layoutLanguage))
+        boolean unicode = mc.options.forceUnicodeFont().get();
+        if (layout == null || unicode != layoutUnicode)
         {
             Font font = mc.font;
-            layout = CommandLaunchTrackLayoutR66.of(routes, new String[]{I18n.get("hud.projectseele.launch_track.exit.1"),
-                    I18n.get("hud.projectseele.launch_track.exit.2"), I18n.get("hud.projectseele.launch_track.exit.3")},
-                    (text, size) -> font.width(text) * size / 8F);
-            layoutLanguage = language;
-            ProjectSeele.LOGGER.info("R66 launch track screen: layout for {} (routes {})", language,
-                    layout.empty() ? "none" : "network of EVA-0" + layout.reference);
+            layout = CommandLaunchTrackLayoutR66.of(routes, (text, size) -> font.width(text) * size / 8F);
+            layoutUnicode = unicode;
+            ProjectSeele.LOGGER.info("R66 launch track screen: layout (routes {})", layout.empty() ? "none" : "network of EVA-0" + layout.reference);
         }
         long now = Util.getMillis();
-        int key = Objects.hash(board, Arrays.hashCode(CHOICES), layout, language, Keybinds.LAUNCH_BOARD.getTranslatedKeyMessage().getString(),
+        int key = Objects.hash(board, Arrays.hashCode(CHOICES), layout, Keybinds.LAUNCH_BOARD.getTranslatedKeyMessage().getString(),
                 blinking() && now / 250 % 2 == 0);
         for (float at : SHOWN_AT) key = key * 31 + Math.round(at * 400);
         if (painted != 0 && (key == paintedKey || now - painted < GLIDE_MILLIS)) return;
@@ -329,29 +327,24 @@ public final class CommandLaunchTrackClientR66
             fill(0, 0, 1, H, AMBER);
             fill(1, 0, 30, 1, AMBER);
             String hint = "[" + Keybinds.LAUNCH_BOARD.getTranslatedKeyMessage().getString() + "]";
-            String title = I18n.get("hud.projectseele.launch_track.title"), subtitle = I18n.get("hud.projectseele.launch_track.subtitle");
-            text(title, 5, 2.2F, AMBER, 8.5F, LEFT);
-            float after = 5 + width(title, 8.5F) + 2;
-            if (after + width(subtitle, 5) < W - 6 - width(hint, 5.5F)) text(subtitle, after, 3.4F, SUBTITLE, 5, LEFT);
-            text(hint, W - 3, 3, HINT, 5.5F, RIGHT);
-            fill(5, 12.9F, W - 5, 13.15F, RULE);
-            text(I18n.get("hud.projectseele.launch_track.legend"), 6, 15, LEGEND, 4.2F, LEFT);
+            float hintWidth = width(hint, 5.5F);
+            text(hint, W - 3, 3.2F, HINT, 5.5F, RIGHT);
+            float titleSize = Math.min(7.5F, (W - 5 - 3 - hintWidth - 4) * 8 / Math.max(1, font.width(TITLE)));
+            text(TITLE, 5, 2.4F, AMBER, titleSize, LEFT);
+            fill(5, 11.9F, W - 5, 12.15F, RULE);
 
-            if (l == null || l.empty()) text(I18n.get("hud.projectseele.launch_track.no_routes"), W / 2F, 55, GREY, 5, CENTRE);
-            else network(l);
-            if (l != null && !l.empty()) units(l, now);
-            if (l != null) for (CommandLaunchTrackLayoutR66.Label label : l.labels)
-                if (label.backed())
-                {
-                    fill(label.x() - .5F, label.y() - .2F, label.x() + label.width() + .5F, label.y() + label.size() + .8F, GROUND | 0xFF000000);
-                    text(label.text(), label.x(), label.y(), LENGTH, label.size(), LEFT);
-                }
+            if (l == null || l.empty()) text(NO_ROUTES, W / 2F, 60, GREY, 5, CENTRE);
+            else
+            {
+                network(l);
+                units(l, now);
+            }
 
-            fill(5, ROWS_Y - 3.1F, W - 5, ROWS_Y - 2.85F, RULE);
-            for (int i = 0; i < LaunchBoardR66.UNITS; i++) row(i, now);
+            fill(5, ROWS_Y - 4.6F, W - 5, ROWS_Y - 4.35F, RULE);
+            rows(now);
         }
 
-        static final float ROWS_Y = 104, ROW_HIGH = 18.5F;
+        static final float ROWS_Y = 125, ROW_HIGH = 12, ROW_SIZE = 6.8F, ROW_X = 5;
 
         void network(CommandLaunchTrackLayoutR66 l)
         {
@@ -366,7 +359,7 @@ public final class CommandLaunchTrackClientR66
             }
             float[] c = l.cage;
             outline(c[0] - 3.5F, c[1] - 4.8F, c[0] + 1.2F, c[1] + 2.6F, .5F, MUTED);
-            text(I18n.get("hud.projectseele.launch_board.stretch.cage"), c[0] - 1.2F, c[1] + 3.6F, MUTED, STRETCH_SIZE, CENTRE);
+            text(CAGE, c[0] - 1.2F, c[1] + 3.6F, MUTED, CAGE_SIZE, CENTRE);
             for (int bank = 1; bank <= LaunchTrackR66.BANKS; bank++)
             {
                 float[] b = l.banks[bank - 1];
@@ -374,10 +367,7 @@ public final class CommandLaunchTrackClientR66
                 segment(b[0], b[1] - 2.6F, b[0], b[1] + 2.6F, .5F, MUTED);
                 text("B" + bank, b[0], b[1] + 3.4F, BANK, BANK_SIZE, CENTRE);
             }
-            text(I18n.get("hud.projectseele.launch_board.stretch.transfer"), l.transfer[0], l.transfer[1], MUTED, STRETCH_SIZE, CENTRE);
-            for (CommandLaunchTrackLayoutR66.Label label : l.labels)
-                if (!label.backed())
-                    text(label.text(), label.x(), label.y(), label.size() == EXIT_SIZE ? MUTED : HEIGHT_TEXT, label.size(), LEFT);
+            for (CommandLaunchTrackLayoutR66.Label label : l.labels) text(label.text(), label.x(), label.y(), MUTED, label.size(), LEFT);
         }
 
         /** Each Unit's line, bright as far as it has come, its point, and its steps in the cage while it is there. */
@@ -397,8 +387,8 @@ public final class CommandLaunchTrackClientR66
                 line(line, distance, Double.MAX_VALUE, 1.1F, none ? dim(dim(UNIT[i])) : dim(UNIT[i]));
                 if (!none && job && distance > 0) line(line, 0, distance, 1.3F, UNIT[i]);
                 if (none) continue;
+                // (out on the surface: at its exit, the whole line lit; its row says where it is)
                 at[i] = line.at(distance);
-                if (unit.surface()) at[i] = new float[]{at[i][0], at[i][1] - 3.2F};
             }
             float[] c = l.cage;
             for (int i = 0; i < LaunchBoardR66.UNITS; i++)
@@ -417,46 +407,37 @@ public final class CommandLaunchTrackClientR66
             }
         }
 
-        void row(int i, long now)
+        /** The Units' rows, one line each, at one size: the largest the widest of them allows. */
+        void rows(long now)
         {
-            float y = ROWS_Y + i * ROW_HIGH;
-            int colour = UNIT[i];
-            fill(4, y + 1.2F, 8.6F, y + 5.8F, colour);
-            text(String.format(Locale.ROOT, "%02d", i), 10.5F, y - .4F, colour, 6.6F, LEFT);
+            CommandLaunchTrackLayoutR66.Row[] rows = new CommandLaunchTrackLayoutR66.Row[LaunchBoardR66.UNITS];
+            float widest = 1;
+            for (int i = 0; i < rows.length; i++)
+            {
+                rows[i] = CommandLaunchTrackLayoutR66.row(i, board == null ? null : board.unit(i), CHOICES[i]);
+                widest = Math.max(widest, font.width(rows[i].text()));
+            }
+            float size = Math.min(ROW_SIZE, (W - 4 - ROW_X) * 8 / widest);
+            for (int i = 0; i < rows.length; i++) row(i, rows[i], ROWS_Y + i * ROW_HIGH, size, now);
+        }
+
+        void row(int i, CommandLaunchTrackLayoutR66.Row row, float y, float size, long now)
+        {
             LaunchBoardR66.Unit unit = board == null ? null : board.unit(i);
-            if (unit == null)
-            {
-                text("--", 22, y - 1.2F, GREY, 7.4F, LEFT);
-                return;
-            }
-            String figure = "";
-            int figureColour = MUTED;
-            if (unit.held())
-            {
-                figure = I18n.get("hud.projectseele.launch_board.held");
-                figureColour = now / 500 % 2 == 0 ? AMBER : 0xFF6E5A3C;
-            }
-            else if (unit.countdown())
-            {
-                figure = I18n.get("hud.projectseele.launch_board.countdown", unit.figure() - LaunchBoardR66.COUNTDOWN);
-                figureColour = ORANGE;
-            }
-            else if (unit.percent()) figure = unit.figure() + "%";
-            float figureLeft = W - 4 - width(figure, 6.6F);
-            text(fit(I18n.get(unit.status().key()), figureLeft - 24, 7.4F), 22, y - 1.2F, tone(unit.status().tone), 7.4F, LEFT);
-            if (!figure.isEmpty()) text(figure, W - 4, y - .4F, figureColour, 6.6F, RIGHT);
-            if (unit.status() == LaunchBoardR66.Status.NONE) return;
-            float position = unit.position();
-            String stretch = I18n.get(unit.surface() ? "hud.projectseele.launch_board.stretch.surface"
-                    : position < LaunchBoardR66.TRANSFER ? "hud.projectseele.launch_board.stretch.cage"
-                    : position < LaunchBoardR66.BANK ? "hud.projectseele.launch_board.stretch.transfer"
-                    : "hud.projectseele.launch_board.stretch.shaft");
-            int bank = LaunchTrackR66.bank(CHOICES[i]);
-            String second = stretch;
-            if (bank != 0 && !unit.surface())
-                second += (LaunchTrackR66.recovery(CHOICES[i]) ? "  ←  " : "  →  ") + I18n.get("hud.projectseele.launch_track.exit." + bank);
-            else if (bank != 0) second += "  " + I18n.get("hud.projectseele.launch_track.exit." + bank);
-            text(fit(second, W - 14, 4.6F), 10.5F, y + 8.2F, SECOND, 4.6F, LEFT);
+            float gap = width("  ", size), x = ROW_X;
+            x = part(row.number(), x, y, size, UNIT[i], gap);
+            x = part(row.status(), x, y, size, unit == null ? GREY : tone(unit.status().tone), gap);
+            int figure = unit != null && unit.held() ? (now / 500 % 2 == 0 ? AMBER : HELD_DARK) : unit != null && unit.countdown() ? ORANGE : MUTED;
+            x = part(row.figure(), x, y, size, figure, gap);
+            part(row.where(), x, y, size, WHERE, gap);
+        }
+
+        /** One part of a row from x; where the next starts. */
+        float part(String text, float x, float y, float size, int colour, float gap)
+        {
+            if (text.isEmpty()) return x;
+            text(text, x, y, colour, size, LEFT);
+            return x + width(text, size) + gap;
         }
 
         // ----- drawing -----
@@ -538,14 +519,6 @@ public final class CommandLaunchTrackClientR66
         float width(String text, float size)
         {
             return font.width(text) * size / 8F;
-        }
-
-        String fit(String text, float room, float size)
-        {
-            if (width(text, size) <= room) return text;
-            String out = text;
-            while (!out.isEmpty() && width(out + "…", size) > room) out = out.substring(0, out.length() - 1);
-            return out + "…";
         }
 
         /** A text from its top, at a size in units (the font's own line is 8 of them at size 8). */
