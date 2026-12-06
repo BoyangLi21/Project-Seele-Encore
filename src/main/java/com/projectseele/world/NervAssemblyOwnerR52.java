@@ -483,7 +483,7 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         var plant=units.get(eva.getUnitVariant());
         return plant!=null&&plant.eva().equals(eva.getUUID())&&eva.isNervLogisticsLocked()
                 &&eva.carrierRiseProgress(1)==0&&!EvaMechanicalFrameR52.flightCustody(eva)
-                &&pose(NervOwnerPlacementR52.actualRoot(eva),plant.bay())&&originalClampsBear(level,plant);
+                &&pose(NervOwnerPlacementR52.actualRoot(eva),plant.bay())&&parkedClampsBearR66(level,plant);
     }
     private static final String HULL_UNLOADED_R64="回库现场原机体未加载",BAY_UNLOADED_R64="回库承托区块尚未加载",LCL_UNLOADED_R64="回库液体区块尚未加载";
     /** The holds a parked readback gives while the hull, its bay or its liquid is not loaded yet (R64). */
@@ -496,7 +496,7 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         if(plant==null||eva==null)return HULL_UNLOADED_R64;
         if(!parkedBayBlocksLoadedR54(level,original))return BAY_UNLOADED_R64;
         if(!pose(NervOwnerPlacementR52.actualRoot(eva),plant.bay()))return "回库记录与原机实际位置不一致";
-        if(eva.carrierRiseProgress(1)!=0||!originalClampsBear(level,plant)
+        if(eva.carrierRiseProgress(1)!=0||!parkedClampsBearR66(level,plant)
                 ||!gateAtRest(level,servicePit(plant),false)||!gateAtRest(level,gates.get("bay_"+plant.variant()+"_front"),false))
             return "回库完成记录与实际承托或封口状态不一致";
         for(var layer:plant.lcl())for(var cell:layer)
@@ -526,7 +526,7 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
                 ||eva.isEntryPlugInserted()||eva.carrierRiseProgress(1)!=0
                 ||!pose(capsule.getCanonicalTransform(),plant.dock())
                 ||capsule.getInsertionStage()!=EntryPlugCarrierEntity.STAGE_OCCUPIED
-                ||!originalClampsBear(level,plant))return null;
+                ||!parkedClampsBearR66(level,plant))return null;
         var gantry=gantry(level,plant);var front=gates.get("bay_"+plant.variant()+"_front");
         if(gantry==null||gantry.lowerFrameProgressR52(1)!=0||!gateAtRest(level,servicePit(plant),false)
                 ||front==null||!declaredDoor(level,front)||!fixed(level,front.supports()))return null;
@@ -684,6 +684,32 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         }
         var to=new NervCranePoseR52.State(machine,next,null,false,eye,actual.rotation());if(!clearCrane(l,p,capsule,observed,to))return false;n.configurePlugCrane(p.variant(),next);n.moveControlled(machine.translation().x,machine.translation().y,machine.translation().z);n.setCraneReferenceR52(actual);n.linkCranePlug(age==36?capsule:null);return true;
     }
+    /**
+     * R66: a unit parked in a shallow bay is held by its shoulder housings, as the cages of the series hold the Unit by
+     * its shoulder pylons (owner 2026-12-05: "应该符合原作真的掐着eva的肩甲"). The tray still bears the Unit. The housings
+     * close once it stands parked in its bay (their shoes, TvPylonClampsR66, meet the pylons at the parked place, 0.96 m
+     * above the gantry) and let go at the start of the next preparation (Prepare.DRAIN retracts them before the pit,
+     * the carrier or anything else moves). -Dprojectseele.parkedShoulderGripR66=false keeps them open as before.
+     */
+    private static final boolean PARKED_GRIP_R66=!"false".equals(System.getProperty("projectseele.parkedShoulderGripR66"));
+    public void parkedShoulderGripR66(ServerLevel l,java.util.function.IntPredicate parked)
+    {
+        if(!commissioned||!PARKED_GRIP_R66)return;
+        for(var p:units.values())
+        {
+            if(!parked.test(p.variant())||!(l.getEntity(p.eva()) instanceof EvaUnit01Entity e)||!fixedCarrierBayR53(l,p))continue;
+            var g=gantry(l,p);
+            if(g==null||g.getRestraintProgress()>=1||!e.isNervLogisticsLocked()||e.carrierRiseProgress(1)!=0
+                    ||EvaMechanicalFrameR52.flightCustody(e)||!pose(NervOwnerPlacementR52.actualRoot(e),p.bay())||!traySupportBearsR53(l,p))continue;
+            var fleet=EvaFleetSavedData.get(l.getServer()).entry(p.variant());
+            if(fleet.isEmpty()||fleet.get().phase()!=EvaFleetSavedData.Phase.PARKED)continue;
+            float next=Math.min(1,g.getRestraintProgress()+1F/40);
+            if(NervPlantMotionR52.clearRestraints(l,p.variant(),p.gantry().frame(),g.getRestraintProgress(),next,Set.of(e.getUUID())))g.setRestraintProgress(next);
+        }
+    }
+    /** Parked readbacks: in a shallow bay the tray bears the Unit whether its shoulder housings hold it or not (R66). */
+    private boolean parkedClampsBearR66(ServerLevel l,UnitPlant p)
+    {return originalClampsBear(l,p)||PARKED_GRIP_R66&&gantry(l,p)!=null&&fixedCarrierBayR53(l,p)&&traySupportBearsR53(l,p);}
     /** R65: the approaches under way in cages at rest, by unit; nothing of it needs saving. */
     private final Map<Integer,CompoundTag> standbyHoistsR65=new HashMap<>();
     /**
@@ -1804,6 +1830,14 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         if((!pose(getFrame(data,"FinishRoot"),p.bay())))return hold(o,"original_bay_receiver_not_actual");
         var capsule=plug(l,o);var gantry=gantry(l,p);if(gantry==null)return false;
         if(phase==Finish.REFILL&&data.hasUUID("ServiceReadbackTaskR53"))gantry.setLclVisualLevel(data.getInt("FilledLayers"));
+        // A resumed parked service (NervRouteRuntimeR52.resumeParkedServiceR53) can find the R66 shoulder grip holding
+        // the Unit; the refill wants the shallow bay's housings open, so they let go first and the refill clock waits.
+        if(phase==Finish.REFILL&&fixedCarrierBayR53(l,p)&&gantry.getRestraintProgress()>0)
+        {
+            float next=Math.max(0,gantry.getRestraintProgress()-1F/40);
+            if(!NervPlantMotionR52.clearRestraints(l,p.variant(),p.gantry().frame(),gantry.getRestraintProgress(),next,own))return hold(o,"parked_shoulder_grip_retracting");
+            gantry.setRestraintProgress(next);return false;
+        }
         switch(phase)
         {
             case RECEIVE -> {if(!dryBay(l,p)||!gateAtRest(l,servicePit(p),true)||!carrierSupportReadyR53(l,e))return hold(o,"original_receiver_dry_pit_or_foot_bearing_changed");float closure=fixedCarrierBayR53(l,p)?0:Math.min(1,age/40F);if(!NervPlantMotionR52.clearRestraints(l,p.variant(),p.gantry().frame(),gantry.getRestraintProgress(),closure,own))return hold(o,"real_receiver_clamp_motion_blocked");gantry.setRestraintProgress(closure);if(age>=40&&originalClampsBear(l,p)){var carrier=EvaMechanicalFrameR52.originalCarrierControllerR52(e);try{if(carrier!=null&&!NervOriginalCarrierR52.setAttachedR52(l,carrier,e,false))return hold(o,"real_shoulder_support_to_empty_carrier_custody_rejected");}catch(java.io.IOException missing){return false;}data.putString("Finish",Finish.LOWER.name());data.putInt("FinishTicks",0);}}
