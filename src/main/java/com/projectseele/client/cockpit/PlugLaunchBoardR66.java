@@ -52,6 +52,9 @@ import org.lwjgl.opengl.GL11;
  * (PlugDisplayR66), in a casing on two arms, lit by itself under the LCL's colour, fading where it comes over the
  * aim and behind the cannon's sight. Its key (I unless rebound) shows and hides it; the choice is the client config's
  * cockpit.launchBoard and is kept.
+ * <p>
+ * It comes up only while a Unit is launching or being recovered (the owner, 2026-12-06: "仅仅在发射以及回收时候出现";
+ * LaunchBoardR66.Board.underWay), and stays LINGER_MS after the last of it, so that the end of a launch is seen.
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID, value = Dist.CLIENT)
 public final class PlugLaunchBoardR66
@@ -77,6 +80,9 @@ public final class PlugLaunchBoardR66
     private static int scale;
     private static final PlugDisplayLayoutR66.Throttle THROTTLE = new PlugDisplayLayoutR66.Throttle(100, 250);
     private static PlugDisplayLayoutR66.Place where;
+    /** How long the board stays up after the last launch or recovery ends, and until when it is up now. */
+    private static final long LINGER_MS = 5000;
+    private static long upUntil;
 
     private PlugLaunchBoardR66() {}
 
@@ -96,6 +102,7 @@ public final class PlugLaunchBoardR66
     {
         board = null;
         placed = false;
+        upUntil = 0;
     }
 
     @SubscribeEvent
@@ -137,7 +144,9 @@ public final class PlugLaunchBoardR66
         }
         EvaUnit01Entity eva = EvaPilotResolver.controlTarget(mc.player);
         own = eva != null ? eva.getUnitVariant() : mc.player.getVehicle() instanceof EntryPlugCarrierEntity plug ? plug.getAssignedVariant() : -1;
-        boolean want = on() && PlugDisplayBootR66.booted() && PlugCannonSightR64.down() <= PlugCannonSightR64.COVERING;
+        if (board != null && board.underWay()) upUntil = Util.getMillis() + LINGER_MS;
+        boolean want = on() && Util.getMillis() < upUntil && PlugDisplayBootR66.booted()
+                && PlugCannonSightR64.down() <= PlugCannonSightR64.COVERING;
         shown += ((want ? 1 : 0) - shown) * ease(dt, .14F);
         if (board != null)
         {

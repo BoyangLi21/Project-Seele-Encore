@@ -87,6 +87,7 @@ public final class LaunchBoardR66Test
         held();
         words();
         rate();
+        underWay();
         System.out.println("LaunchBoardR66Test: " + checks + " checks passed.");
     }
 
@@ -440,5 +441,21 @@ public final class LaunchBoardR66Test
         Board[] creeping = new Board[samples];
         for (int i = 0; i < samples; i++) creeping[i] = board(i * SAMPLE_TICKS / 20);
         check(sends(creeping, ticks, 0, last).size() == ticks / 20, "a board changing once a second is sent once a second");
+    }
+
+    /** The cockpit shows its board only while a launch or a recovery is under way (owner, 2026-12-06). */
+    private static void underWay()
+    {
+        Set<Status> launch = EnumSet.of(Status.PREPARING, Status.ENTRY, Status.DRAINING, Status.GATES, Status.RELEASE,
+                Status.RESETTING, Status.TRANSFER, Status.LAUNCH_STANDBY, Status.LAUNCHING, Status.OUTLET, Status.FAULT);
+        Set<Status> recovery = EnumSet.of(Status.AIRLIFT_WAIT, Status.AIRLIFT, Status.RECOVERING, Status.STOWING);
+        for (Status status : Status.values())
+            check(status.underWay() == (launch.contains(status) || recovery.contains(status)),
+                    status + " under way " + status.underWay());
+        Unit parked = new Unit(Status.STANDBY, 0, false, false, NO_FIGURE), out = new Unit(Status.COMBAT, PLACES, true, false, NO_FIGURE);
+        check(!new Board(List.of(parked, out, parked)).underWay(), "parked and fighting Units bring no board up");
+        check(new Board(List.of(parked, out, new Unit(Status.TRANSFER, 40, false, false, NO_FIGURE))).underWay(), "one Unit in its transfer brings it up");
+        check(new Board(List.of(new Unit(Status.RECOVERING, 120, false, false, NO_FIGURE), parked, parked)).underWay(), "a recovery brings it up");
+        check(!Board.NONE.underWay(), "no board, no board up");
     }
 }

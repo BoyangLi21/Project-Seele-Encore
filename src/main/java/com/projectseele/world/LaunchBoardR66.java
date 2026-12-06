@@ -61,6 +61,21 @@ public final class LaunchBoardR66
             return "hud.projectseele.launch_board.status." + name().toLowerCase(Locale.ROOT);
         }
 
+        /**
+         * A launch or a recovery under way: the cage's preparation (and its fault or reset), the transfer, the bank,
+         * the shaft and the outlet; the airlift home, the way back down and the stowing. The cockpit shows its board
+         * only then (the owner, 2026-12-06: "仅仅在发射以及回收时候出现").
+         */
+        public boolean underWay()
+        {
+            return switch (this)
+            {
+                case PREPARING, ENTRY, DRAINING, GATES, RELEASE, RESETTING, TRANSFER, LAUNCH_STANDBY, LAUNCHING, OUTLET,
+                        FAULT, AIRLIFT_WAIT, AIRLIFT, RECOVERING, STOWING -> true;
+                default -> false;
+            };
+        }
+
         public static Status of(int ordinal)
         {
             Status[] all = values();
@@ -104,6 +119,13 @@ public final class LaunchBoardR66
         public Unit unit(int variant)
         {
             return units.get(variant);
+        }
+
+        /** Some Unit is launching or being recovered (Status.underWay). */
+        public boolean underWay()
+        {
+            for (Unit unit : units) if (unit.status().underWay()) return true;
+            return false;
         }
 
         public static final Board NONE = new Board(List.of(none(), none(), none()));

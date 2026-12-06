@@ -645,7 +645,7 @@
   "hud.projectseele.launch_board.stretch.cage": "CAGE",
   "hud.projectseele.launch_board.held": "HOLD",
   "hud.projectseele.launch_board.countdown": "T-%s",
-  "hud.projectseele.launch_board.on": "Launch board on",
+  "hud.projectseele.launch_board.on": "Launch board on (shown during launches and recoveries)",
   "hud.projectseele.launch_board.off": "Launch board off (%s to show)",
   "hud.projectseele.launch_board.status.none": "N/A",
   "hud.projectseele.launch_board.status.standby": "STANDBY",
