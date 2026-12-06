@@ -20,6 +20,7 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.BooleanValue BROADCAST_WITH_SHADERS;
     public static final ForgeConfigSpec.IntValue BROADCAST_FPS;
     public static final ForgeConfigSpec.IntValue BROADCAST_WIDTH;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_WINDOW_SIZE;
     public static final ForgeConfigSpec.BooleanValue BROADCAST_SHADOWS;
     public static final ForgeConfigSpec.BooleanValue BROADCAST_ASYNC_READBACK;
     public static final ForgeConfigSpec.BooleanValue BROADCAST_ONLY_IN_VIEW;
@@ -657,26 +658,33 @@ public final class SeeleConfig
                 .define("broadcastRender", true);
         BROADCAST_WITH_SHADERS = client
                 .comment("Also draw the broadcast while a shader pack is in use. Each broadcast frame then runs the whole shader pipeline",
-                        "(shadow map and composites) once more, which can cost as much as a normal frame.")
-                .define("broadcastWithShaders", false);
+                        "(composites, and the shadow map with broadcastShadows) once more: with broadcastWindowSize on and broadcastShadows off",
+                        "a frame with a broadcast pass took about 17 ms longer than the others at 1920x1080 (R66 review rig, 2026-12-06).")
+                .define("broadcastWithShaders", true);
         BROADCAST_FPS = client
                 .comment("Broadcast frames drawn per second when this client is the camera.")
                 .defineInRange("broadcastFps", 2, 1, 6);
         BROADCAST_WIDTH = client
                 .comment("Broadcast frame width in pixels, rounded to 16; height is 16:9.")
                 .defineInRange("broadcastWidth", 640, 320, 960);
+        BROADCAST_WINDOW_SIZE = client
+                .comment("With a shader pack: draw each broadcast frame at the size of the game window and shrink it to broadcastWidth on the graphics card.",
+                        "A shader pack keeps one set of buffers at the window's size; a frame of any other size makes it resize all of",
+                        "them, and back again for the next frame (about 20 ms at 1920x1080). A window that is not 16:9 gives its middle 16:9.")
+                .define("broadcastWindowSize", true);
         BROADCAST_SHADOWS = client
                 .comment("With a shader pack: also draw the pack's shadow map for each broadcast frame. Off, broadcast frames skip that pass",
                         "and show no cast shadows (everything sunlit); the frames you play in keep theirs. Needs OpenGL 4.4, else ignored.",
                         "These broadcast switches take effect when this file is saved, without a restart.")
-                .define("broadcastShadows", true);
+                .define("broadcastShadows", false);
         BROADCAST_ASYNC_READBACK = client
                 .comment("Collect each broadcast frame from the graphics card one frame later instead of waiting for the card to finish it.")
                 .define("broadcastAsyncReadback", false);
         BROADCAST_ONLY_IN_VIEW = client
                 .comment("Single player only: draw broadcast frames while the main screen is in view; out of view, one frame every",
-                        "four seconds keeps the broadcast with this client.")
-                .define("broadcastOnlyInView", false);
+                        "four seconds keeps the broadcast with this client. On a server or a world opened to LAN every frame is drawn,",
+                        "since another player may be watching.")
+                .define("broadcastOnlyInView", true);
         BATTLE_MAP_FPS = client
                 .comment("How often the command room's wireframe battle map is redrawn (on a background thread) while it is on screen.")
                 .defineInRange("mapFps", 4, 1, 10);

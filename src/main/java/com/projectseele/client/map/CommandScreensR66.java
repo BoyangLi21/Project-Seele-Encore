@@ -19,20 +19,40 @@ public final class CommandScreensR66
     public static final long BROADCAST_STALE_NANOS = 2_500_000_000L;
 
     /*
-     * S20 positions, in the S20 frame before the headquarters offset (this save adds (0,-93,0)). The broadcast stays
-     * on the old slots' 27.3 degree plane, 30 blocks wide (24 until R66's alert panels): it grows up the slope from
-     * the 24-block screen's lower edge (y -413.0, z 324.23), so the hologram's captions below it keep their view, and
-     * its top stays 8 blocks under the ceiling. The hall is open from x 7 to 49 at that height and the alert panels
-     * (CommandAlarmR66) stand 0.75 blocks off either side. The board keeps its centre column and lies flat a fifth
-     * of a block over the lit glass floor of the well (whose top is at y -437), a table for the hologram above it.
+     * S20 positions, in the S20 frame before the headquarters offset (this save adds (0,-93,0)). The main screen's
+     * slope turns about one line across the hall, the broadcast's lower edge (y -413.0, z 324.23): the broadcast,
+     * 30 blocks wide (24 until R66's alert panels), grows up the slope from it, so the hologram's captions below
+     * keep their view; the alert panels (CommandAlarmR66) stand on the same slope 0.75 blocks off either side, and
+     * with the battle screens off the pilot feeds (EvaCommandFeedClient) lie on it too, so the slope does not move
+     * when the screens change. The hall is open from x 7 to 49 at that height and from the screen back to the glass
+     * at z 362; the ceiling is at y -390. The board keeps its centre column and lies flat a fifth of a block over
+     * the lit glass floor of the well (whose top is at y -437), a table for the hologram above it.
      */
-    public static final double BROADCAST_X = 28.0D, BROADCAST_Y = -405.5D, BROADCAST_Z = 328.104D;
+    public static final double SLOPE_FOOT_Y = -413.0D, SLOPE_FOOT_Z = 324.23D;
+    /**
+     * Degrees back from upright. 27.3 until 2026-12-06 (the old slots' slope); the owner asked for the screen a little
+     * more upright. From -18 to -27.3 nothing in the hall touches the screen, its frame or the panels.
+     */
+    public static final float SLOPE_PITCH = -20.0F;
     public static final float BROADCAST_WIDTH = 30.0F, BROADCAST_HEIGHT = BROADCAST_WIDTH * 9.0F / 16.0F;
-    public static final float SLOPE_PITCH = -27.3F;
+    public static final double BROADCAST_X = 28.0D, BROADCAST_Y = slopeY(BROADCAST_HEIGHT / 2.0D),
+            BROADCAST_Z = slopeZ(BROADCAST_HEIGHT / 2.0D);
     public static final double TABLE_X = 28.0D, TABLE_Y = -436.8D, TABLE_Z = 331.623D;
     public static final float TABLE_WIDTH = 15.0F, TABLE_LENGTH = 40.5F;
 
     private CommandScreensR66() {}
+
+    /** Height of the point this far up the slope from its foot (negative: below the foot). */
+    public static double slopeY(double along)
+    {
+        return SLOPE_FOOT_Y + along * Math.cos(Math.toRadians(SLOPE_PITCH));
+    }
+
+    /** Depth (z) of the point this far up the slope from its foot. */
+    public static double slopeZ(double along)
+    {
+        return SLOPE_FOOT_Z - along * Math.sin(Math.toRadians(SLOPE_PITCH));
+    }
 
     public static int content(int layout, int slot, boolean battleScreens, boolean broadcastLive)
     {
