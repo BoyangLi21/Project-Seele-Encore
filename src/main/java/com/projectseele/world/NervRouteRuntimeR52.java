@@ -307,6 +307,9 @@ public final class NervRouteRuntimeR52
         // R65: a unit with no arrangement running, or parked, has its cage at rest (NervAssemblyOwnerR52.standbyHoistsR65).
         if(ready(level)&&c.owner instanceof NervAssemblyOwnerR52 plant)
             plant.standbyHoistsR65(level,variant->{var job=c.saved.job(variant);return job==null||job.phase()==Phase.PARKED||job.phase()==Phase.CANCELLED;});
+        // R66: a unit parked in a shallow bay is held by its shoulder housings (NervAssemblyOwnerR52.parkedShoulderGripR66).
+        if(ready(level)&&c.owner instanceof NervAssemblyOwnerR52 plant)
+            plant.parkedShoulderGripR66(level,variant->{var job=c.saved.job(variant);return job==null||job.phase()==Phase.PARKED;});
     }
     /** Constructed only after current physical endpoint and old-clock checks. */
     static final class RecoveredContinuousStepR53

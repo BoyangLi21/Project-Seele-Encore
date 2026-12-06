@@ -95,7 +95,7 @@ public final class NervCarrierPlatformRenderer
             TvFacilityMeshes.withBuffers(buffers,()->
             {
                 var mounting=com.projectseele.world.CarrierMountProfileR53.read(entity,partialTick);
-                TvFacilityMeshes.cage(poses,packedLight,entity.getRestraintProgress(partialTick),entity.getUnitVariant(),entity.lowerFrameDeclaredR52()?entity.lowerFrameProgressR52(partialTick):Float.NaN,mounting);
+                TvFacilityMeshes.cage(poses,packedLight,TvPylonClampsR66.reviewRestraint(entity.getRestraintProgress(partialTick),entity.level().getGameTime(),partialTick),entity.getUnitVariant(),entity.lowerFrameDeclaredR52()?entity.lowerFrameProgressR52(partialTick):Float.NaN,mounting);
 
                 EvaBayMachineryR33.render(poses,service<0?-1:Math.min(1,service+partialTick/2400F),entity.tickCount+partialTick,15.2F,false,entity.getUnitVariant());
             });
