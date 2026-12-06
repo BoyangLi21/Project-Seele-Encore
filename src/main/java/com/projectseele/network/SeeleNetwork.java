@@ -47,7 +47,8 @@ public final class SeeleNetwork
     // no packet for the one and would run the clock from -1 on the other.
     // 100 adds the cockpit's launch board (ClientboundLaunchBoardR66), which a 99 peer has no packet for.
     // 101 adds the airliners held during a mission (ClientboundFlightHoldR66), which a 100 peer has no packet for.
-    private static final String PROTOCOL_VERSION = "101";
+    // 102 removes the Ultraman transform's two packets, so every later packet id moves down by two.
+    private static final String PROTOCOL_VERSION = "102";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
@@ -167,18 +168,6 @@ public final class SeeleNetwork
                 .encoder(ClientboundCommandSeatPosePacket::encode)
                 .decoder(ClientboundCommandSeatPosePacket::new)
                 .consumerMainThread(ClientboundCommandSeatPosePacket::handle)
-                .add();
-        CHANNEL.messageBuilder(ServerboundUltramanTogglePacket.class, id++,
-                        NetworkDirection.PLAY_TO_SERVER)
-                .encoder(ServerboundUltramanTogglePacket::encode)
-                .decoder(ServerboundUltramanTogglePacket::new)
-                .consumerMainThread(ServerboundUltramanTogglePacket::handle)
-                .add();
-        CHANNEL.messageBuilder(ClientboundUltramanStatePacket.class, id++,
-                        NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(ClientboundUltramanStatePacket::encode)
-                .decoder(ClientboundUltramanStatePacket::new)
-                .consumerMainThread(ClientboundUltramanStatePacket::handle)
                 .add();
         CHANNEL.messageBuilder(ClientboundStaffConversationPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ClientboundStaffConversationPacket::encode).decoder(ClientboundStaffConversationPacket::new)

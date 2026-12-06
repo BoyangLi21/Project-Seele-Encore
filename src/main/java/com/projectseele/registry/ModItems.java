@@ -131,9 +131,6 @@ public class ModItems
     public static final RegistryObject<Item> CITY_PERSONNEL_DOOR=ITEMS.register("city_personnel_door",()->new BlockItem(ModBlocks.CITY_PERSONNEL_DOOR.get(),new Item.Properties()));
     public static final RegistryObject<Item> CITY_RAIN_PIPE=ITEMS.register("city_rain_pipe",()->new BlockItem(ModBlocks.CITY_RAIN_PIPE.get(),new Item.Properties()));
     public static final RegistryObject<Item> CITY_RAIN_GUTTER=ITEMS.register("city_rain_gutter",()->new BlockItem(ModBlocks.CITY_RAIN_GUTTER.get(),new Item.Properties()));
-    public static final RegistryObject<Item> BETA_CAPSULE =
-            ITEMS.register("beta_capsule",
-                    () -> new Item(new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<Item> GEOFRONT_SKYWEAVE = ITEMS.register(
             "geofront_skyweave",

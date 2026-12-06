@@ -17,7 +17,6 @@ import com.projectseele.client.render.NervSlidingDoorRenderer;
 import com.projectseele.client.render.NervLiftDoorRenderer;
 import com.projectseele.client.render.RamielRenderer;
 import com.projectseele.client.render.TrainingPilotRenderer;
-import com.projectseele.client.render.UltramanAvatarRenderer;
 import com.projectseele.client.render.LilithRenderer;
 import com.projectseele.client.render.ColossalHumanoidRenderer;
 import com.projectseele.client.render.HybridAddonRenderer;
@@ -108,8 +107,6 @@ public class ClientEvents
                 NervSlidingDoorRenderer::new);
         event.registerEntityRenderer(ModEntities.NERV_LIFT_DOOR.get(),
                 NervLiftDoorRenderer::new);
-        event.registerEntityRenderer(ModEntities.ULTRAMAN_AVATAR.get(),
-                UltramanAvatarRenderer::new);
         event.registerEntityRenderer(ModEntities.SACHIEL.get(), context -> new HybridAddonRenderer<>(context,
                 ColossalHumanoidRenderer.Style.SACHIEL, "sachiel", 5.0F));
         event.registerEntityRenderer(ModEntities.SHAMSHEL.get(),
@@ -176,7 +173,6 @@ public class ClientEvents
         event.register(Keybinds.COMMANDER_POSE);
         event.register(Keybinds.UN_EYE_LASER);
         event.register(Keybinds.UN_FLIGHT);
-        event.register(Keybinds.ULTRAMAN_TRANSFORM);
     }
 
     @SubscribeEvent

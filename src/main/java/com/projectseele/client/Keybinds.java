@@ -40,10 +40,6 @@ public final class Keybinds
     /** Toggle the synchronized Commander Ikari thinking pose while seated. */
     public static final KeyMapping COMMANDER_POSE = new KeyMapping(
             "key.projectseele.commander_pose", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
-    /** Raise the Beta Capsule and gradually transform into Ultraman. */
-    public static final KeyMapping ULTRAMAN_TRANSFORM = new KeyMapping(
-            "key.projectseele.ultraman_transform", InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_J, CATEGORY);
 
     private Keybinds() {}
 }

@@ -1,8 +1,6 @@
 package com.projectseele.mixin.client;
 
 import com.projectseele.client.CommanderPoseClient;
-import com.projectseele.client.UltramanClientState;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -73,22 +71,6 @@ public abstract class PlayerModelGendoPoseMixin
             model.rightSleeve.copyFrom(model.rightArm);model.leftSleeve.copyFrom(model.leftArm);
             model.rightPants.copyFrom(model.rightLeg);model.leftPants.copyFrom(model.leftLeg);
             model.jacket.copyFrom(model.body);model.hat.copyFrom(model.head);
-            return;
-        }
-        if (entity instanceof AbstractClientPlayer player
-                && UltramanClientState.hayataPose(player))
-        {
-            PlayerModel<?> model = (PlayerModel<?>)(Object)this;
-            model.rightArm.xRot = (float)Math.toRadians(-164.0D);
-            model.rightArm.yRot = (float)Math.toRadians(-8.0D);
-            model.rightArm.zRot = (float)Math.toRadians(8.0D);
-            model.leftArm.xRot = (float)Math.toRadians(-64.0D);
-            model.leftArm.yRot = (float)Math.toRadians(18.0D);
-            model.leftArm.zRot = (float)Math.toRadians(-24.0D);
-            model.rightSleeve.copyFrom(model.rightArm);
-            model.leftSleeve.copyFrom(model.leftArm);
-            model.head.xRot = (float)Math.toRadians(-12.0D);
-            model.hat.copyFrom(model.head);
             return;
         }
         if (!entity.isPassenger() || !CommanderPoseClient.isActive(entity))

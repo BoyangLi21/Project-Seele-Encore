@@ -1,7 +1,6 @@
 package com.projectseele.client;
 
 import com.projectseele.ProjectSeele;
-import com.mojang.math.Axis;
 import com.projectseele.entity.EvaUnit01Entity;
 import com.projectseele.entity.EvaScale;
 import com.projectseele.entity.EntryPlugCarrierEntity;
@@ -13,13 +12,11 @@ import com.projectseele.network.ServerboundEntryPlugPacket;
 import com.projectseele.network.ServerboundCommandSeatPosePacket;
 import com.projectseele.network.ServerboundEvaControlPacket;
 import com.projectseele.network.ServerboundLilithSpearR66;
-import com.projectseele.network.ServerboundUltramanTogglePacket;
 import com.projectseele.world.EntryPlugKinematics;
 import com.projectseele.world.EvaPilotResolver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -38,7 +35,6 @@ import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.event.entity.EntityEvent;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.world.InteractionHand;
 import com.projectseele.client.render.GendoPoseArmLayer;
@@ -170,7 +166,6 @@ public final class ClientForgeEvents
                 chargeHeld = false;
                 rifleAimHeld = false;
                 clearJumpRequest();
-                UltramanClientState.clear();
             }
             return;
         }
@@ -312,15 +307,6 @@ public final class ClientForgeEvents
                         new ServerboundCommandSeatPosePacket());
             }
         }
-        while (Keybinds.ULTRAMAN_TRANSFORM.consumeClick())
-        {
-            if (eva == null && !player.isPassenger())
-            {
-                SeeleNetwork.CHANNEL.sendToServer(
-                        new ServerboundUltramanTogglePacket());
-            }
-        }
-        UltramanClientState.tick(minecraft.level);
 
         if (eva != null && minecraft.screen == null)
         {
@@ -655,24 +641,6 @@ public final class ClientForgeEvents
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null
                 && minecraft.options.getCameraType().isFirstPerson()
-                && UltramanClientState.hayataPose(minecraft.player))
-        {
-            if (event.getHand() == InteractionHand.OFF_HAND)
-            {
-                event.setCanceled(true);
-                return;
-            }
-            // Lift the real held Beta Capsule into Hayata's overhead line in
-            // first person; third person uses the synchronized arm pose.
-            event.getPoseStack().translate(0.36D, -0.18D, -0.58D);
-            event.getPoseStack().mulPose(
-                    Axis.XP.rotationDegrees(-68.0F));
-            event.getPoseStack().mulPose(
-                    Axis.ZP.rotationDegrees(-18.0F));
-            return;
-        }
-        if (minecraft.player != null
-                && minecraft.options.getCameraType().isFirstPerson()
                 && CommanderPoseClient.isActive(minecraft.player))
         {
             event.setCanceled(true);
@@ -909,12 +877,6 @@ public final class ClientForgeEvents
             event.setCanceled(true);
             return;
         }
-        if (event.getEntity() instanceof AbstractClientPlayer clientPlayer
-                && UltramanClientState.hidePlayer(clientPlayer))
-        {
-            event.setCanceled(true);
-            return;
-        }
         if (CommanderPoseClient.isActive(event.getEntity()))
         {
             PlayerModel<?> model = event.getRenderer().getModel();
@@ -959,22 +921,6 @@ public final class ClientForgeEvents
             event.getPoseStack().popPose();
             COMMANDER_ARM_VISIBILITY.remove();
         }
-    }
-
-    @SubscribeEvent
-    public static void onClientPlayerSize(EntityEvent.Size event)
-    {
-        if (!(event.getEntity() instanceof AbstractClientPlayer player))
-        {
-            return;
-        }
-        float scale = UltramanClientState.scale(player, 0.0F);
-        if (scale <= 1.001F)
-        {
-            return;
-        }
-        event.setNewSize(event.getNewSize().scale(scale));
-        event.setNewEyeHeight(event.getNewEyeHeight() * scale);
     }
 
     @SubscribeEvent

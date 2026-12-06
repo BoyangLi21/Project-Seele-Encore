@@ -3,9 +3,7 @@ package com.projectseele.mixin.client;
 import com.projectseele.entity.EntryPlugCarrierEntity;
 import com.projectseele.entity.EvaUnit01Entity;
 import com.projectseele.world.EvaPilotResolver;
-import com.projectseele.client.UltramanClientState;
 import com.projectseele.client.cockpit.PilotMountView;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -340,17 +338,6 @@ public abstract class CameraMixin
             // close enough that the Unit still fills the frame.
             return desired * (Minecraft.getInstance().options.getCameraType().isMirrored()
                     ? 22.0D : 11.6D);
-        }
-        if (subject instanceof AbstractClientPlayer player)
-        {
-            float scale = UltramanClientState.scale(player, 0.0F);
-            if (scale > 1.01F)
-            {
-                double multiplier = scale *
-                        (Minecraft.getInstance().options.getCameraType()
-                                .isMirrored() ? 0.55D : 0.42D);
-                return desired * Math.max(1.0D, multiplier);
-            }
         }
         return desired;
     }

@@ -19,7 +19,6 @@ import com.projectseele.entity.MassProductionEvaEntity;
 import com.projectseele.entity.ShamshelEntity;
 import com.projectseele.entity.ZeruelEntity;
 import com.projectseele.entity.TrainingPilotEntity;
-import com.projectseele.entity.UltramanAvatarEntity;
 import com.projectseele.entity.IsrafelEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -210,19 +209,6 @@ public class ModEntities
                             .updateInterval(1)
                             .setShouldReceiveVelocityUpdates(false)
                             .build("nerv_lift_door"));
-
-    public static final RegistryObject<EntityType<UltramanAvatarEntity>>
-            ULTRAMAN_AVATAR = ENTITY_TYPES.register(
-                    "ultraman_avatar",
-                    () -> EntityType.Builder.of(UltramanAvatarEntity::new,
-                                    MobCategory.MISC)
-                            .noSave()
-                            .sized(1.0F, 1.0F)
-                            .fireImmune()
-                            .clientTrackingRange(128)
-                            .updateInterval(1)
-                            .setShouldReceiveVelocityUpdates(false)
-                            .build("ultraman_avatar"));
 
     public static final RegistryObject<EntityType<TrainingPilotEntity>> TRAINING_PILOT =
             ENTITY_TYPES.register("training_pilot",
