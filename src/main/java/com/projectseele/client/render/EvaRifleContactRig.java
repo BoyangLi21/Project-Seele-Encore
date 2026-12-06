@@ -125,8 +125,7 @@ public final class EvaRifleContactRig
             qL = new Quaternionf(measured.left().rotation());
         }
         float stance=eva.rifleStanceLevel(partial);
-        float support=EvaBodyPose.hasSupportedStances()&&stance>1&&stance<3
-                ?(float)Math.pow(Math.sin((stance-1)*Math.PI/2),2):0;
+        float support=groundSupport(stance);
         float prone=EvaBodyPose.hasSupportedStances()?net.minecraft.util.Mth.clamp(stance-2,0,1):eva.rifleProneBlend(partial);
         // The support elbow hangs under the fore-end, only a little outward.
         Vector3f leftPole=new Vector3f(right).negate().mul(LEFT_ELBOW_OUT).add(0,-1,0);
@@ -194,6 +193,11 @@ public final class EvaRifleContactRig
         rotations.addAll(Set.of("neck","head","arm_r","forearm_r","wrist_r","hand_r","arm_l","forearm_l","wrist_l","hand_l","cannon"));
         positions.addAll(Set.of("forearm_r","wrist_r","hand_r","forearm_l","wrist_l","hand_l","cannon"));
         return new EvaMotionEngineV2.BoneWrites(Set.copyOf(rotations),Set.copyOf(positions),"MOTION_ENGINE_LIVE_ACTION");
+    }
+    /** How far the left hand is off the fore-end and on the ground, between kneeling (stance 1) and lying (3): 0 to 1 and back. */
+    static float groundSupport(float stance)
+    {
+        return EvaBodyPose.hasSupportedStances()&&stance>1&&stance<3?(float)Math.pow(Math.sin((stance-1)*Math.PI/2),2):0;
     }
     /** A hand's joints stay this far over the ground (blocks): the fingers' thickness and their tips past the last joint. */
     private static final float HAND_CLEAR=1.3F;

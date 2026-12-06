@@ -26,7 +26,9 @@ import software.bernie.geckolib.cache.object.GeoBone;
  * A free hand (nothing held, not set on a wall) is kept within an ellipse about the relaxed line and within a turn
  * about the forearm; lower than standing, where the hands take the ground, and in a body thrown by a blow, the
  * ellipse is as wide back and sideways as {@link EvaStanceFinishR56} already keeps it. A hand that holds something is left as drawn:
- * what it holds turns with it. Under either, the forearm takes {@link #SHARE} of the turn about its own length, as
+ * what it holds turns with it. The rifle's left hand is free while it is off the fore-end: kneeling down to lying
+ * and back it goes to the ground and turns palm down on the way ({@link EvaRifleContactRig}), 137 degrees about a
+ * forearm that stood upright over it. Under either, the forearm takes {@link #SHARE} of the turn about its own length, as
  * a forearm does, rolled about the line from its elbow to the hand so that both stay where they are. More than
  * that wrings the elbow instead (see {@link com.projectseele.entity.EvaClimbHandsR66}).
  * <p>
@@ -51,6 +53,8 @@ final class EvaWristsR66
     private static final float[] LOW={90,23,102,44,16};
     /** A hand that holds something: the turn about the forearm that the forearm still shares in. */
     private static final float GRIP_TWIST=90;
+    /** A hand that holds, turned further than the first: the forearm shares less, and from the second nothing. */
+    private static final float GRIP_FADE=150,GRIP_NONE=175;
     /** The forearm's share of the turn about its length. */
     private static final float SHARE=.4F;
     /** The forearm rolls no faster than this (degrees a tick): a clip that snaps a hand round does not snap the forearm with it. */
@@ -59,6 +63,11 @@ final class EvaWristsR66
     private static final float EASE_TICKS=4;
     /** The stance level from which a free hand has the lower limits in full, as in {@link EvaStanceFinishR56}. */
     private static final float LOW_BY=.08F;
+    /**
+     * The rifle's left hand counts as free from this much of {@link EvaRifleContactRig#groundSupport}, and in full by the
+     * second: its fingers have opened by .20 and its palm begins to turn at .35 (EvaAnatomicalHandsR45).
+     */
+    private static final float OFF_FROM=.10F,OFF_BY=.35F;
     /** Not drawn for this long (ticks): the turn is not carried on from before. */
     private static final float STALE_TICKS=10;
     /** Layers of {@code EvaPoseGraph.finish} that set the hands themselves: rack release, shaft wall grip, lance draw, climb. */
@@ -99,13 +108,15 @@ final class EvaWristsR66
         float lowTo=physical?1:smooth(Math.max(entity.rifleProneBlend(partialTick),entity.rifleStanceLevel(partialTick))/LOW_BY);
         state.low=fresh?lowTo:toward(state.low,lowTo,dt/EASE_TICKS);
         float low=state.low;
+        float ground=others||weapon!=EvaUnit01Entity.WEAPON_RIFLE?0
+                :smooth((EvaRifleContactRig.groundSupport(entity.rifleStanceLevel(partialTick))-OFF_FROM)/(OFF_BY-OFF_FROM));
         for(int i=0;i<2;i++)
         {
             // The knife is in the right hand; everything larger takes both.
             boolean free=!others&&(weapon==EvaUnit01Entity.WEAPON_FISTS||i==0&&weapon==EvaUnit01Entity.WEAPON_KNIFE);
             // The shield rides the left forearm and would roll with it.
             boolean rolls=!others&&!(i==0&&com.projectseele.entity.EvaShieldRigR47.equipped(entity));
-            hold(model,i==0?"l":"r",state.sides[i],free?1:0,rolls?1:0,caged&&free?1:0,low,dt,fresh);
+            hold(model,i==0?"l":"r",state.sides[i],free?1:i==0?ground:0,rolls?1:0,caged&&free?1:0,low,dt,fresh);
         }
     }
 
@@ -181,7 +192,7 @@ final class EvaWristsR66
             }
         }
 
-        float rollTo=keptTurn*SHARE*s.rolls;
+        float rollTo=Mth.lerp(s.free,shared(turned),keptTurn*SHARE)*s.rolls;
         s.roll=fresh?rollTo:toward(s.roll,rollTo,ROLL_RATE*Mth.DEG_TO_RAD*dt);
         if(Math.abs(s.roll)>1e-5F)
         {
@@ -209,6 +220,20 @@ final class EvaWristsR66
         if(size<=Mth.PI)return Math.copySign(Math.min(size,most),asked);
         float far=Mth.TWO_PI-most,t=Math.min(1,(size-Mth.PI)/(far-Mth.PI));
         return (asked>=0?1:-1)*most*(1-2*t);
+    }
+
+    /**
+     * The forearm's turn about its length under a hand that holds, for the turn that hand stands at (radians, within
+     * a half turn either way): its share of it, less of it from {@link #GRIP_FADE} on and none from {@link #GRIP_NONE}.
+     * A hand set near a half turn is another grip, not a turn of the wrist, and no way round is the nearer one: a
+     * share taken by the way the hand had come round rolled the forearm one way and then the other as the hand
+     * crossed (the lance tucked in from a wall, 2026-12-06: a wrist changed 107 degrees in a frame, 64 without).
+     */
+    static float shared(float turned)
+    {
+        float size=Math.abs(turned);
+        float left=1-smooth((size-GRIP_FADE*Mth.DEG_TO_RAD)/((GRIP_NONE-GRIP_FADE)*Mth.DEG_TO_RAD));
+        return Math.copySign(Math.min(size,GRIP_TWIST*Mth.DEG_TO_RAD),turned)*SHARE*left;
     }
 
     private static float wrap(float angle){return (float)Math.IEEEremainder(angle,2*Math.PI);}
