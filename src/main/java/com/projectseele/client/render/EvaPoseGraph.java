@@ -467,6 +467,11 @@ public final class EvaPoseGraph
         EvaPowerAttachmentR25.capture(entity,model,modelToWorld,partialTick);
         EvaPoseTransition.recordFinal(entity,model);
         EvaShutdownPoseR30.rememberFinalLiveR45(entity,model);
+        // R66: the wrists, last of all (EvaWristsR66). After the pose is recorded for the blends and for the poses
+        // held later: a pose taken from those records comes through here once more, and must not be turned twice.
+        EvaPoseContinuity.trace(entity,model,"late.settle");
+        EvaWristsR66.apply(entity,model,partialTick,physical,late);
+        EvaPoseContinuity.trace(entity,model,"wrists.r66");
         Snapshot committed = snapshot(
                 entity, partialTick, motionWrites, transitions, firearm, true);
         if (LAST_COMMITS.size() > 48)
