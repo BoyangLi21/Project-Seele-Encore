@@ -203,7 +203,9 @@ public final class BattleMapClientR66
         // server asks someone else.
         if (!PROLOGUE_BROADCAST && ShaderShadowPassR44.enabled() && SachielPrologueClientR66.directed()) return;
         int fps = SeeleConfig.BROADCAST_FPS.get(), width = SeeleConfig.BROADCAST_WIDTH.get();
-        boolean async = SeeleConfig.BROADCAST_ASYNC_READBACK.get(), windowSize = SeeleConfig.BROADCAST_WINDOW_SIZE.get();
+        boolean async = SeeleConfig.BROADCAST_ASYNC_READBACK.get();
+        // Without a shader pack nothing is resized for a small frame, and the window's size would only cost more.
+        boolean windowSize = SeeleConfig.BROADCAST_WINDOW_SIZE.get() && ShaderShadowPassR44.enabled();
         // Out of view only where no other player can be waiting for the frames.
         boolean inViewOnly = SeeleConfig.BROADCAST_ONLY_IN_VIEW.get() && minecraft.hasSingleplayerServer()
                 && !minecraft.getSingleplayerServer().isPublished();
