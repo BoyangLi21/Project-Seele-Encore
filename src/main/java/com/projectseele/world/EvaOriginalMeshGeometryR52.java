@@ -122,6 +122,12 @@ public final class EvaOriginalMeshGeometryR52
     {
         require(relativeResource.matches("[A-Za-z0-9_./-]+")&&!relativeResource.contains(".."),"Actual classpath relative resource required");
         var url=EvaOriginalMeshGeometryR52.class.getResource("/assets/projectseele/"+relativeResource);
+        if(url==null&&com.projectseele.mesh.MeshAssets.isMeshJson(relativeResource))
+        {
+            // A packed jar may hold the mesh only as its binary twin, which gives back the same JSON bytes.
+            var binary=EvaOriginalMeshGeometryR52.class.getResource("/assets/projectseele/"+com.projectseele.mesh.MeshBinary.binaryPath(relativeResource));
+            if(binary!=null)return new java.io.ByteArrayInputStream(com.projectseele.mesh.MeshAssets.decode(resourceStreamR52(binary)).json());
+        }
         if(url==null)throw new IOException("Actual rendered classpath asset absent: "+relativeResource);
         return resourceStreamR52(url);
     }

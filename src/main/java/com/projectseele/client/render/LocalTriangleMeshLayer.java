@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.ArrayList;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -18,6 +17,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projectseele.ProjectSeele;
 import com.projectseele.entity.EvaUnit01Entity;
+import com.projectseele.mesh.MeshAssets;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -25,7 +25,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.OutlineBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -510,14 +509,14 @@ public class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRenderLa
     private static MeshData read(ResourceManager resourceManager,
                                  ResourceLocation meshLocation)
     {
-        Optional<Resource> resource = resourceManager.getResource(meshLocation);
+        var resource = MeshAssets.select(resourceManager, meshLocation);
         if (resource.isEmpty())
         {
             return null;
         }
-        try (var stream = resource.get().open())
+        try (var stream = resource.get().resource().open())
         {
-            var document = LocalMeshJsonR53.read(stream);
+            var document = resource.get().binary() ? LocalMeshJsonR53.readBinary(stream) : LocalMeshJsonR53.read(stream);
             JsonObject root = document.metadata();
             int stride = root.get("stride").getAsInt();
             if (stride != 8)

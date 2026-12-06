@@ -88,6 +88,7 @@
     "client.NervChestFinishR24Mixin",
     "client.NativeImagePixelsAccessor",
     "client.LclWaterResourceReloadR47Mixin",
+    "client.MeshBinaryResourceMixin",
     "client.CameraMixin",
     "client.AbstractClientPlayerSkinMixin",
     "client.MinecraftRenderTargetMixin",

@@ -18,7 +18,7 @@ public final class TvPersonnelSemanticEpochR47
 
     private static JsonObject resource(String path,int maximum)throws Exception
     {
-        try(var input=TvPersonnelSemanticEpochR47.class.getResourceAsStream(path))
+        try(var input=com.projectseele.mesh.MeshAssets.classpathStream(TvPersonnelSemanticEpochR47.class,path))
         {
             require(input!=null,"Missing bundled semantic resource "+path);
             byte[] bytes=input.readNBytes(maximum+1);require(bytes.length<=maximum,"Oversize semantic resource "+path);

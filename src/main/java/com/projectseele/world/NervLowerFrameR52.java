@@ -24,7 +24,7 @@ public final class NervLowerFrameR52 {
      * column seats and their four permanent floor bearings are unchanged. */
     private static List<JsonObject> installedMembers(List<JsonObject> previous)throws IOException
     {
-        try(var input=NervLowerFrameR52.class.getResourceAsStream("/assets/projectseele/mesh/cage_lower_fixed_carrier_r53.json"))
+        try(var input=com.projectseele.mesh.MeshAssets.classpathStream(NervLowerFrameR52.class,"/assets/projectseele/mesh/cage_lower_fixed_carrier_r53.json"))
         {
             if(input==null)return List.copyOf(previous);
             var refit=JsonParser.parseString(new String(input.readAllBytes(),StandardCharsets.UTF_8)).getAsJsonObject();

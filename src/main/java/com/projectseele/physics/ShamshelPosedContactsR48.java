@@ -55,7 +55,7 @@ public final class ShamshelPosedContactsR48
 
     private static JsonObject resource(String name) throws Exception
     {
-        try (InputStream stream = ShamshelPosedContactsR48.class.getResourceAsStream("/assets/projectseele/" + name))
+        try (InputStream stream = com.projectseele.mesh.MeshAssets.classpathStream(ShamshelPosedContactsR48.class, "/assets/projectseele/" + name))
         {
             if (stream == null) throw new IllegalStateException("Missing actual contact resource " + name);
             return JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
@@ -68,7 +68,7 @@ public final class ShamshelPosedContactsR48
         loadAttempted = true;
         for (String name : new String[]{"mesh/shamshel.mesh.json", "geo/shamshel.geo.json",
                 "animations/shamshel.animation.json", "textures/entity/shamshel.png"})
-            if (ShamshelPosedContactsR48.class.getResource("/assets/projectseele/" + name) == null)
+            if (!com.projectseele.mesh.MeshAssets.classpathPresent(ShamshelPosedContactsR48.class, "/assets/projectseele/" + name))
             {
                 resourceStatus = "PUBLIC_PLACEHOLDER_MISSING_DETAILED_RESOURCES";
                 ProjectSeele.LOGGER.info("Shamshel contact mode: public placeholder; {} absent, original public collider retained; no posed-contact pass", name);

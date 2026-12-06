@@ -263,14 +263,14 @@ public final class EvaAnatomicalHandsR45
         if(e.isExperimentalUnit()||e.getUnitVariant()!=2||!enabled(e))return false;
         var sword=rig(2).sword();if(sword==null||!rig(2).poses().has("sword_right"))return false;
         return SWORD_RESOURCE_PRESENT_R45.computeIfAbsent(sword.grip().mesh(),
-                name->EvaAnatomicalHandsR45.class.getResource("/assets/projectseele/mesh/"+name)!=null);
+                name->com.projectseele.mesh.MeshAssets.classpathPresent(EvaAnatomicalHandsR45.class,"/assets/projectseele/mesh/"+name));
     }
 
     public static boolean shieldAttachmentReadyR45(EvaUnit01Entity e)
     {
         return !e.isExperimentalUnit()&&e.getUnitVariant()==0&&enabled(e)
                 &&EvaBodyPose.neutralForTransportR32(e).rig.containsKey("shield")
-                &&EvaAnatomicalHandsR45.class.getResource("/assets/projectseele/mesh/yashima_shield.mesh.json")!=null;
+                &&com.projectseele.mesh.MeshAssets.classpathPresent(EvaAnatomicalHandsR45.class,"/assets/projectseele/mesh/yashima_shield.mesh.json");
     }
     /** Natural empty-hand carry is a base-pose adjustment. Actions and weapon
      * grips are composed afterwards, so release blending keeps its real origin. */
