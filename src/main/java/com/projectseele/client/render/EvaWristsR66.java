@@ -23,7 +23,7 @@ import software.bernie.geckolib.cache.object.GeoBone;
  * air (a relaxing turn laid over a clip already bent 62), 94 changing to the knife, a half turn about the forearm
  * on the left hand through most of the evasions and in a body knocked down, and the bind pose itself in the cage.
  * <p>
- * A free hand (nothing held, not set on a wall) is kept within an ellipse about the relaxed line and within a turn
+ * A free hand (nothing held: see {@link #empty}; not set on a wall) is kept within an ellipse about the relaxed line and within a turn
  * about the forearm; lower than standing, where the hands take the ground, and in a body thrown by a blow, the
  * ellipse is as wide back and sideways as {@link EvaStanceFinishR56} already keeps it. A hand that holds something is left as drawn:
  * what it holds turns with it. The rifle's left hand is free while it is off the fore-end: kneeling down to lying
@@ -112,8 +112,7 @@ final class EvaWristsR66
                 :smooth((EvaRifleContactRig.groundSupport(entity.rifleStanceLevel(partialTick))-OFF_FROM)/(OFF_BY-OFF_FROM));
         for(int i=0;i<2;i++)
         {
-            // The knife is in the right hand; everything larger takes both.
-            boolean free=!others&&(weapon==EvaUnit01Entity.WEAPON_FISTS||i==0&&weapon==EvaUnit01Entity.WEAPON_KNIFE);
+            boolean free=!others&&empty(weapon,i);
             // The shield rides the left forearm and would roll with it.
             boolean rolls=!others&&!(i==0&&com.projectseele.entity.EvaShieldRigR47.equipped(entity));
             hold(model,i==0?"l":"r",state.sides[i],free?1:i==0?ground:0,rolls?1:0,caged&&free?1:0,low,dt,fresh);
@@ -220,6 +219,19 @@ final class EvaWristsR66
         if(size<=Mth.PI)return Math.copySign(Math.min(size,most),asked);
         float far=Mth.TWO_PI-most,t=Math.min(1,(size-Mth.PI)/(far-Mth.PI));
         return (asked>=0?1:-1)*most*(1-2*t);
+    }
+
+    /**
+     * Whether a hand (0 the left, 1 the right) holds nothing with this weapon selected: bare hands; the left beside
+     * the knife and beside Unit-02's sword, which the right hand has alone; the right beside Unit-00's shield, which
+     * is on the left arm. Everything else takes both. (The fingers of these hands are the relaxed ones in
+     * EvaAnatomicalHandsR45. The sword's left hand walked turned 150 degrees about its forearm, the shield's right 102.)
+     */
+    static boolean empty(int weapon,int side)
+    {
+        return weapon==EvaUnit01Entity.WEAPON_FISTS
+                ||side==0&&(weapon==EvaUnit01Entity.WEAPON_KNIFE||weapon==EvaUnit01Entity.WEAPON_SWORD_R45)
+                ||side==1&&weapon==EvaUnit01Entity.WEAPON_SHIELD_R45;
     }
 
     /**

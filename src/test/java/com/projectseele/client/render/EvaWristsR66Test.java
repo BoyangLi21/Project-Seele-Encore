@@ -4,7 +4,8 @@ package com.projectseele.client.render;
  * It stays within the limit, follows the ask inside it, never jumps as the ask is carried on round, holds its side
  * through a half turn, and arrives on the far side where the ask comes back into range. (An earlier draft came back
  * to the side it had left, a jump of 173 degrees in one frame of a knocked-down body.) Under a hand that holds, the
- * forearm's share follows the hand's turn up to 36 degrees, never jumps, and is nothing at a half turn either way. */
+ * forearm's share follows the hand's turn up to 36 degrees, never jumps, and is nothing at a half turn either way.
+ * The hands that hold nothing are the ones the weapon leaves empty. */
 public final class EvaWristsR66Test
 {
     private static int checks;
@@ -45,6 +46,10 @@ public final class EvaWristsR66Test
             if(Math.abs(turned)>=Math.toRadians(175))check(Math.abs(share)<1e-6F,"A share left at "+Math.toDegrees(turned));
             last=share;
         }
+        // Which hands hold nothing: weapons 0 bare, 1 knife, 2 cannon, 3 lance, 4 rifle, 5 N2, 6 Unit-02's sword, 7 Unit-00's shield.
+        boolean[][] empty={{true,true},{true,false},{false,false},{false,false},{false,false},{false,false},{true,false},{false,true}};
+        for(int weapon=0;weapon<empty.length;weapon++)for(int side=0;side<2;side++)
+            check(EvaWristsR66.empty(weapon,side)==empty[weapon][side],"Weapon "+weapon+", hand "+side+": holds nothing is "+!empty[weapon][side]);
         System.out.println("EvaWristsR66Test: " + checks + " checks passed.");
     }
 }
