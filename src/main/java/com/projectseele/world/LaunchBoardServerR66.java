@@ -16,7 +16,9 @@ import com.projectseele.entity.Angel;
 import com.projectseele.entity.EntryPlugCarrierEntity;
 import com.projectseele.entity.EvaUnit01Entity;
 import com.projectseele.network.ClientboundLaunchBoardR66;
+import com.projectseele.network.ClientboundLaunchTrackR66;
 import com.projectseele.network.SeeleNetwork;
+import com.projectseele.network.ServerboundEvaVideoFramePacket;
 import com.projectseele.visual.GeoFrontCommands;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -41,6 +43,10 @@ import net.minecraftforge.network.PacketDistributor;
  * <p>
  * Only players in a plug are told, and only while someone is: the first time at once, then when the board has
  * changed, at most once every LaunchBoardR66.LEAST_TICKS. Every player is told the same board.
+ * <p>
+ * Players in the command room (ServerboundEvaVideoFramePacket.isCommandViewer) are told the same board for its
+ * launch-track screen (ClientboundLaunchTrackR66), at the same rate, with each Unit's route (bank, recovery) and, the
+ * first time and after the directory changes, the routes themselves (LaunchTrackR66.sample, read once per directory).
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LaunchBoardServerR66
@@ -49,8 +55,16 @@ public final class LaunchBoardServerR66
     private static final double COMBAT_RANGE = 320;
 
     private record Sent(LaunchBoardR66.Board board, long tick) {}
+    /** What a player in the command room was last told: the board, the three routes packed a byte each, the routes' key. */
+    private record TrackSent(LaunchBoardR66.Board board, int choices, long tick, int routes) {}
 
     private static final Map<UUID, Sent> SENT = new HashMap<>();
+    private static final Map<UUID, TrackSent> TRACK_SENT = new HashMap<>();
+    /** Each Unit's route as the last read() found it (LaunchTrackR66.choice). */
+    private static final int[] CHOICE = new int[LaunchBoardR66.UNITS];
+    /** The routes of the directory named ROUTES_FOR (null where it could not be read). */
+    private static LaunchTrackR66.Routes routes;
+    private static String routesFor = "";
     private static final Set<Entity> ANGELS = Collections.newSetFromMap(new IdentityHashMap<>());
     /** Per Unit: what its job last showed of its progress, and when that changed (for the hold). */
     private static final int[] PROGRESS = new int[LaunchBoardR66.UNITS];
@@ -76,6 +90,9 @@ public final class LaunchBoardServerR66
     {
         ANGELS.clear();
         SENT.clear();
+        TRACK_SENT.clear();
+        routes = null;
+        routesFor = "";
         java.util.Arrays.fill(LOGGED, null);
     }
 
@@ -86,15 +103,21 @@ public final class LaunchBoardServerR66
         MinecraftServer server = event.getServer();
         long tick = server.getTickCount();
         if (tick % LaunchBoardR66.SAMPLE_TICKS != 0) return;
-        List<ServerPlayer> pilots = new ArrayList<>();
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) if (inPlug(player)) pilots.add(player);
-        if (pilots.isEmpty())
+        List<ServerPlayer> pilots = new ArrayList<>(), viewers = new ArrayList<>();
+        ServerLevel geofront = server.getLevel(GeoFrontCommands.GEOFRONT);
+        for (ServerPlayer player : server.getPlayerList().getPlayers())
         {
-            // Nobody sees the board: nothing is read, and whoever sits in a plug next is told it afresh.
-            SENT.clear();
-            return;
+            if (inPlug(player)) pilots.add(player);
+            else if (geofront != null && player.level() == geofront && ServerboundEvaVideoFramePacket.isCommandViewer(geofront, player.position()))
+                viewers.add(player);
         }
+        // Nobody sees a board: whoever sits in a plug or comes into the command room next is told it afresh.
+        if (pilots.isEmpty()) SENT.clear();
+        if (viewers.isEmpty()) TRACK_SENT.clear();
+        if (pilots.isEmpty() && viewers.isEmpty()) return;
         LaunchBoardR66.Board board = read(server, tick);
+        if (!viewers.isEmpty()) track(geofront, viewers, board, tick);
+        if (pilots.isEmpty()) return;
         Set<UUID> present = new HashSet<>();
         for (ServerPlayer player : pilots)
         {
@@ -105,6 +128,52 @@ public final class LaunchBoardServerR66
             SENT.put(player.getUUID(), new Sent(board, tick));
         }
         SENT.keySet().retainAll(present);
+    }
+
+    /** The command room's screen: the board, each Unit's route, the routes when the player has not got them yet. */
+    private static void track(ServerLevel level, List<ServerPlayer> viewers, LaunchBoardR66.Board board, long tick)
+    {
+        LaunchTrackR66.Routes known = routes(level);
+        int key = known == null ? 0 : known.key();
+        int packed = CHOICE[0] | CHOICE[1] << 8 | CHOICE[2] << 16;
+        Set<UUID> present = new HashSet<>();
+        for (ServerPlayer player : viewers)
+        {
+            present.add(player.getUUID());
+            TrackSent sent = TRACK_SENT.get(player.getUUID());
+            boolean withRoutes = known != null && (sent == null || sent.routes != key);
+            boolean changed = sent == null || !board.equals(sent.board) || packed != sent.choices;
+            if (!withRoutes && !(changed && (sent == null || tick - sent.tick >= LaunchBoardR66.LEAST_TICKS))) continue;
+            SeeleNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                    new ClientboundLaunchTrackR66(board, CHOICE.clone(), withRoutes ? known : null));
+            TRACK_SENT.put(player.getUUID(), new TrackSent(board, packed, tick, withRoutes ? key : sent == null ? 0 : sent.routes));
+        }
+        TRACK_SENT.keySet().retainAll(present);
+    }
+
+    /** The installed directory's routes, read once per directory; the last ones while it is not ready. */
+    private static LaunchTrackR66.Routes routes(ServerLevel level)
+    {
+        var context = NervRouteRuntimeR52.claimed(level) ? NervRouteRuntimeR52.flightContext(level) : null;
+        if (context == null) return routes;
+        String fingerprint = context.directory().fingerprint();
+        if (fingerprint.equals(routesFor)) return routes;
+        routesFor = fingerprint;
+        long start = System.nanoTime();
+        try
+        {
+            routes = LaunchTrackR66.sample(context.directory());
+            int points = 0, count = 0;
+            for (LaunchTrackR66.Profile p : routes.profiles()) if (p != null) { points += p.h().length; count++; }
+            ProjectSeele.LOGGER.info("R66 launch track: {} routes, {} points from directory {} in {} ms", count, points,
+                    fingerprint.substring(0, Math.min(12, fingerprint.length())), (System.nanoTime() - start) / 1_000_000);
+        }
+        catch (RuntimeException unreadable)
+        {
+            routes = null;
+            ProjectSeele.LOGGER.warn("R66 launch track: the directory's routes could not be read", unreadable);
+        }
+        return routes;
     }
 
     /** In a plug, inserted or not, or in a Unit's seat. */
@@ -142,6 +211,7 @@ public final class LaunchBoardServerR66
                                               NervRouteDirectoryR52 directory, NervAirTransportStateR52 air, long tick)
     {
         var f = new LaunchBoardR66.Facts();
+        CHOICE[variant] = 0;
         var entry = fleet.entry(variant).orElse(null);
         if (entry == null)
         {
@@ -175,6 +245,7 @@ public final class LaunchBoardServerR66
             if (route != null)
             {
                 f.recovery = route.recovery();
+                CHOICE[variant] = LaunchTrackR66.choice(route.bank(), route.recovery());
                 try
                 {
                     f.total = directory.routeLength(route);

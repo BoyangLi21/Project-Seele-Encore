@@ -1067,6 +1067,7 @@ public final class EvaCommandFeedClient
         {
             float main = battle ? SCREEN_VISIBILITY[0] * SCREEN_VISIBILITY[0] * (3.0F - 2.0F * SCREEN_VISIBILITY[0]) : 0.0F;
             CommandAlarmClientR66.render(event.getPoseStack(), event.getCamera(), minecraft, level, main);
+            com.projectseele.client.map.CommandLaunchTrackClientR66.render(event.getPoseStack(), camera, minecraft, level);
         }
         if (s20 && battle)
         {

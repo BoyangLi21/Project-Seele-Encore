@@ -24,6 +24,7 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.BooleanValue BROADCAST_SHADOWS;
     public static final ForgeConfigSpec.BooleanValue BROADCAST_ASYNC_READBACK;
     public static final ForgeConfigSpec.BooleanValue BROADCAST_ONLY_IN_VIEW;
+    public static final ForgeConfigSpec.BooleanValue COMMAND_LAUNCH_TRACK;
     public static final ForgeConfigSpec.IntValue BATTLE_MAP_FPS;
     public static final ForgeConfigSpec.ConfigValue<String> LANCE_FORK_SHARE;
 
@@ -685,6 +686,11 @@ public final class SeeleConfig
                         "four seconds keeps the broadcast with this client. On a server or a world opened to LAN every frame is drawn,",
                         "since another player may be watching.")
                 .define("broadcastOnlyInView", true);
+        COMMAND_LAUNCH_TRACK = client
+                .comment("The launch-track screen beside the hologram table: the three Units as points on their real launch routes, seen",
+                        "from the side, with their states under them. In the room, the cockpit board's key (I unless rebound) shows and",
+                        "hides it, for this client only.")
+                .define("launchTrack", true);
         BATTLE_MAP_FPS = client
                 .comment("How often the command room's wireframe battle map is redrawn (on a background thread) while it is on screen.")
                 .defineInRange("mapFps", 4, 1, 10);
