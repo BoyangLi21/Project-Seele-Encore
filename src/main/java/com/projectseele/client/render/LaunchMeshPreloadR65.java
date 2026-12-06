@@ -14,6 +14,7 @@ public final class LaunchMeshPreloadR65
     {
         TvFacilityMeshes.preloadR65();
         TvCageEnclosureR44.preloadR65();
+        TvPylonClampsR66.preload();
     }
     private LaunchMeshPreloadR65() {}
 }
