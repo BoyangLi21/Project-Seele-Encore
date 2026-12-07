@@ -53,6 +53,10 @@ public class ModSounds
     /** R66: Unit-01's last roar, after Sachiel's execution. */
     public static final RegistryObject<SoundEvent> EVA_LAST_ROAR=register("eva_last_roar");
     public static final RegistryObject<SoundEvent> TRANSPORT_ENGINE=register("transport_engine");
+    /** R66 command bridge: a key going down, the cancel key's guard, the armament lever. */
+    public static final RegistryObject<SoundEvent> DECK_KEY=register("deck_key");
+    public static final RegistryObject<SoundEvent> DECK_GUARD=register("deck_guard");
+    public static final RegistryObject<SoundEvent> DECK_LEVER=register("deck_lever");
     public static final RegistryObject<SoundEvent> PERSONNEL_DOOR_OPEN=register("personnel_door_open");
     public static final RegistryObject<SoundEvent> PERSONNEL_DOOR_CLOSE=register("personnel_door_close");
     public static final RegistryObject<SoundEvent> PRESSURE_DOOR_MOTION=register("pressure_door_motion");

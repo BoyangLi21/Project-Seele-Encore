@@ -1,0 +1,1 @@
+{"parent": "minecraft:block/cube_bottom_top", "textures": {"top": "projectseele:block/deck/grating", "side": "projectseele:block/deck/grating_side", "bottom": "projectseele:block/deck/grating_side"}}

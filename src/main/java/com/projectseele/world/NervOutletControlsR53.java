@@ -31,7 +31,7 @@ public final class NervOutletControlsR53
     public static EvaLogisticsDirector.ActionResult request(ServerPlayer caller,Control control)
     {
         var level=caller.serverLevel();var block=level.getBlockState(control.position());
-        if(!NervStaffDialogue.authorized(caller)||!(block.getBlock() instanceof ButtonBlock)||!block.canSurvive(level,control.position()))
+        if(!NervStaffDialogue.authorized(caller)||!(block.getBlock() instanceof DeckConsoleBlockR66)&&(!(block.getBlock() instanceof ButtonBlock)||!block.canSurvive(level,control.position())))
             return new EvaLogisticsDirector.ActionResult(false,"控制台按键或指挥权限尚未就绪。");
         EvaLogisticsDirector.loadControlTarget(level,control.variant());
         var order=StaffCommandBookR24.unitOrder(level,control.variant());

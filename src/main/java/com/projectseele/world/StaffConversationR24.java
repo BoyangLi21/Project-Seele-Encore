@@ -53,7 +53,7 @@ public final class StaffConversationR24
                 && EntryPlugDirector.canonical(player.serverLevel(), plug.getAssignedVariant()) == plug) return true;
         for (int unit = 0; unit < 3; unit++)
         {
-            BlockPos control = NervOperationsConsole.staffControl(player.serverLevel(), "prepare", unit);
+            BlockPos control = NervOperationsConsole.staffControlPlace(player.serverLevel(), unit);
             if (control != null && player.distanceToSqr(control.getX() + .5, control.getY(), control.getZ() + .5) < 100) return true;
         }
         return false;

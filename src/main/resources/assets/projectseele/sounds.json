@@ -1330,5 +1330,32 @@
         "stream": true
       }
     ]
+  },
+  "deck_key": {
+    "subtitle": "subtitles.projectseele.deck_key",
+    "sounds": [
+      {
+        "name": "projectseele:deck_key_r66",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "deck_guard": {
+    "subtitle": "subtitles.projectseele.deck_guard",
+    "sounds": [
+      {
+        "name": "projectseele:deck_guard_r66",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "deck_lever": {
+    "subtitle": "subtitles.projectseele.deck_lever",
+    "sounds": [
+      {
+        "name": "projectseele:deck_lever_r66",
+        "attenuation_distance": 16
+      }
+    ]
   }
 }

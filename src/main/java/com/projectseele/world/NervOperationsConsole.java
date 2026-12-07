@@ -45,6 +45,72 @@ public final class NervOperationsConsole
         boolean previous=STAFF_REPORT.get();STAFF_REPORT.set(true);
         try{return handleUse(player,position);}finally{STAFF_REPORT.set(previous);}
     }
+    /** R66: a key of the rebuilt bridge, pressed by a staff member for {@code player}: the outcome is not also shown as a console line. */
+    public static boolean handleStaffDeckControl(ServerPlayer player,BlockPos position,String id)
+    {
+        boolean previous=STAFF_REPORT.get();STAFF_REPORT.set(true);
+        try{return handleDeckControl(player,position,id);}finally{STAFF_REPORT.set(previous);}
+    }
+    /**
+     * R66: a key of the rebuilt bridge (DeckConsoleBlockR66) was pressed. One console block holds several keys, so the
+     * key comes by its id and not by where it is; each id does exactly what its old button did. False for an id
+     * nobody knows, and for the three launch keys outside the headquarters the route runtime owns.
+     */
+    public static boolean handleDeckControl(ServerPlayer player,BlockPos position,String id)
+    {
+        ServerLevel level=player.serverLevel();
+        if(!level.dimension().equals(GeoFrontCommands.GEOFRONT))return false;
+        BlockPos at=position.immutable();
+        int unit=id.length()>7&&id.startsWith("unit0")&&id.charAt(6)=='_'?id.charAt(5)-'0':-1;
+        if(unit>2)return false;
+        String rest=unit<0?id:id.substring(7);
+        if(unit>=0&&NervOutletControlsR53.TARGETS.contains(rest))
+        {
+            if(!NervRouteRuntimeR52.claimed(level))return false;
+            var result=NervOutletControlsR53.request(player,new NervOutletControlsR53.Control(unit,rest,at));
+            LAST_OUTCOMES.put(level,new ControlOutcome(level.getGameTime(),player.getUUID(),at,result.accepted(),result.message()));
+            player.displayClientMessage(Component.translatable("ops.projectseele.logistics.console", OperationText.read(result.message())),false);
+            return true;
+        }
+        int action=unit>=0
+                ?switch(rest){case "recover"->14-unit;case "cancel_launch"->S20_CANCEL_UNIT00_ACTION-unit;default->-1;}
+                :switch(id)
+                {
+                    case "city_rise"->0;case "city_lower"->1;
+                    case "screen_unit00"->2;case "screen_unit01"->3;case "screen_unit02"->4;case "screen_tactical"->5;
+                    case "screen_city"->S20_CITY_SCREEN_ACTION;
+                    case "armament_deploy"->S20_ARMAMENT_DEPLOY_ACTION;case "armament_recall"->S20_ARMAMENT_RECALL_ACTION;
+                    default->-1;
+                };
+        return action>=0&&handleS20Action(player,level,action,at);
+    }
+    /** R66: the id of the bridge key a staff order means (the destination of a launch comes from the order, as before). */
+    public static String staffControlId(ServerLevel level,String operation,int variant)
+    {
+        if(operation.equals("recover"))return "unit0"+variant+"_recover";
+        if(!operation.equals("prepare")&&!operation.equals("launch"))return operation;
+        var order=StaffCommandBookR24.unitOrder(level,variant);
+        return "unit0"+variant+"_"+(order==null?"surface":NervOutletControlsR53.intent(order.requested));
+    }
+    /**
+     * R66: the console of the rebuilt bridge that holds the key for a staff order, or null where the old buttons
+     * still stand. {@code read} false: never loads a chunk to find out (asked every tick for players anywhere).
+     */
+    private static BlockPos deckControl(ServerLevel level,String operation,int variant,boolean read)
+    {
+        if(variant<0||variant>2)return null;
+        var frame=NervHeadquartersFrameR52.frame(level);if(frame==null)return null;
+        BlockPos at=switch(operation){case "prepare","launch"->frame.apply(DeckLampsR66.launch(variant));case "recover"->frame.apply(DeckLampsR66.recover(variant));default->null;};
+        if(at==null||!read&&!level.hasChunkAt(at)||!(level.getBlockState(at).getBlock() instanceof DeckConsoleBlockR66 console))return null;
+        var part=console.part();
+        return part!=null&&part.control(staffControlId(level,operation,variant))!=null?at:null;
+    }
+    /** Where the keys that send {@code variant} out are, for "is this player standing at them"; reads no unloaded chunk. */
+    public static BlockPos staffControlPlace(ServerLevel level,int variant)
+    {
+        BlockPos deck=NervRouteRuntimeR52.claimed(level)?deckControl(level,"prepare",variant,false):null;
+        return deck!=null?deck:oldStaffControl(level,"prepare",variant);
+    }
     public static final int CONTROL_COUNT = 7;
     public static final int S20_CONTROL_COUNT = 21;
 
@@ -467,6 +533,12 @@ public final class NervOperationsConsole
 
     /** Returns true only for one of the seven exact NERV command buttons. */
     public static BlockPos staffControl(ServerLevel level,String operation,int variant)
+    {
+        // R66: the rebuilt bridge keeps these keys on its consoles; the old buttons are looked for only without it.
+        BlockPos deck=NervRouteRuntimeR52.claimed(level)?deckControl(level,operation,variant,true):null;
+        return deck!=null?deck:oldStaffControl(level,operation,variant);
+    }
+    private static BlockPos oldStaffControl(ServerLevel level,String operation,int variant)
     {
         if(NervRouteRuntimeR52.claimed(level))
         {

@@ -53,7 +53,8 @@ public final class NervStaffRenderer extends MobRenderer<NervStaffEntity,PlayerM
                 var target=net.minecraft.world.phys.Vec3.atCenterOf(entity.pressTarget());
                 var state=entity.level().getBlockState(entity.pressTarget());
                 var facing=net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
-                if(state.hasProperty(facing))target=target.add(net.minecraft.world.phys.Vec3.atLowerCornerOf(state.getValue(facing).getNormal()).scale(.38));
+                if(state.getBlock() instanceof com.projectseele.world.DeckPartBlockR66)target=target.add(net.minecraft.world.phys.Vec3.atLowerCornerOf(state.getValue(facing).getNormal()).scale(-.15)).add(0,.2,0);
+                else if(state.hasProperty(facing))target=target.add(net.minecraft.world.phys.Vec3.atLowerCornerOf(state.getValue(facing).getNormal()).scale(.38));
                 boolean low=target.y-entity.getY()<1;
                 if(low)
                 {

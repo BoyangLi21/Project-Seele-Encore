@@ -40,6 +40,7 @@ public class ModCreativeTabs
                         output.accept(ModItems.NERV_BEACON.get());
                         output.accept(ModItems.SEELE_SCENARIO.get());
                         output.accept(ModItems.NERV_CONSTRUCTION_KIT.get());
+                        for (var item : ModDeckBlocks.ITEMS.getEntries()) output.accept(item.get());
                     })
                     .build());
 }
