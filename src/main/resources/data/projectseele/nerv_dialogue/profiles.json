@@ -764,6 +764,48 @@
         "dialogue.projectseele.aoba.chat_busy.0"
       ]
     },
+    "saegusa": {
+      "greeting": [
+        "dialogue.projectseele.saegusa.greeting.0"
+      ],
+      "duty": [
+        "dialogue.projectseele.saegusa.duty.0"
+      ],
+      "campaign": [
+        "dialogue.projectseele.saegusa.campaign.0"
+      ],
+      "command_denied": [
+        "dialogue.projectseele.saegusa.command_denied.0"
+      ],
+      "chat_idle": [
+        "dialogue.projectseele.saegusa.chat_idle.0",
+        "dialogue.projectseele.saegusa.chat_idle.1"
+      ],
+      "chat_busy": [
+        "dialogue.projectseele.saegusa.chat_busy.0"
+      ]
+    },
+    "kuga": {
+      "greeting": [
+        "dialogue.projectseele.kuga.greeting.0"
+      ],
+      "duty": [
+        "dialogue.projectseele.kuga.duty.0"
+      ],
+      "campaign": [
+        "dialogue.projectseele.kuga.campaign.0"
+      ],
+      "command_denied": [
+        "dialogue.projectseele.kuga.command_denied.0"
+      ],
+      "chat_idle": [
+        "dialogue.projectseele.kuga.chat_idle.0",
+        "dialogue.projectseele.kuga.chat_idle.1"
+      ],
+      "chat_busy": [
+        "dialogue.projectseele.kuga.chat_busy.0"
+      ]
+    },
     "scientist": {
       "greeting": [
         "dialogue.projectseele.scientist.greeting.0"

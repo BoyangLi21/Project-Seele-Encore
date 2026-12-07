@@ -1,0 +1,1 @@
+{"multipart":[{"when":{"facing":"south"},"apply":{"model":"projectseele:block/deck/seat_diag"}},{"when":{"facing":"west"},"apply":{"model":"projectseele:block/deck/seat_diag","y":90}},{"when":{"facing":"north"},"apply":{"model":"projectseele:block/deck/seat_diag","y":180}},{"when":{"facing":"east"},"apply":{"model":"projectseele:block/deck/seat_diag","y":270}}]}

@@ -71,7 +71,7 @@ public final class NervStaffEntity extends PathfinderMob
         // Whoever sits stays seated between two pieces of work, and while he is talked to.
         atWork=false;entityData.set(PRESS_START,-1L);entityData.set(ACTIVITY,entityData.get(ACTIVITY)&com.projectseele.world.StaffGestureR66.SEATED);
     }
-    /** An extra of the reserve hall: never saved, gone with its room's last visitor. */
+    /** An extra of StaffConsoleDirectorR66 (a reserve desk's, or an operator a station table brings itself): never saved, gone with its room's last visitor. */
     public void crew(){crew=true;settleTicks=0;setNoAi(true);}
     public boolean isCrew(){return crew;}
     @Override public boolean shouldBeSaved(){return !crew&&super.shouldBeSaved();}

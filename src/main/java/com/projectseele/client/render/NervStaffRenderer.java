@@ -60,7 +60,7 @@ public final class NervStaffRenderer extends MobRenderer<NervStaffEntity,PlayerM
                 head.yRot=net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(yaw),-limit,limit)*net.minecraft.util.Mth.DEG_TO_RAD;hat.copyFrom(head);
             }
             work(entity,time,sit);
-            hat.visible=!java.util.Set.of("misato","ritsuko","maya","fuyutsuki").contains(entity.skin());
+            hat.visible=!java.util.Set.of("misato","ritsuko","maya","fuyutsuki","saegusa","kuga").contains(entity.skin());
             float reach=entity.pressBlend(time-entity.tickCount);
             if(reach>0)
             {

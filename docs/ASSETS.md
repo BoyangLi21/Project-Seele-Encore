@@ -730,6 +730,7 @@ R66 起列车播报的日语、中文、英文三段都是预先合成的语音�
 
 - 方块模型 `models/block/deck/*.json`（控制台、转角台、座椅、护栏、栏门、舱盖、后墙设备柜）和贴图 `textures/block/deck/*.png` 全部由 `tools/build_command_deck_r66.py` 生成：外形用方盒拼出，面板、按键、指示灯、小屏幕和标牌文字逐面绘制，标牌用的是脚本里自带的 5×7 点阵字。造型、面板排布和配色是本项目自己的设计，不取自原作的画面、设定图或别人的模型，不含任何官方标志。
 - 音效 `deck_key_r66.ogg`（按键）、`deck_guard_r66.ogg`（取消键护盖）、`deck_lever_r66.ogg`（兵装拨杆）由 `tools/gen_deck_sounds_r66.py` 以固定随机种子生成：只有带限白噪声加快速衰减，没有任何有音高的成分（不含钟、竖琴、马林巴类鸣响），不读取任何录音或官方音频。48 kHz 单声道 Ogg Vorbis。
+- 第三批的两名操作员三枝遥（通信、探测席）和久我慎（兵装管制席）是本项目自己的人物，名字、长相、发型和配饰都不取自原作任何角色。皮肤 `textures/entity/staff_saegusa.png`、`staff_kuga.png` 由 `tools/build_staff_skins_r66.py` 生成：头部逐像素绘制，身体是 `tools/build_staff_skins_r15.py` 的操作员制服。马尾、短发和单边耳麦是 `NervStaffAccessoryLayer` 里用方盒拼出的纯色模型。本机如果另有 `staff/skins.json` 给操作员换了皮肤，`NervStaffSkins` 在运行时把这两人的头部放到那套制服上，让他们和周围的操作员穿同一套；仓库里不含那套皮肤的任何像素。台词是本项目原创（`nerv_dialogue/profiles.json` 的 `saegusa`、`kuga`）。
 
 ## R66 律子播报 MAGI 决议（原创台词，合成语音）
 

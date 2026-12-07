@@ -50,7 +50,9 @@ public final class ModDeckBlocks
         block("deck_commander_city", name -> new DeckConsoleBlockR66(name, fitting().lightLevel(state -> 4)));
         block("deck_commander_mid", name -> new DeckPartBlockR66(name, fitting().lightLevel(state -> 5)));
         block("deck_commander_lights", name -> new DeckFittingsR66.LightSwitch(name, fitting().lightLevel(state -> state.getValue(DeckFittingsR66.LightSwitch.POWERED) ? 4 : 2)));
-        block("deck_seat", name -> new DeckFittingsR66.Seat(name, fitting().strength(1.5F)));
+        block("deck_seat", name -> new DeckFittingsR66.Seat(name, fitting().strength(1.5F), 0));
+        // (a corner unit's seat: FACING and 45 degrees on, as the units themselves are turned)
+        block("deck_seat_diag", name -> new DeckFittingsR66.Seat(name, fitting().strength(1.5F), -45));
         block("deck_rail", name -> new DeckFittingsR66.Rail(name, fitting()));
         block("deck_gate", name -> new DeckFittingsR66.Gate(name, fitting()));
         block("deck_hatch", name -> new DeckFittingsR66.Hatch(fitting()));

@@ -45,6 +45,9 @@ import net.minecraftforge.fml.common.Mod;
  * never leave their posts for it, and somebody being talked to is left alone.
  * <p>
  * A room with no player near sleeps: one distance check a player every five ticks.
+ * <p>
+ * A station may bring an operator of the table's own (StaffStationsR66.Own): he is there, at his post, while a player
+ * is near the room and his console and seat stand, is never saved, and can be given no order (StaffAuthorityR25).
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID)
 public final class StaffConsoleDirectorR66
@@ -78,7 +81,7 @@ public final class StaffConsoleDirectorR66
         Worker visited;
         /** On his seat (the station's sit point); on the way down to it (1) or up from it (-1), and since when. */
         boolean sat;
-        int slide;
+        int slide, slideTicks = SLIDE_TICKS;
         long slideSince;
         /** The gesture under way, the turn it waits for, its end; the next idle one; the key's click. */
         int gesture, length;
@@ -99,6 +102,8 @@ public final class StaffConsoleDirectorR66
     {
         final StaffStationsR66.Room room;
         final Map<UUID, Worker> workers = new HashMap<>();
+        /** The operators the table brings itself, by station id. */
+        final Map<String, NervStaffEntity> own = new HashMap<>();
         Vec3 offset = Vec3.ZERO;
         boolean awake;
         StaffCuesR66.Facts facts;
@@ -148,7 +153,11 @@ public final class StaffConsoleDirectorR66
             tableChecked = Long.MAX_VALUE / 2;
             var stopped = rooms;
             rooms = List.of();
-            if (stopped != null) stopped.forEach(StaffConsoleDirectorR66::sleep);
+            if (stopped != null) stopped.forEach(state ->
+            {
+                sleep(state);
+                dismiss(state);
+            });
         }
     }
 
@@ -168,7 +177,10 @@ public final class StaffConsoleDirectorR66
         StaffCuesR66.Facts facts = null;
         for (RoomState state : rooms)
         {
-            boolean awake = on && near(level, state);
+            boolean close = on && close(level, state);
+            own(level, state, close);
+            // While the installation holds its personnel (NervStaffEntity.tick) nobody moves.
+            boolean awake = close && !(NervRouteRuntimeR52.claimed(level) && !NervOriginalActorsR52.mappedPersonnel(level));
             if (!awake)
             {
                 if (state.awake) sleep(state);
@@ -213,7 +225,11 @@ public final class StaffConsoleDirectorR66
             tableModified = modified;
             var table = modified == 0 ? StaffStationsR66.builtIn()
                     : StaffStationsR66.parse(JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject());
-            if (rooms != null) rooms.forEach(StaffConsoleDirectorR66::sleep);
+            if (rooms != null) rooms.forEach(state ->
+            {
+                sleep(state);
+                dismiss(state);
+            });
             rooms = table.stream().map(RoomState::new).toList();
             ProjectSeele.LOGGER.info("R66 staff consoles: {} rooms, {} stations from {}", table.size(),
                     table.stream().mapToInt(r -> r.stations().size()).sum(), modified == 0 ? "the jar" : file.getFileName());
@@ -225,7 +241,8 @@ public final class StaffConsoleDirectorR66
         }
     }
 
-    private static boolean near(ServerLevel level, RoomState state)
+    /** A player is near the room, its middle is loaded and the headquarters' frame known. */
+    private static boolean close(ServerLevel level, RoomState state)
     {
         double[] b = state.room.bounds();
         Vec3 offset = Vec3.ZERO;
@@ -239,11 +256,56 @@ public final class StaffConsoleDirectorR66
         boolean near = false;
         for (var player : level.players())
             if (player.distanceToSqr(middle) <= state.room.near() * state.room.near()) near = true;
-        // While the installation holds its personnel (NervStaffEntity.tick) nobody moves.
-        if (!near || !level.hasChunkAt(BlockPos.containing(middle))
-                || NervRouteRuntimeR52.claimed(level) && !NervOriginalActorsR52.mappedPersonnel(level)) return false;
+        if (!near || !level.hasChunkAt(BlockPos.containing(middle))) return false;
         state.offset = offset;
         return true;
+    }
+
+    /**
+     * The table's own operators (StaffStationsR66.Own): each at his post while a player is near the room and his
+     * console and seat stand; muster() then finds him as it finds the posted staff, by his member id.
+     */
+    private static void own(ServerLevel level, RoomState state, boolean close)
+    {
+        if (!close)
+        {
+            dismiss(state);
+            return;
+        }
+        for (var station : state.room.stations())
+        {
+            var who = station.own();
+            if (who == null) continue;
+            var there = state.own.get(station.id());
+            if (there != null && there.isAlive() && !there.isRemoved()) continue;
+            state.own.remove(station.id());
+            Vec3 post = at(state, who.post());
+            BlockPos cell = BlockPos.containing(post);
+            if (!level.hasChunkAt(cell) || !present(level, state, station) || !new World(level).floor(cell.getX(), cell.getY(), cell.getZ())) continue;
+            UUID id = UUID.nameUUIDFromBytes(("projectseele:own-r66/" + state.room.id() + "/" + station.id()).getBytes(StandardCharsets.UTF_8));
+            var left = level.getEntity(id);
+            if (left != null)
+            {
+                if (left instanceof NervStaffEntity staff && staff.isAlive() && staff.isCrew()) state.own.put(station.id(), staff);
+                continue;
+            }
+            var npc = ModEntities.NERV_STAFF.get().create(level);
+            if (npc == null) return;
+            npc.setUUID(id);
+            npc.crew();
+            npc.assign(who.member(), who.name(), "operator", who.skin(), cell);
+            npc.stationYaw(who.yaw());
+            npc.moveTo(post.x, post.y, post.z, who.yaw(), 0);
+            npc.yBodyRot = who.yaw();
+            npc.setYHeadRot(who.yaw());
+            if (level.noCollision(npc) && level.addFreshEntity(npc)) state.own.put(station.id(), npc);
+        }
+    }
+
+    private static void dismiss(RoomState state)
+    {
+        for (NervStaffEntity npc : state.own.values()) if (!npc.isRemoved()) npc.discard();
+        state.own.clear();
     }
 
     /** Everybody stops where he is: nobody is moved home unseen (NervStaffEntity: never through a locked door). */
@@ -252,7 +314,8 @@ public final class StaffConsoleDirectorR66
         state.awake = false;
         for (Worker w : state.workers.values())
         {
-            if (w.npc.isCrew()) w.npc.discard();
+            // (a reserve desk's extra goes with the room; the table's own operator stays while a player is near: own())
+            if (w.station.crew() && w.npc.isCrew()) w.npc.discard();
             else if (w.npc.free()) halt(w);
         }
         state.workers.clear();
@@ -328,8 +391,9 @@ public final class StaffConsoleDirectorR66
         if (SeeleConfig.RESERVE_CREW.get()) crew(level, state, now);
         else state.workers.values().removeIf(w ->
         {
-            if (w.npc.isCrew()) w.npc.discard();
-            return w.npc.isCrew();
+            boolean extra = w.station.crew() && w.npc.isCrew();
+            if (extra) w.npc.discard();
+            return extra;
         });
     }
 
@@ -478,7 +542,7 @@ public final class StaffConsoleDirectorR66
             // Up from the seat first, whatever takes him away from it.
             if (!(stay && w.usable) && (w.gesture == StaffGestureR66.NONE || !w.usable))
             {
-                seat(w, -1, now);
+                seat(state, w, -1, now);
                 return;
             }
         }
@@ -494,7 +558,7 @@ public final class StaffConsoleDirectorR66
         // Beside his seat with nothing in hand: he sits down.
         if (!w.sat && w.walks && w.station.sit() != null && w.place == Place.CONSOLE && stay && w.usable && w.gesture == StaffGestureR66.NONE)
         {
-            seat(w, 1, now);
+            seat(state, w, 1, now);
             return;
         }
         gesture(level, state, w, busy, now);
@@ -515,10 +579,12 @@ public final class StaffConsoleDirectorR66
     // ----- the seat -----
 
     /** Down onto the seat (1) or up from it (-1): the body's own move, a step sideways with the knees bending. */
-    private static void seat(Worker w, int way, long now)
+    private static void seat(RoomState state, Worker w, int way, long now)
     {
         w.slide = way;
         w.slideSince = now;
+        // (a corner seat's stand is across the corner from it: the longer step takes its time)
+        w.slideTicks = Math.max(SLIDE_TICKS, Math.round(SLIDE_TICKS * (float) at(state, w.station.feet()).distanceTo(at(state, w.station.sit()))));
         w.gesture = StaffGestureR66.NONE;
         w.turning = false;
         w.click = 0;
@@ -529,7 +595,7 @@ public final class StaffConsoleDirectorR66
     {
         NervStaffEntity npc = w.npc;
         Vec3 stand = at(state, w.station.feet()), seat = at(state, w.station.sit());
-        float t = Mth.clamp((now - w.slideSince) / (float) SLIDE_TICKS, 0, 1);
+        float t = Mth.clamp((now - w.slideSince) / (float) w.slideTicks, 0, 1);
         t = t * t * (3 - 2 * t);
         if (w.slide < 0) t = 1 - t;
         npc.setPos(Mth.lerp(t, stand.x, seat.x), Mth.lerp(t, stand.y, seat.y), Mth.lerp(t, stand.z, seat.z));
@@ -537,7 +603,7 @@ public final class StaffConsoleDirectorR66
         npc.yBodyRot = npc.getYRot();
         npc.setYHeadRot(Mth.approachDegrees(npc.getYHeadRot(), npc.getYRot(), 24));
         npc.setXRot(Mth.approach(npc.getXRot(), 0, 6));
-        if (now - w.slideSince < SLIDE_TICKS) return;
+        if (now - w.slideSince < w.slideTicks) return;
         w.sat = w.slide > 0;
         w.slide = 0;
         w.place = Place.CONSOLE;

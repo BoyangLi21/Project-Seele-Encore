@@ -186,6 +186,8 @@ BANK_LEN = 10.4
 BANK_TURN = ('x', BANK_DEG, (8.0, BANK_PIVOT[0], BANK_PIVOT[1]))
 CAP_Y = 13.2               # top of the horseshoe's far edge: nothing wide on it stands higher (the old rail was 16)
 CORNER_SHIFT = 6.0         # a 45 degree unit stands this far out of its cell's centre line, to meet the straight runs' edges
+KEYPAD_X = {'neg': 15.5, 'pos': -2.8}   # the scope units' keypad, 3.3 wide, at the end where the two corner units meet
+KEYPAD_TOP = 1.5           # its keys' tops above the key shelf
 
 
 class Model:
@@ -449,6 +451,12 @@ def corner(kind, long_end='neg', pressed=0):
         for cx, word in ((14.0, 'RANGE'), (8.0, 'GAIN'), (2.0, 'SWEEP')):
             m.knob(cx, k0 + 1.2, y=lo, r=1.0)
             name(cx - 2.2, cx + 2.2, k0 + 2.8, k1, lo, word)
+        # a raised data keypad at the end that meets the other corner unit: the corner's seat looks straight at it
+        kx = KEYPAD_X[long_end]
+        m.box((kx, lo, k0 + 0.3), (kx + 3.3, lo + KEYPAD_TOP - 0.3, k0 + 2.6), 'housing_dark')
+        for i in range(3):
+            for j in range(2):
+                m.box((kx + 0.35 + i * 0.95, lo + KEYPAD_TOP - 0.3, k0 + 0.55 + j * 1.0), (kx + 1.05 + i * 0.95, lo + KEYPAD_TOP, k0 + 1.25 + j * 1.0), 'key')
     elif kind == 'comm':
         m.box((12.0, up, u0), (18.4, up + 0.5, u1), 'steel_dark')
         m.box((12.6, up + 0.5, u0 + 0.3), (14.4, up + 1.4, u0 + 1.7), 'handset')
@@ -538,22 +546,27 @@ def commander(kind, pressed=0, on=False):
 # ---- other fittings -------------------------------------------------------------------------------------------------
 
 SEAT_TOP = 4.0     # the cushion: a seated figure's soles are 4 under it (thigh 6 forward, shin 6 down), so flat on the floor
+SEAT_PULL = 1.0    # a corner unit's seat stands this far from its cell's middle towards the unit
 
 
-def seat():
+def seat(diagonal=False):
     """Operator seat: the sitter faces +z (towards the desk), hips over the cell's middle. Low, so that a figure of the
     game's proportions sits with its feet on the floor and its knees stop short of the desk's edge; no arm rests, the
-    arms hang where they would be."""
-    m = Model('seat')
-    m.box((4.0, 0, 4.4), (12.0, 0.6, 12.4), 'steel_dark')
-    m.box((4.0, 0, 4.4), (12.0, 0.6, 12.4), 'steel_dark', ('y', 45.0, (8.0, 0.0, 8.4)))
-    m.box((7.0, 0.6, 7.4), (9.0, 2.2, 9.4), 'steel')
-    m.box((3.2, 2.2, 5.2), (12.8, SEAT_TOP, 12.0), 'seat')
-    m.box((3.2, SEAT_TOP - 0.2, 11.5), (12.8, SEAT_TOP + 0.05, 12.0), 'seat_trim')
-    m.box((3.6, SEAT_TOP, 3.4), (12.4, 14.0, 5.2), 'seat')
-    m.box((4.4, 14.0, 3.5), (11.6, 14.7, 5.1), 'seat_trim')
-    m.box((7.2, 1.4, 2.8), (8.8, 10.0, 3.4), 'steel')
-    m.box((7.2, 1.4, 3.4), (8.8, 2.2, 7.4), 'steel')
+    arms hang where they would be. diagonal: the seat of a 45 degree corner unit; the whole model is turned as those
+    are (so no element of it has a turn of its own: its foot is one plate, not the two crossed ones)."""
+    m = Model('seat_diag' if diagonal else 'seat')
+    # (a corner unit's working shelf lies further from its cell's middle than a straight desk's: its seat is pulled in)
+    d = SEAT_PULL if diagonal else 0.0
+    m.box((4.0, 0, 4.4 + d), (12.0, 0.6, 12.4 + d), 'steel_dark')
+    if not diagonal:
+        m.box((4.0, 0, 4.4), (12.0, 0.6, 12.4), 'steel_dark', ('y', 45.0, (8.0, 0.0, 8.4)))
+    m.box((7.0, 0.6, 7.4 + d), (9.0, 2.2, 9.4 + d), 'steel')
+    m.box((3.2, 2.2, 5.2 + d), (12.8, SEAT_TOP, 12.0 + d), 'seat')
+    m.box((3.2, SEAT_TOP - 0.2, 11.5 + d), (12.8, SEAT_TOP + 0.05, 12.0 + d), 'seat_trim')
+    m.box((3.6, SEAT_TOP, 3.4 + d), (12.4, 14.0, 5.2 + d), 'seat')
+    m.box((4.4, 14.0, 3.5 + d), (11.6, 14.7, 5.1 + d), 'seat_trim')
+    m.box((7.2, 1.4, 2.8 + d), (8.8, 10.0, 3.4 + d), 'steel')
+    m.box((7.2, 1.4, 3.4 + d), (8.8, 2.2, 7.4 + d), 'steel')
     return m
 
 
@@ -1019,6 +1032,10 @@ def build():
         name = body.name
         emit(name + ('_body' if kind == 'armament' else ''), body, ('body',), whole=45)
         entry = {'kind': 'console' if kind == 'armament' else 'part', 'role': kind, 'outline': CORNER_OUTLINE, 'collision': CORNER_COLLISION, 'controls': controls_of(body, 45)}
+        if kind == 'scope':
+            # (no key of the game's: where the corner's operator puts his hands. The box of its keys, turned 45 as the unit is)
+            kx, k0 = KEYPAD_X[long_end], 0.9 + CORNER_SHIFT
+            entry['keypad'] = [r4(v) for v in (kx + 0.35, 9.6 + KEYPAD_TOP - 0.3, k0 + 0.55, kx + 2.95, 9.6 + KEYPAD_TOP, k0 + 2.25)]
         if kind == 'armament':
             # The lever stands above the desk: without a box of its own a look at its knob passes over the block.
             entry['outline'] = CORNER_OUTLINE + [[9.0, 12, 9.0, 16, 17.4, 16]]
@@ -1062,6 +1079,15 @@ def build():
     items['deck_seat'] = 'seat'
     seat_boxes = [[3, 0, 4.2, 13, SEAT_TOP, 12.4], [3.4, SEAT_TOP, 2.8, 12.6, 14.7, 5.4]]
     parts['deck_seat'] = {'kind': 'seat', 'outline': seat_boxes, 'collision': seat_boxes, 'controls': []}
+    # The corner units' seat faces along the diagonal (FACING turned 45 degrees, as those units are): its cushion is
+    # the same square turned, its back a stair of three boxes across the corner behind the sitter.
+    emit('seat_diag', seat(True), ('body',), whole=45)
+    states['deck_seat_diag'] = multipart([('seat_diag', None)])
+    items['deck_seat_diag'] = 'seat_diag'
+    pull = r4(SEAT_PULL * 0.70711)
+    diag_boxes = [[r4(a + pull), b, r4(c + pull), r4(d + pull), e, r4(f + pull)] for a, b, c, d, e, f in (
+        (3.4, 0, 3.4, 13.4, SEAT_TOP, 13.4), (1.2, SEAT_TOP, 5.6, 4.2, 14.7, 8.9), (3.4, SEAT_TOP, 3.4, 6.5, 14.7, 6.5), (5.6, SEAT_TOP, 1.2, 8.9, 14.7, 4.2))]
+    parts['deck_seat_diag'] = {'kind': 'seat', 'outline': diag_boxes, 'collision': diag_boxes, 'controls': [], 'pull': SEAT_PULL}
     r = rail()
     emit('rail', r, ('body',))
     emit('rail_post_a', r, ('post_a',))
@@ -1169,6 +1195,9 @@ def bridge_cells():
     cells[(24, Y, 286)] = 'deck_seat[facing=west]'
     cells[(32, Y, 286)] = 'deck_seat[facing=east]'
     cells[(28, Y, 289)] = 'deck_seat[facing=south]'
+    # the two corner units' seats: west + 45 degrees faces south-west, south + 45 degrees south-east
+    cells[(25, Y, 288)] = 'deck_seat_diag[facing=west]'
+    cells[(31, Y, 288)] = 'deck_seat_diag[facing=south]'
     for z in range(280, 285):
         # post bits: 1 = the end at the authored x = 0 (for a west rail the north end), 2 = the other end
         cells[(23, Y, z)] = 'deck_rail[facing=west,post=%d]' % ((1 if z % 2 == 0 else 0) | (2 if z == 284 else 0))

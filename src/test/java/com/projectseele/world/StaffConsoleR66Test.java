@@ -258,6 +258,16 @@ public final class StaffConsoleR66Test
     {
         var keys = new HashSet<String>();
         for (var s : StaffStationsR66.builtIn().get(0).stations()) if (s.hasConsole()) keys.add(s.role());
+        // (the rebuilt bridge's table adds the two corner desks: without it their cues find nobody)
+        try (var stream = StaffConsoleR66Test.class.getResourceAsStream("/assets/projectseele/command/staff_stations_deck_r66.json"))
+        {
+            var deck = StaffStationsR66.parse(com.google.gson.JsonParser.parseString(new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject());
+            for (var s : deck.get(0).stations()) if (s.hasConsole()) keys.add(s.role());
+        }
+        catch (java.io.IOException unreadable)
+        {
+            throw new AssertionError(unreadable);
+        }
         for (Status status : Status.values())
         {
             var cues = StaffCuesR66.cues(new StaffCuesR66.Happening(StaffCuesR66.Event.UNIT, status));
@@ -281,11 +291,15 @@ public final class StaffConsoleR66Test
         {
             var now = facts((Status) step[0], false, "", 0, 0, true);
             that(presses(before, now).contains((String) step[1]), step[0] + " is pressed by " + step[1]);
-            that(now.busy() || step[0] == Status.STANDBY || step[0] == Status.DEPLOYED, step[0] + " keeps the room busy");
+            // (a sortie keeps them at it from the first preparation to the stowing, out on the surface included)
+            that(now.busy() == (step[0] != Status.STANDBY), step[0] + " keeps the room busy, and only that");
             before = now;
         }
         var alert = facts(Status.STANDBY, true, "ramiel", 0, 0, true);
-        that(alert.busy() && presses(calm, alert).equals(Set.of("transport", "entry", "launch")), "the alarm and Yashima");
+        that(alert.busy() && presses(calm, alert).equals(Set.of("transport", "entry", "launch", "comms", "armament")), "the alarm and Yashima");
+        // A sortie without an operation: every state from the cage and back is one; at rest, called off or unknown is not.
+        for (Status status : Status.values())
+            that(facts(status, false, "", 0, 0, true).busy() == !Set.of(Status.NONE, Status.STANDBY, Status.CANCELLED).contains(status), status + " is or is not a sortie");
         that(presses(alert, facts(Status.STANDBY, true, "ramiel", StaffCuesR66.CITY_LOWERING, 0, true)).contains("transport"), "the city goes down");
         that(presses(alert, facts(Status.STANDBY, true, "ramiel", 0, 1, false)).equals(Set.of("launch")), "the cannon fires");
         that(presses(facts(Status.STANDBY, true, "ramiel", 0, 1, false), facts(Status.STANDBY, true, "ramiel", 0, 1, true)).contains("entry"), "and is ready again");
@@ -414,7 +428,7 @@ public final class StaffConsoleR66Test
             // the pure parts
             "StaffCuesR66.changes", "StaffCuesR66.cues", "StaffCuesR66$Facts.<init>", "StaffCuesR66$Facts.busy", "StaffCuesR66$Cue.role",
             "StaffCuesR66$Cue.gesture", "StaffCuesR66$Cue.delay", "StaffGestureR66.pack", "StaffReachR66.local", "StaffReachR66.reachable", "StaffWalkR66.safe",
-            "StaffStationsR66.builtIn", "StaffStationsR66.parse", "StaffStationsR66$Room.*", "StaffStationsR66$Station.*",
+            "StaffStationsR66.builtIn", "StaffStationsR66.parse", "StaffStationsR66$Room.*", "StaffStationsR66$Station.*", "StaffStationsR66$Own.*",
             // the records it looks at
             "LaunchBoardServerR66.recent", "LaunchBoardR66$Board.units", "LaunchBoardR66$Unit.status", "AngelAlarmSystem.sounding", "TvCampaignSavedData.peek",
             "TvYashimaSavedDataR50.peek", "DialogueContextR66.contexts", "IntegratedNervMapBuilder.tokyo3Origin", "CityCreateDistrictR45.owns",

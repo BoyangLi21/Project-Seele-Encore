@@ -2,26 +2,29 @@
   "schema": "projectseele.r66.staff-stations.v1",
   "format": [
     "This is the table for the rebuilt command bridge (tools/build_command_deck_r66.py): copy it into the world folder as command_staff_r66.json when the bridge is written.",
-    "The bridge's desks are low and worked seated: the three operators walk to their seats at the horseshoe, sit down and stay there while the room is awake.",
+    "The bridge's desks are low and worked seated: while an alarm, an operation or any sortie is on, the five operators walk to their seats at the horseshoe and sit down; otherwise they stand at their posts.",
     "room.frame: s20 = numbers before the headquarters offset (this save adds y -93); world = the save's own numbers.",
     "room.bounds x0,y0,z0,x1,y1,z1: where the room's people are looked for. near: a player this close to its middle wakes it (blocks).",
     "room.screen: the point people look at. room.walk x0,z0,x1,z1: the cells they may walk on, all on one floor; leave out for no walking.",
     "station.staff: roster id (hyuga, aoba, maya ...); leave out and it belongs to whoever is posted within 1.5 blocks of feet.",
-    "station.role: launch, transport, entry, science, command or deputy (StaffCuesR66 says who answers which event).",
+    "station.role: launch, transport, entry, science, command, deputy, comms or armament (StaffCuesR66 says who answers which event).",
     "station.feet / yaw: where the body stands and faces (0 south, 90 west, 180 north, -90 east). Leave feet out for a post without a console.",
     "station.reach: the point on the key or panel the fingertips touch. StaffConsoleR66Test fails if the arm cannot get there.",
     "station.console: the block that must be there (air = station skipped). seat: the same for a chair.",
     "station.seated: sits at feet and never leaves, on a low seat (the soles at feet, the hips 0.375 above it: a cushion 0.25 up). walk: walks here from the post when something is going on. visit: where a colleague stands to lean over.",
     "station.sit (with walk and seat): he walks to feet, the stand beside his seat, and sits down with his soles at this point, facing yaw; reach is then touched seated. keep: he is at the console whenever the room is awake, not only while something is going on.",
-    "station.crew: filled by an extra unsaved operator when command_room.reserveCrew is on."
+    "station.crew: filled by an extra unsaved operator when command_room.reserveCrew is on.",
+    "station.own (instead of staff): the station's operator is the table's own, on no roster and never saved: member (his id), name, skin, post (where he stands while nothing is going on) and the yaw he faces there. He is there while a player is near the room and his console and seat stand, and he can be given no order."
   ],
   "rooms": [
     {
       "id": "command", "frame": "s20", "bounds": [20, -412, 270, 37, -402, 293], "near": 48, "screen": [28, -405, 327], "walk": [24, 279, 32, 289],
       "stations": [
-        {"id": "launch", "staff": "hyuga", "role": "launch", "feet": [32.5, -409, 285.5], "sit": [32.5, -409, 286.5], "yaw": -90, "reach": [33.12, -408.236, 286.5], "console": [33, -409, 286], "seat": [32, -409, 286], "walk": true, "keep": true},
-        {"id": "transport", "staff": "aoba", "role": "transport", "feet": [24.5, -409, 285.5], "sit": [24.5, -409, 286.5], "yaw": 90, "reach": [23.825, -408.213, 286.275], "console": [23, -409, 286], "seat": [24, -409, 286], "walk": true, "keep": true},
-        {"id": "entry", "staff": "maya", "role": "entry", "feet": [27.5, -409, 289.5], "sit": [28.5, -409, 289.5], "yaw": 0, "reach": [28.538, -408.236, 290.12], "console": [28, -409, 290], "seat": [28, -409, 289], "walk": true, "keep": true},
+        {"id": "launch", "staff": "hyuga", "role": "launch", "feet": [32.5, -409, 285.5], "sit": [32.5, -409, 286.5], "yaw": -90, "reach": [33.12, -408.236, 286.5], "console": [33, -409, 286], "seat": [32, -409, 286], "walk": true},
+        {"id": "transport", "staff": "aoba", "role": "transport", "feet": [24.5, -409, 285.5], "sit": [24.5, -409, 286.5], "yaw": 90, "reach": [23.825, -408.213, 286.275], "console": [23, -409, 286], "seat": [24, -409, 286], "walk": true},
+        {"id": "entry", "staff": "maya", "role": "entry", "feet": [27.5, -409, 289.5], "sit": [28.5, -409, 289.5], "yaw": 0, "reach": [28.538, -408.236, 290.12], "console": [28, -409, 290], "seat": [28, -409, 289], "walk": true},
+        {"id": "comms", "role": "comms", "own": {"member": "saegusa", "name": "三枝遥", "skin": "saegusa", "post": [25.5, -409, 286.5], "yaw": -90}, "feet": [24.5, -409, 287.5], "sit": [25.4558, -409, 288.5442], "yaw": 45, "reach": [24.891, -408.306, 288.918], "console": [24, -409, 288], "seat": [25, -409, 288], "walk": true},
+        {"id": "armament", "role": "armament", "own": {"member": "kuga", "name": "久我慎", "skin": "kuga", "post": [31.5, -409, 286.5], "yaw": 90}, "feet": [32.5, -409, 287.5], "sit": [31.5442, -409, 288.5442], "yaw": -45, "reach": [32.109, -408.306, 288.918], "console": [32, -409, 288], "seat": [31, -409, 288], "walk": true},
         {"id": "science", "staff": "ritsuko", "role": "science"},
         {"id": "command", "staff": "misato", "role": "command"},
         {"id": "deputy", "staff": "fuyutsuki", "role": "deputy"}

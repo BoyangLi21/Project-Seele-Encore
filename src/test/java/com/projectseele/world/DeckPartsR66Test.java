@@ -58,7 +58,7 @@ public final class DeckPartsR66Test
     private static void table() throws IOException
     {
         var parts = DeckPartsR66.all();
-        that(parts.size() == 26, "the table's 26 blocks, found " + parts.size());
+        that(parts.size() == 27, "the table's 27 blocks, found " + parts.size());
         JsonObject zh = json("/assets/projectseele/lang/zh_cn.json"), en = json("/assets/projectseele/lang/en_us.json");
         var seen = new HashSet<String>();
         for (var part : parts.values())
@@ -101,8 +101,12 @@ public final class DeckPartsR66Test
         that(lights != null && lights.role().equals("lights") && lights.controls().size() == 1 && lights.control("command_lights") != null, "the light switch");
         that(parts.get("deck_commander_mid") != null && parts.get("deck_commander_mid").controls().isEmpty(), "the desk's middle has no key");
         // The seat is low: a seated figure's thighs (4 sixteenths thick about hips 6 up) lie on the cushion.
-        var seat = parts.get("deck_seat");
-        that(seat != null && Math.abs(seat.collision().get(0)[4] - (StaffReachR66.SEAT_DROP * 16 - 2)) < .01, "the seat's cushion is under the seated thighs");
+        for (String name : new String[] {"deck_seat", "deck_seat_diag"})
+        {
+            var seat = parts.get(name);
+            that(seat != null && seat.kind().equals("seat") && Math.abs(seat.collision().get(0)[4] - (StaffReachR66.SEAT_DROP * 16 - 2)) < .01,
+                    name + ": the cushion is under the seated thighs");
+        }
     }
 
     private static boolean same(double[] a, double... b)
@@ -183,7 +187,11 @@ public final class DeckPartsR66Test
     {
         var rooms = StaffStationsR66.parse(json("/assets/projectseele/command/staff_stations_deck_r66.json"));
         var jar = StaffStationsR66.builtIn();
-        that(rooms.size() == 2 && rooms.get(0).id().equals("command") && rooms.get(0).headquarters() && rooms.get(0).stations().size() == 6, "the command room");
+        that(rooms.size() == 2 && rooms.get(0).id().equals("command") && rooms.get(0).headquarters() && rooms.get(0).stations().size() == 8, "the command room");
+        JsonObject raw = json("/assets/projectseele/command/deck_parts_r66.json").getAsJsonObject("parts");
+        // A corner unit's seat stands this far (sixteenths) from its cell's middle towards the unit.
+        double pull = raw.getAsJsonObject("deck_seat_diag").get("pull").getAsDouble();
+        that(pull > 0 && pull <= 2, "the corner seat is pulled in, its sitter's knees still under the shelf's edge");
         that(rooms.get(1).stations().size() == jar.get(1).stations().size(), "the reserve hall as the jar has it");
         for (int i = 0; i < jar.get(1).stations().size(); i++)
         {
@@ -198,6 +206,9 @@ public final class DeckPartsR66Test
         // Which console each of the three sits at (the middle one of its bank), and the key his hand goes to.
         var desks = Map.of("launch", new String[] {"deck_launch_01", "unit01_surface"}, "transport", new String[] {"deck_recover_01", "unit01_recover"},
                 "entry", new String[] {"deck_display_3", "screen_city"});
+        // The two corner seats: the scope unit each looks along, and the quarter turns of that block (west 1, south 0).
+        var corners = Map.of("comms", new Object[] {"deck_corner_scope_a", 1, "saegusa"}, "armament", new Object[] {"deck_corner_scope_b", 0, "kuga"});
+        var posts = new HashSet<String>();
         for (var s : rooms.get(0).stations())
         {
             that(!(s.walk() && Set.of("misato", "ritsuko", "fuyutsuki").contains(s.staff())), s.id() + " keeps to the post");
@@ -206,7 +217,14 @@ public final class DeckPartsR66Test
             for (int k = 0; k < 3; k++) that(s.feet()[k] > bounds[k] && s.feet()[k] < bounds[k + 3], s.id() + " lies in its room");
             that(s.feet()[0] >= walk[0] && s.feet()[0] < walk[2] + 1 && s.feet()[2] >= walk[1] && s.feet()[2] < walk[3] + 1, s.id() + " stands where people may walk");
             that(cells.add((int) Math.floor(s.feet()[0]) + "," + (int) Math.floor(s.feet()[2])), s.id() + " has a cell of its own");
-            that(s.sit() != null && s.keep() && s.walk() && !s.seated() && s.seat() != null, s.id() + " walks to a seat and keeps it");
+            // (owner, 2026-12-07: seated and busy only while an alarm, an operation or a sortie is on)
+            that(s.sit() != null && !s.keep() && s.walk() && !s.seated() && s.seat() != null, s.id() + " walks to a seat when there is work");
+            if (corners.containsKey(s.role()))
+            {
+                corner(s, raw, pull, (String) corners.get(s.role())[0], (Integer) corners.get(s.role())[1], (String) corners.get(s.role())[2], bounds, walk, cells, posts);
+                continue;
+            }
+            that(s.own() == null, s.id() + " is held by one of the roster");
             // The seat's cell, the stand beside it, the console straight ahead of the seat: all on the floor he walks on.
             int ahead = (int) Math.round(-Math.sin(Math.toRadians(s.yaw()))), south = (int) Math.round(Math.cos(Math.toRadians(s.yaw())));
             that(Math.abs(ahead) + Math.abs(south) == 1, s.id() + " faces along the grid");
@@ -255,7 +273,13 @@ public final class DeckPartsR66Test
             for (double[] box : DeckPartsR66.part("deck_seat").collision())
                 if (box[4] > StaffReachR66.SEAT_DROP * 16 - 2 + .01) that(box[5] <= 8 - 2 + .01, s.id() + ": the seat's back is behind his own");
         }
-        that(roles.equals(Set.of("launch", "transport", "entry")), "the three operators have their consoles");
+        that(roles.equals(Set.of("launch", "transport", "entry", "comms", "armament")) && posts.size() == 2, "the five operators have their consoles");
+        for (var s : rooms.get(0).stations())
+            that(!posts.contains(s.seat() == null ? "" : s.seat()[0] + "," + s.seat()[2]) && (s.feet() == null
+                    || !posts.contains((int) Math.floor(s.feet()[0]) + "," + (int) Math.floor(s.feet()[2]))), s.id() + ": nobody is posted in a seat or on a stand");
+        // The gates (24|32, 279) and the hatches (26|30, 281) stay clear of seats, stands and posts.
+        for (String free : new String[] {"24,279", "32,279", "26,281", "30,281"})
+            that(!cells.contains(free) && !posts.contains(free), free + " is kept free");
 
         // A seat needs a stand to walk to; a console is kept only by somebody who walks to it.
         String good;
@@ -263,10 +287,71 @@ public final class DeckPartsR66Test
         {
             good = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
-        that(good.contains("\"seat\": [32, -409, 286], \"walk\": true, \"keep\": true"), "the table reads as the checks below expect");
-        refused(good.replace("\"seat\": [32, -409, 286], \"walk\": true, \"keep\": true", "\"seat\": [32, -409, 286], \"keep\": true"), "a seat nobody walks to");
+        that(good.contains("\"seat\": [32, -409, 286], \"walk\": true}") && good.contains("\"own\": {\"member\": \"kuga\", ")
+                && good.contains("\"seat\": [31, -409, 288], \"walk\": true}"), "the table reads as the checks below expect");
+        refused(good.replace("\"seat\": [32, -409, 286], \"walk\": true}", "\"seat\": [32, -409, 286], \"keep\": true}"), "a seat nobody walks to");
+        // An operator of the table's own is one person, has a post and walks from it to his console.
+        refused(good.replace("\"own\": {\"member\": \"kuga\", ", "\"staff\": \"hyuga\", \"own\": {\"member\": \"kuga\", "), "two people at one station");
+        refused(good.replace("\"own\": {\"member\": \"kuga\", ", "\"own\": {\"member\": \"saegusa\", "), "one operator at two stations");
+        refused(good.replace("\"seat\": [31, -409, 288], \"walk\": true}", "\"seat\": [31, -409, 288]}"), "an operator of its own who never leaves his post");
+        refused(good.replace("\"post\": [31.5, -409, 286.5]", "\"post\": [31.5, -406, 286.5]"), "a post on another floor");
         refused(good.replace("\"seat\": [32, -409, 286], ", ""), "sitting down without a seat");
         refused(good.replace("\"sit\": [32.5, -409, 286.5]", "\"sit\": [32.5, -409, 288.5]"), "a seat two cells from its stand");
+    }
+
+    /**
+     * A corner unit's seat: it faces along the diagonal, a sixteenth or so nearer the unit than its cell's middle; its
+     * stand is the cell across the corner beside it; the hands go to the keypad of the scope unit it looks along.
+     */
+    private static void corner(StaffStationsR66.Station s, JsonObject raw, double pull, String scope, int turns, String member, double[] bounds, int[] walk,
+                               Set<String> cells, Set<String> posts)
+    {
+        double ahead = -Math.sin(Math.toRadians(s.yaw())), south = Math.cos(Math.toRadians(s.yaw()));
+        that(Math.abs(Math.abs(ahead) - Math.sqrt(.5)) < 1e-6 && Math.abs(Math.abs(south) - Math.sqrt(.5)) < 1e-6, s.id() + " faces along the diagonal");
+        that(s.seat()[1] == s.sit()[1] && s.sit()[1] == s.feet()[1] && s.console()[1] == s.seat()[1], s.id() + ": seat, stand and console on one floor");
+        double[] middle = {s.seat()[0] + .5, s.seat()[2] + .5};
+        that(Math.abs(s.sit()[0] - middle[0] - ahead * pull / 16) < 1e-3 && Math.abs(s.sit()[2] - middle[1] - south * pull / 16) < 1e-3, s.id() + " sits on the pulled-in seat");
+        // The corner's two units are the cells west or east of the seat and south of it; he looks along the scope one.
+        that(s.console()[0] == s.seat()[0] + (int) Math.signum(ahead) && s.console()[2] == s.seat()[2], s.id() + " has the scope unit beside the corner");
+        double side = (s.feet()[0] - middle[0]) * south - (s.feet()[2] - middle[1]) * ahead, along = (s.feet()[0] - middle[0]) * ahead + (s.feet()[2] - middle[1]) * south;
+        that(Math.abs(Math.abs(side) - Math.sqrt(2)) < 1e-6 && Math.abs(along) < 1e-6, s.id() + " gets up to the cell across the corner beside the seat");
+        that(!cells.contains(s.seat()[0] + "," + s.seat()[2]), s.id() + ": nobody stands in his seat");
+
+        // His own operator: on no roster, posted on the walking floor in a cell nobody else uses.
+        var own = s.own();
+        that(own != null && own.member().equals(member) && s.staff().equals(member) && own.skin().equals(member), s.id() + " brings " + member);
+        that(!Set.of("misato", "ritsuko", "fuyutsuki", "maya", "hyuga", "aoba", "operator").contains(own.skin()) && !StaffAuthorityR25.allows("operator", own.skin(), "launch")
+                && !StaffAuthorityR25.allows("operator", own.skin(), "prepare") && !StaffAuthorityR25.allows("operator", own.skin(), "recover")
+                && !StaffAuthorityR25.allows("operator", own.skin(), "city_rise"), member + " can be given no order");
+        for (int k = 0; k < 3; k++) that(own.post()[k] > bounds[k] && own.post()[k] < bounds[k + 3], member + " is posted in the room");
+        that(own.post()[0] >= walk[0] && own.post()[0] < walk[2] + 1 && own.post()[2] >= walk[1] && own.post()[2] < walk[3] + 1 && own.post()[1] == s.feet()[1],
+                member + " is posted where people may walk");
+        that(posts.add((int) Math.floor(own.post()[0]) + "," + (int) Math.floor(own.post()[2])), member + " has a post of his own");
+
+        // The keypad his hands go to, where the scope unit's model has it.
+        var numbers = raw.getAsJsonObject(scope).getAsJsonArray("keypad");
+        double[] box = new double[6];
+        for (int k = 0; k < 6; k++) box[k] = numbers.get(k).getAsDouble();
+        double[] point = DeckPartsR66.point(new DeckPartsR66.Control("keypad", 0, box, (char) 0, 0, null, 45), turns);
+        for (int k = 0; k < 3; k++) that(Math.abs(s.console()[k] + point[k] - s.reach()[k]) < .01, s.id() + " touches the keypad where it is drawn, axis " + k);
+        float[] t = StaffReachR66.local(s.reach()[0] - s.sit()[0], s.reach()[1] - s.sit()[1] + StaffReachR66.SEAT_DROP, s.reach()[2] - s.sit()[2], s.yaw());
+        that(StaffReachR66.reachable(t), s.id() + ": the keypad is in reach from the seat");
+        for (float width : new float[] {StaffReachR66.SHOULDER, StaffReachR66.SHOULDER_SLIM})
+        {
+            float lean = StaffReachR66.leanFor(t, StaffReachR66.handFor(t), width);
+            that(lean >= 0 && lean <= .36F, s.id() + ": the arm gets to the keypad without hunching");
+            float[] neck = StaffReachR66.lean(0, 0, 0, lean, 0);
+            that(-neck[2] + 4 <= -t[2] + 1, s.id() + ": the face stays off the panel");
+            for (int hand = -1; hand <= 1; hand += 2)
+            {
+                float typing = StaffReachR66.leanFor(StaffArmsR66.key(t, hand), hand, width);
+                that(typing >= 0 && typing <= .36F, s.id() + ": hand " + hand + " gets to the keys");
+            }
+        }
+        // The seat's back, in the authored frame (the sitter faces +x +z): every box above the cushion ends behind his own.
+        double hips = 8 + pull * Math.sqrt(.5);
+        for (double[] b : DeckPartsR66.part("deck_seat_diag").collision())
+            if (b[4] > StaffReachR66.SEAT_DROP * 16 - 2 + .01) that((b[3] + b[5] - 2 * hips) * Math.sqrt(.5) <= -2 + .01, s.id() + ": the seat's back is behind his own");
     }
 
     private static void refused(String text, String what)

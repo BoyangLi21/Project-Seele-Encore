@@ -26,19 +26,25 @@ public final class DeckFittingsR66
 {
     private DeckFittingsR66() {}
 
-    /** The sitter faces FACING (towards the desk the seat stands at). The cushion is lower than the office chair's. */
+    /**
+     * The sitter faces FACING (towards the desk the seat stands at), turned {@code turn} degrees of yaw on for the seat
+     * of a 45 degree corner unit. The cushion is lower than the office chair's.
+     */
     public static final class Seat extends DeckPartBlockR66
     {
-        public Seat(String partName, Properties properties)
+        private final float turn;
+
+        public Seat(String partName, Properties properties, float turn)
         {
             super(partName, properties);
+            this.turn = turn;
         }
 
         @Override
         public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit)
         {
             // (the cushion is 4 sixteenths up, the office chair's 11 with -0.1)
-            return NervOfficeChairBlock.sit(level, pos, player, state.getValue(FACING), -0.54);
+            return NervOfficeChairBlock.sit(level, pos, player, state.getValue(FACING).toYRot() + turn, -0.54);
         }
     }
 

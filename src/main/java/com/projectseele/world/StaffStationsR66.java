@@ -27,15 +27,22 @@ public final class StaffStationsR66
      * {@code feet} it is a post with no console: its holder stays where he stands and presses nothing.
      * {@code sit}: he walks to {@code feet}, the stand beside his seat, and sits down there, his soles at this point.
      * {@code keep}: he is at the console whenever the room is awake, not only while something is going on.
+     * {@code own}: the station brings its own operator, who is on no roster; {@code staff} is then his member id.
      */
     public record Station(String id, String staff, String role, double[] feet, float yaw, double[] reach, int[] console,
-                          int[] seat, boolean seated, boolean walk, double[] visit, boolean crew, double[] sit, boolean keep)
+                          int[] seat, boolean seated, boolean walk, double[] visit, boolean crew, double[] sit, boolean keep, Own own)
     {
         public boolean hasConsole()
         {
             return feet != null && reach != null;
         }
     }
+
+    /**
+     * An operator of the table's own: member id (his dialogue profile is his skin's), the name over his head, the
+     * skin, and the post he stands at, facing {@code yaw}, while nothing is going on. Never saved, he orders nothing.
+     */
+    public record Own(String member, String name, String skin, double[] post, float yaw) {}
 
     /**
      * One room. {@code headquarters}: its numbers are in the S20 frame and take the headquarters' offset; else they
@@ -76,9 +83,19 @@ public final class StaffStationsR66
                 var s = item.getAsJsonObject();
                 String name = s.get("id").getAsString(), role = s.get("role").getAsString();
                 require(ids.add(id + "/" + name) && StaffCuesR66.ROLES.contains(role), "station " + id + "/" + name);
-                var station = new Station(name, s.has("staff") ? s.get("staff").getAsString() : "", role, numbers(s, "feet", 3),
+                Own own = null;
+                if (s.has("own"))
+                {
+                    var o = s.getAsJsonObject("own");
+                    own = new Own(o.get("member").getAsString(), o.get("name").getAsString(), o.get("skin").getAsString(), numbers(o, "post", 3),
+                            o.has("yaw") ? o.get("yaw").getAsFloat() : 0);
+                    require(own.member().matches("[a-z0-9_]{1,40}") && own.skin().matches("[a-z0-9_]{1,40}") && !own.name().isBlank()
+                            && own.name().length() <= 24 && own.post() != null && ids.add("own:" + own.member()), name + " has no operator of its own to bring");
+                    require(!s.has("staff") && !flag(s, "crew"), name + " is held by one person only");
+                }
+                var station = new Station(name, own != null ? own.member() : s.has("staff") ? s.get("staff").getAsString() : "", role, numbers(s, "feet", 3),
                         s.has("yaw") ? s.get("yaw").getAsFloat() : 0, numbers(s, "reach", 3), whole(s, "console", 3), whole(s, "seat", 3),
-                        flag(s, "seated"), flag(s, "walk"), numbers(s, "visit", 3), flag(s, "crew"), numbers(s, "sit", 3), flag(s, "keep"));
+                        flag(s, "seated"), flag(s, "walk"), numbers(s, "visit", 3), flag(s, "crew"), numbers(s, "sit", 3), flag(s, "keep"), own);
                 require(station.feet() != null || !station.staff().isEmpty(), name + " names neither a place nor a person");
                 require(!station.hasConsole() || station.console() != null, name + " has a reach point and no console block");
                 require(!station.walk() || station.feet() != null && !station.seated(), name + " cannot walk");
@@ -86,6 +103,9 @@ public final class StaffStationsR66
                 require(station.sit() == null || Math.abs(station.sit()[1] - station.feet()[1]) < 1e-6
                         && Math.hypot(station.sit()[0] - station.feet()[0], station.sit()[2] - station.feet()[2]) <= 1.5, name + " sits too far from where he stands");
                 require(!station.keep() || station.walk(), name + " keeps a console he does not walk to");
+                // (his post is where he walks from: he needs a console to walk to, on the floor he stands on)
+                require(own == null || station.walk() && station.hasConsole() && Math.abs(own.post()[1] - station.feet()[1]) < 1e-6,
+                        name + ": an operator of the table's own walks from his post to his console");
                 stations.add(station);
             }
             var bounds = numbers(r, "bounds", 6);

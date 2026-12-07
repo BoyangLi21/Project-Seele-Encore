@@ -13,19 +13,29 @@ public final class StaffCuesR66
 {
     /** Station roles of the table (StaffStationsR66). */
     public static final String LAUNCH = "launch", TRANSPORT = "transport", ENTRY = "entry", SCIENCE = "science",
-            COMMAND = "command", DEPUTY = "deputy", ALL = "*";
-    public static final List<String> ROLES = List.of(LAUNCH, TRANSPORT, ENTRY, SCIENCE, COMMAND, DEPUTY);
+            COMMAND = "command", DEPUTY = "deputy", COMMS = "comms", ARMAMENT = "armament", ALL = "*";
+    public static final List<String> ROLES = List.of(LAUNCH, TRANSPORT, ENTRY, SCIENCE, COMMAND, DEPUTY, COMMS, ARMAMENT);
     public static final int CITY_STILL = 0, CITY_LOWERING = 1, CITY_RAISING = 2;
 
     /** One reading of the records. {@code mission} is the operation under way, "" without one. */
     public record Facts(List<Status> units, boolean alert, String mission, int city, int shots, boolean gunReady)
     {
-        /** Something is going on: the operators man their consoles. */
+        /**
+         * Something is going on: the operators man their consoles. An alarm, an operation, the city on the move, and
+         * any sortie from its first preparation to the end of its recovery: a Unit out on the surface counts, with or
+         * without an operation (owner, 2026-12-07: "有时候没有任务玩家也会决定出击").
+         */
         public boolean busy()
         {
             if (alert || !mission.isEmpty() || city != CITY_STILL) return true;
-            for (Status s : units) if (s.underWay() || s == Status.COMBAT || s == Status.BERSERK) return true;
+            for (Status s : units) if (sortie(s)) return true;
             return false;
+        }
+
+        /** A Unit that is not at rest in its cage: under way, out, fighting, or lying out there without power. */
+        public static boolean sortie(Status s)
+        {
+            return s.underWay() || s == Status.DEPLOYED || s == Status.COMBAT || s == Status.BERSERK || s == Status.NO_POWER;
         }
     }
 
@@ -67,14 +77,17 @@ public final class StaffCuesR66
         return switch (h.event())
         {
             case UNIT -> unit(h.status());
-            case ALERT_ON -> List.of(press(TRANSPORT, 0), press(ENTRY, 12), press(LAUNCH, 24), look(SCIENCE, 4), look(COMMAND, 0), look(DEPUTY, 8));
-            case ALERT_OFF -> List.of(press(TRANSPORT, 0), look(COMMAND, 6));
-            case CITY_DOWN, CITY_UP -> List.of(press(TRANSPORT, 0), press(LAUNCH, 16), look(COMMAND, 10), look(DEPUTY, 0));
-            case CITY_SET -> List.of(press(TRANSPORT, 0), report(TRANSPORT, 30));
-            case YASHIMA_BEGIN -> List.of(press(TRANSPORT, 0), press(LAUNCH, 10), press(ENTRY, 20), point(COMMAND, 0), report(SCIENCE, 12));
+            // (comms: the lines and the scopes; armament: the armament buildings, which ride with the city)
+            case ALERT_ON -> List.of(press(TRANSPORT, 0), press(COMMS, 6), press(ENTRY, 12), press(ARMAMENT, 18), press(LAUNCH, 24), look(SCIENCE, 4),
+                    look(COMMAND, 0), look(DEPUTY, 8));
+            case ALERT_OFF -> List.of(press(TRANSPORT, 0), press(COMMS, 8), look(COMMAND, 6));
+            case CITY_DOWN, CITY_UP -> List.of(press(TRANSPORT, 0), press(ARMAMENT, 8), press(LAUNCH, 16), look(COMMAND, 10), look(DEPUTY, 0));
+            case CITY_SET -> List.of(press(TRANSPORT, 0), report(ARMAMENT, 16), report(TRANSPORT, 30));
+            case YASHIMA_BEGIN -> List.of(press(TRANSPORT, 0), press(COMMS, 6), press(LAUNCH, 10), press(ENTRY, 20), point(COMMAND, 0), report(SCIENCE, 12));
             case YASHIMA_SHOT -> List.of(press(LAUNCH, 0), look(ALL, 26));
-            case YASHIMA_READY -> List.of(press(ENTRY, 0), press(TRANSPORT, 8), report(SCIENCE, 14));
-            case OPERATION_OVER -> List.of(press(LAUNCH, 0), press(ENTRY, 14), report(TRANSPORT, 20), look(COMMAND, 0), look(DEPUTY, 10));
+            case YASHIMA_READY -> List.of(press(ENTRY, 0), press(TRANSPORT, 8), report(SCIENCE, 14), report(COMMS, 22));
+            case OPERATION_OVER -> List.of(press(LAUNCH, 0), press(COMMS, 6), press(ENTRY, 14), press(ARMAMENT, 18), report(TRANSPORT, 20), look(COMMAND, 0),
+                    look(DEPUTY, 10));
         };
     }
 
@@ -82,7 +95,7 @@ public final class StaffCuesR66
     {
         return switch (status)
         {
-            case PREPARING -> List.of(point(COMMAND, 0), press(LAUNCH, 4), look(SCIENCE, 8));
+            case PREPARING -> List.of(point(COMMAND, 0), press(LAUNCH, 4), look(SCIENCE, 8), press(COMMS, 12));
             case ENTRY -> List.of(press(ENTRY, 0), report(SCIENCE, 16));
             case DRAINING -> List.of(press(ENTRY, 0), look(SCIENCE, 6));
             case GATES -> List.of(press(TRANSPORT, 0), look(LAUNCH, 10));
@@ -91,13 +104,13 @@ public final class StaffCuesR66
             case LAUNCH_STANDBY -> List.of(press(LAUNCH, 0), report(ENTRY, 10), report(SCIENCE, 20));
             case LAUNCHING -> List.of(press(LAUNCH, 0), point(COMMAND, 0), look(ALL, 26));
             case OUTLET -> List.of(press(TRANSPORT, 0), look(COMMAND, 4));
-            case DEPLOYED -> List.of(press(LAUNCH, 0), report(TRANSPORT, 14));
-            case COMBAT -> List.of(press(ENTRY, 0), look(ALL, 26));
-            case AIRLIFT_WAIT, AIRLIFT -> List.of(press(TRANSPORT, 0), look(LAUNCH, 10));
-            case RECOVERING -> List.of(press(TRANSPORT, 0), press(LAUNCH, 12), look(COMMAND, 8));
+            case DEPLOYED -> List.of(press(LAUNCH, 0), press(ARMAMENT, 8), report(TRANSPORT, 14), report(COMMS, 22));
+            case COMBAT -> List.of(press(ENTRY, 0), press(ARMAMENT, 6), look(ALL, 26));
+            case AIRLIFT_WAIT, AIRLIFT -> List.of(press(TRANSPORT, 0), press(COMMS, 6), look(LAUNCH, 10));
+            case RECOVERING -> List.of(press(TRANSPORT, 0), press(COMMS, 6), press(LAUNCH, 12), look(COMMAND, 8));
             case STOWING -> List.of(press(ENTRY, 0), report(SCIENCE, 14));
             case RESETTING, CANCELLED -> List.of(press(LAUNCH, 0), press(ENTRY, 10));
-            case FAULT, NO_POWER, BERSERK -> List.of(press(ENTRY, 0), press(TRANSPORT, 6), report(SCIENCE, 8), look(ALL, 34));
+            case FAULT, NO_POWER, BERSERK -> List.of(press(ENTRY, 0), press(TRANSPORT, 6), report(SCIENCE, 8), report(COMMS, 14), look(ALL, 34));
             case STANDBY -> List.of(press(ENTRY, 0));
             case NONE -> List.of();
         };
