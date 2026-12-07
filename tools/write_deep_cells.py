@@ -26,6 +26,8 @@ import numpy as np
 from install_r53_carrier_trays import stopped_world
 
 REGION = 'dimensions/projectseele/geofront/region'
+# --staff-floor: the whole blocks a post's floor may be changed between (the R66 command deck)
+STAFF_FLOOR = {'minecraft:white_concrete', 'projectseele:clear_glass', 'projectseele:nerv_floor_panel', 'projectseele:deck_grating'}
 # R65 item 42: the old glass stair shaft (x -191..-175, z 81..97) and two floating slabs stand partly in city lift
 # spaces (original96/66 lowered, raised and hatch; original96/2 raised). These 528 cells, written out as (x, z, y from,
 # y to) columns, are the only ones there that may be cleared, and only from these blocks (--item42-city-lift-obstructions).
@@ -361,7 +363,14 @@ def apply(a):
         from map_pipeline.lift_protection import load as lift_protection
         lift_protection(a.world).assert_positions(positions)
     from map_pipeline.launch_protection import load as launch_protection
-    launch = launch_protection(a.world, allow_air_shaft=a.allow_air_shaft)
+    launch = launch_protection(a.world, allow_air_shaft=a.allow_air_shaft, staff_floor=a.staff_floor)
+    if a.staff_floor:
+        # Under a member of staff one whole floor block may become another, nothing else.
+        from map_pipeline.launch_protection import read_json
+        under = {tuple(cell['position']) for member in read_json(a.world / 'ROOT_MECHANICAL_OWNER.json')['staff'] for cell in member['support']}
+        for x, y, z, before, after in rows:
+            if (x, y, z) in under and not (before in STAFF_FLOOR and after in STAFF_FLOOR):
+                raise SystemExit(f'{(x, y, z)}: the floor under a member of staff may only change to another whole floor block ({before} -> {after})')
     if a.allow_launch_repaint:
         # Launch tunnel walls lie inside the launch space volumes. A repaint may change their colour only: wall block
         # to wall block, never air, a hatch seal or a guide rail anchor (whose exact state the rail renderer checks).
@@ -603,6 +612,8 @@ if __name__ == '__main__':
                         help='street markings at the three surface exits: rows inside the launch space may only turn the lawn or paving '
                              'of the street layer y 80 into a marking block of the same shape, off the openings and plate slots, '
                              'never on or next to a machinery-owned cell')
+    parser.add_argument('--staff-floor', action='store_true',
+                        help="a new floor under the staff's posts: those cells may only turn from one whole floor block into another (STAFF_FLOOR)")
     parser.add_argument('--bank2-exterior', action='store_true', help='install the measured exterior cladding of the second launch bank')
     parser.add_argument('--bank2-reclad', action='store_true',
                         help='re-clad that casing: black concrete casing cells to projectseele:nerv_structural_panel only (plan_r66_silo_reclad)')

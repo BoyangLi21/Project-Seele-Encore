@@ -121,9 +121,11 @@ def airshaft_volume(gates, shafts):
     return box
 
 
-def load(world, allow_air_shaft=False):
+def load(world, allow_air_shaft=False, staff_floor=False):
     """allow_air_shaft: only for work on the remote air shaft itself (clearing its travel space,
-    rebuilding its surface door); its volume and its two gates' cells are then left unguarded."""
+    rebuilding its surface door); its volume and its two gates' cells are then left unguarded.
+    staff_floor: leave out the floor under the staff's posts. The mechanical owner lists it with a block state like a
+    machine's cell, but the game never acts on it; a cell that any machine also lists stays guarded."""
     world = Path(world)
     directory = read_json(world / AUTHORITY[0])
     owner = read_json(world / AUTHORITY[1])
@@ -161,7 +163,7 @@ def load(world, allow_air_shaft=False):
             for item in value:
                 gather(item, points)
     # Native support blocks, every door collision layer, and receiver seats.
-    gather(owner)
+    gather({key: item for key, item in owner.items() if key != 'staff'} if staff_floor else owner)
     gather(read_json(world / 'launch_hatch_layers_r54.json'))
     for binding in directory['runtime']['bindings']:
         gather(binding.get('cells', []))
