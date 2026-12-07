@@ -296,6 +296,8 @@ public final class StaffConsoleDirectorR66
             npc.assign(who.member(), who.name(), "operator", who.skin(), cell);
             npc.stationYaw(who.yaw());
             npc.moveTo(post.x, post.y, post.z, who.yaw(), 0);
+            // (crew(): he is never let fall onto his floor, and a path is made only for somebody on the ground)
+            npc.setOnGround(true);
             npc.yBodyRot = who.yaw();
             npc.setYHeadRot(who.yaw());
             if (level.noCollision(npc) && level.addFreshEntity(npc)) state.own.put(station.id(), npc);

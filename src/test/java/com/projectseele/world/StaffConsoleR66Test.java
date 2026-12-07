@@ -444,7 +444,7 @@ public final class StaffConsoleR66Test
     private static final Set<String> STAFF_CALLS = Set.of("work", "workWalk", "endWork", "walkOnly", "atWork", "free", "busy", "greetedWithin", "crew", "isCrew",
             "assign", "station", "stationYaw", "memberId", "getUUID", "setUUID", "getRandom", "isRemoved", "isAlive", "isPassenger", "discard", "position",
             "blockPosition", "getBoundingBox", "getEyePosition", "getX", "getY", "getZ", "getEyeY", "getYRot", "setYRot", "getXRot", "setXRot", "getYHeadRot",
-            "setYHeadRot", "setPos", "moveTo", "distanceToSqr", "getNavigation", "getMoveControl", "setNoAi", "setDeltaMovement");
+            "setYHeadRot", "setPos", "moveTo", "distanceToSqr", "getNavigation", "getMoveControl", "setNoAi", "setDeltaMovement", "setOnGround");
 
     /** Of the world: look at blocks and people, make a sound, add a crew extra. No block is set, used, powered or updated. */
     private static final Set<String> WORLD_CALLS = Set.of("players", "getServer", "getWorldPath", "getLevel", "getTickCount", "hasChunkAt", "getBlockState",
