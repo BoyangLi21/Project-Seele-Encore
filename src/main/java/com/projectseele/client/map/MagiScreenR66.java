@@ -39,7 +39,7 @@ public final class MagiScreenR66
 {
     public static final ResourceLocation ID = new ResourceLocation(ProjectSeele.MODID, "command_magi_r66"),
             MAIN_ID = new ResourceLocation(ProjectSeele.MODID, "command_magi_main_r66");
-    private static final long ROOM_NANOS = 1_500_000_000L, PAINT_MILLIS = 33, MAIN_MOST = 3_500, OPEN = 130;
+    private static final long ROOM_NANOS = 1_500_000_000L, PAINT_MILLIS = 33, MAIN_MOST = MagiR66.MAIN_TICKS * 50L, OPEN = 130;
 
     /** One vote for both screens: the count and the result are the same on them at every moment. */
     private static final MagiStageR66 STAGE = new MagiStageR66();
@@ -58,7 +58,12 @@ public final class MagiScreenR66
     {
         long now = Util.getMillis();
         // (first word after some time away: nothing comes in, it stands as it is)
-        if (!inRoom()) STAGE.settle(state);
+        if (!inRoom())
+        {
+            STAGE.settle(state);
+            opened = main ? now : 0;
+            closing = 0;
+        }
         else if (main && !told)
         {
             STAGE.play(state, now);
@@ -79,8 +84,8 @@ public final class MagiScreenR66
     public static float main()
     {
         if (opened == 0 || mainPainted == null) return 0;
-        long now = Util.getMillis(), end = closing == 0 ? opened + MAIN_MOST : Math.min(closing, opened + MAIN_MOST);
-        return Mth.clamp(Math.min((now - opened) / (float) OPEN, 1 - (now - end) / (float) OPEN), 0, 1);
+        long now = Util.getMillis(), end = closing == 0 ? opened + MAIN_MOST : Math.min(closing + OPEN, opened + MAIN_MOST);
+        return Mth.clamp(Math.min((now - opened) / (float) OPEN, (end - now) / (float) OPEN), 0, 1);
     }
 
     @SubscribeEvent
@@ -107,7 +112,7 @@ public final class MagiScreenR66
             packed = !packed;
             sidePainted = mainPainted = null;
         }
-        if (opened != 0 && (now > opened + MAIN_MOST + OPEN || closing != 0 && now > closing + OPEN))
+        if (opened != 0 && (now >= opened + MAIN_MOST || closing != 0 && now > closing + OPEN))
         {
             opened = closing = 0;
             mainPainted = null;
@@ -148,17 +153,17 @@ public final class MagiScreenR66
         poses.translate(centre.x - camera.x, centre.y - camera.y, centre.z - camera.z);
         poses.mulPose(Axis.YP.rotationDegrees(at.yaw()));
         poses.mulPose(Axis.XP.rotationDegrees(at.pitch()));
-        poses.scale(1, Math.max(.015F, shown), 1);
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         RenderType type = ModelRenderTypesR49.commandScreen(id);
         VertexConsumer consumer = buffers.getBuffer(type);
         Matrix4f pose = poses.last().pose();
         Matrix3f normal = poses.last().normal();
-        float hw = at.width() / 2, hh = at.height() / 2;
-        vertex(consumer, pose, normal, -hw, -hh, off, 0, 0);
-        vertex(consumer, pose, normal, hw, -hh, off, 1, 0);
-        vertex(consumer, pose, normal, hw, hh, off, 1, 1);
-        vertex(consumer, pose, normal, -hw, hh, off, 0, 1);
+        float hw = at.width() / 2, hh = at.height() * shown / 2;
+        float v0 = (1 - shown) / 2, v1 = 1 - v0;
+        vertex(consumer, pose, normal, -hw, -hh, off, 0, v0);
+        vertex(consumer, pose, normal, hw, -hh, off, 1, v0);
+        vertex(consumer, pose, normal, hw, hh, off, 1, v1);
+        vertex(consumer, pose, normal, -hw, hh, off, 0, v1);
         buffers.endBatch(type);
         poses.popPose();
     }

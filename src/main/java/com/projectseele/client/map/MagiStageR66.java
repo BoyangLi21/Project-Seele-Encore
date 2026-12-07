@@ -6,18 +6,10 @@ import com.projectseele.world.MagiR66;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * R66: how the MAGI screen's votes come in over time. A new motion clears the ring; the computers then flash and stamp
- * their votes one after another, the count following; with the last one in, an approval lights the ring up together and
- * a refusal turns the screen red three times. A single vote that changes later is stamped alone. Readings that change
- * without changing a vote are simply shown.
- * <p>
- * No flashes come faster than 2.5 a second: stamps stand GAP apart whatever the state does, and the red ones RED.
- * Times are milliseconds. Pure: MagiR66Test runs it.
- */
+/** Times the three independent stamps and the short pulse on the sealed result. Durations are milliseconds. */
 public final class MagiStageR66
 {
-    public static final long FIRST = 150, GAP = 400, STAMP = 140, FLASH = 320, DECIDE = 300, LIT = 800, RED = 400;
+    public static final long FIRST = 110, GAP = 420, STAMP = 170, FLASH = 230, DECIDE = 240, LIT = 560, RED = 460;
     public static final int RED_FLASHES = 3;
 
     private MagiR66.State state;
@@ -28,6 +20,7 @@ public final class MagiStageR66
     private long decideAt;
     private MagiR66.Result resultBefore;
     private boolean staged;
+    private long lastShownStamp = Long.MIN_VALUE / 2;
 
     public MagiR66.State state()
     {
@@ -45,10 +38,11 @@ public final class MagiStageR66
         state = value;
         java.util.Arrays.fill(stampAt, Long.MIN_VALUE / 2);
         decideAt = Long.MIN_VALUE / 2;
+        lastShownStamp = Long.MIN_VALUE / 2;
         staged = false;
     }
 
-    /** The whole vote from an empty ring. */
+    /** The whole vote from three unmarked seals. */
     public void play(MagiR66.State value, long now)
     {
         state = null;
@@ -65,8 +59,13 @@ public final class MagiStageR66
     {
         MagiR66.Result shown = fresh ? null : now >= decideAt ? state.result() : resultBefore;
         // Votes still to come keep their turn, and a new one waits for them.
-        long next = now + FIRST;
-        for (int i = 0; i < stampAt.length; i++) next = Math.max(next, stampAt[i] + GAP);
+        long next = Math.max(now + FIRST, lastShownStamp + GAP);
+        for (long at : stampAt)
+        {
+            // A new motion cancels future stamps belonging to the previous one.
+            if (at <= now) lastShownStamp = Math.max(lastShownStamp, at);
+            if (!fresh || at <= now) next = Math.max(next, at + GAP);
+        }
         boolean changed = false;
         for (int i = 0; i < stampAt.length; i++)
         {
@@ -108,13 +107,13 @@ public final class MagiStageR66
             MagiR66.Vote vote = age >= 0 ? c.vote() : before[i];
             if (vote == MagiR66.Vote.OK) votes++;
             sectors.add(new Sector(MagiR66.COMPUTERS[i], vote == null ? Tone.WAIT : Tone.of(vote), vote == null ? "" : word(vote),
-                    c.reads() + " " + c.value(), fade(age, STAMP), fade(age, FLASH)));
+                    c.reads(), c.value(), fade(age, STAMP), fade(age, FLASH)));
         }
         long decided = now - decideAt;
         MagiR66.Result result = decided >= 0 ? state.result() : resultBefore == null ? MagiR66.Result.WAIT : resultBefore;
         boolean news = staged && decided >= 0 && result != resultBefore;
         boolean refused = result == MagiR66.Result.REFUSED;
-        boolean alarm = news && refused && decided < RED * RED_FLASHES && decided % RED < RED / 2;
+        boolean alarm = news && refused && decided < RED * RED_FLASHES && decided % RED < 130;
         float lit = news && (result == MagiR66.Result.GO || result == MagiR66.Result.NORMAL || result == MagiR66.Result.ANGEL) ? fade(decided, LIT) : 0;
         return new MagiPictureR66(state.title(), state.headline(), state.done() / (float) MagiR66.TICKS, tone(result), List.copyOf(sectors), votes,
                 word(result), english(result), state.rows(), lit, alarm);

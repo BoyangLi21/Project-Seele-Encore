@@ -87,7 +87,7 @@ public final class MagiR66Test
 
         // Its letters are all in the picture.
         JsonObject glyphs = JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/projectseele/magi_r66/glyphs.json"))).getAsJsonObject().getAsJsonObject("glyphs");
-        StringBuilder said = new StringBuilder("MAGIVOTES3/3");
+        StringBuilder said = new StringBuilder("ＭＡＧＩ·MAGIVOTES3/3");
         for (String name : MagiR66.COMPUTERS) said.append(name);
         for (Vote vote : Vote.values()) said.append(MagiStageR66.word(vote));
         for (Result result : Result.values()) said.append(MagiStageR66.word(result)).append(MagiStageR66.english(result));
@@ -147,6 +147,16 @@ public final class MagiR66Test
                 lastStamp = t;
             }
         }
+        // The server can replace a motion before its first stamp. The abandoned sequence
+        // must not consume the three seconds granted to the actual main-screen motion.
+        stage.play(go, 40000);
+        stage.play(cooling, 40025);
+        stage.play(go, 40050);
+        stage.play(cooling, 40075);
+        check(stage.picture(40075 + MagiStageR66.FIRST).sectors().get(0).word().equals("承認"),
+                "the replacement motion starts its own sequence");
+        check(stage.picture(42950).result().equals("否決") && !stage.moving(42950),
+                "the new result settles while it still owns the main screen");
         System.out.println("MagiR66Test: " + checks + " checks passed");
     }
 }
