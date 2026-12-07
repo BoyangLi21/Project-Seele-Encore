@@ -51,6 +51,10 @@ public final class CommandShaderLightR39
             // texture just re-created at the broadcast's size) and hid the Angel wherever terrain lay behind it.
             holder.getMethod("uniform1i",frequency,String.class,IntSupplier.class).invoke(uniforms,perFrame,"seeleCavernOwnsDepth",
                     (IntSupplier)()->GeoFrontDomeFarViewR65.suppressDistantHorizons()||EvaCommandFeedClient.isBroadcastRenderPass() ? 1 : 0);
+            FarShadowR66.register();
+            holder.getMethod("uniform1i",frequency,String.class,IntSupplier.class).invoke(uniforms,perFrame,"seeleFarShadow",(IntSupplier)FarShadowR66::ready);
+            holder.getMethod("uniform1f",frequency,String.class,java.util.function.DoubleSupplier.class).invoke(uniforms,perFrame,"seeleFarShadowX",(java.util.function.DoubleSupplier)FarShadowR66::cornerX);
+            holder.getMethod("uniform1f",frequency,String.class,java.util.function.DoubleSupplier.class).invoke(uniforms,perFrame,"seeleFarShadowZ",(java.util.function.DoubleSupplier)FarShadowR66::cornerZ);
         }
         catch(ReflectiveOperationException failure){throw new IllegalStateException("Pinned Oculus command-light binding changed",failure);}
     }
