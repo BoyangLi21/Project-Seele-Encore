@@ -94,6 +94,8 @@ public final class CommandRoomR66
     /** The pilot feeds with the battle screens off, one per Unit. */
     public final List<Panel> feeds;
     public final Panel track;
+    /** The MAGI screen (MagiScreenR66); its main-screen version takes the broadcast's place. */
+    public final Panel magi;
     /** The flat MAGI tactical map where there is no hologram (null where there is one). */
     public final Panel tactical;
     /** Light bands drawn on the walls; null where the room's own glass bands are found in the world (CommandAlarmR66). */
@@ -103,7 +105,7 @@ public final class CommandRoomR66
     public final double beaconBaseY;
 
     private CommandRoomR66(String name, boolean headquarters, Panel broadcast, List<Panel> alerts, float frameGap,
-                           float frameWidth, List<Panel> feeds, Panel track, Panel tactical, List<Band> bands,
+                           float frameWidth, List<Panel> feeds, Panel track, Panel magi, Panel tactical, List<Band> bands,
                            List<Beacon> beacons, double beaconBaseY)
     {
         this.name = name;
@@ -114,6 +116,7 @@ public final class CommandRoomR66
         this.frameWidth = frameWidth;
         this.feeds = feeds;
         this.track = track;
+        this.magi = magi;
         this.tactical = tactical;
         this.bands = bands;
         this.beacons = beacons;
@@ -137,13 +140,15 @@ public final class CommandRoomR66
         // Where the owner drew it on his screenshot from (28, -502, 290) on 2026-12-07: between the main screen's right
         // edge and its old place (x 10.8, upright at z 308), under the right alert panel, leaning as the broadcast does.
         Panel track = new Panel(12.4D, -416.2D, 314.0D, 6.4F, 9.5F, yaw, pitch);
+        // The MAGI screen mirrors it about the main screen's middle.
+        Panel magi = new Panel(2 * CommandScreensR66.BROADCAST_X - track.x(), track.y(), track.z(), track.width(), track.height(), yaw, pitch);
         Beacon[] beacons = new Beacon[CommandAlarmR66.beacons()];
         for (int i = 0; i < beacons.length; i++)
         {
             double[] at = CommandAlarmR66.beacon(i);
             beacons[i] = new Beacon(at[0], at[1], at[2] > 0 ? 0.0F : 180.0F);
         }
-        return new CommandRoomR66("s20", true, broadcast, alerts, 0.06F, 0.22F, List.of(feeds), track, null, null,
+        return new CommandRoomR66("s20", true, broadcast, alerts, 0.06F, 0.22F, List.of(feeds), track, magi, null, null,
                 List.of(beacons), CommandAlarmR66.BEACON_BASE_Y);
     }
 
@@ -173,10 +178,14 @@ public final class CommandRoomR66
         float panelWidth = height * PANEL_ASPECT, gap = 0.35F;
         double side = width / 2.0D + gap + panelWidth / 2.0D;
         List<Panel> alerts = List.of(broadcast.beside(-side, panelWidth, height), broadcast.beside(side, panelWidth, height));
-        float feedWidth = 6.8F, feedHeight = feedWidth * FEED_ASPECT;
+        // The MAGI screen hangs on the wall's free north end, left of the alert panels, its top level with the broadcast's.
+        Panel magi = new Panel(RESERVE_SCREEN_X, top - 2.8D, RESERVE_WALL_NORTH + .25D + 1.89D, 3.78F, 5.6F, yaw, 0.0F);
+        // The feeds share what is left of the wall with the same margin at its south end (6.8 wide until the MAGI screen).
+        float feedWidth = 5.9F, feedHeight = feedWidth * FEED_ASPECT;
+        double feedsFrom = RESERVE_WALL_NORTH + .25D + 3.78D + .12D, feedsTo = RESERVE_WALL_SOUTH - .25D;
         Panel[] feeds = new Panel[3];
         for (int i = 0; i < 3; i++)
-            feeds[i] = new Panel(RESERVE_SCREEN_X, top - feedHeight / 2.0D, centreZ + (i - 1) * 7.4D, feedWidth, feedHeight, yaw, 0.0F);
+            feeds[i] = new Panel(RESERVE_SCREEN_X, top - feedHeight / 2.0D, (feedsFrom + feedsTo) / 2.0D + (i - 1) * (feedsTo - feedsFrom - feedWidth) / 2.0D, feedWidth, feedHeight, yaw, 0.0F);
         Panel track = corner(246.0D, RESERVE_AXIS_Z + 14.3D);
         Panel tactical = corner(246.0D, RESERVE_AXIS_Z - 14.3D);
         // Bands along the top of the side walls' black between the pillars; beacons over the two front runs.
@@ -190,7 +199,7 @@ public final class CommandRoomR66
         double reach = CommandAlarmR66.BEACON_REACH;
         List<Beacon> beacons = List.of(new Beacon(236.5D, 376.0D + reach, -90.0F), new Beacon(244.5D, 376.0D + reach, -90.0F),
                 new Beacon(236.5D, 415.0D - reach, 90.0F), new Beacon(244.5D, 415.0D - reach, 90.0F));
-        return new CommandRoomR66("reserve", false, broadcast, alerts, 0.04F, 0.10F, List.of(feeds), track, tactical,
+        return new CommandRoomR66("reserve", false, broadcast, alerts, 0.04F, 0.10F, List.of(feeds), track, magi, tactical,
                 List.of(bands), beacons, -454.3D);
     }
 

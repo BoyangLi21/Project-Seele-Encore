@@ -3522,6 +3522,12 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         return true;
     }
 
+    /** The pilot holds the trigger (server side; MagiServerR66 only looks). */
+    public boolean chargingHeldR66()
+    {
+        return this.chargingHeld;
+    }
+
     public void setChargingHeld(boolean held)
     {
         this.chargingHeld = held && !this.isPilotControlLocked()

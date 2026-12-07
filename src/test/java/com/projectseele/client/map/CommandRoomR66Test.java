@@ -63,6 +63,10 @@ public final class CommandRoomR66Test
         CommandRoomR66.Panel t = s20.track;
         check(near(t.x(), 12.4D) && near(t.y(), -416.2D) && near(t.z(), 314.0D) && t.width() == 6.4F && t.height() == 9.5F
                 && t.yaw() == 180.0F && t.pitch() == CommandScreensR66.SLOPE_PITCH, "The S20 route screen stands in the owner's red box (2026-12-07) and leans as the broadcast does");
+        CommandRoomR66.Panel g = s20.magi;
+        check(near(g.x(), 43.6D) && near(g.y(), t.y()) && near(g.z(), t.z()) && g.width() == t.width() && g.height() == t.height()
+                && g.yaw() == t.yaw() && g.pitch() == t.pitch(), "The S20 MAGI screen mirrors the route screen about the main one");
+        check(Math.abs(g.width() / g.height() - MagiFaceR66.TALL_W / (double) MagiFaceR66.TALL_H) < 0.01, "The MAGI screen has its picture's proportions");
         check(s20.tactical == null && s20.bands == null, "The S20 room has its hologram and finds its glass bands in the world");
         check(s20.beacons.size() == CommandAlarmR66.beacons() && s20.beaconBaseY == CommandAlarmR66.BEACON_BASE_Y,
                 "The S20 room keeps its four beacons");
@@ -86,6 +90,7 @@ public final class CommandRoomR66Test
         List<CommandRoomR66.Panel> wall = new java.util.ArrayList<>(hall.alerts);
         wall.add(b);
         wall.addAll(hall.feeds);
+        wall.add(hall.magi);
         for (CommandRoomR66.Panel p : wall)
         {
             double[] x = span(p, 0), y = span(p, 1), z = span(p, 2);
@@ -109,6 +114,11 @@ public final class CommandRoomR66Test
         }
         for (int i = 0; i + 1 < hall.feeds.size(); i++)
             check(span(hall.feeds.get(i + 1), 2)[0] - span(hall.feeds.get(i), 2)[1] > 0.3, "The pilot feeds stand apart");
+        double[] mz = span(hall.magi, 2);
+        check(span(hall.alerts.get(0), 2)[0] - mz[1] > 0.1 && span(hall.feeds.get(0), 2)[0] - mz[1] > 0.1,
+                "The hall's MAGI screen keeps clear of the alert panels and the feeds");
+        check(Math.abs(hall.magi.width() / hall.magi.height() - MagiFaceR66.TALL_W / (double) MagiFaceR66.TALL_H) < 0.01
+                && Math.abs(b.width() / b.height() - MagiFaceR66.WIDE_W / (double) MagiFaceR66.WIDE_H) < 0.01, "Both MAGI pictures keep their proportions in the hall");
         CommandRoomR66.Panel track = hall.track, map = hall.tactical;
         check(track.width() == 4.4F && track.height() == 6.5F && map.width() == 4.4F && map.height() == 6.5F,
                 "The corner screens are 4.4 x 6.5");

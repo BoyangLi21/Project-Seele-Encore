@@ -24,6 +24,8 @@ import net.minecraft.world.phys.Vec3;
 public final class LaunchTrackR66
 {
     public static final int BANKS = 3;
+    /** The exits of banks 1, 2 and 3. */
+    public static final String[] EXITS = {"GEOFRONT", "TOKYO-3", "HAKONE"};
     /** A Unit's route on the wire: its bank (1..3, 0 for no job) and whether the job is a recovery. */
     public static final int RECOVERY = 4;
     /** The bank the screen shows for a Unit without a job: the surface launch (bank 2, Tokyo-3). */

@@ -1057,6 +1057,7 @@ public final class EvaCommandFeedClient
             float main = battle ? SCREEN_VISIBILITY[0] * SCREEN_VISIBILITY[0] * (3.0F - 2.0F * SCREEN_VISIBILITY[0]) : 0.0F;
             CommandAlarmClientR66.render(event.getPoseStack(), event.getCamera(), minecraft, level, main, CommandRoomR66.S20);
             com.projectseele.client.map.CommandLaunchTrackClientR66.render(event.getPoseStack(), camera, minecraft, level, CommandRoomR66.S20);
+            com.projectseele.client.map.MagiScreenR66.render(event.getPoseStack(), camera, minecraft, level, CommandRoomR66.S20, SCREEN_VISIBILITY[0] > .5F);
         }
         if (s20 && battle)
         {
@@ -1146,7 +1147,8 @@ public final class EvaCommandFeedClient
             BattleMapClientR66.prepareMaps(minecraft, true);
             renderBroadcast(event, level, minecraft, camera, live, now, room);
         }
-        else
+        // (the feeds and the city's strip reach past the MAGI's wide screen, so they make way for it)
+        else if (com.projectseele.client.map.MagiScreenR66.main() < 1.0F || SCREEN_VISIBILITY[0] <= .5F)
         {
             for (int unit = 0; unit < 3; unit++)
             {
@@ -1177,6 +1179,7 @@ public final class EvaCommandFeedClient
         float main = battle ? SCREEN_VISIBILITY[0] * SCREEN_VISIBILITY[0] * (3.0F - 2.0F * SCREEN_VISIBILITY[0]) : 0.0F;
         CommandAlarmClientR66.render(poses, event.getCamera(), minecraft, level, main, room);
         com.projectseele.client.map.CommandLaunchTrackClientR66.render(poses, camera, minecraft, level, room);
+        com.projectseele.client.map.MagiScreenR66.render(poses, camera, minecraft, level, room, SCREEN_VISIBILITY[0] > .5F);
     }
 
     /** Receives the server-sampled fleet telemetry for the tactical board. */

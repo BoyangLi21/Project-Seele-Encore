@@ -31,6 +31,8 @@ import net.minecraft.world.level.storage.LevelResource;
 public final class TvYashimaDirectorR50
 {
     private static final TicketType<ChunkPos> TICKET=TicketType.create("tv_yashima_r50",Comparator.comparingLong(ChunkPos::toLong),100);
+    /** The position's grid switches. */
+    static final int GRID_LINES_R66=3;
     private record Controls(List<BlockPos> grid,List<BlockPos> pylons,List<BlockPos> coverPylons,List<BlockPos> supply,Map<Integer,BlockPos> recovery,BlockPos coolant,BlockPos reload,int drillStepTicks) {}
     /**
      * R65: the sockets a unit at the position takes its power from. The shield bearer (Unit-00) has sockets of its

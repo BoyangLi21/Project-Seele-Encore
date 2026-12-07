@@ -50,7 +50,7 @@ public final class SeeleNetwork
     // 102 removes the Ultraman transform's two packets, so every later packet id moves down by two.
     // 103 adds the command room's launch-track screen (ClientboundLaunchTrackR66: the board, each Unit's route, the
     // routes), which a 102 peer has no packet for.
-    private static final String PROTOCOL_VERSION = "103";
+    private static final String PROTOCOL_VERSION = "104";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
@@ -249,6 +249,9 @@ public final class SeeleNetwork
         CHANNEL.messageBuilder(ClientboundLaunchTrackR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ClientboundLaunchTrackR66::encode).decoder(ClientboundLaunchTrackR66::new)
                 .consumerMainThread(ClientboundLaunchTrackR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundMagiR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundMagiR66::encode).decoder(ClientboundMagiR66::new)
+                .consumerMainThread(ClientboundMagiR66::handle).add();
         com.projectseele.world.DeadSeaReadingR45.installBridge((player,challenge)->CHANNEL.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),new ClientboundDeadSeaReadChallengeR45(
                         challenge.nonce(),challenge.revision(),challenge.pages())));

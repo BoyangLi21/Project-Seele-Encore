@@ -134,10 +134,11 @@ public final class BattleHologramR66Test
 
         // Captions: title and pattern on the left with the Angel, the Units on the right, short lines.
         List<BattleHologramR66.Caption> captions = BattleHologramR66.captions(m, HILLS, battle, "LIVE HELI-1");
-        check(captions.get(0).column() == 0 && captions.get(0).row() == 0 && captions.get(0).text().equals("MAGI TACTICAL MAP"),
+        check(captions.get(0).column() == 0 && captions.get(0).row() == 0 && captions.get(0).text().equals("TACTICAL MAP"),
                 "The title heads the left panel");
-        check(captions.stream().anyMatch(c -> c.column() == 0 && c.text().equals("PATTERN BLUE  SACHIEL")), "The pattern line");
-        check(captions.stream().anyMatch(c -> c.column() == 0 && c.text().equals("SACHIEL  83%  AT FIELD")), "The Angel's line");
+        check(captions.stream().anyMatch(c -> c.column() == 0 && c.text().equals("PATTERN BLUE")), "The pattern line");
+        check(captions.stream().anyMatch(c -> c.column() == 0 && c.text().equals("SACHIEL 83%"))
+                && captions.stream().anyMatch(c -> c.column() == 0 && c.text().equals(" AT FIELD")), "The Angel's two lines");
         check(captions.stream().anyMatch(c -> c.column() == 1 && c.text().equals("EVA-00 85% 3:17"))
                 && captions.stream().anyMatch(c -> c.column() == 1 && c.text().equals(" DEPLOYED")), "A Unit's two lines");
         check(captions.stream().anyMatch(c -> c.column() == 1 && c.text().equals(" NO POWER GEOFRONT")),
@@ -145,11 +146,11 @@ public final class BattleHologramR66Test
         check(captions.stream().anyMatch(c -> c.column() == 0 && c.text().equals("LIVE HELI-1")
                 && c.colour() == BattleMapViewR66.RED), "The broadcast's state, red while live");
         for (BattleHologramR66.Caption c : captions)
-            check(c.text().length() <= (c.column() == 1 ? BattleHologramR66.UNIT_COLUMNS : BattleHologramR66.CAPTION_COLUMNS + 6), "Caption fits its panel: " + c.text());
+            check(c.text().length() <= (c.column() == 1 ? BattleHologramR66.UNIT_COLUMNS : BattleHologramR66.CAPTION_COLUMNS), "Caption fits its panel: " + c.text());
         check(BattleHologramR66.rowTop(0) == 0 && BattleHologramR66.rowTop(1) == 15 && BattleHologramR66.rowTop(2) == 25,
                 "The title takes a row and a half");
         check(BattleHologramR66.captions(m, HILLS, List.of(), null).stream()
-                .anyMatch(c -> c.text().equals("NO PATTERN - STANDBY")), "No Angel: standby");
+                .anyMatch(c -> c.text().equals("NO PATTERN")), "No Angel: no pattern");
         check(BattleHologramR66.label(sachiel).equals("SACHIEL 83%"), "Marker label: name and health");
         System.out.println("BattleHologramR66Test: " + checks + " checks passed.");
     }

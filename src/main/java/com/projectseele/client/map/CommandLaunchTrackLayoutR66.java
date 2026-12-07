@@ -32,7 +32,7 @@ public final class CommandLaunchTrackLayoutR66
     public static final float DOT = 3.0F;
     public static final String TITLE = "EVA LAUNCH ROUTES", NO_ROUTES = "NO ROUTE DATA", CAGE = "CAGE", HOLD = "HOLD";
     /** The exits of banks 1, 2 and 3. */
-    public static final String[] EXITS = {"GEOFRONT", "TOKYO-3", "HAKONE"};
+    public static final String[] EXITS = LaunchTrackR66.EXITS;
     /** How far a label keeps from a line, in units; an exit's name over it clears a Unit's point at the exit. */
     private static final float CLEAR = .8F, OVER_NAME = 3.4F;
     /** Room kept round the network inside the box: at the sides, over it for the exits' names, under it for the cage's and banks' marks. */

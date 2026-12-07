@@ -31,13 +31,15 @@ public final class BattleHologramR66
     /**
      * The two caption panels stand upright beside the hologram, facing the operators, over the side galleries:
      * left (the room's +X side) for the title, the pattern and the Angels, right for the Units. Top-left corners in
-     * the S20 frame; text runs toward -X. The hall is open from x 7 to 49 at this height.
+     * the S20 frame; text runs toward -X. The hall is open from x 7 to 49 at this height, but the MAGI screen and the
+     * launch-route screen stand in front of its sides (CommandRoomR66): the left panel starts where the middle seats
+     * see past the MAGI screen, the right one ends before the other.
      */
-    public static final double[] CAPTION_X = {49.0D, 18.5D};
+    public static final double[] CAPTION_X = {44.4D, 18.5D};
     public static final double CAPTION_Y = -421.0D, CAPTION_Z = 324.0D;
     public static final float CAPTION_SCALE = 0.07F;
-    /** Longest caption line: 26 characters at this scale are about 11 blocks, the width beside the hologram. */
-    public static final int CAPTION_COLUMNS = 26;
+    /** Longest line of the left panel: 18 characters at this scale are 7.5 blocks, what is left beside the hologram. */
+    public static final int CAPTION_COLUMNS = 18;
     /** Longest line of the Units' panel: past 8 blocks or so the launch-route screen covers it from the upper deck. */
     public static final int UNIT_COLUMNS = 20;
     /** Width of a static line ribbon, by kind. */
@@ -431,17 +433,18 @@ public final class BattleHologramR66
      */
     public record Caption(int column, int row, String text, int colour, float size) {}
 
-    /** An Angel in one short line: name, health, what else it reports, and where it is when off the hologram. */
-    static String compact(Contact c, boolean shown)
+    /** An Angel in two short lines: name and health; then what else it reports, and where it is when off the hologram. */
+    static List<String> angelLines(Contact c, boolean shown)
     {
-        StringBuilder line = new StringBuilder(c.name()).append("  ").append(BattleMapViewR66.percent(c.health()));
+        StringBuilder line = new StringBuilder();
         for (String part : c.status().split("  "))
         {
             if (part.isEmpty() || part.startsWith("HP")) continue;
-            line.append("  ").append(part);
+            line.append(' ').append(part);
         }
-        if (!shown) line.append(c.underground() ? "  GEOFRONT" : "  OFF MAP");
-        return line.toString();
+        if (!shown) line.append(c.underground() ? " GEOFRONT" : " OFF MAP");
+        String first = c.name() + " " + BattleMapViewR66.percent(c.health());
+        return line.isEmpty() ? List.of(first) : List.of(first, line.toString());
     }
 
     /**
@@ -472,7 +475,7 @@ public final class BattleHologramR66
     }
 
     /**
-     * The two caption panels. Left: title, pattern, each Angel and its state, then where the hologram is and the
+     * The two caption panels. Left: title, pattern, two Angels and their states, then where the hologram is and the
      * broadcast's state. Right: each Unit in two lines (unitLines), from the second row down.
      */
     public static List<Caption> captions(Mapping m, BattleMapViewR66.Terrain terrain, List<Contact> contacts,
@@ -480,8 +483,8 @@ public final class BattleHologramR66
     {
         List<Caption> rows = new java.util.ArrayList<>();
         Contact primary = BattleBroadcastR66.primary(contacts);
-        rows.add(new Caption(0, 0, "MAGI TACTICAL MAP", BattleMapViewR66.AMBER, 1.5F));
-        rows.add(new Caption(0, 1, primary == null ? "NO PATTERN - STANDBY" : "PATTERN BLUE  " + primary.name(),
+        rows.add(new Caption(0, 0, "TACTICAL MAP", BattleMapViewR66.AMBER, 1.5F));
+        rows.add(new Caption(0, 1, primary == null ? "NO PATTERN" : "PATTERN BLUE",
                 primary == null ? BattleMapViewR66.DIM : BattleMapViewR66.RED, 1));
         List<Contact> sorted = new java.util.ArrayList<>(contacts);
         sorted.sort((a, b) -> a.kind() != b.kind() ? Integer.compare(a.kind(), b.kind()) : Integer.compare(a.index(), b.index()));
@@ -491,7 +494,8 @@ public final class BattleHologramR66
             boolean shown = mark(m, terrain, c) != null;
             if (c.kind() == BattleBroadcastR66.KIND_ANGEL)
             {
-                if (left < 5) rows.add(new Caption(0, left++, BattleMapViewR66.clip(compact(c, shown), CAPTION_COLUMNS + 6), colour(c), 1));
+                if (left > 4) continue;
+                for (String text : angelLines(c, shown)) rows.add(new Caption(0, left++, BattleMapViewR66.clip(text, CAPTION_COLUMNS), colour(c), 1));
             }
             else if (right < 6)
             {
@@ -500,8 +504,9 @@ public final class BattleHologramR66
             }
         }
         Frame f = m.frame();
-        rows.add(new Caption(0, Math.max(left, 3) + 1, String.format(java.util.Locale.ROOT, "%s  X%+d Z%+d",
-                f.underground() ? "GEOFRONT" : "TOKYO-3", Math.round(f.x()), Math.round(f.z())), BattleMapViewR66.DIM, 1));
+        String at = String.format(java.util.Locale.ROOT, "X%+d Z%+d", Math.round(f.x()), Math.round(f.z()));
+        String place = (f.underground() ? "GEOFRONT " : "TOKYO-3 ") + at;
+        rows.add(new Caption(0, Math.max(left, 3) + 1, place.length() <= CAPTION_COLUMNS ? place : at, BattleMapViewR66.DIM, 1));
         if (broadcast != null)
             rows.add(new Caption(0, Math.max(left, 3) + 2, broadcast,
                     broadcast.startsWith("LIVE") ? BattleMapViewR66.RED : BattleMapViewR66.DIM, 1));

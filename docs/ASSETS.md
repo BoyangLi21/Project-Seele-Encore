@@ -81,6 +81,7 @@ R63（2026-11-10）负责人试听后重做蓄力、落点爆炸和钻击：`too
 | `textures/entity/umbilical_cable_r66.png` | 1×16 | 原创：`tools/gen_umbilical_cable_texture_r66.py` 用代码逐像素写出（黑色橡胶、一道深色槽和槽后的浅色棱边，沿电缆每 1.5 格重复一次），未使用任何图片素材；R66 脐带电缆用 |
 | `textures/entity/launch_surfacing_r66.png` | 128×256 | 原创：`tools/gen_launch_surfacing_texture_r66.py` 用代码逐像素绘制（出地面复原用：路面沥青、红黑警示斜纹、导轨钢板和铆钉、白色发光区、竖排和横排的"CAUTION"字样、红色灯罩；字是脚本里自带的 5×7 点阵），未使用任何外部素材 |
 | `textures/entity/command_alarm_r66.png` | 512×1024 | 原创：`tools/gen_command_alarm_texture_r66.py` 绘制（指挥室使徒警报用：主屏两侧的两块警报屏各一层暗面和一层发光面、六角网格、红黑警示斜纹，墙上光带的红色滤光条和光晕，旋转警灯的钢支架、灯罩、光束和眩光）。"警報""第一種戦闘配置""EMERGENCY"几个字用 Noto Serif SC / Noto Sans SC 的 Black 字重渲染成像素后拉伸（SIL Open Font License 1.1，只保留渲染出的像素，不分发字体文件）；其余全部由脚本画出，未使用任何图片素材，未使用原作画面 |
+| `textures/gui/magi_glyphs_r66.png`（字形表 `magi_r66/glyphs.json`） | 2048×1024 | 原创：`tools/gen_magi_glyphs_r66.py` 生成（两个指挥室 MAGI 屏上的字）。汉字用 Noto Serif SC 的 Black 字重，英文和数字用 Noto Sans SC 的 Black 字重压窄后渲染成像素（SIL Open Font License 1.1，只保留渲染出的像素，不分发字体文件；样图里的 Bahnschrift 没有用）。圆环、刻度、边框和颜色由 `MagiFaceR66` 在游戏里画出，排版是本项目自己的设计，未使用原作画面 |
 | 资源包 `SEELE_GreenGrassSide.zip`：`minecraft:block/grass_block_side_overlay` 及其 `_n`、`_s`（R63r 起，负责人批准） | 128×128，LabPBR 1.3 | 原创：`tools/gen_green_grass_side.py` 程序生成（固定种子的可平铺噪声，亮度按 SEELE 地形包草顶面的平均值对齐，未复制任何像素），不含 Mojang 或其他资源包的贴图；随项目按 MIT 发布 |
 
 欢迎社区高清重绘（资源包可直接覆盖）。

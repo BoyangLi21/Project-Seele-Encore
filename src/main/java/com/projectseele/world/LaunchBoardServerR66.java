@@ -192,6 +192,12 @@ public final class LaunchBoardServerR66
         return lastBoard != null && tick >= lastRead && tick - lastRead <= LaunchBoardR66.SAMPLE_TICKS ? lastBoard : read(server, tick);
     }
 
+    /** The Unit's route as the last read found it (LaunchTrackR66.choice). */
+    static int choice(int variant)
+    {
+        return CHOICE[variant];
+    }
+
     static LaunchBoardR66.Board read(MinecraftServer server, long tick)
     {
         ServerLevel level = server.getLevel(GeoFrontCommands.GEOFRONT);
