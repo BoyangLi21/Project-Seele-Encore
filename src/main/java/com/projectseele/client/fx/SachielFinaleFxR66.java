@@ -88,6 +88,8 @@ public final class SachielFinaleFxR66
     private static final int MOST = 3;
     /** A camera this far below the ground point is under the ground: it gets no light, no flash and a muffled sound. */
     private static final double BURIED = 90;
+    /** What is left of Ramiel is gone by then: the entity after 20 ticks, its distant picture when the server's next word comes. */
+    private static final int BODY_TICKS = 60;
     /** How far Ramiel's blast is heard after each tick (blocks): two seconds late at the Yashima position. */
     private static final double SOUND_SPEED = 55;
     /** The finale's blast under Ramiel's own subtitle; only the client plays it, so it is in no registry. */
@@ -266,6 +268,22 @@ public final class SachielFinaleFxR66
         surgeAt = core;
         surgeK = Mth.clamp(k, 0, 1);
         surgeBeat = Mth.clamp(beat, 0, 1);
+    }
+
+    /**
+     * How far Ramiel's fireball has closed over the body it came out of, from 0 to 1 (covered); 0 without a blast there.
+     * {@code half}: from the core to the tips of the closed crystal. The fire's sprites reach a little past its radius.
+     */
+    public static float swallowed(Vec3 core, float half, float partialTick)
+    {
+        if (world == null || Minecraft.getInstance().level != world || SeeleConfig.FX_INTENSITY.get() <= 0) return 0;
+        for (Blast blast : BLASTS)
+        {
+            float t = world.getGameTime() - blast.started + partialTick;
+            if (blast.ramiel() && t >= 0 && t < BODY_TICKS && blast.core().closerThan(core, 16 + half * .5F))
+                return (float) Math.min(1, fireballRadius(t) * 1.15 * blast.scale / Math.max(1, half));
+        }
+        return 0;
     }
 
     @SubscribeEvent
