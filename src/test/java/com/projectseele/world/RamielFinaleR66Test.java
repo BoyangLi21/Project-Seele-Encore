@@ -38,17 +38,16 @@ public final class RamielFinaleR66Test
         check(!new ClientboundCrossExplosionPacket(plain).isRamiel(), "An ordinary cross stays one");
 
         // The broadcast: a watcher in the command room, almost under the Angel, with the world loaded 240 blocks round.
-        double[] look = {30.5, 75 + cross * 0.5, 355.5};
         BattleBroadcastR66.CameraRange held = (x, z) -> Math.hypot(x - 30, z - 300) <= 240;
-        BattleBroadcastR66.Shot shot = BattleBroadcastR66.finale(7, 1000, look, cross, (x, z) -> 80, held);
-        BattleBroadcastR66.Pose pose = shot.pose(look[0], look[1], look[2], 1000);
+        BroadcastGiantR66.View view = BroadcastGiantR66.finale(7, 1000, 30.5, 75, 355.5, cross, (x, z) -> 80, held);
+        BattleBroadcastR66.Pose pose = view.shot().pose(view.x(), view.y(), view.z(), 1000);
         check(held.holds(pose.x(), pose.z()), "The camera stands where the drawing client has the world loaded");
-        check(shot.number() == 7 && shot.drift() == 0 && shot.fov() <= BattleBroadcastR66.FINALE_FOV, "One still shot within the widest lens");
-        double half = shot.distance() * Math.tan(Math.toRadians(shot.fov() / 2));
-        check(half > cross * (CrossExplosionFX.CROSS_ARM_AT - 0.5) + 40, "The arms are inside the picture: " + half);
-        // Someone standing far out lets the camera back off until the beam is nearly whole.
-        BattleBroadcastR66.Shot far = BattleBroadcastR66.finale(8, 0, look, cross, (x, z) -> 80, BattleBroadcastR66.ANYWHERE);
-        check(far.distance() > shot.distance() && far.fov() < shot.fov(), "With more world loaded the camera stands farther off");
+        check(view.shot().number() == 7 && view.shot().drift() == 0 && view.shot().fov() <= BroadcastGiantR66.WIDEST, "One still shot within the widest lens");
+        check(BroadcastGiantR66Test.shows(pose, 30.5, 75, 355.5), "The street under the blast is in the picture");
+        check(BroadcastGiantR66Test.shows(pose, 30.5, 75 + cross * CrossExplosionFX.CROSS_ARM_AT, 355.5), "and the cross's arms");
+        // Someone standing far out lets the camera back off until the whole cross is in.
+        BroadcastGiantR66.View far = BroadcastGiantR66.finale(8, 0, 30.5, 75, 355.5, cross, (x, z) -> 80, BattleBroadcastR66.ANYWHERE);
+        check(BroadcastGiantR66Test.shows(far.shot().pose(far.x(), far.y(), far.z(), 0), 30.5, 75 + cross, 355.5), "With more world loaded the whole cross is in the picture");
         System.out.println("RamielFinaleR66Test: " + checks + " checks");
     }
 }

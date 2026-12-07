@@ -74,9 +74,13 @@ public final class BattleMapDirectorR66
     private static final int FALLEN_TICKS = 200;
     private static RamielEntity fallen;
     private static long fallenUntil;
-    private static double[] fallenLook;
+    /** Where its core broke (x, z), the ground there, and how tall the cross stands. */
+    private static double[] fallenAt;
     private static double fallenCross;
     private static boolean fallenShot;
+    /** The set-up of the current shot of a giant Angel; null for the ordinary cameras. */
+    private static BroadcastGiantR66.View giantView;
+    private static long lastEngaged = Long.MIN_VALUE / 2;
 
     private BattleMapDirectorR66() {}
 
@@ -86,7 +90,7 @@ public final class BattleMapDirectorR66
         fallen = angel;
         fallenUntil = angel.level().getGameTime() + FALLEN_TICKS;
         fallenCross = com.projectseele.fx.CrossExplosionFX.CROSS_HEIGHT * com.projectseele.fx.CrossExplosionFX.ramielScale(core.y - ground);
-        fallenLook = new double[] {core.x, ground + fallenCross * 0.5D, core.z};
+        fallenAt = new double[] {core.x, ground, core.z};
         fallenShot = false;
     }
 
@@ -114,6 +118,7 @@ public final class BattleMapDirectorR66
         SAMPLED.clear();
         DECLINED.clear();
         fallen = null;
+        giantView = null;
         shot = null;
         shotSubject = null;
         shotHeld = false;
@@ -159,18 +164,22 @@ public final class BattleMapDirectorR66
             Entity subject = sampled(primary);
             if (subject != null && stillShown(subject))
             {
-                look = fallenLook;
-                if (!fallenShot || shot == null)
+                if (!fallenShot || shot == null || giantView == null)
                 {
-                    shot = BattleBroadcastR66.finale(++shotNumber, now, look, fallenCross,
-                            primary.underground() ? (x, z) -> Double.NaN : ground(level), cameraRange(level, primary));
+                    cut(BroadcastGiantR66.finale(++shotNumber, now, fallenAt[0], fallenAt[1], fallenAt[2], fallenCross,
+                            primary.underground() ? (x, z) -> Double.NaN : ground(level), cameraRange(level, primary)), now);
                     fallenShot = true;
                     shotSubject = null;
-                    lastCut = now;
                 }
+                look = giantView.look();
+            }
+            else if (BroadcastGiantR66.giant(primary))
+            {
+                look = updateGiantShot(level, primary, now, cameraRange(level, primary));
             }
             else
             {
+                giantView = null;
                 look = BattleBroadcastR66.lookPoint(primary, contacts);
                 updateShot(level, primary, contacts, look, now, cameraRange(level, primary));
             }
@@ -216,7 +225,7 @@ public final class BattleMapDirectorR66
             String name = EntityType.getKey(entity.getType()).getPath().toUpperCase(Locale.ROOT);
             String status = "HP " + percent(health) + (!entity.isAlive() ? "" : entity instanceof RamielEntity
                     ? (fieldDown ? "  CORE EXPOSED" : "  AT FIELD") : fieldDown ? "" : "  AT FIELD");
-            int flags = (fieldDown ? BattleBroadcastR66.FIELD_DOWN : 0)
+            int flags = (fieldDown ? BattleBroadcastR66.FIELD_DOWN : 0) | ramielFlags(level, entity)
                     | (entity.getY() < BattleBroadcastR66.SURFACE_Y ? BattleBroadcastR66.UNDERGROUND : 0);
             out.add(new BattleBroadcastR66.Contact(BattleBroadcastR66.KIND_ANGEL, index++, entity.getX(),
                     entity.getY(), entity.getZ(), entity.getBbHeight(), health, flags, name, status));
@@ -290,6 +299,71 @@ public final class BattleMapDirectorR66
         shotHeld = BattleBroadcastR66.heldThroughout(shot, look, range);
         shotSubject = subject;
         lastCut = now;
+    }
+
+    private static int ramielFlags(ServerLevel level, Entity entity)
+    {
+        if (!(entity instanceof RamielEntity ramiel) || !ramiel.isAlive()) return 0;
+        return (ramiel.isCharging() || ramiel.getBeamTicks() > 0 || ramiel.isExposed() || cannoneer(level) != null ? BattleBroadcastR66.ENGAGED : 0)
+                | (ramiel.isDrilling() ? BattleBroadcastR66.DRILLING : 0);
+    }
+
+    /** The Unit charging the positron cannon, if one is. */
+    private static EvaUnit01Entity cannoneer(ServerLevel level)
+    {
+        for (int variant = EvaUnit01Entity.UNIT_00; variant <= EvaUnit01Entity.UNIT_02; variant++)
+        {
+            EvaUnit01Entity unit = EvaLogisticsDirector.canonicalUnit(level, variant);
+            if (unit != null && unit.getCannonCharge() > 0) return unit;
+        }
+        return null;
+    }
+
+    private static void cut(BroadcastGiantR66.View view, long now)
+    {
+        giantView = view;
+        shot = view.shot();
+        lastCut = now;
+    }
+
+    /**
+     * The cameras of an Angel as big as Yashima's Ramiel (BroadcastGiantR66). They stand where they were set up and do
+     * not follow its hovering. A charge cuts to the fire line at once; that shot lasts until the exchange is over.
+     */
+    private static double[] updateGiantShot(ServerLevel level, BattleBroadcastR66.Contact primary, long now,
+                                            BattleBroadcastR66.CameraRange range)
+    {
+        Entity entity = sampled(primary);
+        UUID subject = entity == null ? null : entity.getUUID();
+        boolean newSubject = shot == null || giantView == null || !java.util.Objects.equals(subject, shotSubject);
+        if (newSubject) lastEngaged = Long.MIN_VALUE / 2;
+        if ((primary.flags() & BattleBroadcastR66.ENGAGED) != 0) lastEngaged = now;
+        double[] aim = aim(level, entity);
+        boolean engaged = aim != null && now - lastEngaged <= BroadcastGiantR66.LINGER_TICKS;
+        boolean onLine = !newSubject && shot.kind() == BroadcastGiantR66.FIRE_LINE;
+        BattleBroadcastR66.HeightField ground = ground(level);
+        boolean blocked = !newSubject && now - lastCut >= MIN_CUT_TICKS
+                && (!BattleBroadcastR66.clear(shot, giantView.look(), ground, now)
+                    || shotHeld && !BattleBroadcastR66.held(shot, giantView.look(), range, now));
+        boolean expired = !newSubject && !onLine && now - shot.start() >= BattleBroadcastR66.SHOT_TICKS;
+        if (!newSubject && !blocked && !expired && engaged == onLine) return giantView.look();
+        shotNumber = newSubject ? 0 : shotNumber + 1;
+        cut(engaged ? BroadcastGiantR66.fireLine(shotNumber, now, primary, aim[0], aim[1], ground, range)
+                : BroadcastGiantR66.next(shotNumber, now, primary, (primary.flags() & BattleBroadcastR66.DRILLING) != 0, ground, range), now);
+        shotHeld = BattleBroadcastR66.heldThroughout(shot, giantView.look(), range);
+        shotSubject = subject;
+        return giantView.look();
+    }
+
+    /** Where Ramiel's fight is: what its beam hit, its target, the Unit charging the cannon, else the Yashima firing position. */
+    private static double[] aim(ServerLevel level, Entity entity)
+    {
+        if (!(entity instanceof RamielEntity ramiel)) return null;
+        if (ramiel.getBeamTicks() > 0) return new double[] {ramiel.getBeamEnd().x, ramiel.getBeamEnd().z};
+        if (ramiel.getTarget() != null) return new double[] {ramiel.getTarget().getX(), ramiel.getTarget().getZ()};
+        EvaUnit01Entity unit = cannoneer(level);
+        if (unit != null) return new double[] {unit.getX(), unit.getZ()};
+        return TvEncounterSitesR45.site(level, "ramiel").map(site -> new double[] {site.hero().x, site.hero().z}).orElse(null);
     }
 
     /** How far from the Angel a client still holds it: its view distance, or the Angel's tracking range if shorter. */

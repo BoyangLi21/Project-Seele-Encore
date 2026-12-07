@@ -62,7 +62,7 @@ public final class CommandRoomR66Test
         }
         CommandRoomR66.Panel t = s20.track;
         check(near(t.x(), 12.4D) && near(t.y(), -416.2D) && near(t.z(), 314.0D) && t.width() == 6.4F && t.height() == 9.5F
-                && t.yaw() == 180.0F && t.pitch() == 0.0F, "The S20 route screen stays at placement B");
+                && t.yaw() == 180.0F && t.pitch() == CommandScreensR66.SLOPE_PITCH, "The S20 route screen stands in the owner's red box (2026-12-07) and leans as the broadcast does");
         check(s20.tactical == null && s20.bands == null, "The S20 room has its hologram and finds its glass bands in the world");
         check(s20.beacons.size() == CommandAlarmR66.beacons() && s20.beaconBaseY == CommandAlarmR66.BEACON_BASE_Y,
                 "The S20 room keeps its four beacons");

@@ -79,13 +79,15 @@ public final class BattleMapClientR66
     {
         long now = net.minecraft.Util.getNanos();
         flags = packet.flags;
+        // A cut goes straight to the new shot's look point; within a shot the point is eased between packets.
+        boolean cut = shot == null || packet.shot == null || shot.start() != packet.shot.start() || shot.kind() != packet.shot.kind();
         shot = packet.shot;
         contacts = packet.contacts;
         packetNanos = now;
         if (packet.shot != null)
         {
             double[] next = {packet.lookX, packet.lookY, packet.lookZ};
-            lookFrom = lookTo == null ? next : look(now);
+            lookFrom = lookTo == null || cut ? next : look(now);
             lookTo = next;
             lookNanos = now;
         }
