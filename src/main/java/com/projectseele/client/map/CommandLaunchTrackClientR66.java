@@ -13,10 +13,7 @@ import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.math.Axis;
 import com.projectseele.ProjectSeele;
 import com.projectseele.client.FacilityFrameClientR52;
-import com.projectseele.client.Keybinds;
-import com.projectseele.client.cockpit.PlugDisplayR66;
 import com.projectseele.client.render.ModelRenderTypesR49;
-import com.projectseele.config.SeeleConfig;
 import com.projectseele.world.LaunchBoardR66;
 import com.projectseele.world.LaunchTrackR66;
 import net.minecraft.Util;
@@ -29,7 +26,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
@@ -37,7 +33,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix3f;
@@ -69,7 +64,7 @@ public final class CommandLaunchTrackClientR66
     private static final int SCALE = 4;
     private static final long ROOM_NANOS = 1_500_000_000L, GLIDE_MILLIS = 50;
     private static final int AMBER = 0xFFE8A058, MUTED = 0xFFBCC8C4, GREY = 0xFF8A8178, RED = 0xFFF16B51, GREEN = 0xFFA6C49A,
-            ORANGE = 0xFFFF7A00, GROUND = 0xF00A1012, INK = 0xFF080C0E, RULE = 0xFF465050, HINT = 0xFF6E7A78,
+            ORANGE = 0xFFFF7A00, GROUND = 0xF00A1012, INK = 0xFF080C0E, RULE = 0xFF465050,
             NETWORK_WIDE = 0xFF3A4242, NETWORK = 0xFF5C6462, BREAK = 0xFFC8C4B4, BANK = 0xFF969284, HATCH = 0xFF968C78,
             HATCH_TICK = 0xFF6E685C, STEP_EDGE = 0xFF3C4242, WHERE = 0xFF969284, HELD_DARK = 0xFF6E5A3C;
     /** The Units' colours: 00 orange, 01 purple, 02 red, as the cockpit's board and the room's feeds have them. */
@@ -84,8 +79,9 @@ public final class CommandLaunchTrackClientR66
     private static boolean layoutUnicode;
     private static final float[] SHOWN_AT = new float[LaunchBoardR66.UNITS];
     private static boolean placed;
-    /** How much of the screen shows (it fades in and out with its key). */
+    /** How much of the screen shows (it fades in and out with its switch). */
     private static float shown;
+    private static boolean on = true;
     private static long seen, lastFrame, painted;
     private static int paintedKey;
     private static TextureTarget target;
@@ -104,9 +100,10 @@ public final class CommandLaunchTrackClientR66
         }
     }
 
-    public static boolean on()
+    /** The server's switch for it: the key on the corner console at the bridge (DeckLampsR66.ROUTES), one for everybody. */
+    public static void setOn(boolean value)
     {
-        return SeeleConfig.COMMAND_LAUNCH_TRACK.get();
+        on = value;
     }
 
     /** A command room drew its screens for this client a moment ago. */
@@ -126,26 +123,6 @@ public final class CommandLaunchTrackClientR66
         seen = painted = 0;
     }
 
-    /**
-     * Before the cockpit board's handler, which takes every click of the key it sees: in a plug the key is that board's,
-     * so a click is taken here only in the room and out of a plug.
-     */
-    @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void keys(TickEvent.ClientTickEvent event)
-    {
-        if (event.phase != TickEvent.Phase.END) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !inRoom() || PlugDisplayR66.replacesOverlays(mc)) return;
-        while (Keybinds.LAUNCH_BOARD.consumeClick())
-        {
-            boolean next = !on();
-            SeeleConfig.COMMAND_LAUNCH_TRACK.set(next);
-            SeeleConfig.COMMAND_LAUNCH_TRACK.save();
-            mc.gui.setOverlayMessage(next ? Component.translatable("hud.projectseele.launch_track.on")
-                    : Component.translatable("hud.projectseele.launch_track.off", Keybinds.LAUNCH_BOARD.getTranslatedKeyMessage()), false);
-        }
-    }
-
     /** Before the frame, outside the world's passes: the fade, the points' glide, and the face painted when it is due. */
     @SubscribeEvent
     public static void beforeFrame(TickEvent.RenderTickEvent event)
@@ -158,11 +135,11 @@ public final class CommandLaunchTrackClientR66
         if (mc.level == null || mc.player == null || !inRoom())
         {
             // Out of the room: back in, the screen stands as its key left it and the points where the board says.
-            shown = on() ? 1 : 0;
+            shown = on ? 1 : 0;
             placed = false;
             return;
         }
-        shown += ((on() ? 1 : 0) - shown) * ease(dt, .14F);
+        shown += ((on ? 1 : 0) - shown) * ease(dt, .14F);
         if (board != null)
         {
             for (int i = 0; i < LaunchBoardR66.UNITS; i++)
@@ -188,8 +165,7 @@ public final class CommandLaunchTrackClientR66
             ProjectSeele.LOGGER.info("R66 launch track screen: layout (routes {})", layout.empty() ? "none" : "network of EVA-0" + layout.reference);
         }
         long now = Util.getMillis();
-        int key = Objects.hash(board, Arrays.hashCode(CHOICES), layout, Keybinds.LAUNCH_BOARD.getTranslatedKeyMessage().getString(),
-                blinking() && now / 250 % 2 == 0);
+        int key = Objects.hash(board, Arrays.hashCode(CHOICES), layout, blinking() && now / 250 % 2 == 0);
         for (float at : SHOWN_AT) key = key * 31 + Math.round(at * 400);
         if (painted != 0 && (key == paintedKey || now - painted < GLIDE_MILLIS)) return;
         paint(mc, now);
@@ -321,10 +297,7 @@ public final class CommandLaunchTrackClientR66
             fill(0, 0, W, H, GROUND);
             fill(0, 0, 1, H, AMBER);
             fill(1, 0, 30, 1, AMBER);
-            String hint = "[" + Keybinds.LAUNCH_BOARD.getTranslatedKeyMessage().getString() + "]";
-            float hintWidth = width(hint, 5.5F);
-            text(hint, W - 3, 3.2F, HINT, 5.5F, RIGHT);
-            float titleSize = Math.min(7.5F, (W - 5 - 3 - hintWidth - 4) * 8 / Math.max(1, font.width(TITLE)));
+            float titleSize = Math.min(7.5F, (W - 5 - 5) * 8 / Math.max(1, font.width(TITLE)));
             text(TITLE, 5, 2.4F, AMBER, titleSize, LEFT);
             fill(5, 11.9F, W - 5, 12.15F, RULE);
 

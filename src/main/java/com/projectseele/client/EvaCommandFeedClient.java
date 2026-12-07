@@ -629,6 +629,8 @@ public final class EvaCommandFeedClient
                     ? 1.0F : 0.0F;
         }
         lastScreenTransitionNanos = net.minecraft.Util.getNanos();
+        com.projectseele.client.map.CommandLaunchTrackClientR66.setOn(
+                (visibleMask & 1 << com.projectseele.world.NervCommandDisplayState.ROUTE_SCREEN) != 0);
     }
 
     private static void updateCommandScreenTransitions()

@@ -43,12 +43,12 @@ public final class DeckPartsR66Test
     }
 
     /**
-     * What NervOperationsConsole.handleDeckControl knows: the old buttons, one id each; and the room's light switch on
+     * What NervOperationsConsole.handleDeckControl knows: the old buttons, one id each; the launch-route screen's key; and the room's light switch on
      * the commander's desk, which is its own block's business (DeckFittingsR66.LightSwitch).
      */
     private static Set<String> orders()
     {
-        var ids = new HashSet<String>(Set.of("screen_unit00", "screen_unit01", "screen_unit02", "screen_tactical", "screen_city", "armament_deploy", "armament_recall",
+        var ids = new HashSet<String>(Set.of("screen_unit00", "screen_unit01", "screen_unit02", "screen_tactical", "screen_city", "screen_routes", "armament_deploy", "armament_recall",
                 "city_rise", "city_lower", "command_lights"));
         for (int unit = 0; unit < 3; unit++)
             for (String what : new String[] {"geofront", "surface", "hakone", "recover", "cancel_launch"}) ids.add("unit0" + unit + "_" + what);

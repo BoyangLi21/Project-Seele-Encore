@@ -12,7 +12,7 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * R66: where the rebuilt bridge's consoles stand in the first command room, and their lamps. A console's STATUS is
  * set here from what is really so: the Unit's route phase for the recovery and launch strips, the screen's own switch
- * for the display strips. Once a second, and only while somebody is in the room; a console that is not there (the old
+ * for the display strips and the corner unit with the route screen's key. Once a second, and only while somebody is in the room; a console that is not there (the old
  * bridge, or a world of another layout) is simply not found.
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID)
@@ -25,6 +25,8 @@ public final class DeckLampsR66
     public static final BlockPos CITY = new BlockPos(27, Y + 3, 278), LIGHTS = new BlockPos(29, Y + 3, 278);
     /** The display strips from x 26 to 30: the screen each one switches (NervCommandDisplayState). */
     private static final int[] SCREENS = {3, 2, NervCommandDisplayState.CITY_SCREEN, 1, 0};
+    /** The corner unit with the route screen's key (owner, 2026-12-07: 24 -502 288). */
+    public static final BlockPos ROUTES = new BlockPos(24, Y, 288);
     private static final int NEAR = 48;
 
     private DeckLampsR66() {}
@@ -56,6 +58,7 @@ public final class DeckLampsR66
             refresh(level, frame.apply(launch(unit)));
         }
         for (int i = 0; i < SCREENS.length; i++) refresh(level, frame.apply(new BlockPos(26 + i, Y, 290)));
+        refresh(level, frame.apply(ROUTES));
     }
 
     /** Sets one console's lamps now (after a key of it was pressed, so the answer shows at once). */
@@ -70,6 +73,7 @@ public final class DeckLampsR66
         {
             case "display" -> part.unit() >= 0 && part.unit() < SCREENS.length
                     && NervCommandDisplayState.get(level.getServer()).isVisible(SCREENS[part.unit()]) ? 1 : 0;
+            case "scope" -> NervCommandDisplayState.get(level.getServer()).isVisible(NervCommandDisplayState.ROUTE_SCREEN) ? 1 : 0;
             case "recover" -> DeckPartsR66.recoverLamp(EvaLogisticsDirector.status(level, part.unit()).phase());
             case "launch" -> DeckPartsR66.launchLamp(EvaLogisticsDirector.status(level, part.unit()).phase());
             default -> state.getValue(DeckConsoleBlockR66.STATUS);

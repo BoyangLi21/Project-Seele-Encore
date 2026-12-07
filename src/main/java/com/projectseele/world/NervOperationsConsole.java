@@ -64,6 +64,13 @@ public final class NervOperationsConsole
         int unit=id.length()>7&&id.startsWith("unit0")&&id.charAt(6)=='_'?id.charAt(5)-'0':-1;
         if(unit>2)return false;
         String rest=unit<0?id:id.substring(7);
+        if(id.equals("screen_routes"))
+        {
+            var displays=NervCommandDisplayState.get(level.getServer());
+            boolean on=displays.toggle(NervCommandDisplayState.ROUTE_SCREEN);displays.broadcast(level);
+            player.displayClientMessage(Component.translatable("hud.projectseele.launch_track."+(on?"on":"off")),true);
+            return true;
+        }
         if(unit>=0&&NervOutletControlsR53.TARGETS.contains(rest))
         {
             if(!NervRouteRuntimeR52.claimed(level))return false;

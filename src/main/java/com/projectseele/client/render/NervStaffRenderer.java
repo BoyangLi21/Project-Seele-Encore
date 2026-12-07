@@ -22,8 +22,6 @@ public final class NervStaffRenderer extends MobRenderer<NervStaffEntity,PlayerM
             int packed=entity.gesture();
             boolean working=com.projectseele.world.StaffGestureR66.working(packed);
             rightArm.visible=leftArm.visible=rightSleeve.visible=leftSleeve.visible=true;
-            // (the model is shared: what the game's own animation does not set back is set back here)
-            body.x=body.z=head.x=head.z=body.zRot=0;
             if(entity.arms==null){if(!working)return;entity.arms=new com.projectseele.world.StaffArmsR66();}
             var arms=entity.arms;
             if(!working&&!arms.drawn)return;
@@ -46,6 +44,9 @@ public final class NervStaffRenderer extends MobRenderer<NervStaffEntity,PlayerM
         @Override public void setupAnim(NervStaffEntity entity,float swing,float amount,float time,float yaw,float pitch)
         {
             float sit=net.minecraft.util.Mth.lerp(time-entity.tickCount,entity.sitO,entity.sit);
+            // The model is shared, and the game sets back neither of these: it must happen before super copies the body
+            // into the jacket and the head into the hat, or the outer layer keeps the lean of whoever was drawn before.
+            body.x=body.z=head.x=head.z=body.zRot=0;
             super.setupAnim(entity,swing,amount,time,yaw,pitch);
             // R66: on a low seat StaffLegLayerR66 draws the legs with knees, and the hands lie on the thighs.
             rightLeg.visible=leftLeg.visible=rightPants.visible=leftPants.visible=sit<=0;

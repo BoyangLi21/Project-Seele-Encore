@@ -393,12 +393,13 @@ def display_strip(index, end=None, post=None, pressed=0, on=True):
     return m
 
 
-def corner(kind, long_end='neg', pressed=0):
+def corner(kind, long_end='neg', pressed=0, on=True):
     """A corner unit on the 45 degree run. Authored along x like a straight module; every element is then turned 45
     degrees about the cell's centre, so nothing on it can slope: its top is two level terraces that follow the straight
     runs' slope, a low key shelf and an instrument shelf under the same cap. Two cells make a corner; towards the
     straight run it joins (long_end) each depth band stops where its near corner meets that run's end plane.
-    kind: 'scope', 'comm' or 'armament'."""
+    kind: 'scope', 'comm' or 'armament'. The 'neg' scope unit has the launch-route screen's key (owner, 2026-12-07:
+    "按钮可以加在24 -502 288这里"), at the end by the straight run, lit while that screen is on."""
     m = Model('corner_' + kind + ('' if kind in ('comm', 'armament') else '_a' if long_end == 'neg' else '_b'))
     s = CORNER_SHIFT
 
@@ -430,7 +431,7 @@ def corner(kind, long_end='neg', pressed=0):
     while x < bx1 - 1:
         m.box((x - 0.2, 2.6, 4.25 + s), (x + 0.2, 8.2, 4.4 + s), 'housing_dark')
         x += 4.0
-    k0, k1 = 0.9 + s, 5.1 + s          # the key shelf, front to back
+    k0, k1 = 0.9 + s, 4.3 + s          # the key shelf, front to back (from 4.4 + s the housing stands above it)
     u0, u1 = 6.2 + s, 11.4 + s         # the instrument shelf between the step and the cap
 
     def flat_screen(x0, x1, spec):
@@ -448,9 +449,12 @@ def corner(kind, long_end='neg', pressed=0):
         for cx, mats in ((11.75, ('lamp_green', 'lamp_amber')), (4.25, ('lamp_off', 'lamp_off'))):
             for i, mat in enumerate(mats):
                 m.box((cx - 0.45, up, u0 + 1.0 + i * 2.4), (cx + 0.45, up + 0.5, u0 + 1.9 + i * 2.4), mat)
-        for cx, word in ((14.0, 'RANGE'), (8.0, 'GAIN'), (2.0, 'SWEEP')):
+        if long_end == 'neg':
+            m.key(5.0, k0 + 0.95, 7.6, 1.7, 'key_amber' if on else 'key', y=lo, down=pressed == 1, cid='screen_routes', value=1, legend='ROUTES')
+            name(0.6, 9.4, k0 + 2.35, k1, lo, 'LAUNCH ROUTES')
+        for cx, word in ((14.0, 'RANGE'),) if long_end == 'neg' else ((14.0, 'RANGE'), (8.0, 'GAIN'), (2.0, 'SWEEP')):
             m.knob(cx, k0 + 1.2, y=lo, r=1.0)
-            name(cx - 2.2, cx + 2.2, k0 + 2.8, k1, lo, word)
+            name(cx - 2.2, cx + 2.2, k0 + 2.35, k1, lo, word)
         # a raised data keypad at the end that meets the other corner unit: the corner's seat looks straight at it
         kx = KEYPAD_X[long_end]
         m.box((kx, lo, k0 + 0.3), (kx + 3.3, lo + KEYPAD_TOP - 0.3, k0 + 2.6), 'housing_dark')
@@ -470,7 +474,7 @@ def corner(kind, long_end='neg', pressed=0):
         for i in range(5):
             m.box((-1.7 + i * 1.4, up + 0.3, u0 + 0.5), (-1.0 + i * 1.4, up + 0.5, u1 - 0.5), 'steel_dark')
         for i, mat in enumerate(('lamp_green', 'lamp_green', 'lamp_amber', 'lamp_off', 'lamp_off', 'lamp_off')):
-            m.box((1.0 + i * 1.6 - 0.45, lo, k0 + 3.0), (1.0 + i * 1.6 + 0.45, lo + 0.5, k0 + 3.9), mat)
+            m.box((1.0 + i * 1.6 - 0.45, lo, k0 + 2.3), (1.0 + i * 1.6 + 0.45, lo + 0.5, k0 + 3.2), mat)
         name(0.2, 9.8, k0, k0 + 1.5, lo, 'LINE 1 2 3 4 5 6')
         for i, cx in enumerate((12.0, 14.0, 16.0)):
             m.toggle(cx, k0 + 2.2, y=lo, on=i == 1)
@@ -482,7 +486,7 @@ def corner(kind, long_end='neg', pressed=0):
             m.box((-1.7 + i * 1.35, up + 0.3, u0 + 0.5), (-1.0 + i * 1.35, up + 0.45, u1 - 0.5), 'steel_dark')
         m.box((4.3, up, u1 - 1.2), (5.3, up + 0.5, u1 - 0.2), 'lamp_amber' if pressed == 1 else 'lamp_off', group='lever')
         m.box((4.3, up, u0 + 0.2), (5.3, up + 0.5, u0 + 1.2), 'lamp_amber' if pressed == 2 else 'lamp_off', group='lever')
-        name(3.5, 12.5, k0 + 2.6, k1, lo, 'ARMAMENT BLDG')
+        name(3.5, 12.5, k0 + 2.2, k1, lo, 'ARMAMENT BLDG')
         name(8.4, 16.0, k0, k0 + 1.6, lo, 'PUSH  DEPLOY')
         name(0.0, 7.6, k0, k0 + 1.6, lo, 'PULL  RECALL')
     return m
@@ -1030,8 +1034,9 @@ def build():
     for kind, long_end in (('scope', 'neg'), ('scope', 'pos'), ('comm', 'pos'), ('armament', 'neg')):
         body = corner(kind, long_end)
         name = body.name
-        emit(name + ('_body' if kind == 'armament' else ''), body, ('body',), whole=45)
-        entry = {'kind': 'console' if kind == 'armament' else 'part', 'role': kind, 'outline': CORNER_OUTLINE, 'collision': CORNER_COLLISION, 'controls': controls_of(body, 45)}
+        keyed = bool(body.controls)
+        emit(name + ('_body' if keyed else ''), body, ('body',), whole=45)
+        entry = {'kind': 'console' if keyed else 'part', 'role': kind, 'outline': CORNER_OUTLINE, 'collision': CORNER_COLLISION, 'controls': controls_of(body, 45)}
         if kind == 'scope':
             # (no key of the game's: where the corner's operator puts his hands. The box of its keys, turned 45 as the unit is)
             kx, k0 = KEYPAD_X[long_end], 0.9 + CORNER_SHIFT
@@ -1043,6 +1048,14 @@ def build():
             for p in (0, 1, 2):
                 emit('%s_lever_%d' % (name, p), corner(kind, long_end, pressed=p), ('lever',), body, whole=45)
                 rows.append(('%s_lever_%d' % (name, p), {'pressed': '0|3' if p == 0 else str(p)}))
+            states['deck_' + name] = multipart(rows)
+            items['deck_' + name] = name + '_body'
+        elif keyed:
+            rows = [(name + '_body', None)]
+            for on in (0, 1):
+                for p in (0, 1):
+                    emit('%s_key_%d_%d' % (name, on, p), corner(kind, long_end, pressed=p, on=bool(on)), ('keys',), body, whole=45)
+                    rows.append(('%s_key_%d_%d' % (name, on, p), {'status': '1|2|3' if on else '0', 'pressed': '1' if p else '0|2|3'}))
             states['deck_' + name] = multipart(rows)
             items['deck_' + name] = name + '_body'
         else:
@@ -1188,7 +1201,7 @@ def bridge_cells():
         cells[(33, Y, 287 - v)] = 'deck_launch_%02d[facing=east,%s]' % (v, idle)
     for i in range(5):
         cells[(26 + i, Y, 290)] = 'deck_display_%d[facing=south,pressed=0,status=1]' % (i + 1)
-    cells[(24, Y, 288)] = 'deck_corner_scope_a[facing=west]'
+    cells[(24, Y, 288)] = 'deck_corner_scope_a[facing=west,pressed=0,status=1]'
     cells[(25, Y, 289)] = 'deck_corner_comm[facing=west]'
     cells[(31, Y, 289)] = 'deck_corner_armament[facing=south,%s]' % idle
     cells[(32, Y, 288)] = 'deck_corner_scope_b[facing=south]'

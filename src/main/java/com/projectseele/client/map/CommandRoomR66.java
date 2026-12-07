@@ -204,6 +204,14 @@ public final class CommandRoomR66
                 List.of(bands), beacons, -454.3D);
     }
 
+    /** Whether a point is in this room: the S20 hall from its floor to its ceiling (frame coordinates), or the reserve hall. */
+    public boolean contains(double x, double y, double z)
+    {
+        return headquarters ? x >= CommandAlarmR66.HALL_WEST && x <= CommandAlarmR66.HALL_EAST && y >= -440.0D && y <= -385.0D
+                && z >= CommandAlarmR66.HALL_NORTH && z <= CommandAlarmR66.HALL_SOUTH
+                : x >= 222.0D && x <= 258.0D && y >= RESERVE_FLOOR - 1 && y <= RESERVE_CEILING + 1 && z >= 374.0D && z <= 417.0D;
+    }
+
     /** A 4.4 x 6.5 corner screen standing on y -459.9 with its centre at (x, z), turned to the middle seat. */
     private static Panel corner(double x, double z)
     {

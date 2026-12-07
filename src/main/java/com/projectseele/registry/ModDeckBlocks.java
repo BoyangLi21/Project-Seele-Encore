@@ -38,8 +38,9 @@ public final class ModDeckBlocks
         }
         for (int i = 1; i <= 5; i++)
             block("deck_display_" + i, name -> new DeckConsoleBlockR66(name, fitting().lightLevel(state -> state.getValue(DeckConsoleBlockR66.STATUS) > 0 ? 7 : 3)));
-        block("deck_corner_armament", name -> new DeckConsoleBlockR66(name, fitting().lightLevel(state -> 5)));
-        for (String name : new String[] {"deck_corner_scope_a", "deck_corner_scope_b", "deck_corner_comm"})
+        for (String name : new String[] {"deck_corner_armament", "deck_corner_scope_a"})
+            block(name, part -> new DeckConsoleBlockR66(part, fitting().lightLevel(state -> 5)));
+        for (String name : new String[] {"deck_corner_scope_b", "deck_corner_comm"})
             block(name, part -> new DeckPartBlockR66(part, fitting().lightLevel(state -> 5)));
         block("deck_rack_breaker", name -> new DeckPartBlockR66(name, fitting().lightLevel(state -> 2)));
         block("deck_rack_magi", name -> new DeckPartBlockR66(name, fitting().lightLevel(state -> 8)));

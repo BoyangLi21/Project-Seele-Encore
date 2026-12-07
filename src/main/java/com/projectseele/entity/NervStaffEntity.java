@@ -15,10 +15,12 @@ import net.minecraft.core.BlockPos;
 public final class NervStaffEntity extends PathfinderMob
 {
     private static final EntityDataAccessor<String> SKIN=SynchedEntityData.defineId(NervStaffEntity.class,EntityDataSerializers.STRING);
+    /** Who it is: the client picks a person's own skin by it (NervStaffSkins). */
+    private static final EntityDataAccessor<String> MEMBER=SynchedEntityData.defineId(NervStaffEntity.class,EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> ACTIVITY=SynchedEntityData.defineId(NervStaffEntity.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<BlockPos> PRESS_TARGET=SynchedEntityData.defineId(NervStaffEntity.class,EntityDataSerializers.BLOCK_POS);
     private static final EntityDataAccessor<Long> PRESS_START=SynchedEntityData.defineId(NervStaffEntity.class,EntityDataSerializers.LONG);
-    private String memberId="",role="technician";
+    private String role="technician";
     private BlockPos station=BlockPos.ZERO;
     private java.util.UUID requester;
     private String operation="";
@@ -41,12 +43,12 @@ public final class NervStaffEntity extends PathfinderMob
     {
         return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,.25).add(Attributes.FOLLOW_RANGE,16);
     }
-    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(SKIN,"technician");entityData.define(ACTIVITY,0);entityData.define(PRESS_TARGET,BlockPos.ZERO);entityData.define(PRESS_START,-1L);}
+    @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(SKIN,"technician");entityData.define(MEMBER,"");entityData.define(ACTIVITY,0);entityData.define(PRESS_TARGET,BlockPos.ZERO);entityData.define(PRESS_START,-1L);}
     public void assign(String id,String name,String role,String skin,BlockPos station)
     {
-        this.memberId=id;this.role=role;this.station=station;entityData.set(SKIN,skin.matches("[a-z0-9_]{1,40}")?skin:"technician");setCustomName(net.minecraft.network.chat.Component.literal(name));setCustomNameVisible(false);
+        entityData.set(MEMBER,id);this.role=role;this.station=station;entityData.set(SKIN,skin.matches("[a-z0-9_]{1,40}")?skin:"technician");setCustomName(net.minecraft.network.chat.Component.literal(name));setCustomNameVisible(false);
     }
-    public String memberId(){return memberId;}
+    public String memberId(){return entityData.get(MEMBER);}
     public String staffRole(){return role;}
     public String skin(){return entityData.get(SKIN);}
     public int activity(){return com.projectseele.world.StaffGestureR66.kind(entityData.get(ACTIVITY));}
@@ -156,7 +158,7 @@ public final class NervStaffEntity extends PathfinderMob
     @Override public boolean isPushable(){return busy();}
     @Override public void addAdditionalSaveData(CompoundTag tag)
     {
-        super.addAdditionalSaveData(tag);tag.putString("StaffId",memberId);tag.putString("StaffRole",role);tag.putString("StaffSkin",skin());tag.putLong("StaffStation",station.asLong());tag.putFloat("StaffStationYaw",stationYaw);
+        super.addAdditionalSaveData(tag);tag.putString("StaffId",memberId());tag.putString("StaffRole",role);tag.putString("StaffSkin",skin());tag.putLong("StaffStation",station.asLong());tag.putFloat("StaffStationYaw",stationYaw);
         // A reload cancels unconfirmed operations; it never repeats a physical press.
         tag.putBoolean("HadPendingStaffTask",busy());tag.putInt("StaffPressCount",pressCount);
         // R66: whoever sits at a console is found sitting there when the world is opened again.
@@ -164,7 +166,7 @@ public final class NervStaffEntity extends PathfinderMob
     }
     @Override public void readAdditionalSaveData(CompoundTag tag)
     {
-        super.readAdditionalSaveData(tag);memberId=tag.getString("StaffId");role=tag.getString("StaffRole");String s=tag.getString("StaffSkin");entityData.set(SKIN,s.matches("[a-z0-9_]{1,40}")?s:"technician");station=BlockPos.of(tag.getLong("StaffStation"));stationYaw=tag.getFloat("StaffStationYaw");pressCount=tag.getInt("StaffPressCount");pressTicks=0;finishTask();
+        super.readAdditionalSaveData(tag);entityData.set(MEMBER,tag.getString("StaffId"));role=tag.getString("StaffRole");String s=tag.getString("StaffSkin");entityData.set(SKIN,s.matches("[a-z0-9_]{1,40}")?s:"technician");station=BlockPos.of(tag.getLong("StaffStation"));stationYaw=tag.getFloat("StaffStationYaw");pressCount=tag.getInt("StaffPressCount");pressTicks=0;finishTask();
         if(tag.getBoolean("StaffSeated")){returning=false;entityData.set(ACTIVITY,com.projectseele.world.StaffGestureR66.SEATED);}
     }
 }
