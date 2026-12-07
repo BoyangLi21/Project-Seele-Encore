@@ -606,6 +606,7 @@ GeoFront 倒挂城市的楼群布局，以及后续的湖面和螺旋路线，�
 - R64 起（竖井地面舱门，perf）：`shaders/block.properties` 里草方块那一条（`block.10132=grass_block:snowy=false`）末尾加上 `projectseele:nerv_ground_hatch`（`tools/shader_ground_hatch_material.py`，可单独运行）。舱门关着时那一层是这种盖板方块，顶面画的是草；光影包不认识的方块按默认材质渲染，贴地看会比周围草地暗一块。只改这一行。
 - 对 R63r 包的结果：源 sha256 `2d8fe9400ede85903ffe5eaba53caae7911f500b8ff2ff8976a9948c49e811a3`，输出 `c084ade40c989f261ce9e07cda791b290e98fc83d69b36e90d95bc4530188072`；两个着色器文件和 perf 实测用的包逐字节相同。
 - R66 起（GeoFront 洞内日照，2026-12-02）：`shaders/lib/lighting/mainLighting.glsl` 在天光阴影回退那段后面加一段（`tools/shader_cavern_sun_r66.py`，可单独运行）。洞内是固定正午，阴影图只覆盖约 147 格（光影设置 shadowDistance 160），里面的地面和湖面照着太阳；阴影图以外原包按天光的 8 次方回退，洞里没有天光，所以 147 格外全暗，玩家身边一圈亮、外面一圈暗。改后，镜头在洞内且洞内远景在用（模组自己的 uniform `seeleCavernOwnsDepth`）时，洞底以上、金字塔和转运大厅这两个室内区域以外的表面在阴影图以外也照太阳；阴影图以内不变。只改这一个文件。对 2026-11-26 装在主客户端的包：源 sha256 `1fab648ff847717fda9ee9672d1bd98a533c918eac9106b552cf01f242d513b5`，输出 `c76cc3d5b2fdf9c64616c9429f64039c515f47eed05b6e47e557cffb89b58ce6`。模组读当前光影包里有没有这段，有就把洞内远景的湖面换成日照下的颜色，没有就照旧。
+- R66 起（GeoFront 洞内水面，2026-12-07）：`shaders/lib/lighting/mainLighting.glsl` 在室内补光那段后面再加一段（`tools/shader_cavern_water_r66.py`，可单独运行）。洞内的水原来同时有三种光：阴影图以外照着太阳，灰白；从高处看，阴影图里的水落在洞顶的影子里，深蓝；金字塔室内区域的方框盖到旁边水池的那一块用室内光，也是深蓝，带一条直边。改后，镜头在洞内且洞内远景在用时，水面近处远处用同一种光（洞内的环境光加约三成太阳光）；水纹、水深的透明感和倒影不变，LCL、地表的水和水以外的表面不变。只改这一个文件。源 sha256 `ab95983a9d049180356d84153dd5ef53be9cc35ad0602e2bffc525b08bb64d77`，输出 `04083e8a959c98c5d78c4e09afaa850e4b859534a183e733f80741f6e1e5f75f`。模组读当前光影包里有没有这段，远处湖面按对应的光着色。
 
 ## R65 原创合成：EVA 脚步、关节负载、AT 力场、警报（2026-11-22）
 
