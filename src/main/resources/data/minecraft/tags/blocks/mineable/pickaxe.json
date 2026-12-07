@@ -38,6 +38,9 @@
     "projectseele:deck_rack_comm",
     "projectseele:deck_rack_trunk",
     "projectseele:deck_rack_annunciator",
-    "projectseele:deck_hatch"
+    "projectseele:deck_hatch",
+    "projectseele:deck_commander_city",
+    "projectseele:deck_commander_mid",
+    "projectseele:deck_commander_lights"
   ]
 }

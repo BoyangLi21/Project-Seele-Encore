@@ -2,7 +2,7 @@
   "schema": "projectseele.r66.staff-stations.v1",
   "format": [
     "This is the table for the rebuilt command bridge (tools/build_command_deck_r66.py): copy it into the world folder as command_staff_r66.json when the bridge is written.",
-    "The bridge's desks are low and worked seated; until the operators are seated the three of them work the rack panels on the rear wall (z 278), standing.",
+    "The bridge's desks are low and worked seated: the three operators walk to their seats at the horseshoe, sit down and stay there while the room is awake.",
     "room.frame: s20 = numbers before the headquarters offset (this save adds y -93); world = the save's own numbers.",
     "room.bounds x0,y0,z0,x1,y1,z1: where the room's people are looked for. near: a player this close to its middle wakes it (blocks).",
     "room.screen: the point people look at. room.walk x0,z0,x1,z1: the cells they may walk on, all on one floor; leave out for no walking.",
@@ -11,16 +11,17 @@
     "station.feet / yaw: where the body stands and faces (0 south, 90 west, 180 north, -90 east). Leave feet out for a post without a console.",
     "station.reach: the point on the key or panel the fingertips touch. StaffConsoleR66Test fails if the arm cannot get there.",
     "station.console: the block that must be there (air = station skipped). seat: the same for a chair.",
-    "station.seated: sits at feet and never leaves (the hips are 0.75 above feet: give feet y about 0.6 under the cushion). walk: walks here from the post when something is going on. visit: where a colleague stands to lean over.",
+    "station.seated: sits at feet and never leaves, on a low seat (the soles at feet, the hips 0.375 above it: a cushion 0.25 up). walk: walks here from the post when something is going on. visit: where a colleague stands to lean over.",
+    "station.sit (with walk and seat): he walks to feet, the stand beside his seat, and sits down with his soles at this point, facing yaw; reach is then touched seated. keep: he is at the console whenever the room is awake, not only while something is going on.",
     "station.crew: filled by an extra unsaved operator when command_room.reserveCrew is on."
   ],
   "rooms": [
     {
       "id": "command", "frame": "s20", "bounds": [20, -412, 270, 37, -402, 293], "near": 48, "screen": [28, -405, 327], "walk": [24, 279, 32, 289],
       "stations": [
-        {"id": "launch", "staff": "hyuga", "role": "launch", "feet": [27.5, -409, 279.43], "yaw": 180, "reach": [27.5, -407.6, 278.96], "console": [27, -408, 278], "walk": true, "visit": [28.5, -409, 280.5]},
-        {"id": "transport", "staff": "aoba", "role": "transport", "feet": [29.5, -409, 279.43], "yaw": 180, "reach": [29.5, -407.6, 278.96], "console": [29, -408, 278], "walk": true},
-        {"id": "entry", "staff": "maya", "role": "entry", "feet": [28.5, -409, 279.43], "yaw": 180, "reach": [28.5, -407.6, 278.96], "console": [28, -408, 278], "walk": true},
+        {"id": "launch", "staff": "hyuga", "role": "launch", "feet": [32.5, -409, 285.5], "sit": [32.5, -409, 286.5], "yaw": -90, "reach": [33.12, -408.236, 286.5], "console": [33, -409, 286], "seat": [32, -409, 286], "walk": true, "keep": true},
+        {"id": "transport", "staff": "aoba", "role": "transport", "feet": [24.5, -409, 285.5], "sit": [24.5, -409, 286.5], "yaw": 90, "reach": [23.825, -408.213, 286.275], "console": [23, -409, 286], "seat": [24, -409, 286], "walk": true, "keep": true},
+        {"id": "entry", "staff": "maya", "role": "entry", "feet": [27.5, -409, 289.5], "sit": [28.5, -409, 289.5], "yaw": 0, "reach": [28.538, -408.236, 290.12], "console": [28, -409, 290], "seat": [28, -409, 289], "walk": true, "keep": true},
         {"id": "science", "staff": "ritsuko", "role": "science"},
         {"id": "command", "staff": "misato", "role": "command"},
         {"id": "deputy", "staff": "fuyutsuki", "role": "deputy"}

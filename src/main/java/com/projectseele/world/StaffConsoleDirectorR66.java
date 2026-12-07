@@ -55,6 +55,9 @@ public final class StaffConsoleDirectorR66
     private static final int GREETED = 120, CUE_LIFE = 110, WALK_LIMIT = 200;
     /** A player this close to a console gets its keys: whoever works there goes back to his post. */
     private static final double YIELD = 1.8;
+    /** A seat is given up to a player who comes right up to it; sitting down and getting up take this long. */
+    private static final double SEAT_YIELD = .9;
+    private static final int SLIDE_TICKS = 9;
 
     private enum Place { POST, CONSOLE, VISIT, AWAY }
 
@@ -73,6 +76,10 @@ public final class StaffConsoleDirectorR66
         Place walkTo;
         long walkSince, nextWalk, closeSince;
         Worker visited;
+        /** On his seat (the station's sit point); on the way down to it (1) or up from it (-1), and since when. */
+        boolean sat;
+        int slide;
+        long slideSince;
         /** The gesture under way, the turn it waits for, its end; the next idle one; the key's click. */
         int gesture, length;
         boolean turning;
@@ -377,7 +384,16 @@ public final class StaffConsoleDirectorR66
         if (!present(level, state, w.station)) return false;
         if (!w.walks) return true;
         Vec3 feet = at(state, w.station.feet());
-        for (var player : level.players())
+        if (w.station.sit() != null)
+        {
+            // His own seat: he leaves it to a player who comes right up to it. The keys are reached past him, and the
+            // seat's cell is nobody's way, so he stays in it while an officer works the console beside him.
+            Vec3 seat = at(state, w.station.sit());
+            for (var player : level.players())
+                if (!player.isSpectator() && (player.distanceToSqr(seat) < SEAT_YIELD * SEAT_YIELD || !w.sat && player.distanceToSqr(feet) < .64)) return false;
+            if (w.sat) return true;
+        }
+        else for (var player : level.players())
             if (!player.isSpectator() && player.distanceToSqr(feet) < YIELD * YIELD) return false;
         for (Worker other : state.workers.values())
         {
@@ -431,6 +447,7 @@ public final class StaffConsoleDirectorR66
         if (w.paused)
         {
             w.paused = false;
+            w.slide = 0;
             w.place = where(state, w);
             // Sits down on the chair he is posted at.
             if (w.station.seated() && w.place == Place.CONSOLE)
@@ -438,21 +455,47 @@ public final class StaffConsoleDirectorR66
                 Vec3 chair = at(state, w.station.feet());
                 npc.setPos(chair.x, chair.y, chair.z);
             }
+            // Found on his seat (the room woke, or he was talked to there) he is sitting, beside it he stands.
+            if (w.walks && w.station.sit() != null && w.place == Place.CONSOLE)
+            {
+                Vec3 spot = at(state, w.sat ? w.station.sit() : w.station.feet());
+                npc.setPos(spot.x, spot.y, spot.z);
+            }
+        }
+        if (w.slide != 0)
+        {
+            slide(state, w, now);
+            return;
         }
         if (w.walk != null)
         {
             walk(level, state, w, now);
             return;
         }
-        boolean busy = now < state.busyUntil;
-        if (w.walks && now >= w.nextWalk && (w.gesture == StaffGestureR66.NONE || w.place != Place.CONSOLE || !w.usable))
+        boolean busy = now < state.busyUntil, stay = busy || w.station.keep();
+        if (w.sat)
         {
-            if (busy && w.usable)
+            // Up from the seat first, whatever takes him away from it.
+            if (!(stay && w.usable) && (w.gesture == StaffGestureR66.NONE || !w.usable))
+            {
+                seat(w, -1, now);
+                return;
+            }
+        }
+        else if (w.walks && now >= w.nextWalk && (w.gesture == StaffGestureR66.NONE || w.place != Place.CONSOLE || !w.usable))
+        {
+            if (stay && w.usable)
             {
                 if ((w.place == Place.POST || w.place == Place.AWAY || w.place == Place.VISIT && w.gesture == StaffGestureR66.NONE)
                         && set(level, state, w, at(state, w.station.feet()), Place.CONSOLE, now)) return;
             }
             else if (w.place != Place.POST && set(level, state, w, Vec3.atBottomCenterOf(npc.station()), Place.POST, now)) return;
+        }
+        // Beside his seat with nothing in hand: he sits down.
+        if (!w.sat && w.walks && w.station.sit() != null && w.place == Place.CONSOLE && stay && w.usable && w.gesture == StaffGestureR66.NONE)
+        {
+            seat(w, 1, now);
+            return;
         }
         gesture(level, state, w, busy, now);
         if (w.walk == null) face(state, w, busy);
@@ -460,8 +503,52 @@ public final class StaffConsoleDirectorR66
 
     private static Place where(RoomState state, Worker w)
     {
-        if (w.station.feet() != null && w.npc.position().distanceToSqr(at(state, w.station.feet())) < (w.walks ? .16 : 1.5 * 1.5)) return Place.CONSOLE;
+        Vec3 here = w.npc.position();
+        double stand = w.station.feet() == null ? Double.MAX_VALUE : here.distanceToSqr(at(state, w.station.feet()));
+        // (a pause can catch him between his seat and the stand beside it: he is at the nearer of the two)
+        w.sat = w.walks && w.station.sit() != null && here.distanceToSqr(at(state, w.station.sit())) < Math.min(.3, stand);
+        if (w.sat) return Place.CONSOLE;
+        if (stand < (!w.walks ? 1.5 * 1.5 : w.station.sit() != null ? .3 : .16)) return Place.CONSOLE;
         return !w.walks || w.npc.position().distanceToSqr(Vec3.atBottomCenterOf(w.npc.station())) < 1 ? Place.POST : Place.AWAY;
+    }
+
+    // ----- the seat -----
+
+    /** Down onto the seat (1) or up from it (-1): the body's own move, a step sideways with the knees bending. */
+    private static void seat(Worker w, int way, long now)
+    {
+        w.slide = way;
+        w.slideSince = now;
+        w.gesture = StaffGestureR66.NONE;
+        w.turning = false;
+        w.click = 0;
+        w.npc.work(StaffGestureR66.pack(StaffGestureR66.NONE, 10, way > 0, 0, 0, 0), w.npc.blockPosition());
+    }
+
+    private static void slide(RoomState state, Worker w, long now)
+    {
+        NervStaffEntity npc = w.npc;
+        Vec3 stand = at(state, w.station.feet()), seat = at(state, w.station.sit());
+        float t = Mth.clamp((now - w.slideSince) / (float) SLIDE_TICKS, 0, 1);
+        t = t * t * (3 - 2 * t);
+        if (w.slide < 0) t = 1 - t;
+        npc.setPos(Mth.lerp(t, stand.x, seat.x), Mth.lerp(t, stand.y, seat.y), Mth.lerp(t, stand.z, seat.z));
+        npc.setYRot(Mth.approachDegrees(npc.getYRot(), w.station.yaw(), 24));
+        npc.yBodyRot = npc.getYRot();
+        npc.setYHeadRot(Mth.approachDegrees(npc.getYHeadRot(), npc.getYRot(), 24));
+        npc.setXRot(Mth.approach(npc.getXRot(), 0, 6));
+        if (now - w.slideSince < SLIDE_TICKS) return;
+        w.sat = w.slide > 0;
+        w.slide = 0;
+        w.place = Place.CONSOLE;
+        w.nextIdle = now + 6;
+        // On his feet again: what sent him up goes on at once.
+        if (!w.sat) w.nextWalk = now;
+    }
+
+    private static boolean seated(Worker w)
+    {
+        return w.station.seated() || w.sat;
     }
 
     // ----- walking -----
@@ -620,7 +707,7 @@ public final class StaffConsoleDirectorR66
             w.gesture = StaffGestureR66.NONE;
             w.nextIdle = now + (busy ? 4 + w.npc.getRandom().nextInt(24) : 200 + w.npc.getRandom().nextInt(500));
             // Stays turned as he is; the arms go down.
-            w.npc.work(StaffGestureR66.pack(StaffGestureR66.NONE, 10, w.station.seated(), 0, 0, 0), w.npc.blockPosition());
+            w.npc.work(StaffGestureR66.pack(StaffGestureR66.NONE, 10, seated(w), 0, 0, 0), w.npc.blockPosition());
         }
         if (now >= w.nextIdle) idle(level, state, w, busy, now);
     }
@@ -634,7 +721,7 @@ public final class StaffConsoleDirectorR66
         if (w.place == Place.VISIT) return;
         if (w.place == Place.CONSOLE && w.usable)
         {
-            if (busy && w.walks && roll < 4 && visit(level, state, w, now)) return;
+            if (busy && w.walks && !w.sat && roll < 4 && visit(level, state, w, now)) return;
             if (roll < (busy ? 60 : 50)) begin(state, w, StaffGestureR66.TYPE, 50 + random.nextInt(busy ? 90 : 40), now);
             else if (busy && roll < 70) begin(state, w, StaffGestureR66.PRESS, StaffGestureR66.PRESS_TICKS, now);
             else if (roll < 86) begin(state, w, StaffGestureR66.LOOK, 30 + random.nextInt(40), now);
@@ -670,8 +757,9 @@ public final class StaffConsoleDirectorR66
         if (gesture == StaffGestureR66.PRESS || gesture == StaffGestureR66.TYPE)
         {
             Vec3 reach = w.station.hasConsole() ? at(state, w.station.reach()) : null;
+            // (seated on the low seat his shoulders are a thigh's length lower)
             if (reach == null || w.place != Place.CONSOLE || !w.usable || !StaffReachR66.reachable(StaffReachR66.local(
-                    reach.x - w.npc.getX(), reach.y - w.npc.getY(), reach.z - w.npc.getZ(), w.station.yaw())))
+                    reach.x - w.npc.getX(), reach.y - w.npc.getY() + (w.sat ? StaffReachR66.SEAT_DROP : 0), reach.z - w.npc.getZ(), w.station.yaw())))
             {
                 gesture = StaffGestureR66.LOOK;
                 length = 50;
@@ -699,7 +787,7 @@ public final class StaffConsoleDirectorR66
         w.turning = false;
         w.until = now + (w.gesture == StaffGestureR66.PRESS ? StaffGestureR66.PRESS_TICKS : (w.length + 9) / 10 * 10);
         if (w.gesture == StaffGestureR66.PRESS) w.click = now + StaffGestureR66.CONTACT;
-        w.npc.work(StaffGestureR66.pack(w.gesture, w.length, w.station.seated(), w.point.x, w.point.y, w.point.z), BlockPos.containing(w.point));
+        w.npc.work(StaffGestureR66.pack(w.gesture, w.length, seated(w), w.point.x, w.point.y, w.point.z), BlockPos.containing(w.point));
     }
 
     private static Worker neighbour(RoomState state, Worker w)
@@ -717,7 +805,7 @@ public final class StaffConsoleDirectorR66
     private static float yaw(RoomState state, Worker w, boolean busy)
     {
         boolean hands = w.gesture == StaffGestureR66.PRESS || w.gesture == StaffGestureR66.TYPE;
-        if (w.place == Place.CONSOLE && (hands || w.station.seated())) return w.station.yaw();
+        if (w.place == Place.CONSOLE && (hands || seated(w))) return w.station.yaw();
         float look = w.gesture == StaffGestureR66.NONE || w.point == null || hands ? Float.NaN : toward(w.npc, w.point);
         if (w.place == Place.CONSOLE) return Float.isNaN(look) ? w.station.yaw() : aside(w.station.yaw(), look, 55);
         float post = busy ? toward(w.npc, at(state, state.room.screen())) : w.npc.stationYaw();
@@ -746,7 +834,7 @@ public final class StaffConsoleDirectorR66
             npc.endWork();
             return;
         }
-        if (!npc.atWork()) npc.work(StaffGestureR66.pack(StaffGestureR66.NONE, 10, w.station.seated(), 0, 0, 0), npc.blockPosition());
+        if (!npc.atWork()) npc.work(StaffGestureR66.pack(StaffGestureR66.NONE, 10, seated(w), 0, 0, 0), npc.blockPosition());
         npc.setYRot(Mth.approachDegrees(npc.getYRot(), body, 12));
         npc.yBodyRot = npc.getYRot();
         float look = npc.getYRot(), pitch = 0;

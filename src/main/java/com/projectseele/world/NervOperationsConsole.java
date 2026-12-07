@@ -98,9 +98,11 @@ public final class NervOperationsConsole
      */
     private static BlockPos deckControl(ServerLevel level,String operation,int variant,boolean read)
     {
-        if(variant<0||variant>2)return null;
+        // (the city lever is on the commander's desk and belongs to no Unit)
+        boolean city=operation.equals("city_rise")||operation.equals("city_lower");
+        if(!city&&(variant<0||variant>2))return null;
         var frame=NervHeadquartersFrameR52.frame(level);if(frame==null)return null;
-        BlockPos at=switch(operation){case "prepare","launch"->frame.apply(DeckLampsR66.launch(variant));case "recover"->frame.apply(DeckLampsR66.recover(variant));default->null;};
+        BlockPos at=city?frame.apply(DeckLampsR66.CITY):switch(operation){case "prepare","launch"->frame.apply(DeckLampsR66.launch(variant));case "recover"->frame.apply(DeckLampsR66.recover(variant));default->null;};
         if(at==null||!read&&!level.hasChunkAt(at)||!(level.getBlockState(at).getBlock() instanceof DeckConsoleBlockR66 console))return null;
         var part=console.part();
         return part!=null&&part.control(staffControlId(level,operation,variant))!=null?at:null;

@@ -15,7 +15,7 @@ public final class NervStaffRenderer extends MobRenderer<NervStaffEntity,PlayerM
         private final float shoulder;
         StaffModel(net.minecraft.client.model.geom.ModelPart root,boolean slim){super(root,slim);shoulder=slim?com.projectseele.world.StaffReachR66.SHOULDER_SLIM:com.projectseele.world.StaffReachR66.SHOULDER;}
         /** R66: console work: the trunk leans about the hips and StaffArmLayerR66 draws the arms with elbows. */
-        private void work(NervStaffEntity entity,float time)
+        private void work(NervStaffEntity entity,float time,float sit)
         {
             int packed=entity.gesture();
             boolean working=com.projectseele.world.StaffGestureR66.working(packed);
@@ -28,7 +28,7 @@ public final class NervStaffRenderer extends MobRenderer<NervStaffEntity,PlayerM
             float partial=time-entity.tickCount;var at=entity.pressTarget();
             var feet=entity.getPosition(partial);
             float[] target=com.projectseele.world.StaffReachR66.local(at.getX()+com.projectseele.world.StaffGestureR66.offset(packed,0)-feet.x,
-                    at.getY()+com.projectseele.world.StaffGestureR66.offset(packed,1)-feet.y,
+                    at.getY()+com.projectseele.world.StaffGestureR66.offset(packed,1)-feet.y+com.projectseele.world.StaffReachR66.drop(sit)/16,
                     at.getZ()+com.projectseele.world.StaffGestureR66.offset(packed,2)-feet.z,
                     net.minecraft.util.Mth.rotLerp(partial,entity.yBodyRotO,entity.yBodyRot));
             arms.update(time,packed,entity.level().getGameTime()-entity.gestureStart()+partial,entity.getId(),target,
@@ -43,9 +43,17 @@ public final class NervStaffRenderer extends MobRenderer<NervStaffEntity,PlayerM
         }
         @Override public void setupAnim(NervStaffEntity entity,float swing,float amount,float time,float yaw,float pitch)
         {
-            if(com.projectseele.world.StaffGestureR66.seated(entity.gesture()))riding=true;
+            float sit=net.minecraft.util.Mth.lerp(time-entity.tickCount,entity.sitO,entity.sit);
             super.setupAnim(entity,swing,amount,time,yaw,pitch);
-            work(entity,time);
+            // R66: on a low seat StaffLegLayerR66 draws the legs with knees, and the hands lie on the thighs.
+            rightLeg.visible=leftLeg.visible=rightPants.visible=leftPants.visible=sit<=0;
+            if(sit>0)
+            {
+                rightArm.xRot=net.minecraft.util.Mth.lerp(sit,rightArm.xRot,-.72F);leftArm.xRot=net.minecraft.util.Mth.lerp(sit,leftArm.xRot,-.72F);
+                rightArm.zRot=net.minecraft.util.Mth.lerp(sit,rightArm.zRot,-.06F);leftArm.zRot=net.minecraft.util.Mth.lerp(sit,leftArm.zRot,.06F);
+                rightSleeve.copyFrom(rightArm);leftSleeve.copyFrom(leftArm);
+            }
+            work(entity,time,sit);
             hat.visible=!java.util.Set.of("misato","ritsuko","maya","fuyutsuki").contains(entity.skin());
             float reach=entity.pressBlend(time-entity.tickCount);
             if(reach>0)
@@ -81,6 +89,13 @@ public final class NervStaffRenderer extends MobRenderer<NervStaffEntity,PlayerM
         super(context,new StaffModel(context.bakeLayer(ModelLayers.PLAYER),false),.35F);regular=model;slim=new StaffModel(context.bakeLayer(ModelLayers.PLAYER_SLIM),true);
         addLayer(new NervStaffAccessoryLayer(this));
         addLayer(new StaffArmLayerR66(this));
+        addLayer(new StaffLegLayerR66(this));
+    }
+    /** R66: seated on a low seat the whole figure is as much lower as its thighs have come up (StaffReachR66.drop). */
+    @Override protected void scale(NervStaffEntity entity,PoseStack pose,float partial)
+    {
+        float sit=net.minecraft.util.Mth.lerp(partial,entity.sitO,entity.sit);
+        if(sit>0)pose.translate(0,com.projectseele.world.StaffReachR66.drop(sit)/16,0);
     }
     @Override public ResourceLocation getTextureLocation(NervStaffEntity entity){return NervStaffSkins.forStaff(entity).texture();}
     @Override public void render(NervStaffEntity entity,float yaw,float partial,PoseStack pose,MultiBufferSource buffers,int light)

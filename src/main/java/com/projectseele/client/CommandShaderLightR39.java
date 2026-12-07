@@ -9,6 +9,8 @@ import java.util.function.IntSupplier;
 public final class CommandShaderLightR39
 {
     private static final BlockPos LEVER=new BlockPos(26,-405,275);
+    /** R66: the switch on the rebuilt commander's desk (DeckLampsR66.LIGHTS); where it stands the old lever is gone. */
+    private static final BlockPos DESK_SWITCH=new BlockPos(29,-406,278);
     private static java.lang.ref.WeakReference<Object> previousLevel=new java.lang.ref.WeakReference<>(null);private static long tick=Long.MIN_VALUE;private static int value=1;
     public static int current()
     {
@@ -21,6 +23,8 @@ public final class CommandShaderLightR39
             if(level.dimension().location().toString().equals("projectseele:geofront")&&level.hasChunkAt(lever))
             {
                 var state=level.getBlockState(lever);
+                var desk=FacilityFrameClientR52.headquarters(level,DESK_SWITCH);
+                if(level.hasChunkAt(desk)&&level.getBlockState(desk).getBlock() instanceof com.projectseele.world.DeckFittingsR66.LightSwitch)state=level.getBlockState(desk);
                 if(state.hasProperty(BlockStateProperties.POWERED))value=state.getValue(BlockStateProperties.POWERED)?1:0;
             }
         }

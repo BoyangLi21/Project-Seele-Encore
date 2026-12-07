@@ -29,7 +29,7 @@ public class DeckConsoleBlockR66 extends DeckPartBlockR66
     public static final IntegerProperty PRESSED = IntegerProperty.create("pressed", 0, 3);
     public static final IntegerProperty STATUS = IntegerProperty.create("status", 0, 3);
     /** A key stays down this long: long enough to be seen, short enough to press again. */
-    private static final int HOLD_TICKS = 8;
+    protected static final int HOLD_TICKS = 8;
     /** A key counts this many sixteenths larger than drawn. */
     public static final double MARGIN = 0.35;
     public static final double REACH = 5.0;

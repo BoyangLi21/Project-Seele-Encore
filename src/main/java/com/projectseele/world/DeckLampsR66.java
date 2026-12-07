@@ -21,6 +21,8 @@ public final class DeckLampsR66
     /** The level one stands on, in the headquarters frame (the formal world adds y -93). */
     private static final int Y = -409;
     private static final BlockPos MIDDLE = new BlockPos(28, Y, 285);
+    /** The commander's desk on the level above: the city lever and the room's light switch (DeckFittingsR66.LightSwitch). */
+    public static final BlockPos CITY = new BlockPos(27, Y + 3, 278), LIGHTS = new BlockPos(29, Y + 3, 278);
     /** The display strips from x 26 to 30: the screen each one switches (NervCommandDisplayState). */
     private static final int[] SCREENS = {3, 2, NervCommandDisplayState.CITY_SCREEN, 1, 0};
     private static final int NEAR = 48;

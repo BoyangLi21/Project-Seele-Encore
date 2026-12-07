@@ -37,7 +37,57 @@ public final class DeckFittingsR66
         @Override
         public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit)
         {
-            return NervOfficeChairBlock.sit(level, pos, player, state.getValue(FACING), -0.33);
+            // (the cushion is 4 sixteenths up, the office chair's 11 with -0.1)
+            return NervOfficeChairBlock.sit(level, pos, player, state.getValue(FACING), -0.54);
+        }
+    }
+
+    /**
+     * The command room's light switch on the commander's desk: a paddle that stays where it is put. POWERED is what
+     * CommandLightingR30 (the lamps) and CommandShaderLightR39 (the shader pack's room light) read, as they read the
+     * lever that stood on the wall before it.
+     */
+    public static final class LightSwitch extends DeckConsoleBlockR66
+    {
+        public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+
+        public LightSwitch(String partName, Properties properties)
+        {
+            super(partName, properties);
+        }
+
+        @Override
+        protected BlockState defaults(BlockState state)
+        {
+            return super.defaults(state).setValue(POWERED, false);
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder)
+        {
+            super.createBlockStateDefinition(builder);
+            builder.add(POWERED);
+        }
+
+        @Override
+        public boolean press(net.minecraft.server.level.ServerLevel level, BlockPos pos, BlockState state, DeckPartsR66.Control control,
+                             net.minecraft.server.level.ServerPlayer player, boolean staff)
+        {
+            if (state.getValue(PRESSED) != 0) return false;
+            boolean on = !state.getValue(POWERED);
+            level.setBlock(pos, state.setValue(PRESSED, control.pressed()).setValue(POWERED, on), Block.UPDATE_CLIENTS);
+            level.scheduleTick(pos, this, HOLD_TICKS);
+            net.minecraft.world.phys.Vec3 at = keyPoint(state, pos, control);
+            level.playSound(null, at.x, at.y, at.z, com.projectseele.registry.ModSounds.DECK_LEVER.get(), SoundSource.BLOCKS, 0.5F, on ? 1.12F : 0.94F);
+            com.projectseele.ProjectSeele.LOGGER.info("S20 command control: command_lights {} by {}", on ? "on" : "off", player.getGameProfile().getName());
+            return true;
+        }
+
+        @Override
+        public void tick(BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random)
+        {
+            // (the paddle stays over; only the press itself ends, without the key's release click)
+            if (state.getValue(PRESSED) != 0) level.setBlock(pos, state.setValue(PRESSED, 0), Block.UPDATE_CLIENTS);
         }
     }
 

@@ -3901,6 +3901,12 @@
   "block.projectseele.deck_rack_comm": "通讯柜",
   "block.projectseele.deck_rack_trunk": "线缆柜",
   "block.projectseele.deck_rack_annunciator": "信号灯柜",
+  "block.projectseele.deck_commander_city": "司令桌（城市升降拨杆）",
+  "block.projectseele.deck_commander_mid": "司令桌（状态屏）",
+  "block.projectseele.deck_commander_lights": "司令桌（照明开关）",
+  "deck.projectseele.control.city_rise": "第三新东京市 · 升起",
+  "deck.projectseele.control.city_lower": "第三新东京市 · 收纳",
+  "deck.projectseele.control.command_lights": "指挥室照明 · 开关",
   "subtitles.projectseele.deck_key": "控制台按键按下",
   "subtitles.projectseele.deck_guard": "按键护盖掀开",
   "subtitles.projectseele.deck_lever": "拨杆扳动"

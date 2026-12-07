@@ -17,6 +17,13 @@ public final class StaffReachR66
     public static final float MAX_LEAN = (float) Math.toRadians(30);
     /** The arm's axis from the body's middle: the wide arm and the slim one. */
     public static final float SHOULDER = 6, SHOULDER_SLIM = 5.5F;
+    /** The leg is the game's 12-pixel leg cut at the knee. */
+    public static final float THIGH = 6;
+    /**
+     * Seated on a low seat the thighs lie level and the shins stand, the soles still where the figure's feet are: the
+     * hips, and all that is above them, are a thigh's length lower. In blocks.
+     */
+    public static final double SEAT_DROP = THIGH / 16;
 
     private StaffReachR66() {}
 
@@ -42,6 +49,12 @@ public final class StaffReachR66
     public static float[] shoulder(int side, float width, float forward, float over)
     {
         return lean(side * width, 2, 0, forward, over);
+    }
+
+    /** How far the hips are down, in pixels, with the thighs {@code sit} (0 hanging to 1 level) of the way up. */
+    public static float drop(float sit)
+    {
+        return THIGH - THIGH * (float) Math.cos(Math.max(0, Math.min(1, sit)) * Math.PI / 2);
     }
 
     /** The least forward lean that lets the hand touch the point, or -1 where none does. */

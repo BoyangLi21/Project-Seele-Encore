@@ -356,11 +356,12 @@ def recover_strip(variant, end=None, post=None, pressed=0, status=0):
     m = Model('recover_%02d' % variant)
     shell(m, end, post)
     unit_head(m, variant, 'list', 'RETURN')
-    m.bkey(11.6, 2.1, 4.8, 3.0, 'key_red', down=pressed == 1, guard=True, guard_open=pressed == 1, cid='unit%02d_cancel_launch' % variant, value=1, legend='ABORT')
-    m.bkey(4.4, 2.1, 4.8, 3.0, 'key_amber' if pressed == 2 else 'key', down=pressed == 2, cid='unit%02d_recover' % variant, value=2, legend='RTN')
+    # The words lie between the operator and the keys: behind the cancel key its red cover stood before them.
+    m.bkey(11.6, 3.05, 4.8, 2.6, 'key_red', down=pressed == 1, guard=True, guard_open=pressed == 1, cid='unit%02d_cancel_launch' % variant, value=1, legend='ABORT')
+    m.bkey(4.4, 3.05, 4.8, 2.6, 'key_amber' if pressed == 2 else 'key', down=pressed == 2, cid='unit%02d_recover' % variant, value=2, legend='RTN')
     for cx, text in ((11.6, 'CANCEL SORTIE'), (4.4, 'RECOVER')):
-        m.bank(cx - 3.3, cx + 3.3, 4.3, 5.3, 0.0, 0.12, 'plate')
-        m.bank_pic(cx + 3.25, cx - 3.25, 4.35, 5.25, plate(text), h=0.14)
+        m.bank(cx - 3.3, cx + 3.3, 0.3, 1.3, 0.0, 0.2, 'plate')
+        m.bank_pic(cx + 3.25, cx - 3.25, 0.35, 1.25, plate(text), h=0.22)
     status_lamps(m, ('BAY', 'RTN', 'HLD'), ('lamp_green', 'lamp_amber', 'lamp_red'), status)
     return m
 
@@ -479,22 +480,80 @@ def corner(kind, long_end='neg', pressed=0):
     return m
 
 
+# ---- the commander's desk ---------------------------------------------------------------------------------------------
+
+DESK_TOP = 15.0    # the desk's working face; its far edge is a coaming up to 16, the height of the wall it replaces
+
+
+def commander(kind, pressed=0, on=False):
+    """One of the three cells of the commander's desk on the tower (the commander at z < 0, the room beyond z = 16):
+    'city' the city block's lever (pushed away = rise, pulled back = lower), 'mid' a situation screen and the desk's
+    plate, 'lights' the room's light switch (ON stays: the block's POWERED) and the direct line's handset."""
+    m = Model('commander_' + kind)
+    m.box((0.5, 0, 2.5), (15.5, 1.2, 15.0), 'black')
+    m.box((0, 1.2, 1.5), (16, 13.6, 16), 'housing')
+    m.box((0, 13.6, 0.4), (16, DESK_TOP, 16), 'surface')
+    m.box((0, 13.2, 0), (16, DESK_TOP + 0.2, 0.6), 'rubber')
+    m.box((0, DESK_TOP, 13.6), (16, 16, 16), 'black')
+    for x in (2, 6, 10, 14):
+        m.box((x - 0.4, 3.0, 1.25), (x + 0.4, 12.0, 1.5), 'housing_dark')
+    y = DESK_TOP
+
+    def name(x0, x1, z0, z1, text, pad=1):
+        m.box((x0, y, z0), (x1, y + 0.12, z1), 'plate')
+        m.flat_pic(x1 - 0.1, x0 + 0.1, z0 + 0.1, z1 - 0.1, y + 0.14, plate(text, pad=pad))
+
+    if kind == 'city':
+        cx, cz = 4.6, 7.2
+        m.lever(cx, cz, y=y, tilt={0: 0.0, 1: 22.5, 2: -22.5}[pressed], height=4.6, cid_up='city_rise', cid_down='city_lower')
+        m.box((cx + 2.7, y, cz + 2.1), (cx + 3.6, y + 0.5, cz + 3.0), 'lamp_amber' if pressed == 1 else 'lamp_off', group='lever')
+        m.box((cx + 2.7, y, cz - 3.0), (cx + 3.6, y + 0.5, cz - 2.1), 'lamp_amber' if pressed == 2 else 'lamp_off', group='lever')
+        name(1.0, 15.0, 11.4, 12.7, 'TOKYO-3 CITY BLOCK')
+        name(9.0, 14.6, 8.9, 10.1, '^ RISE')
+        name(9.0, 15.0, 4.0, 5.2, 'v LOWER')
+        m.box((9.4, y, 6.0), (14.6, y + 0.3, 8.0), 'black')
+        for i in range(4):
+            m.box((9.9 + i * 1.2, y + 0.3, 6.4), (10.5 + i * 1.2, y + 0.45, 7.6), 'steel_dark')
+    elif kind == 'mid':
+        m.box((2.6, y, 4.6), (13.4, y + 0.4, 12.4), 'black')
+        m.flat_pic(13.0, 3.0, 5.0, 12.0, y + 0.44, crt('grid', 'NERV HQ', height=92, seed=31, color=(255, 176, 40), accent=(96, 255, 150)), glow=0.85)
+        name(3.4, 12.6, 1.3, 3.3, 'COMMANDER', pad=2)
+        for x in (1.2, 14.0):
+            m.box((x, y, 6.0), (x + 0.8, y + 0.4, 6.8), 'lamp_green')
+            m.box((x, y, 8.0), (x + 0.8, y + 0.4, 8.8), 'lamp_off')
+    else:
+        cx, cz = 11.0, 7.0
+        m.box((cx - 1.8, y, cz - 1.8), (cx + 1.8, y + 0.4, cz + 1.8), 'steel_dark')
+        m.box((cx - 0.8, y + 0.4, cz - 1.0), (cx + 0.8, y + 2.7, cz + 1.0), 'key', ('x', 22.5 if on else -22.5, (cx, y + 0.4, cz)), 'switch')
+        m.box((cx + 2.4, y, cz - 0.5), (cx + 3.4, y + 0.5, cz + 0.5), 'lamp_green' if on else 'lamp_off', group='switch')
+        name(8.0, 14.0, 9.6, 10.9, 'LIGHTS')
+        m.box((2.0, y, 4.0), (7.0, y + 0.5, 11.6), 'steel_dark')
+        m.box((2.6, y + 0.5, 4.4), (6.4, y + 1.6, 6.2), 'handset')
+        m.box((2.6, y + 0.5, 9.4), (6.4, y + 1.6, 11.2), 'handset')
+        m.box((3.2, y + 1.2, 4.8), (5.8, y + 2.0, 10.8), 'handset')
+        m.controls.append({'id': 'command_lights', 'pressed': 1, 'box': [cx - 1.8, y, cz - 1.8, cx + 1.8, y + 3.0, cz + 1.8], 'turn': None})
+    return m
+
+
 # ---- other fittings -------------------------------------------------------------------------------------------------
 
+SEAT_TOP = 4.0     # the cushion: a seated figure's soles are 4 under it (thigh 6 forward, shin 6 down), so flat on the floor
+
+
 def seat():
-    """Operator seat: the sitter faces +z (towards the desk)."""
+    """Operator seat: the sitter faces +z (towards the desk), hips over the cell's middle. Low, so that a figure of the
+    game's proportions sits with its feet on the floor and its knees stop short of the desk's edge; no arm rests, the
+    arms hang where they would be."""
     m = Model('seat')
-    m.box((3.5, 0, 3.5), (12.5, 0.8, 12.5), 'steel_dark')
-    m.box((3.5, 0, 3.5), (12.5, 0.8, 12.5), 'steel_dark', ('y', 45.0, (8.0, 0.0, 8.0)))
-    m.box((6.9, 0.8, 6.9), (9.1, 5.2, 9.1), 'steel')
-    m.box((3.2, 5.2, 3.6), (12.8, 7.4, 12.6), 'seat')
-    m.box((3.2, 7.2, 3.6), (12.8, 7.5, 4.2), 'seat_trim')
-    m.box((3.4, 7.0, 1.8), (12.6, 15.6, 3.6), 'seat')
-    m.box((4.4, 15.6, 1.9), (11.6, 16.4, 3.5), 'seat_trim')
-    m.box((7.2, 5.6, 1.2), (8.8, 12.0, 1.8), 'steel')
-    for x in (2.2, 12.6):
-        m.box((x, 7.4, 4.0), (x + 1.2, 10.2, 5.0), 'steel')
-        m.box((x - 0.1, 10.2, 3.6), (x + 1.3, 11.0, 11.0), 'rubber')
+    m.box((4.0, 0, 4.4), (12.0, 0.6, 12.4), 'steel_dark')
+    m.box((4.0, 0, 4.4), (12.0, 0.6, 12.4), 'steel_dark', ('y', 45.0, (8.0, 0.0, 8.4)))
+    m.box((7.0, 0.6, 7.4), (9.0, 2.2, 9.4), 'steel')
+    m.box((3.2, 2.2, 5.2), (12.8, SEAT_TOP, 12.0), 'seat')
+    m.box((3.2, SEAT_TOP - 0.2, 11.5), (12.8, SEAT_TOP + 0.05, 12.0), 'seat_trim')
+    m.box((3.6, SEAT_TOP, 3.4), (12.4, 14.0, 5.2), 'seat')
+    m.box((4.4, 14.0, 3.5), (11.6, 14.7, 5.1), 'seat_trim')
+    m.box((7.2, 1.4, 2.8), (8.8, 10.0, 3.4), 'steel')
+    m.box((7.2, 1.4, 3.4), (8.8, 2.2, 7.4), 'steel')
     return m
 
 
@@ -973,11 +1032,36 @@ def build():
             states['deck_' + name] = multipart([(name, None)])
             items['deck_' + name] = name
         parts['deck_' + name] = entry
+    # the commander's desk: what stands above its top needs a box of its own to be looked at
+    desk = [[0, 0, 0, 16, 16, 16]]
+    body = commander('city')
+    emit('commander_city_body', body, ('body',))
+    rows = [('commander_city_body', None)]
+    for p in (0, 1, 2):
+        emit('commander_city_lever_%d' % p, commander('city', pressed=p), ('lever',), body)
+        rows.append(('commander_city_lever_%d' % p, {'pressed': '0|3' if p == 0 else str(p)}))
+    states['deck_commander_city'] = multipart(rows)
+    items['deck_commander_city'] = 'commander_city_body'
+    parts['deck_commander_city'] = {'kind': 'console', 'role': 'city', 'outline': desk + [[2.2, 16, 3.6, 7.0, 21.2, 10.8]], 'collision': desk, 'controls': controls_of(body)}
+    body = commander('lights')
+    emit('commander_lights_body', body, ('body',))
+    rows = [('commander_lights_body', None)]
+    for on in (0, 1):
+        emit('commander_lights_switch_%d' % on, commander('lights', on=bool(on)), ('switch',), body)
+        rows.append(('commander_lights_switch_%d' % on, {'powered': 'true' if on else 'false'}))
+    states['deck_commander_lights'] = multipart(rows)
+    items['deck_commander_lights'] = 'commander_lights_body'
+    parts['deck_commander_lights'] = {'kind': 'console', 'role': 'lights', 'outline': desk + [[9.0, 16, 5.0, 13.0, 18.4, 9.0]], 'collision': desk, 'controls': controls_of(body)}
+    emit('commander_mid', commander('mid'), ('body',))
+    states['deck_commander_mid'] = multipart([('commander_mid', None)])
+    items['deck_commander_mid'] = 'commander_mid'
+    parts['deck_commander_mid'] = {'kind': 'part', 'outline': desk, 'collision': desk, 'controls': []}
     # seat, rail, gate, hatch, racks
     emit('seat', seat(), ('body',))
     states['deck_seat'] = multipart([('seat', None)])
     items['deck_seat'] = 'seat'
-    parts['deck_seat'] = {'kind': 'seat', 'outline': [[3, 0, 3.4, 13, 7.5, 12.8], [3.2, 7, 1.6, 12.8, 16.4, 3.8]], 'collision': [[3, 0, 3.4, 13, 7.5, 12.8], [3.2, 7, 1.6, 12.8, 16.4, 3.8]], 'controls': []}
+    seat_boxes = [[3, 0, 4.2, 13, SEAT_TOP, 12.4], [3.4, SEAT_TOP, 2.8, 12.6, 14.7, 5.4]]
+    parts['deck_seat'] = {'kind': 'seat', 'outline': seat_boxes, 'collision': seat_boxes, 'controls': []}
     r = rail()
     emit('rail', r, ('body',))
     emit('rail_post_a', r, ('post_a',))
@@ -1061,6 +1145,14 @@ TONGUE = [(x, z) for z in range(279, 291) for x in range(23, 34)
 HOLES = {(23, 279), (33, 279), (26, 281), (30, 281)}
 
 
+# the light lever and the two city buttons on the tower's side walls, which the commander's desk takes over
+OLD_COMMANDER_CONTROLS = {(26, -498, 275), (26, -498, 277), (30, -498, 277)}
+OLD_LIGHT_LEVER = (26, -498, 275)
+# What the game itself changes on a placed block: a key going down, a lamp, the light switch, a gate or hatch left open.
+RUNTIME = {'pressed', 'status', 'powered', 'open'}
+COMMAND_LIGHT_SWITCH = (29, -499, 278)
+
+
 def bridge_cells():
     """cell -> block state, for everything the new bridge puts down (the level's other cells become air)."""
     idle = 'pressed=0,status=0'
@@ -1092,6 +1184,10 @@ def bridge_cells():
     for x in (26, 30):
         for dy in (0, 1):
             cells[(x, Y + dy, 278)] = 'deck_rack_trunk[facing=north]'
+    # the commander's desk on the tower, three levels up: the city lever to his right, the lights to his left
+    cells[(27, Y + 3, 278)] = 'deck_commander_city[facing=south,%s]' % idle
+    cells[(28, Y + 3, 278)] = 'deck_commander_mid[facing=south]'
+    cells[(29, Y + 3, 278)] = 'deck_commander_lights[facing=south,powered=false,%s]' % idle
     for x, z in TONGUE:
         if (x, z) not in HOLES:
             cells[(x, Y - 1, z)] = 'nerv_floor_panel' if 26 <= x <= 30 and z <= 288 else 'deck_grating'
@@ -1104,6 +1200,8 @@ def cleared(x, y, z, name):
         return name != 'minecraft:ladder'
     if z == 278 and 26 <= x <= 30 and y in (-502, -501):
         return True
+    if (x, y, z) in OLD_COMMANDER_CONTROLS:
+        return True
     return (x, y, z) in {(24, -502, 278), (25, -502, 278), (31, -502, 278), (32, -502, 278)}     # the wing doorways' shutters
 
 
@@ -1111,11 +1209,24 @@ def world_rows(current):
     """Rows for tools/write_deep_cells.py, [x, y, z, before, after]: the old bridge's cells that go become air, then the
     new bridge's cells. current: cell -> block state as the world has it now (air cells left out)."""
     cells = bridge_cells()
+    # The room's lights stay as they are: the switch on the desk starts where the old lever on the wall stands.
+    lever = current.get(OLD_LIGHT_LEVER, '')
+    if lever.startswith('minecraft:lever') and 'powered=true' in lever:
+        cells[COMMAND_LIGHT_SWITCH] = cells[COMMAND_LIGHT_SWITCH].replace('powered=false', 'powered=true')
     rows = [[x, y, z, state, 'minecraft:air'] for (x, y, z), state in sorted(current.items())
             if (x, y, z) not in cells and state != 'minecraft:air' and cleared(x, y, z, state.split('[')[0])]
+    # A block of the bridge that already stands is left alone, whatever the game has done to its keys and lamps since.
     rows += [[x, y, z, current.get((x, y, z), 'minecraft:air'), state] for (x, y, z), state in sorted(cells.items())
-             if current.get((x, y, z), 'minecraft:air') != state]
+             if not placed(current.get((x, y, z), 'minecraft:air'), state)]
     return rows
+
+
+def placed(now, wanted):
+    """The world's block is the wanted one, set aside what the game changes on it by itself (RUNTIME)."""
+    def fixed(state):
+        name, _, rest = state.partition('[')
+        return name, sorted(kv for kv in rest.rstrip(']').split(',') if kv and kv.split('=')[0] not in RUNTIME)
+    return fixed(now) == fixed(wanted)
 
 
 def main():

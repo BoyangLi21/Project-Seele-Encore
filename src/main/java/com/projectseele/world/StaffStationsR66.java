@@ -25,9 +25,11 @@ public final class StaffStationsR66
     /**
      * One place. {@code staff} is the roster id of the one who works it; "" for whoever is posted at it. Without
      * {@code feet} it is a post with no console: its holder stays where he stands and presses nothing.
+     * {@code sit}: he walks to {@code feet}, the stand beside his seat, and sits down there, his soles at this point.
+     * {@code keep}: he is at the console whenever the room is awake, not only while something is going on.
      */
     public record Station(String id, String staff, String role, double[] feet, float yaw, double[] reach, int[] console,
-                          int[] seat, boolean seated, boolean walk, double[] visit, boolean crew)
+                          int[] seat, boolean seated, boolean walk, double[] visit, boolean crew, double[] sit, boolean keep)
     {
         public boolean hasConsole()
         {
@@ -76,10 +78,14 @@ public final class StaffStationsR66
                 require(ids.add(id + "/" + name) && StaffCuesR66.ROLES.contains(role), "station " + id + "/" + name);
                 var station = new Station(name, s.has("staff") ? s.get("staff").getAsString() : "", role, numbers(s, "feet", 3),
                         s.has("yaw") ? s.get("yaw").getAsFloat() : 0, numbers(s, "reach", 3), whole(s, "console", 3), whole(s, "seat", 3),
-                        flag(s, "seated"), flag(s, "walk"), numbers(s, "visit", 3), flag(s, "crew"));
+                        flag(s, "seated"), flag(s, "walk"), numbers(s, "visit", 3), flag(s, "crew"), numbers(s, "sit", 3), flag(s, "keep"));
                 require(station.feet() != null || !station.staff().isEmpty(), name + " names neither a place nor a person");
                 require(!station.hasConsole() || station.console() != null, name + " has a reach point and no console block");
                 require(!station.walk() || station.feet() != null && !station.seated(), name + " cannot walk");
+                require(station.sit() == null || station.walk() && station.seat() != null && station.hasConsole(), name + " has no seat to walk to");
+                require(station.sit() == null || Math.abs(station.sit()[1] - station.feet()[1]) < 1e-6
+                        && Math.hypot(station.sit()[0] - station.feet()[0], station.sit()[2] - station.feet()[2]) <= 1.5, name + " sits too far from where he stands");
+                require(!station.keep() || station.walk(), name + " keeps a console he does not walk to");
                 stations.add(station);
             }
             var bounds = numbers(r, "bounds", 6);

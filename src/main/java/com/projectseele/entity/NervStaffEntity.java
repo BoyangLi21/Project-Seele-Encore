@@ -30,6 +30,8 @@ public final class NervStaffEntity extends PathfinderMob
     private long greetedAt=Long.MIN_VALUE/2;
     /** The drawn arms, eased from frame to frame (the renderer's). */
     public com.projectseele.world.StaffArmsR66 arms;
+    /** R66: how far down on a low seat the figure is drawn, 0 standing to 1 seated, this tick and the last (the client's). */
+    public float sit,sitO;
     private BlockPos control,approach;
     public NervStaffEntity(EntityType<? extends NervStaffEntity> type,Level level)
     {
@@ -114,7 +116,13 @@ public final class NervStaffEntity extends PathfinderMob
         if(level() instanceof net.minecraft.server.level.ServerLevel server&&com.projectseele.world.NervRouteRuntimeR52.claimed(server)
                 &&!com.projectseele.world.NervOriginalActorsR52.mappedPersonnel(server))
         {getNavigation().stop();setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);setNoAi(true);}
-        super.tick();if(level().isClientSide)return;
+        super.tick();
+        if(level().isClientSide)
+        {
+            // Sitting down and getting up are drawn over a few ticks; someone first seen seated is seated at once.
+            float to=com.projectseele.world.StaffGestureR66.seated(entityData.get(ACTIVITY))&&!isPassenger()?1:0;
+            sitO=tickCount<3?to:sit;sit=tickCount<3?to:net.minecraft.util.Mth.approach(sit,to,.125F);return;
+        }
         if(level() instanceof net.minecraft.server.level.ServerLevel server&&com.projectseele.world.NervRouteRuntimeR52.claimed(server)
                 &&!com.projectseele.world.NervOriginalActorsR52.mappedPersonnel(server))return;
         if(settleTicks>0)
@@ -151,9 +159,12 @@ public final class NervStaffEntity extends PathfinderMob
         super.addAdditionalSaveData(tag);tag.putString("StaffId",memberId);tag.putString("StaffRole",role);tag.putString("StaffSkin",skin());tag.putLong("StaffStation",station.asLong());tag.putFloat("StaffStationYaw",stationYaw);
         // A reload cancels unconfirmed operations; it never repeats a physical press.
         tag.putBoolean("HadPendingStaffTask",busy());tag.putInt("StaffPressCount",pressCount);
+        // R66: whoever sits at a console is found sitting there when the world is opened again.
+        tag.putBoolean("StaffSeated",!busy()&&!returning&&com.projectseele.world.StaffGestureR66.seated(entityData.get(ACTIVITY)));
     }
     @Override public void readAdditionalSaveData(CompoundTag tag)
     {
         super.readAdditionalSaveData(tag);memberId=tag.getString("StaffId");role=tag.getString("StaffRole");String s=tag.getString("StaffSkin");entityData.set(SKIN,s.matches("[a-z0-9_]{1,40}")?s:"technician");station=BlockPos.of(tag.getLong("StaffStation"));stationYaw=tag.getFloat("StaffStationYaw");pressCount=tag.getInt("StaffPressCount");pressTicks=0;finishTask();
+        if(tag.getBoolean("StaffSeated")){returning=false;entityData.set(ACTIVITY,com.projectseele.world.StaffGestureR66.SEATED);}
     }
 }

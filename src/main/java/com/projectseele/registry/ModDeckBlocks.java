@@ -46,6 +46,10 @@ public final class ModDeckBlocks
         block("deck_rack_comm", name -> new DeckPartBlockR66(name, fitting().lightLevel(state -> 2)));
         block("deck_rack_annunciator", name -> new DeckPartBlockR66(name, fitting().lightLevel(state -> 8)));
         block("deck_rack_trunk", name -> new DeckPartBlockR66(name, fitting()));
+        // The commander's desk on the upper level: the city lever, a status screen, the room's light switch.
+        block("deck_commander_city", name -> new DeckConsoleBlockR66(name, fitting().lightLevel(state -> 4)));
+        block("deck_commander_mid", name -> new DeckPartBlockR66(name, fitting().lightLevel(state -> 5)));
+        block("deck_commander_lights", name -> new DeckFittingsR66.LightSwitch(name, fitting().lightLevel(state -> state.getValue(DeckFittingsR66.LightSwitch.POWERED) ? 4 : 2)));
         block("deck_seat", name -> new DeckFittingsR66.Seat(name, fitting().strength(1.5F)));
         block("deck_rail", name -> new DeckFittingsR66.Rail(name, fitting()));
         block("deck_gate", name -> new DeckFittingsR66.Gate(name, fitting()));
