@@ -58,7 +58,7 @@ def main():
         (pa.ASSET / 'lang' / (code + '.json')).write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', 'utf8', newline='\n')
     if added:
         body = json.dumps(added, ensure_ascii=False, indent=2)
-        (pa.ASSET / 'sounds.json').write_text(listing[:-1].rstrip() + ',' + body[1:] + '\n', 'utf8', newline='\n')
+        (pa.ASSET / 'sounds.json').write_text(listing[:-1].rstrip() + ',' + body[1:] + '\n', 'utf8', newline='\r\n')
 
 
 if __name__ == '__main__':
