@@ -12,6 +12,8 @@ public final class NervStaffRenderer extends MobRenderer<NervStaffEntity,PlayerM
 {
     private static final class StaffModel extends PlayerModel<NervStaffEntity>
     {
+        /** R66: how far a seated man's head turns from his shoulders, degrees. */
+        private static final float SEATED_HEAD_TURN=60F;
         private final float shoulder;
         StaffModel(net.minecraft.client.model.geom.ModelPart root,boolean slim){super(root,slim);shoulder=slim?com.projectseele.world.StaffReachR66.SHOULDER_SLIM:com.projectseele.world.StaffReachR66.SHOULDER;}
         /** R66: console work: the trunk leans about the hips and StaffArmLayerR66 draws the arms with elbows. */
@@ -52,6 +54,10 @@ public final class NervStaffRenderer extends MobRenderer<NervStaffEntity,PlayerM
                 rightArm.xRot=net.minecraft.util.Mth.lerp(sit,rightArm.xRot,-.72F);leftArm.xRot=net.minecraft.util.Mth.lerp(sit,leftArm.xRot,-.72F);
                 rightArm.zRot=net.minecraft.util.Mth.lerp(sit,rightArm.zRot,-.06F);leftArm.zRot=net.minecraft.util.Mth.lerp(sit,leftArm.zRot,.06F);
                 rightSleeve.copyFrom(rightArm);leftSleeve.copyFrom(leftArm);
+                // His body stays turned to his console (the director holds it there), so the head that follows a
+                // passer-by must stop where a neck does: it used to turn right round to somebody behind the seat.
+                float limit=net.minecraft.util.Mth.lerp(sit,180F,SEATED_HEAD_TURN);
+                head.yRot=net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(yaw),-limit,limit)*net.minecraft.util.Mth.DEG_TO_RAD;hat.copyFrom(head);
             }
             work(entity,time,sit);
             hat.visible=!java.util.Set.of("misato","ritsuko","maya","fuyutsuki").contains(entity.skin());
