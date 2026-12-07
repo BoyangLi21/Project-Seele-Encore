@@ -235,6 +235,20 @@ def distant_caches(world, seed, pack, work, geofront_lod=None, world_lods=None):
     return client, server, details
 
 
+FAR_VIEW_MARKER = 'far_view_xz.seele'  # com.projectseele.farview.FarViewMarker.NAME
+
+
+def small_client(pcl, folder, lod):
+    """The client payload with the GeoFront far view as XZ rows (tools/far_view_xz); the mod turns them back into LZ4."""
+    report = json.loads((folder / 'report.json').read_text('utf8'))
+    database, marker = folder / 'DistantHorizons.sqlite', folder / FAR_VIEW_MARKER
+    gate(database.is_file() and marker.is_file(), 'Not a finished far_view_xz folder: ' + str(folder))
+    gate(report['source_sha256'] == file_sha256(lod), 'The XZ far view was made from another database than --geofront-lod')
+    gate(report['xz_sha256'] == file_sha256(database), 'The XZ far view changed after it was verified')
+    entry = next(n for n, p in pcl.items() if p == lod and n.startswith('overrides/Distant_Horizons_server_data/'))
+    return pcl | {entry: database, entry.rsplit('/', 1)[0] + '/' + FAR_VIEW_MARKER: marker}
+
+
 def shader_payload(path):
     with zipfile.ZipFile(path) as source:
         patched = {}
@@ -820,7 +834,8 @@ def build_inputs(a, work):
         absent = sorted(name for name, value in payload.items() if isinstance(value, Path) and not value.is_file())
         gate(not absent, ('Payload file missing', absent[:10]))
     regions = sum(1 for n in minimap if n.endswith('.zip') and '/caves/' not in n)
-    return dict(world=world, template=template, bootstrap=bootstrap, server=server, pcl=pcl, lod=lod_details, dh_key=seed,
+    small = small_client(pcl, a.small_geofront_lod.resolve(), a.geofront_lod.resolve()) if a.small_geofront_lod else None
+    return dict(world=world, template=template, bootstrap=bootstrap, server=server, pcl=pcl, small=small, lod=lod_details, dh_key=seed,
                 dh_source=provenance, server_mods=sorted(server_mods), jar=jar, config=config, minimap_region_zips=regions,
                 client_mods=client_mods)
 
@@ -878,6 +893,8 @@ def main():
                                             'required with --pack, never written into the repository')
     p.add_argument('--xaero-map', type=Path, help='xaero/world-map/WORLD/projectseele$geofront written by a -Dprojectseele.xaeroBake=true run on a copy of --world')
     p.add_argument('--geofront-lod', type=Path, help='GeoFront DistantHorizons.sqlite from tools/rebake_r63.py (WORK/out/geofront_lod.sqlite)')
+    p.add_argument('--small-geofront-lod', type=Path,
+                   help='Folder tools/far_view_xz/FarViewXz.java packed from --geofront-lod: also write a small client pack with it')
     p.add_argument('--xaero-ring-source', type=Path,
                    help='World the outer ring was copied from as it is, with its minimap: such regions pass if every chunk equals it')
     p.add_argument('--xaero-ring-digests', type=Path,
@@ -899,6 +916,8 @@ def main():
     group.add_argument('--pack', action='store_true')
     group.add_argument('--check', type=Path, metavar='REPORT', help='Run every gate, write the report here, never pack')
     a = p.parse_args()
+    if a.small_geofront_lod and not a.geofront_lod:
+        p.error('--small-geofront-lod needs --geofront-lod')
     if a.check:
         global CHECK
         CHECK = []
@@ -934,6 +953,8 @@ def main():
             report['outputs'] = [
                 package(a.delivery / f'Project_SEELE_Encore_{VERSION}_{a.date}_Client_PCL.zip', d['pcl'], 9),
                 package(a.delivery / f'Project_SEELE_Encore_{VERSION}_{a.date}_Server.zip', d['server'], 3, d['template'], d['bootstrap'])]
+            if d['small']:
+                report['outputs'].append(package(a.delivery / f'Project_SEELE_Encore_{VERSION}_{a.date}_Client_PCL_Small.zip', d['small'], 9))
             report['pack_written'] = True
             (a.delivery / f'{VERSION}_{a.date}_receipt.json').write_bytes(json_bytes(report))
     print(VERSION + (' packed' if a.pack else ' inventory ready (nothing written)'), flush=True)
