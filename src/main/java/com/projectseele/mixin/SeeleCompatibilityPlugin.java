@@ -246,6 +246,57 @@ public final class SeeleCompatibilityPlugin implements IMixinConfigPlugin
         remove.instructions.insertBefore(code.get(6),continuation);
         remove.maxStack=Math.max(remove.maxStack,2);
     }
+    /**
+     * DhMeshBuildR66Mixin: makeAdjVerticalQuad works out the light between a layer's bottom (local 6) and top (local 13)
+     * from every point of the neighbour column (locals 15 count, 16 index), and walks each of them from its bottom to its
+     * top and on to the next one above. The points are brought down to those beside the layer (DhNeighbourWalkR66) and the
+     * walks to its height. The second getYMax, a cave culling test, keeps the real height.
+     */
+    private static void clipDhNeighbourWalkR66(ClassNode node)
+    {
+        String data="com/seibel/distanthorizons/core/util/RenderDataPointUtil",view="com/seibel/distanthorizons/core/dataObjects/render/columnViews/ColumnArrayView";
+        MethodNode walk=null;
+        for(var m:node.methods)if(m.name.equals("makeAdjVerticalQuad"))walk=m;
+        var bottoms=new ArrayList<MethodInsnNode>();var tops=new ArrayList<MethodInsnNode>();
+        AbstractInsnNode count=null,start=null;
+        if(walk!=null)for(var i:walk.instructions)
+        {
+            if(i instanceof MethodInsnNode c&&c.owner.equals(data)&&c.desc.equals("(J)S"))
+            {if(c.name.equals("getYMin"))bottoms.add(c);else if(c.name.equals("getYMax"))tops.add(c);}
+            if(i instanceof MethodInsnNode c&&c.owner.equals(view)&&c.name.equals("size")&&c.getNext() instanceof VarInsnNode v&&v.getOpcode()==Opcodes.ISTORE&&v.var==15)count=c;
+            if(start==null&&i.getOpcode()==Opcodes.ICONST_0&&i.getNext() instanceof VarInsnNode v&&v.getOpcode()==Opcodes.ISTORE&&v.var==16)start=i;
+        }
+        if(walk==null||!walk.desc.equals("(Lcom/seibel/distanthorizons/core/dataObjects/render/bufferBuilding/LodQuadBuilder;L"+view
+                +";ZILcom/seibel/distanthorizons/core/enums/EDhDirection;SSSSSIBB)V")
+                ||bottoms.size()!=2||tops.size()!=2||count==null||start==null)
+        {
+            System.getLogger("Project SEELE compatibility").log(System.Logger.Level.WARNING,"Distant Horizons' mesh builder differs from 2.3.4; its own neighbour walk stays");
+            return;
+        }
+        walk.instructions.insert(bottoms.get(0),bound(6,"max"));
+        var top=bound(6,"max");top.add(bound(13,"min"));
+        walk.instructions.insert(tops.get(0),top);
+        walk.instructions.insert(bottoms.get(1),bound(13,"min"));
+        var end=points(view,"end",6);end.insert(new InsnNode(Opcodes.POP));  // the view size() was called on
+        walk.instructions.insert(count,end);walk.instructions.remove(count);
+        walk.instructions.insert(start,points(view,"first",13));walk.instructions.remove(start);
+        walk.maxStack+=4;
+    }
+    private static InsnList points(String view,String pick,int local)
+    {
+        var code=new InsnList();
+        code.add(new VarInsnNode(Opcodes.ALOAD,1));code.add(new FieldInsnNode(Opcodes.GETFIELD,view,"data","Lit/unimi/dsi/fastutil/longs/LongArrayList;"));
+        code.add(new VarInsnNode(Opcodes.ALOAD,1));code.add(new FieldInsnNode(Opcodes.GETFIELD,view,"offset","I"));
+        code.add(new VarInsnNode(Opcodes.ALOAD,1));code.add(new FieldInsnNode(Opcodes.GETFIELD,view,"size","I"));
+        code.add(new VarInsnNode(Opcodes.ILOAD,local));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC,"com/projectseele/client/DhNeighbourWalkR66",pick,"(Lit/unimi/dsi/fastutil/longs/LongArrayList;III)I",false));
+        return code;
+    }
+    private static InsnList bound(int local,String pick)
+    {
+        var code=new InsnList();code.add(new VarInsnNode(Opcodes.ILOAD,local));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC,"java/lang/Math",pick,"(II)I",false));return code;
+    }
     @Override public void acceptTargets(Set<String> own,Set<String> others) {}
     @Override public List<String> getMixins(){return null;}
     @Override public void preApply(String name,ClassNode node,String mixin,IMixinInfo info) {}
@@ -253,6 +304,8 @@ public final class SeeleCompatibilityPlugin implements IMixinConfigPlugin
     {
         if(mixin.endsWith("DhServerLogoutR53Mixin"))
         {guardDhUnloadedLevelLogoutR53(node);return;}
+        if(mixin.endsWith("client.DhMeshBuildR66Mixin"))
+        {clipDhNeighbourWalkR66(node);return;}
         if(mixin.endsWith("client.MtrRailMathCacheR51Mixin"))
         {com.projectseele.compat.MtrRailMathCompatibilityR51.apply(node);return;}
         CityUnionActivationR45.applied(mixin);
