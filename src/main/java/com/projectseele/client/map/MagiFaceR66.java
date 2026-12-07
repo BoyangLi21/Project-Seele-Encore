@@ -48,9 +48,6 @@ final class MagiFaceR66 extends MagiTerminalR66
     private final int width, height;
     private TextureTarget drawn, shown;
 
-    /** Shader packs contribute their own bloom. */
-    private static float glow;
-
     MagiFaceR66(boolean wide)
     {
         this.wide = wide;
@@ -108,7 +105,6 @@ final class MagiFaceR66 extends MagiTerminalR66
 
     void paint(Minecraft mc, MagiPictureR66 p, boolean pack)
     {
-        glow = pack ? .65F : 1;
         if (glyphs == null && !load(mc)) return;
         if (drawn == null)
         {
@@ -135,7 +131,7 @@ final class MagiFaceR66 extends MagiTerminalR66
         RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, w, h - top, -top, -1, 1), VertexSorting.ORTHOGRAPHIC_Z);
         if (wide) wide(p);
         else tall(p);
-        glow();
+        glow(pack);
         view.popPose();
         RenderSystem.applyModelViewMatrix();
         RenderSystem.setProjectionMatrix(oldProjection, oldSorting);
@@ -148,19 +144,21 @@ final class MagiFaceR66 extends MagiTerminalR66
     }
 
     /** The picture, and over it the picture again from its smaller mipmaps, added: a tight glow and a wide one. */
-    private void glow()
+    private void glow(boolean pack)
     {
         mipmaps(drawn);
         shown.bindWrite(true);
         RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, 1, 0, 1, -1, 1), VertexSorting.ORTHOGRAPHIC_Z);
         RenderSystem.disableBlend();
-        layer(0, .77F);
+        // The room shader grades the textured display down with the wall. Lift the ink
+        // in that pass while keeping the surrounding black and the outline's soft edge.
+        layer(0, pack ? 1F : .77F);
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
         layer(1, .23F);
-        layer(2, .30F * glow);
-        layer(3, .31F * glow);
-        layer(4, .22F * glow);
+        layer(2, .30F);
+        layer(3, .31F);
+        layer(4, .22F);
         RenderSystem.bindTexture(drawn.getColorTextureId());
         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_BASE_LEVEL, 0);
         mipmaps(shown);
