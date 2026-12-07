@@ -31,13 +31,16 @@ import net.minecraftforge.network.PacketDistributor;
 
 /**
  * R66: reads the game for the command rooms' MAGI screen (MagiR66) and tells the players there, only while someone is
- * in a room. Read only: the launch's own job, the Yashima gun's service, the city's lifts, the Angels; nothing here is
+ * in a room or in a plug. Read only: the launch's own job, the Yashima gun's service, the city's lifts, the Angels; nothing here is
  * asked by any of them.
  * <p>
  * The motion shown is the most pressing one: the Yashima gun once it is manned, a Unit on its way up, the city on the
  * move, an Angel, else the self check. The main screen carries the vote for MAIN_TICKS when a launch is called (the
  * countdown starts) or the manned gun begins its charge with all three votes, or is triggered while it is refused. A
  * shot takes the main screen back at once, and it stays free for AFTER_SHOT_TICKS: the hit is what the room watches.
+ * <p>
+ * Ritsuko reads the decisions out to the rooms and the plugs (MagiReportR66): an Angel found, a launch with all three
+ * votes (a few seconds before its countdown) or without power, the gun's shot once a charge, the city on the move.
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class MagiServerR66
@@ -48,8 +51,10 @@ public final class MagiServerR66
     /** Per Unit: since when its launch has been under way up the shaft, and the launch already put to the main screen. */
     private static final long[] RELEASED = new long[LaunchBoardR66.UNITS];
     private static final UUID[] CALLED = new UUID[LaunchBoardR66.UNITS];
+    /** Per Unit: the launch Ritsuko has reported. */
+    private static final UUID[] REPORTED = new UUID[LaunchBoardR66.UNITS];
     private static int subject = -1, shots;
-    private static boolean chargeShown, triggerShown;
+    private static boolean chargeShown, triggerShown, chargeReported, angelReported;
     private static long mainUntil = Long.MIN_VALUE / 2, shotAt = Long.MIN_VALUE / 2, cityRead = Long.MIN_VALUE / 2;
     private static Tokyo3RetractionDirector.Status city;
     private static String logged = "";
@@ -62,9 +67,11 @@ public final class MagiServerR66
         SENT.clear();
         java.util.Arrays.fill(RELEASED, 0);
         java.util.Arrays.fill(CALLED, null);
+        java.util.Arrays.fill(REPORTED, null);
+        MagiReportR66.clear();
         subject = -1;
         shots = 0;
-        chargeShown = triggerShown = false;
+        chargeShown = triggerShown = chargeReported = angelReported = false;
         mainUntil = shotAt = cityRead = Long.MIN_VALUE / 2;
         city = null;
     }
@@ -76,16 +83,20 @@ public final class MagiServerR66
         MinecraftServer server = event.getServer();
         ServerLevel level = server.getLevel(GeoFrontCommands.GEOFRONT);
         if (level == null) return;
-        List<ServerPlayer> viewers = new ArrayList<>();
+        List<ServerPlayer> viewers = new ArrayList<>(), listeners = new ArrayList<>();
         for (ServerPlayer player : level.players())
-            if (ServerboundEvaVideoFramePacket.isCommandViewer(level, player.position())) viewers.add(player);
-        if (viewers.isEmpty())
         {
-            SENT.clear();
-            return;
+            boolean viewer = ServerboundEvaVideoFramePacket.isCommandViewer(level, player.position());
+            if (viewer) viewers.add(player);
+            if (viewer || EvaPilotResolver.controlTarget(player) != null) listeners.add(player);
         }
+        if (viewers.isEmpty()) SENT.clear();
+        if (listeners.isEmpty()) return;
         long now = server.getTickCount();
-        MagiR66.State state = read(level, now);
+        MagiR66.State state = read(level, now, !viewers.isEmpty());
+        report(state, now);
+        MagiReportR66.tick(level, listeners, now);
+        if (viewers.isEmpty()) return;
         boolean main = now < mainUntil;
         ClientboundMagiR66 packet = new ClientboundMagiR66(state, main);
         Set<UUID> present = new HashSet<>();
@@ -101,10 +112,36 @@ public final class MagiServerR66
         if (!note.equals(logged)) ProjectSeele.LOGGER.info("R66 MAGI: {}", logged = note);
     }
 
-    private static MagiR66.State read(ServerLevel level, long now)
+    /** The reports that follow from the motion alone; a launch's and the gun's are made where they are read. */
+    private static void report(MagiR66.State state, long now)
+    {
+        switch (state.motion())
+        {
+            case SELF_CHECK -> angelReported = false;
+            case ANGEL ->
+            {
+                if (!angelReported) MagiReportR66.make(MagiReportR66.Line.ANGEL, now);
+                angelReported = true;
+            }
+            case CITY_DOWN, CITY_UP ->
+            {
+                if (state.result() != MagiR66.Result.REFUSED)
+                    MagiReportR66.make(state.motion() == MagiR66.Motion.CITY_DOWN ? MagiReportR66.Line.CITY_DOWN : MagiReportR66.Line.CITY_UP, now);
+            }
+            default -> {}
+        }
+    }
+
+    /** {@code room}: someone looks at the screens; the pilots alone do not need the city read. */
+    private static MagiR66.State read(ServerLevel level, long now, boolean room)
     {
         // (the moving city is read from its 96 towers: once a second will do)
-        if (now - cityRead >= CITY_TICKS || now < cityRead)
+        if (!room)
+        {
+            city = null;
+            cityRead = Long.MIN_VALUE / 2;
+        }
+        else if (now - cityRead >= CITY_TICKS || now < cityRead)
         {
             cityRead = now;
             try
@@ -191,6 +228,13 @@ public final class MagiServerR66
             // (someone who comes in while it is already in the shaft sees the side screen only)
             if (!up || now - RELEASED[best] < SAMPLE_TICKS) mainUntil = now + MagiR66.MAIN_TICKS;
         }
+        if (job != null && state.result() != MagiR66.Result.WAIT && !job.snapshot().task().equals(REPORTED[best]))
+        {
+            REPORTED[best] = job.snapshot().task();
+            if (!up || now - RELEASED[best] < SAMPLE_TICKS)
+                MagiReportR66.make(state.result() == MagiR66.Result.REFUSED ? MagiReportR66.Line.LAUNCH_NO
+                        : MagiReportR66.Line.values()[MagiReportR66.Line.LAUNCH_0.ordinal() + best], now);
+        }
         return state;
     }
 
@@ -225,6 +269,13 @@ public final class MagiServerR66
         }
         MagiR66.Result result = state.result();
         boolean trigger = shooter.chargingHeldR66();
+        // (one report for a charge: what the vote is as it begins)
+        if (charge == 0) chargeReported = false;
+        else if (!chargeReported && result != MagiR66.Result.REFUSED)
+        {
+            chargeReported = true;
+            MagiReportR66.make(result == MagiR66.Result.GO ? MagiReportR66.Line.SHOT : MagiReportR66.Line.SHOT_WAIT, now);
+        }
         if (charge == 0) chargeShown = false;
         else if (!chargeShown && result == MagiR66.Result.GO)
         {
@@ -236,6 +287,7 @@ public final class MagiServerR66
         {
             triggerShown = true;
             mainUntil = now + MagiR66.MAIN_TICKS;
+            MagiReportR66.make(MagiReportR66.Line.SHOT_NO, now);
         }
         return state;
     }

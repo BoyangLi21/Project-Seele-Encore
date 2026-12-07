@@ -3909,5 +3909,16 @@
   "deck.projectseele.control.command_lights": "指挥室照明 · 开关",
   "subtitles.projectseele.deck_key": "控制台按键按下",
   "subtitles.projectseele.deck_guard": "按键护盖掀开",
-  "subtitles.projectseele.deck_lever": "拨杆扳动"
+  "subtitles.projectseele.deck_lever": "拨杆扳动",
+  "radio.projectseele.magi.angel": "MAGI 判定出来了。三台一致：目标是使徒。",
+  "radio.projectseele.magi.launch_0": "零号机出击，MAGI 三票赞成。批准。",
+  "radio.projectseele.magi.launch_1": "初号机出击，MAGI 三票赞成。批准。",
+  "radio.projectseele.magi.launch_2": "二号机出击，MAGI 三票赞成。批准。",
+  "radio.projectseele.magi.launch_no": "MAGI 否决出击。机体没有供电。",
+  "radio.projectseele.magi.shot": "射击，MAGI 三票赞成。就是现在。",
+  "radio.projectseele.magi.shot_wait": "MAGI 暂缓射击。等核心露出来。",
+  "radio.projectseele.magi.shot_no": "MAGI 否决射击。炮还没准备好。",
+  "radio.projectseele.magi.city_down": "城区收纳，MAGI 批准。",
+  "radio.projectseele.magi.city_up": "城区复位，MAGI 批准。",
+  "subtitles.projectseele.magi_report": "通报 MAGI 决议"
 }

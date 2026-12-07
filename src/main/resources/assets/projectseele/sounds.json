@@ -1357,5 +1357,95 @@
         "attenuation_distance": 16
       }
     ]
+  },
+  "magi_report_angel": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_angel",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_launch_0": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_launch_0",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_launch_1": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_launch_1",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_launch_2": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_launch_2",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_launch_no": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_launch_no",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_shot": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_shot",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_shot_wait": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_shot_wait",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_shot_no": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_shot_no",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_city_down": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_city_down",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_city_up": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_city_up",
+        "attenuation_distance": 160
+      }
+    ]
   }
 }

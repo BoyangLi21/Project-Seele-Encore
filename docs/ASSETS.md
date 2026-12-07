@@ -729,3 +729,8 @@ R66 起列车播报的日语、中文、英文三段都是预先合成的语音�
 
 - 方块模型 `models/block/deck/*.json`（控制台、转角台、座椅、护栏、栏门、舱盖、后墙设备柜）和贴图 `textures/block/deck/*.png` 全部由 `tools/build_command_deck_r66.py` 生成：外形用方盒拼出，面板、按键、指示灯、小屏幕和标牌文字逐面绘制，标牌用的是脚本里自带的 5×7 点阵字。造型、面板排布和配色是本项目自己的设计，不取自原作的画面、设定图或别人的模型，不含任何官方标志。
 - 音效 `deck_key_r66.ogg`（按键）、`deck_guard_r66.ogg`（取消键护盖）、`deck_lever_r66.ogg`（兵装拨杆）由 `tools/gen_deck_sounds_r66.py` 以固定随机种子生成：只有带限白噪声加快速衰减，没有任何有音高的成分（不含钟、竖琴、马林巴类鸣响），不读取任何录音或官方音频。48 kHz 单声道 Ogg Vorbis。
+
+## R66 律子播报 MAGI 决议（原创台词，合成语音）
+
+- `magi_report_*.ogg` 共 10 条，由 `tools/build_magi_report_r66.py` 生成：台词是本项目原创，语音是 Microsoft Edge 在线 TTS 的 `ja-JP-NanamiNeural`（经 edge-tts 7.3.1，语速 +2%，音高 -14Hz，和设施广播区分开）。没有官方音轨、剧中台词或声优模仿。
+- 播放时机在 `world/MagiServerR66`，排队和让开设施广播在 `world/MagiReportR66`；中英文字幕是 `radio.projectseele.magi.*`。

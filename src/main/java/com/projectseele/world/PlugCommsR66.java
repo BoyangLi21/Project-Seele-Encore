@@ -10,6 +10,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
@@ -39,7 +41,11 @@ public final class PlugCommsR66
     record Beat(String speaker, String line, List<String> args) {}
     record Variant(List<String> voices, List<String> missions, String power, List<Beat> beats) {}
     record Event(String id, Priority priority, int cooldown, boolean flow, List<Variant> variants) {}
-    private record Said(Component name, Component text) {}
+    /** {@code voice}: the line's own clip, or null (named characters are text only; MagiReportR66 has clips). */
+    private record Said(Component name, Component text, SoundEvent voice)
+    {
+        Said(Component name, Component text) { this(name, text, null); }
+    }
 
     static final Set<String> SPEAKERS = Set.of("pilot", "misato", "ritsuko", "maya", "hyuga", "aoba", "fuyutsuki", "gendo");
     static final Set<String> VOICES = Set.of("player", "shinji", "rei", "asuka");
@@ -264,6 +270,14 @@ public final class PlugCommsR66
         }
     }
 
+    /** MagiReportR66: Ritsuko reports a MAGI vote to this player. {@code urgent}: the Yashima gun's, which cuts in. */
+    static void magi(ServerPlayer player, String key, SoundEvent voice, boolean urgent, int life)
+    {
+        long now = player.getServer().getTickCount();
+        queue(player).offer(key + "#" + now, null, false, urgent ? Priority.CRITICAL : Priority.HIGH,
+                new Said(CombatVoiceR66.speaker("ritsuko", null), Component.translatable(key), voice), 24, now, life);
+    }
+
     /** NervStaffDialogue.say: another system spoke to this player; the queue keeps its quiet after it. */
     public static void heard(ServerPlayer player, Component line)
     {
@@ -352,6 +366,7 @@ public final class PlugCommsR66
             speaking = true;
             try { NervStaffDialogue.say(player, said.name(), said.text()); }
             finally { speaking = false; }
+            if (said.voice() != null) player.playNotifySound(said.voice(), SoundSource.VOICE, 1, 1);
         }
     }
 

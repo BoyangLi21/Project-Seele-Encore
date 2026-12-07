@@ -125,6 +125,16 @@ public class ModSounds
         return java.util.Collections.unmodifiableMap(result);
     }
 
+    /** Ritsuko's reports of the MAGI vote (MagiReportR66), by line. */
+    public static final java.util.Map<String,RegistryObject<SoundEvent>> MAGI_REPORTS=magiReports();
+    private static java.util.Map<String,RegistryObject<SoundEvent>> magiReports()
+    {
+        var result=new java.util.LinkedHashMap<String,RegistryObject<SoundEvent>>();
+        for(String line:new String[]{"angel","launch_0","launch_1","launch_2","launch_no","shot","shot_wait","shot_no","city_down","city_up"})
+            result.put(line,registerFixed("magi_report_"+line,160));
+        return java.util.Collections.unmodifiableMap(result);
+    }
+
     /** Dedicated positional room recordings; ordinary facility and phone events stay dry. */
     public static final java.util.Map<String,RegistryObject<SoundEvent>> HANGAR_PA=hangarPa();
     private static java.util.Map<String,RegistryObject<SoundEvent>> hangarPa()

@@ -3909,5 +3909,16 @@
   "deck.projectseele.control.command_lights": "Command Room Lights · Switch",
   "subtitles.projectseele.deck_key": "Console key clicks",
   "subtitles.projectseele.deck_guard": "Key guard flips up",
-  "subtitles.projectseele.deck_lever": "Lever thrown"
+  "subtitles.projectseele.deck_lever": "Lever thrown",
+  "radio.projectseele.magi.angel": "The MAGI have judged it. All three agree: the target is an Angel.",
+  "radio.projectseele.magi.launch_0": "Unit-00 sortie: three MAGI votes in favour. Approved.",
+  "radio.projectseele.magi.launch_1": "Unit-01 sortie: three MAGI votes in favour. Approved.",
+  "radio.projectseele.magi.launch_2": "Unit-02 sortie: three MAGI votes in favour. Approved.",
+  "radio.projectseele.magi.launch_no": "The MAGI refuse the sortie. The Unit has no power.",
+  "radio.projectseele.magi.shot": "Three MAGI votes for the shot. Now.",
+  "radio.projectseele.magi.shot_wait": "The MAGI hold the shot. Wait for the core to open.",
+  "radio.projectseele.magi.shot_no": "The MAGI refuse the shot. The gun is not ready.",
+  "radio.projectseele.magi.city_down": "The MAGI approve lowering the city.",
+  "radio.projectseele.magi.city_up": "The MAGI approve raising the city.",
+  "subtitles.projectseele.magi_report": "MAGI decision reported"
 }
