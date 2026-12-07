@@ -937,7 +937,11 @@ public final class EvaCommandFeedClient
                 FacilityFrameClientR52.headquarters(level,new net.minecraft.core.BlockPos(32, -407, 286)))
                 .getBlock()
                 instanceof net.minecraft.world.level.block.ButtonBlock;
-        boolean s20 = s20Marker || s20Controls;
+        // The rebuilt bridge replaced the old buttons with five display consoles.
+        // Its centre strip stays loaded with the seats when the distant marker is out of range.
+        boolean s20 = s20Marker || s20Controls || r52Headquarters && level.getBlockState(
+                FacilityFrameClientR52.headquarters(level, new net.minecraft.core.BlockPos(28, -409, 290)))
+                .getBlock() instanceof com.projectseele.world.DeckConsoleBlockR66;
         if(r52Headquarters&&!s20)return;
 
         var origin = IntegratedNervMapBuilder.GEOFRONT_ORIGIN;
