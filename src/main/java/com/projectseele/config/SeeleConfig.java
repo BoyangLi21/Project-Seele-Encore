@@ -16,6 +16,8 @@ public final class SeeleConfig
     // ----- R66 command room battle screens -----
     public static final ForgeConfigSpec.BooleanValue BATTLE_SCREENS;
     public static final ForgeConfigSpec.BooleanValue BATTLE_BROADCAST;
+    public static final ForgeConfigSpec.BooleanValue STAFF_CONSOLES;
+    public static final ForgeConfigSpec.BooleanValue RESERVE_CREW;
     public static final ForgeConfigSpec.BooleanValue BROADCAST_RENDER;
     public static final ForgeConfigSpec.BooleanValue BROADCAST_WITH_SHADERS;
     public static final ForgeConfigSpec.IntValue BROADCAST_FPS;
@@ -565,6 +567,14 @@ public final class SeeleConfig
                         "to draw the Angel from a news camera 150-300 blocks away and send it to the command room. Off, or with nobody",
                         "near the battle, that screen shows a plan of the battle map.")
                 .define("broadcast", true);
+        STAFF_CONSOLES = common
+                .comment("The command room's staff work their consoles during launches, recoveries and operations: they press a key as",
+                        "each phase begins, type, watch the screen and report. For show only: no press does anything, nothing waits for one.")
+                .define("staffConsoles", true);
+        RESERVE_CREW = common
+                .comment("Four extra operators stand at the reserve hall's keyless desks while a player is near it (nobody is posted",
+                        "there). They are never saved with the world. Needs staffConsoles.")
+                .define("reserveCrew", false);
         common.pop();
 
         common.push("multiplayer");

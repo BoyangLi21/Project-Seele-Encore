@@ -1,0 +1,49 @@
+{
+  "schema": "projectseele.r66.staff-stations.v1",
+  "format": [
+    "Replace this table for one world with command_staff_r66.json in the world folder (same format, the whole table).",
+    "room.frame: s20 = numbers before the headquarters offset (this save adds y -93); world = the save's own numbers.",
+    "room.bounds x0,y0,z0,x1,y1,z1: where the room's people are looked for. near: a player this close to its middle wakes it (blocks).",
+    "room.screen: the point people look at. room.walk x0,z0,x1,z1: the cells they may walk on, all on one floor; leave out for no walking.",
+    "station.staff: roster id (hyuga, aoba, maya ...); leave out and it belongs to whoever is posted within 1.5 blocks of feet.",
+    "station.role: launch, transport, entry, science, command or deputy (StaffCuesR66 says who answers which event).",
+    "station.feet / yaw: where the body stands and faces (0 south, 90 west, 180 north, -90 east). Leave feet out for a post without a console.",
+    "station.reach: the point on the key or panel the fingertips touch. StaffConsoleR66Test fails if the arm cannot get there.",
+    "station.console: the block that must be there (air = station skipped). seat: the same for a chair.",
+    "station.seated: sits at feet and never leaves (the hips are 0.75 above feet: give feet y about 0.6 under the cushion). walk: walks here from the post when something is going on. visit: where a colleague stands to lean over.",
+    "station.crew: filled by an extra unsaved operator when command_room.reserveCrew is on."
+  ],
+  "rooms": [
+    {
+      "id": "command", "frame": "s20", "bounds": [20, -412, 270, 37, -402, 293], "near": 48, "screen": [28, -405, 327], "walk": [24, 279, 32, 289],
+      "stations": [
+        {"id": "launch", "staff": "hyuga", "role": "launch", "feet": [32.4, -409, 285.2], "yaw": -90, "reach": [32.87, -407.5, 285.5], "console": [32, -408, 285], "walk": true, "visit": [31.5, -409, 284.5]},
+        {"id": "transport", "staff": "aoba", "role": "transport", "feet": [24.6, -409, 285.8], "yaw": 90, "reach": [24.13, -407.5, 285.5], "console": [24, -408, 285], "walk": true, "visit": [25.5, -409, 284.5]},
+        {"id": "entry", "staff": "maya", "role": "entry", "feet": [24.6, -409, 287.6], "yaw": 90, "reach": [24.13, -407.5, 287.5], "console": [24, -408, 287], "walk": true, "visit": [25.5, -409, 287.5]},
+        {"id": "science", "staff": "ritsuko", "role": "science"},
+        {"id": "command", "staff": "misato", "role": "command"},
+        {"id": "deputy", "staff": "fuyutsuki", "role": "deputy"}
+      ]
+    },
+    {
+      "id": "reserve", "frame": "world", "bounds": [222, -463, 374, 258, -452, 417], "near": 40, "screen": [247, -457, 395.5],
+      "stations": [
+        {"id": "a1", "role": "transport", "feet": [230.65, -462, 382.2], "yaw": -90, "reach": [231.38, -460.9, 382.5], "console": [231, -461, 382], "seat": [229, -462, 382]},
+        {"id": "a2", "role": "science", "feet": [230.65, -462, 389.2], "yaw": -90, "reach": [231.38, -460.9, 389.5], "console": [231, -461, 389], "seat": [229, -462, 389]},
+        {"id": "a3", "role": "science", "feet": [230.65, -462, 396.2], "yaw": -90, "reach": [231.38, -460.9, 396.5], "console": [231, -461, 396], "seat": [229, -462, 396]},
+        {"id": "a4", "role": "transport", "feet": [230.65, -462, 403.2], "yaw": -90, "reach": [231.38, -460.9, 403.5], "console": [231, -461, 403], "seat": [229, -462, 403]},
+        {"id": "a5", "role": "entry", "feet": [230.55, -462, 410.2], "yaw": -90, "reach": [231.0, -460.7, 410.5], "console": [231, -461, 410], "seat": [229, -462, 410], "crew": true},
+        {"id": "b1", "role": "launch", "feet": [236.65, -462, 382.2], "yaw": -90, "reach": [237.38, -460.9, 382.5], "console": [237, -461, 382], "seat": [235, -462, 382]},
+        {"id": "b2", "role": "launch", "feet": [236.65, -462, 389.2], "yaw": -90, "reach": [237.38, -460.9, 389.5], "console": [237, -461, 389], "seat": [235, -462, 389]},
+        {"id": "b3", "role": "transport", "feet": [236.65, -462, 396.2], "yaw": -90, "reach": [237.38, -460.9, 396.5], "console": [237, -461, 396], "seat": [235, -462, 396]},
+        {"id": "b4", "role": "launch", "feet": [236.65, -462, 403.2], "yaw": -90, "reach": [237.38, -460.9, 403.5], "console": [237, -461, 403], "seat": [235, -462, 403]},
+        {"id": "b5", "role": "transport", "feet": [236.55, -462, 410.2], "yaw": -90, "reach": [237.0, -460.7, 410.5], "console": [237, -461, 410], "seat": [235, -462, 410], "crew": true},
+        {"id": "c1", "role": "launch", "feet": [242.65, -462, 382.2], "yaw": -90, "reach": [243.38, -460.9, 382.5], "console": [243, -461, 382], "seat": [241, -462, 382]},
+        {"id": "c2", "role": "launch", "feet": [242.65, -462, 389.2], "yaw": -90, "reach": [243.38, -460.9, 389.5], "console": [243, -461, 389], "seat": [241, -462, 389]},
+        {"id": "c3", "role": "launch", "feet": [242.65, -462, 396.2], "yaw": -90, "reach": [243.38, -460.9, 396.5], "console": [243, -461, 396], "seat": [241, -462, 396]},
+        {"id": "c4", "role": "launch", "feet": [242.55, -462, 403.2], "yaw": -90, "reach": [243.0, -460.7, 403.5], "console": [243, -461, 403], "seat": [241, -462, 403], "crew": true},
+        {"id": "c5", "role": "science", "feet": [242.55, -462, 410.2], "yaw": -90, "reach": [243.0, -460.7, 410.5], "console": [243, -461, 410], "seat": [241, -462, 410], "crew": true}
+      ]
+    }
+  ]
+}

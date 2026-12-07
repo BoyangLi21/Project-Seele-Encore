@@ -59,6 +59,15 @@ public final class StaffConversationR24
         return false;
     }
 
+    /** Some player has this staff member on the phone or the conversation screen. */
+    static boolean inConversation(NervStaffEntity npc)
+    {
+        if (npc.getServer() == null) return false;
+        for (Session session : SESSIONS.getOrDefault(npc.getServer(), Map.of()).values())
+            if (session.actor.equals(npc.getUUID())) return true;
+        return false;
+    }
+
     private static boolean available(ServerPlayer player, NervStaffEntity npc)
     {
         return npc.isAlive() && radioAllowed(player);

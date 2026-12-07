@@ -111,6 +111,12 @@ public final class AngelAlarmSystem
                 new ClientboundAlarmPacket(!ENGAGED.isEmpty()));
     }
 
+    /** Whether the alarm sounds now. */
+    public static boolean sounding()
+    {
+        return !ENGAGED.isEmpty();
+    }
+
     public static void reset()
     {
         ENGAGED.clear();

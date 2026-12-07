@@ -25,6 +25,11 @@ public final class NervStaffEntity extends PathfinderMob
     private int variant,taskTicks,pressTicks,returnTicks,pressCount,settleTicks=10;
     private float stationYaw;
     private boolean returning;
+    /** R66: symbolic console work (StaffConsoleDirectorR66). Never busy(): a real order takes the actor at once. */
+    private boolean atWork,crew;
+    private long greetedAt=Long.MIN_VALUE/2;
+    /** The drawn arms, eased from frame to frame (the renderer's). */
+    public com.projectseele.world.StaffArmsR66 arms;
     private BlockPos control,approach;
     public NervStaffEntity(EntityType<? extends NervStaffEntity> type,Level level)
     {
@@ -42,7 +47,38 @@ public final class NervStaffEntity extends PathfinderMob
     public String memberId(){return memberId;}
     public String staffRole(){return role;}
     public String skin(){return entityData.get(SKIN);}
-    public int activity(){return entityData.get(ACTIVITY);}
+    public int activity(){return com.projectseele.world.StaffGestureR66.kind(entityData.get(ACTIVITY));}
+    public int gesture(){return entityData.get(ACTIVITY);}
+    public long gestureStart(){return entityData.get(PRESS_START);}
+    /** Takes no order, carries none out and is not on the way back from one. */
+    public boolean free(){return isAlive()&&requester==null&&!returning&&pressTicks==0&&settleTicks==0&&!isPassenger();}
+    public boolean atWork(){return atWork;}
+    public boolean greetedWithin(int ticks){return level().getGameTime()-greetedAt<ticks;}
+    public float stationYaw(){return stationYaw;}
+    /** A gesture of StaffGestureR66 with its point's block. Looks only: no block is touched and nobody is told. */
+    public void work(int packed,BlockPos target)
+    {
+        atWork=true;entityData.set(PRESS_TARGET,target.immutable());entityData.set(PRESS_START,level().getGameTime());entityData.set(ACTIVITY,packed);
+    }
+    public void walkOnly(java.util.function.Predicate<BlockPos> cells){if(getNavigation() instanceof StaffNavigationR26 way)way.allowed=cells;}
+    /** On the way between two stations. */
+    public void workWalk(){atWork=true;entityData.set(PRESS_START,-1L);entityData.set(ACTIVITY,1);}
+    public void endWork()
+    {
+        walkOnly(null);if(!atWork)return;
+        // Whoever sits stays seated between two pieces of work, and while he is talked to.
+        atWork=false;entityData.set(PRESS_START,-1L);entityData.set(ACTIVITY,entityData.get(ACTIVITY)&com.projectseele.world.StaffGestureR66.SEATED);
+    }
+    /** An extra of the reserve hall: never saved, gone with its room's last visitor. */
+    public void crew(){crew=true;settleTicks=0;setNoAi(true);}
+    public boolean isCrew(){return crew;}
+    @Override public boolean shouldBeSaved(){return !crew&&super.shouldBeSaved();}
+    @Override protected float tickHeadTurn(float yaw,float step)
+    {
+        if((entityData.get(ACTIVITY)&(com.projectseele.world.StaffGestureR66.WORK|com.projectseele.world.StaffGestureR66.SEATED))==0)return super.tickHeadTurn(yaw,step);
+        // At a console the body keeps its own turn while the head looks about.
+        yBodyRot=net.minecraft.util.Mth.approachDegrees(yBodyRot,getYRot(),14);return step;
+    }
     public int pressCount(){return pressCount;}
     public BlockPos pressTarget(){return entityData.get(PRESS_TARGET);}
     public float pressBlend(float partial)
@@ -65,11 +101,11 @@ public final class NervStaffEntity extends PathfinderMob
     public void stationYaw(float yaw){stationYaw=yaw;}
     public void begin(java.util.UUID requester,String operation,int variant,BlockPos control,BlockPos approach)
     {
-        this.requester=requester;this.operation=operation;this.variant=variant;this.control=control;this.approach=approach;taskTicks=pressTicks=0;returning=false;setNoAi(false);entityData.set(ACTIVITY,1);getNavigation().moveTo(approach.getX()+.5,approach.getY(),approach.getZ()+.5,.9);
+        endWork();this.requester=requester;this.operation=operation;this.variant=variant;this.control=control;this.approach=approach;taskTicks=pressTicks=0;returning=false;setNoAi(false);entityData.set(ACTIVITY,1);getNavigation().moveTo(approach.getX()+.5,approach.getY(),approach.getZ()+.5,.9);
     }
     public void finishTask()
     {
-        requester=null;operation="";control=approach=null;getNavigation().stop();
+        endWork();requester=null;operation="";control=approach=null;getNavigation().stop();
         returning=distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(station))>1;
         returnTicks=0;setNoAi(true);if(pressTicks==0){entityData.set(ACTIVITY,0);entityData.set(PRESS_START,-1L);}
     }
@@ -94,7 +130,7 @@ public final class NervStaffEntity extends PathfinderMob
             {returning=false;getNavigation().stop();setNoAi(true);entityData.set(ACTIVITY,0);setYRot(stationYaw);yBodyRot=stationYaw;setYHeadRot(stationYaw);}
             else if(returnTicks%20==1){setNoAi(false);entityData.set(ACTIVITY,1);getNavigation().moveTo(station.getX()+.5,station.getY(),station.getZ()+.5,.8);}
         }
-        else if(tickCount%40==getId()%40)
+        else if(!atWork&&tickCount%40==getId()%40)
         {
             var player=level().getNearestPlayer(this,7);if(player!=null){double dx=player.getX()-getX(),dz=player.getZ()-getZ();setYHeadRot((float)Math.toDegrees(Math.atan2(-dx,dz)));}
         }
@@ -104,7 +140,7 @@ public final class NervStaffEntity extends PathfinderMob
     {
         if(hand!=InteractionHand.MAIN_HAND)return InteractionResult.PASS;
         if(player instanceof net.minecraft.server.level.ServerPlayer server)
-        {NervStaffDialogue.greet(server,this);}
+        {greetedAt=level().getGameTime();NervStaffDialogue.greet(server,this);}
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
     @Override public boolean removeWhenFarAway(double distance){return false;}

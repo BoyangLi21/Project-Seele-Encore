@@ -70,6 +70,8 @@ public final class LaunchBoardServerR66
     private static final int[] PROGRESS = new int[LaunchBoardR66.UNITS];
     private static final long[] PROGRESSED = new long[LaunchBoardR66.UNITS];
     private static final LaunchBoardR66.Status[] LOGGED = new LaunchBoardR66.Status[LaunchBoardR66.UNITS];
+    private static LaunchBoardR66.Board lastBoard;
+    private static long lastRead;
 
     private LaunchBoardServerR66() {}
 
@@ -94,6 +96,7 @@ public final class LaunchBoardServerR66
         routes = null;
         routesFor = "";
         java.util.Arrays.fill(LOGGED, null);
+        lastBoard = null;
     }
 
     @SubscribeEvent
@@ -182,6 +185,13 @@ public final class LaunchBoardServerR66
         return !player.isSpectator() && (player.getVehicle() instanceof EntryPlugCarrierEntity || EvaPilotResolver.controlTarget(player) != null);
     }
 
+    /** The board as last read, read again once it is SAMPLE_TICKS old: for the command room's people, who only look. */
+    static LaunchBoardR66.Board recent(MinecraftServer server)
+    {
+        long tick = server.getTickCount();
+        return lastBoard != null && tick >= lastRead && tick - lastRead <= LaunchBoardR66.SAMPLE_TICKS ? lastBoard : read(server, tick);
+    }
+
     static LaunchBoardR66.Board read(MinecraftServer server, long tick)
     {
         ServerLevel level = server.getLevel(GeoFrontCommands.GEOFRONT);
@@ -204,7 +214,8 @@ public final class LaunchBoardServerR66
             }
             units.add(unit);
         }
-        return new LaunchBoardR66.Board(units);
+        lastRead = tick;
+        return lastBoard = new LaunchBoardR66.Board(units);
     }
 
     private static LaunchBoardR66.Facts facts(ServerLevel level, int variant, EvaFleetSavedData fleet, NervRouteRuntimeStateR52 routes,
