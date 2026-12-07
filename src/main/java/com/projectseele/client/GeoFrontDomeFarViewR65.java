@@ -79,8 +79,8 @@ import static org.lwjgl.opengl.GL12.GL_TEXTURE_BINDING_3D;
  * into the fog colour with distance. Nearby terrain uses real chunks. Far faces overlap the fog transition
  * and contribute only at their actual projected depth. The geometry is resolved from a four-sample target
  * into the scene's opaque colour and depth. Glass and water then blend into this background. Under Oculus the destination is the shader
- * pack's colour buffer after its deferred lighting pass. Water takes the lake's colour from the pack (the sunlit lake's
- * when the pack has the R66 cavern sun, see CavernSunPack).
+ * pack's colour buffer after its deferred lighting pass. The far lake is shaded as the pack
+ * shades the real one beside it (see CavernSunPack), or takes one colour under a pack without the R66 cavern sun.
  * Everything is plain GL with programs of its own: while a pack is in use, Oculus turns colour and depth
  * writes off whenever a mod's shader instance is applied, and swaps the vanilla shaders for the pack's programs.
  * <p>
@@ -98,10 +98,10 @@ public final class GeoFrontDomeFarViewR65
     /** Under a shader pack the far view is drawn after the pack's lighting; water takes the colour the pack gives the
      *  lake (measured on the Distant Horizons far view of the same lake from the same place). */
     private static final float[] SHADER_WATER = {27 / 255F, 36 / 255F, 47 / 255F};
-    /** R66: under a pack with the cavern sun (tools/shader_cavern_sun_r66.py) the lake past the shadow map is sunlit as the
-     *  near lake is: (80, 100, 103) on screen at the edge of the real chunks, where SHADER_WATER came out (24, 31, 38)
-     *  (rig, 2026-12-02, from the north viaduct, the HQ and the north shore). The forest roof already matched. */
-    private static final float[] SUN_WATER = {90 / 255F, 114 / 255F, 127 / 255F};
+    /** R66 (12-07): under a pack with the cavern sun the far lake is shaded as the pack shades the real lake beside it
+     *  (farWater in geofront_dome_far.fsh), from deep water's own colour there. Until then it had one colour at every
+     *  hour and angle, (90, 114, 127). */
+    private static final float[] DEEP_WATER = {.2436F, .3403F, .4449F};
     /** One instance (16 bytes) per quad: u16 x, y, z (blocks from the cell origin, on the face plane), u16 extents,
      *  u8 face, u8 unused, u16 look (palette entry * 6 + face), u16 unused; the vertex shader makes the corners. */
     private static final int CELL = 128, BAND = 128, INSTANCE = 16, UPLOADS_PER_FRAME = 3;
@@ -409,13 +409,14 @@ public final class GeoFrontDomeFarViewR65
             }
             if (blitProgram == 0) screenProgram();
             int sceneDepth = 0;
-            if (surface)
-            {
-                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
-                if (glGetFramebufferAttachmentParameteri(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
-                        GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE) != GL_TEXTURE) return;
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
+            if (glGetFramebufferAttachmentParameteri(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                    GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE) == GL_TEXTURE)
                 sceneDepth = glGetFramebufferAttachmentParameteri(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                         GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
+            if (surface)
+            {
+                if (sceneDepth == 0) return;
             }
             else
             {
@@ -444,7 +445,7 @@ public final class GeoFrontDomeFarViewR65
             else
             {
                 glBindSampler(0, atlasSampler);
-                draw(mc, view, projection, camera, fog);
+                draw(mc, view, projection, camera, fog, sceneDepth);
                 glBindSampler(0, 0);
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, multisampleFbo);
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target.frameBufferId);
@@ -542,12 +543,11 @@ public final class GeoFrontDomeFarViewR65
                 wide ? "half-float colour" : "8-bit colour");
     }
 
-    private static void draw(Minecraft mc, Matrix4f view, Matrix4f projection, float[] camera, float[] fog)
+    private static void draw(Minecraft mc, Matrix4f view, Matrix4f projection, float[] camera, float[] fog, int sceneDepth)
     {
         float nearCut = mc.options.getEffectiveRenderDistance() * 16F * .55F;
         boolean pack = com.projectseele.client.render.ShaderShadowPassR44.enabled();
         float light = (float) (double) SeeleConfig.GEOFRONT_FAR_LIGHT.get();
-        float[] water = pack && CavernSunPack.installed() ? SUN_WATER : SHADER_WATER;
         glUseProgram(farProgram);
         glUniformMatrix4fv(glGetUniformLocation(farProgram, "ModelViewMat"), false, view.get(MATRIX));
         glUniformMatrix4fv(glGetUniformLocation(farProgram, "ProjMat"), false, projection.get(MATRIX));
@@ -555,6 +555,7 @@ public final class GeoFrontDomeFarViewR65
         // Under the pack with the cavern sun the faces take the pack's own light for an open cavity block
         // (CavernLightR66); otherwise the fixed factors a side.
         boolean cavern = pack && CavernSunPack.installed() && mc.level != null;
+        float[] water = cavern ? DEEP_WATER : SHADER_WATER;
         glUniform1f(glGetUniformLocation(farProgram, "Lit"), cavern ? 1F : 0F);
         if (cavern)
         {
@@ -571,7 +572,8 @@ public final class GeoFrontDomeFarViewR65
             glUniform3f(glGetUniformLocation(farProgram, "MinLight"), lit[CavernLightR66.MINIMUM], lit[CavernLightR66.MINIMUM + 1], lit[CavernLightR66.MINIMUM + 2]);
             glUniform2f(glGetUniformLocation(farProgram, "BlockCurve"), lit[CavernLightR66.CURVE], lit[CavernLightR66.CURVE + 1]);
         }
-        glUniform4f(glGetUniformLocation(farProgram, "Water"), water[0], water[1], water[2], pack ? 1F : 0F);
+        glUniform4f(glGetUniformLocation(farProgram, "Water"), water[0], water[1], water[2], cavern ? CavernSunPack.stillWater() ? 3F : 2F : pack ? 1F : 0F);
+        glUniform1f(glGetUniformLocation(farProgram, "WaterTime"), cavern ? (mc.level.getGameTime() % 72000L + mc.getFrameTime()) / 20F : 0F);
         glUniform1f(glGetUniformLocation(farProgram, "FogStart"), mc.options.getEffectiveRenderDistance() * 16F);
         glUniform1f(glGetUniformLocation(farProgram, "FogEnd"), FOG_END);
         glUniform4f(glGetUniformLocation(farProgram, "FogColor"), fog[0], fog[1], fog[2], FOG_STRENGTH);
@@ -598,6 +600,11 @@ public final class GeoFrontDomeFarViewR65
         glUniform2i(glGetUniformLocation(farProgram, "BiomeOrigin"), biomeColumns == null ? 0 : biomeColumns.x0(), biomeColumns == null ? 0 : biomeColumns.z0());
         glUniform3fv(glGetUniformLocation(farProgram, "GrassTints"), grassTints);
         glUniform3fv(glGetUniformLocation(farProgram, "FoliageTints"), foliageTints);
+        glUniform1i(glGetUniformLocation(farProgram, "SceneDepth"), 4);
+        glActiveTexture(GL_TEXTURE4);
+        int depth = glGetInteger(GL_TEXTURE_BINDING_2D), sceneDepthSampler = glGetInteger(GL_SAMPLER_BINDING);
+        glBindTexture(GL_TEXTURE_2D, sceneDepth);
+        glBindSampler(4, 0);
         glActiveTexture(GL_TEXTURE3);
         int columns = glGetInteger(GL_TEXTURE_BINDING_2D), columnSampler = glGetInteger(GL_SAMPLER_BINDING);
         glBindTexture(GL_TEXTURE_2D, biomeTexture);
@@ -640,6 +647,9 @@ public final class GeoFrontDomeFarViewR65
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, columns);
         glBindSampler(3, columnSampler);
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, depth);
+        glBindSampler(4, sceneDepthSampler);
         glActiveTexture(GL_TEXTURE0);
         drawnCells = cellsDrawn;
         drawnQuads = quadsDrawn;
@@ -653,6 +663,9 @@ public final class GeoFrontDomeFarViewR65
     static final class CavernSunPack
     {
         private static final String MEMBER = "shaders/lib/lighting/mainLighting.glsl", MARKER = "SEELE R66 cavern sun";
+        /** The pack keeps most of the sun off the cavity's water (tools/shader_cavern_water_r66.py). */
+        private static final String WATER_MARKER = "SEELE R66 cavern water";
+        private static boolean stillWater;
         private static final java.util.regex.Pattern INTERIOR_DEFAULT = java.util.regex.Pattern.compile("#define\\s+SEELE_INTERIOR_LIGHT\\s+(\\d+)");
         private static final java.util.regex.Pattern INTERIOR_CHOSEN = java.util.regex.Pattern.compile("(?m)^\\s*SEELE_INTERIOR_LIGHT\\s*=\\s*(\\d+)\\s*$");
         private static String name;
@@ -759,7 +772,13 @@ public final class GeoFrontDomeFarViewR65
         {
             var declared = INTERIOR_DEFAULT.matcher(source);
             interior = declared.find() ? Float.parseFloat(declared.group(1)) : 140F;
+            stillWater = source.contains(WATER_MARKER);
             return source.contains(MARKER);
+        }
+
+        static boolean stillWater()
+        {
+            return stillWater;
         }
     }
 
@@ -1227,7 +1246,7 @@ public final class GeoFrontDomeFarViewR65
                         : block instanceof LeavesBlock || block == Blocks.VINE ? TINT_FOLIAGE : TINT_GRASS;
                 int tint = !tinted || kind != TINT_NONE ? 0xFFFFFF : block == Blocks.WATER ? water : leafTint(block, 0xFFFFFF);
                 int base = (i * 6 + f) * LOOK;
-                // water is drawn flat (its own colour without a pack, the pack's lake colour under one: Water)
+                // water has no texture here: its own colour without a pack, the pack's lake under one (Water)
                 boolean isWater = block == Blocks.WATER;
                 boolean textured = !isWater && look[0] >= 0 && look[1] == 0;
                 int rgb = textured ? tint : multiply(look[0] >= 0 ? look[0] : mapColour(block), tint);

@@ -11,6 +11,7 @@
 //   direct = SunLight * (1 + 0.75 nx^2) * max(n.SunVector + 0.4, 0) * 0.714
 //   block  = (x^8 * BlockCurve.x + x * BlockCurve.y)^2.25 * (0.1775, 0.108, 0.0775), x the block's own light
 // and no direct light on leaves (the pack ties theirs to sky light, and the cavity has none). Lit = 0: fixed factors.
+// A water surface lies half a block low: just under the real one, which is drawn over it.
 in vec3 Base;
 in vec2 Extent;
 in int Face;
@@ -58,10 +59,11 @@ void main() {
         p.y += c.y * Extent.y;
         t = vec2(c.x * Extent.x, (1.0 - c.y) * Extent.y);
     }
+    vec4 look = texelFetch(Looks, Look * 4 + 1);
+    if (Face == 3 && look.a > 0.25 && look.a < 0.75) p.y -= 0.5;
     gl_Position = ProjMat * ModelViewMat * vec4(p, 1.0);
     tile = t;
     rect = texelFetch(Looks, Look * 4);
-    vec4 look = texelFetch(Looks, Look * 4 + 1);
     vec4 mean = texelFetch(Looks, Look * 4 + 2);
     meanTexel = mean.rgb;
     tintKind = texelFetch(Looks, Look * 4 + 3).r;
