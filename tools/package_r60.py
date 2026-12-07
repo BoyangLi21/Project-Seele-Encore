@@ -318,6 +318,9 @@ def shader_payload(path):
         if new not in text:
             gate(text.count(old) == 1, 'Missing volumetric sunlight pass')
             patched[composite] = text.replace(old, new)
+        # R66: real chunks above ground fade into the far terrain (the owner, 12-07).
+        # It goes last: it needs the uniforms above.
+        patched |= tool_module('shader_near_far_r66').patch(lambda member: patched.get(member, source.read(member).decode('utf8')))
         if not patched:
             return path
         output = io.BytesIO()
