@@ -64,8 +64,8 @@ public final class CommandRoomR66Test
         check(near(t.x(), 12.4D) && near(t.y(), -416.2D) && near(t.z(), 314.0D) && t.width() == 6.4F && t.height() == 9.5F
                 && t.yaw() == 180.0F && t.pitch() == CommandScreensR66.SLOPE_PITCH, "The S20 route screen stands in the owner's red box (2026-12-07) and leans as the broadcast does");
         CommandRoomR66.Panel g = s20.magi;
-        check(near(g.x(), 43.6D) && near(g.y(), t.y()) && near(g.z(), t.z()) && g.width() == t.width() && g.height() == t.height()
-                && g.yaw() == t.yaw() && g.pitch() == t.pitch(), "The S20 MAGI screen mirrors the route screen about the main one");
+        check(near(g.x(), 45.6D) && near(g.y(), t.y() - 1) && near(g.z(), t.z()) && g.width() == t.width() && g.height() == t.height()
+                && g.yaw() == t.yaw() && g.pitch() == t.pitch(), "The S20 MAGI screen stands opposite the route screen, 2 further out and 1 lower, clear of the main one (owner, 2026-12-07)");
         check(Math.abs(g.width() / g.height() - MagiFaceR66.TALL_W / (double) MagiFaceR66.TALL_H) < 0.01, "The MAGI screen has its picture's proportions");
         check(s20.tactical == null && s20.bands == null, "The S20 room has its hologram and finds its glass bands in the world");
         check(s20.beacons.size() == CommandAlarmR66.beacons() && s20.beaconBaseY == CommandAlarmR66.BEACON_BASE_Y,

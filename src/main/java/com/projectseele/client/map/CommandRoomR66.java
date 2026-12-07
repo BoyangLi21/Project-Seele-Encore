@@ -140,8 +140,9 @@ public final class CommandRoomR66
         // Where the owner drew it on his screenshot from (28, -502, 290) on 2026-12-07: between the main screen's right
         // edge and its old place (x 10.8, upright at z 308), under the right alert panel, leaning as the broadcast does.
         Panel track = new Panel(12.4D, -416.2D, 314.0D, 6.4F, 9.5F, yaw, pitch);
-        // The MAGI screen mirrors it about the main screen's middle.
-        Panel magi = new Panel(2 * CommandScreensR66.BROADCAST_X - track.x(), track.y(), track.z(), track.width(), track.height(), yaw, pitch);
+        // The MAGI screen faces it from the other side, 2 blocks further out and 1 lower: from the bridge, the commander's
+        // desk and the walks at their height it covers nothing of the main screen (owner, 2026-12-07).
+        Panel magi = new Panel(2 * CommandScreensR66.BROADCAST_X - track.x() + 2, track.y() - 1, track.z(), track.width(), track.height(), yaw, pitch);
         Beacon[] beacons = new Beacon[CommandAlarmR66.beacons()];
         for (int i = 0; i < beacons.length; i++)
         {

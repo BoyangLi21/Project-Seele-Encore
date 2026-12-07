@@ -28,9 +28,9 @@ import org.joml.Matrix4f;
 
 /**
  * R66: the MAGI screen in the two command rooms. Opposite the launch-route screen stands a tall one that always shows
- * what the three computers are voting on (MagiR66, told by MagiServerR66), in a thin frame. The main screen stays the
- * broadcast's (owner, 2026-12-07); with -Dprojectseele.magiMainScreen=true it carries the wide one for three seconds
- * when a launch is called or the Yashima gun is fired or refused.
+ * what the three computers are voting on (MagiR66, told by MagiServerR66), in a thin frame; when a launch is called or
+ * the Yashima gun is fired or refused, the main screen carries the wide one for three seconds and then goes back to
+ * what it had.
  * <p>
  * This class only keeps the two apart and puts them in the room; MagiStageR66 times the votes, MagiFaceR66 draws. A
  * face is painted before the frame, when what it says changes, and up to 30 times a second while votes come in.
@@ -42,7 +42,6 @@ public final class MagiScreenR66
             MAIN_ID = new ResourceLocation(ProjectSeele.MODID, "command_magi_main_r66");
     private static final long ROOM_NANOS = 1_500_000_000L, PAINT_MILLIS = 33, MAIN_MOST = MagiR66.MAIN_TICKS * 50L, OPEN = 130;
 
-    private static final boolean ON_MAIN = Boolean.getBoolean("projectseele.magiMainScreen");
     private static final ResourceLocation WHITE = new ResourceLocation("textures/misc/white.png");
     /** The frame round the tall screen, against its width: a line at the picture's edge and a steel band round that. */
     private static final float FRAME_LINE = .006F, FRAME = .024F;
@@ -90,7 +89,7 @@ public final class MagiScreenR66
     /** How much of the wide screen shows on the main screen, 0 to 1. */
     public static float main()
     {
-        if (!ON_MAIN || opened == 0 || mainPainted == null) return 0;
+        if (opened == 0 || mainPainted == null) return 0;
         long now = Util.getMillis(), end = closing == 0 ? opened + MAIN_MOST : Math.min(closing + OPEN, opened + MAIN_MOST);
         return Mth.clamp(Math.min((now - opened) / (float) OPEN, (end - now) / (float) OPEN), 0, 1);
     }
@@ -124,7 +123,7 @@ public final class MagiScreenR66
             opened = closing = 0;
             mainPainted = null;
         }
-        boolean main = ON_MAIN && opened != 0;
+        boolean main = opened != 0;
         if (sidePainted != null && (!main || mainPainted != null) && now - paintedAt < PAINT_MILLIS) return;
         MagiPictureR66 picture = STAGE.picture(now);
         if (!picture.equals(sidePainted)) paint(mc, SIDE_FACE, ID, picture);
