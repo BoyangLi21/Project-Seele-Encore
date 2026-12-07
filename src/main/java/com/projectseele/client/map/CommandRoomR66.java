@@ -134,8 +134,9 @@ public final class CommandRoomR66
         Panel[] feeds = new Panel[3];
         for (int i = 0; i < 3; i++)
             feeds[i] = new Panel(28.0D, CommandScreensR66.slopeY(along[i]), CommandScreensR66.slopeZ(along[i]), 15.0F, 15.0F * FEED_ASPECT, yaw, pitch);
-        // Over the right side gallery as the seats see it, in front of the hologram's Units caption (owner, 2026-12-06).
-        Panel track = new Panel(10.8D, -415.65D, 308.0D, 6.4F, 9.5F, yaw, 0.0F);
+        // Where the owner drew it on his screenshot from (28, -502, 290) on 2026-12-07: between the main screen's right
+        // edge and its old place (x 10.8, upright at z 308), under the right alert panel, leaning as the broadcast does.
+        Panel track = new Panel(12.4D, -416.2D, 314.0D, 6.4F, 9.5F, yaw, pitch);
         Beacon[] beacons = new Beacon[CommandAlarmR66.beacons()];
         for (int i = 0; i < beacons.length; i++)
         {

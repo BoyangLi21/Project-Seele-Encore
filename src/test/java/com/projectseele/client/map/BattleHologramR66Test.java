@@ -138,13 +138,14 @@ public final class BattleHologramR66Test
                 "The title heads the left panel");
         check(captions.stream().anyMatch(c -> c.column() == 0 && c.text().equals("PATTERN BLUE  SACHIEL")), "The pattern line");
         check(captions.stream().anyMatch(c -> c.column() == 0 && c.text().equals("SACHIEL  83%  AT FIELD")), "The Angel's line");
-        check(captions.stream().anyMatch(c -> c.column() == 1 && c.text().equals("EVA-00  DEPLOYED  85%  3:17")), "A Unit's line");
-        check(captions.stream().anyMatch(c -> c.column() == 1 && c.text().equals("EVA-02  NO POWER  85%  GEOFRONT")),
+        check(captions.stream().anyMatch(c -> c.column() == 1 && c.text().equals("EVA-00 85% 3:17"))
+                && captions.stream().anyMatch(c -> c.column() == 1 && c.text().equals(" DEPLOYED")), "A Unit's two lines");
+        check(captions.stream().anyMatch(c -> c.column() == 1 && c.text().equals(" NO POWER GEOFRONT")),
                 "A Unit off the hologram says where it is");
         check(captions.stream().anyMatch(c -> c.column() == 0 && c.text().equals("LIVE HELI-1")
                 && c.colour() == BattleMapViewR66.RED), "The broadcast's state, red while live");
         for (BattleHologramR66.Caption c : captions)
-            check(c.text().length() <= BattleHologramR66.CAPTION_COLUMNS + 6, "Caption fits its panel: " + c.text());
+            check(c.text().length() <= (c.column() == 1 ? BattleHologramR66.UNIT_COLUMNS : BattleHologramR66.CAPTION_COLUMNS + 6), "Caption fits its panel: " + c.text());
         check(BattleHologramR66.rowTop(0) == 0 && BattleHologramR66.rowTop(1) == 15 && BattleHologramR66.rowTop(2) == 25,
                 "The title takes a row and a half");
         check(BattleHologramR66.captions(m, HILLS, List.of(), null).stream()
