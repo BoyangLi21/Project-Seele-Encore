@@ -215,6 +215,11 @@ BLOWS = (10.10, 10.84, 11.36, 11.78, 12.16, 12.52, 13.78)   # the first as it la
 T_ROAR = 14.55
 T_WRAP = 15.50      # Sachiel's arms are locked round it
 DEATH = 18.6
+# The owner, 2026-12-07: one more roar after the execution. Unit-01 has got up before the cross; it draws itself in,
+# roars at the sky and lets go. What came after 22.8 comes AFTER seconds later, so it ends in the same pose.
+T_LAST_ROAR = 23.30
+LAST_ROAR_END = 24.45
+AFTER = 1.7
 
 # (time, held this long, caught up over this long): the scene stands still on a hit and springs out of it.
 HITSTOPS = ((T_CATCH, 0.10, 0.22), (T_SNAP, 0.07, 0.20), (T_KICK, 0.09, 0.20), (T_SLAM, 0.07, 0.18),
@@ -583,7 +588,7 @@ def embrace(eva, ang):
     ang.key(T_WRAP, hug_w=1.0)
 
 
-# --------------------------------------------------------------- 18.6 - 24.4 aftermath
+# --------------------------------------------------------------- 18.6 - 26.1 aftermath
 def aftermath(eva, ang):
     k = kneel_controls()
     # the blast throws the trunk back, then it slumps
@@ -611,11 +616,34 @@ def aftermath(eva, ang):
     eva.key(22.6, foot_r=(-9.0, 7.0, 65.0), foot_r_rot=(-9, -16, 0), knee_r_down=0.0)
     eva.key(22.73, foot_r=(-5.5, 1.2, 73.6), foot_r_rot=(-8, 2, 0))
     eva.key(22.8, foot_r=(-5.4, 0, 74.0), foot_r_rot=(-8, 0, 0), knee_r=-10.0, ease='flat')
-    eva.key(23, foot_l=(7.5, 0, 75.5))
-    step(eva, 'foot_l', 23.0, 23.35, (7.5, 0, 75.5), (5.4, 0, 74.6), 8, 6, lift=1.2)
-    eva.key(23.3, hip=(0, 35.0, 72.0), pelvis_rot=(0, 4, 0), chest=(0, 2, 0), head=(0, 0, 0), jaw=0.0,
-            hand_l=(8.4, 28.8, 74.2), hand_r=(-8.4, 28.8, 74.2), elbow_l=(0.5, -0.3, -1.0), elbow_r=(-0.5, -0.3, -1.0))
-    eva.key(24.4, hip=(0, 35.6, 72.0), pelvis_rot=(0, 2, 0), chest=(0, 2, 0), head=(0, 2, 0),
+    # up to here as it was before the last roar was added: these values are that clip's own, held against the keys below
+    for t, jaw, (x, y, z) in ((20.4, 1.778, (0.843, 0.129, -0.603)), (21.1, 0.776, (0.747, 0.009, -0.751)),
+                              (21.9, 0.2, (0.623, -0.146, -0.889)), (22.35, 0.062, (0.562, -0.222, -0.947)),
+                              (22.6, 0.025, (0.536, -0.255, -0.970))):
+        eva.key(t, jaw=jaw, elbow_l=(x, y, z), elbow_r=(-x, y, z), shoulder_l=(0, 0), shoulder_r=(0, 0),
+                wrist_l=(0, 0, 0), wrist_r=(0, 0, 0))
+    eva.key(22.6, hip=(0, 31.885, 71.84), pelvis_rot=(0, 15.866, 0), chest=(0, 5.94, 0), head=(0, -1.752, 0),
+            hand_l=(8.445, 27.532, 74.034), hand_r=(-8.445, 26.925, 72.377))
+    # on both feet it draws itself in ...
+    eva.key(22.96, hip=(0, 32.2, 71.6), pelvis_rot=(0, 18, 0), chest=(0, 22, 0), head=(0, 18, 0), jaw=4.0,
+            hand_l=(8.4, 26.4, 77.6), hand_r=(-8.4, 26.2, 77.0), elbow_l=(0.7, -0.4, -0.8), elbow_r=(-0.7, -0.4, -0.8),
+            shoulder_l=(6, 10), shoulder_r=(6, 10), wrist_l=(0, 0, 0), wrist_r=(0, 0, 0))
+    # ... and roars at the sky: the opening roar's stance, heavier, with a second heave before the breath is gone
+    eva.key(T_LAST_ROAR + 0.14, hip=(0, 33.4, 71.0), pelvis_rot=(0, -2, 0), chest=(0, -23, 0), head=(0, -42, 0), jaw=46.0,
+            hand_l=(18.2, 31.6, 69.2), hand_r=(-18.2, 31.6, 69.0), elbow_l=(0.5, -1.0, -0.6), elbow_r=(-0.5, -1.0, -0.6),
+            shoulder_l=(10, -14), shoulder_r=(10, -14), wrist_l=(-30, 0, 0), wrist_r=(-30, 0, 0))
+    eva.key(23.80, hip=(0, 33.0, 71.2), pelvis_rot=(0, 1, 0), chest=(0, -18, 0), head=(0, -35, 2), jaw=40.0,
+            hand_l=(17.6, 31.0, 70.0), hand_r=(-17.4, 31.2, 69.8))
+    eva.key(24.10, hip=(0, 33.5, 71.0), pelvis_rot=(0, -2, 0), chest=(0, -23, 0), head=(0, -41, -2), jaw=46.0,
+            hand_l=(18.4, 31.8, 69.0), hand_r=(-18.2, 31.6, 69.2), shoulder_l=(10, -13), shoulder_r=(10, -13), wrist_l=(-30, 0, 0), wrist_r=(-30, 0, 0))
+    eva.key(LAST_ROAR_END + 0.15, hip=(0, 33.6, 71.6), pelvis_rot=(0, 5, 0), chest=(0, 6, 0), head=(0, 4, 0), jaw=10.0,
+            hand_l=(11.5, 28.6, 73.4), hand_r=(-11.5, 28.6, 73.2), shoulder_l=(0, 2), shoulder_r=(0, 2), wrist_l=(0, 0, 0), wrist_r=(0, 0, 0))
+    eva.key(23 + AFTER, foot_l=(7.5, 0, 75.5))
+    step(eva, 'foot_l', 23.0 + AFTER, 23.35 + AFTER, (7.5, 0, 75.5), (5.4, 0, 74.6), 8, 6, lift=1.2)
+    eva.key(23.3 + AFTER, hip=(0, 35.0, 72.0), pelvis_rot=(0, 4, 0), chest=(0, 2, 0), head=(0, 0, 0), jaw=0.0,
+            hand_l=(8.4, 28.8, 74.2), hand_r=(-8.4, 28.8, 74.2), elbow_l=(0.5, -0.3, -1.0), elbow_r=(-0.5, -0.3, -1.0),
+            shoulder_l=(0, 0), shoulder_r=(0, 0))
+    eva.key(24.4 + AFTER, hip=(0, 35.6, 72.0), pelvis_rot=(0, 2, 0), chest=(0, 2, 0), head=(0, 2, 0),
             hand_l=(8.3, 29.2, 74.0), hand_r=(-8.3, 29.2, 74.0), knee_l=8.0, knee_r=-8.0)
 
 
@@ -631,11 +659,14 @@ def eva_layers(t, c):
     c['chest'] = c['chest'] + np.array([tremor(t, 2.0, 4.9, 0.9, 9.0, 1.0), tremor(t, 2.0, 4.9, 0.7, 7.0, 2.0),
                                         tremor(t, 2.0, 4.9, 0.9, 8.0, 3.0)])
     c['head'] = c['head'] + np.array([tremor(t, 0.7, 1.4, 2.5, 11.0), tremor(t, 0.7, 1.4, 1.5, 9.0, 1.3), 0])
-    # under the claw's weight, and in the last roar
+    # under the claw's weight, in the roar over the broken core and in the last one
     strain = np.array([tremor(t, T_CATCH, 7.0, 0.8, 11.0, 1.0), tremor(t, T_CATCH, 7.0, 0.9, 9.0, 2.0), tremor(t, T_CATCH, 7.0, 0.7, 10.0, 3.0)])
     c['chest'] = c['chest'] + strain
     c['hip'] = c['hip'] + np.array([tremor(t, T_CATCH, 7.0, 0.12, 12.0, 4.0), tremor(t, T_CATCH, 7.0, 0.10, 10.0, 5.0), 0])
     c['head'] = c['head'] + np.array([tremor(t, T_ROAR, 15.3, 2.5, 11.0), tremor(t, T_ROAR, 15.3, 1.5, 9.0, 1.3), 0])
+    a, b = T_LAST_ROAR + 0.05, LAST_ROAR_END
+    c['head'] = c['head'] + np.array([tremor(t, a, b, 2.6, 11.0, 0.7), tremor(t, a, b, 1.6, 9.0, 2.1), 0])
+    c['chest'] = c['chest'] + np.array([tremor(t, a, b, 0.8, 9.0, 1.4), tremor(t, a, b, 0.9, 8.0, 0.3), 0])
     return c
 
 

@@ -15,6 +15,11 @@ audio. Nothing rings: no struck partials, bells, plucks or mallets (owner, 2026-
                         swept upward, buzzing, for two seconds), the blast itself (pressure falling 46 to 16 Hz, a long
                         churning roar), thunder rolling back off the city and the hills, debris, the afterwind. 17 s.
 
+  eva_last_roar_r66     Unit-01's roar once more after the execution (owner, 2026-12-07). The one sound here with a
+                        voice in it: the mod's own opening roar (eva_berserk_performed_r40.ogg, a CC0 performed
+                        breath, docs/ASSETS.md) a fifth slower and lower, let out in two heaves, over a synthesized
+                        chest rumble, breath and grit, and the valley answering. 3.4 s.
+
 48 kHz mono Vorbis, peaks at 0.89 (the prologue script's building blocks and writer).
 
 Usage:
@@ -118,7 +123,29 @@ def cross_finale():
     return finish(valley(x, rng, tail=3.2, early=((.6, .35), (1.4, .25), (2.3, .18), (3.5, .12)), wet=.3), fade=2.0, drive=2.2)
 
 
-SOUNDS = {'first_battle_snap': snap, 'first_battle_slam': slam, 'sachiel_core_surge': core_surge, 'sachiel_cross_finale': cross_finale}
+def last_roar():
+    rng = np.random.default_rng(20261208)
+    t = times(3.4)
+    n = len(t)
+    voice, rate = P.sf.read(str(P.SOUNDS / 'eva_berserk_performed_r40.ogg'))
+    assert rate == P.RATE
+    voice = voice if voice.ndim == 1 else voice.mean(axis=1)
+    # a fifth slower and lower, from where its breath has caught
+    at = .06 * rate + np.arange(n) * .8
+    raw = np.interp(at, np.arange(len(voice)), voice, right=0.0)
+    # two heaves, as the body gives them (clip 23.44 and 24.10 s, the sound starting at 23.30)
+    heave = np.interp(t, [0, .08, .16, .45, .62, .80, 1.0, 1.3, 1.9], [0, .7, 1, .95, .68, 1, .9, .45, 0])
+    breath = unit(raw) * heave
+    level = np.sqrt(np.maximum(band(breath ** 2, None, 12), 0))
+    level = level / (level.max() + 1e-12)
+    chest = unit(band(noise(n, rng), 32, 130)) * level * (1 + .45 * np.sign(np.sin(2 * np.pi * 27 * t + 2.5 * unit(band(noise(n, rng), None, 9))))) * .55
+    air = unit(band(noise(n, rng), 700, 5200)) * level ** 1.5 * .22
+    grit = unit(crackle(t, rng, 60, 5, 250, 1800, start=.05, length=1.3)) * level * .18
+    x = breath + chest + air + grit
+    return finish(valley(x, rng, tail=1.8, early=((.27, .26), (.58, .17), (.97, .1)), wet=.26), fade=.7, drive=1.6)
+
+
+SOUNDS = {'eva_last_roar_r66': last_roar, 'first_battle_snap': snap, 'first_battle_slam': slam, 'sachiel_core_surge': core_surge, 'sachiel_cross_finale': cross_finale}
 
 
 def main():

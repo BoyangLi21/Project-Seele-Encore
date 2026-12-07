@@ -50,6 +50,8 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> EVA_AT_TEAR=register("eva_at_tear");
     public static final RegistryObject<SoundEvent> EVA_BERSERK_ROAR=register("eva_berserk_roar");
     public static final RegistryObject<SoundEvent> EVA_ATTACK_ROAR=register("eva_attack_roar");
+    /** R66: Unit-01's last roar, after Sachiel's execution. */
+    public static final RegistryObject<SoundEvent> EVA_LAST_ROAR=register("eva_last_roar");
     public static final RegistryObject<SoundEvent> TRANSPORT_ENGINE=register("transport_engine");
     public static final RegistryObject<SoundEvent> PERSONNEL_DOOR_OPEN=register("personnel_door_open");
     public static final RegistryObject<SoundEvent> PERSONNEL_DOOR_CLOSE=register("personnel_door_close");

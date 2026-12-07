@@ -13,7 +13,57 @@ import net.minecraftforge.network.PacketDistributor;
  */
 public final class CrossExplosionFX
 {
+    /** The great cross over Sachiel's blast (SachielFinaleFxR66): its height, and where on it the arms are. */
+    public static final float CROSS_HEIGHT = 340.0F, CROSS_ARM_AT = 0.62F;
+    /** How far down from Ramiel's core the ground is looked for. */
+    private static final int RAMIEL_DROP = 512;
+
     private CrossExplosionFX() {}
+
+    /**
+     * How much larger than Sachiel's the blast and cross of a Ramiel are whose core broke this high over the ground:
+     * 2.4 to 2.5 in Operation Yashima (a cross over 800 blocks high, its arms well over the 240-block body), 1 for one
+     * low over the street.
+     */
+    public static float ramielScale(double coreHeight)
+    {
+        return (float) Math.max(1.0D, Math.min(3.0D, coreHeight / 110.0D));
+    }
+
+    /**
+     * Ramiel's death, for every player in the dimension: the Yashima gunner is 2,200 blocks off and tracks neither the
+     * Angel nor its chunk. Pictures and sound only, no damage and no blocks. Returns the height of the ground under it.
+     */
+    public static double ramiel(ServerLevel level, Vec3 core)
+    {
+        double ground = groundUnder(level, core);
+        SeeleNetwork.CHANNEL.send(PacketDistributor.DIMENSION.with(level::dimension),
+                ClientboundCrossExplosionPacket.ramiel(core.x, ground, core.z, (float) (core.y - ground)));
+        return ground;
+    }
+
+    /** The middle one of nine columns round the core: the mission's drill may have bored through the one below it. */
+    private static double groundUnder(ServerLevel level, Vec3 core)
+    {
+        java.util.List<Double> found = new java.util.ArrayList<>();
+        for (int dx = -24; dx <= 24; dx += 24)
+        {
+            for (int dz = -24; dz <= 24; dz += 24)
+            {
+                BlockPos.MutableBlockPos probe = BlockPos.containing(core.x + dx, core.y, core.z + dz).mutable();
+                if (!level.hasChunkAt(probe)) continue;
+                for (int i = 0; i < RAMIEL_DROP && probe.getY() > level.getMinBuildHeight(); i++, probe.move(0, -1, 0))
+                {
+                    if (level.getBlockState(probe).getCollisionShape(level, probe).isEmpty()) continue;
+                    found.add(probe.getY() + 1.0D);
+                    break;
+                }
+            }
+        }
+        if (found.isEmpty()) return core.y - 60.0D;
+        java.util.Collections.sort(found);
+        return Math.min(core.y - 1.0D, found.get(found.size() / 2));
+    }
 
     /**
      * Broadcasts a cross explosion to every player tracking the chunk. The

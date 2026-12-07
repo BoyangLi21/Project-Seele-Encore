@@ -5,7 +5,7 @@ python camcheck.py [clip.json] [--near 3.0] [--straight]
 The game plays the clip's camera as authored, except at both ends (client/FirstBattleClient.camera):
   entry  the first 1.2 s run from where the player's camera was to the first shot; over the same 1.2 s the
          Angel is carried from where it really stood (14 to 46 blocks ahead) to where the clip has it (52 ahead)
-  exit   from 23.0 s the camera runs from the last shot back to the player's camera
+  exit   from 24.7 s the camera runs from the last shot back to the player's camera
 Both blends keep clear of the two bodies' upright axes (clearOf); a first-person view, and a camera that starts
 inside the Angel, are cut from and to instead. --straight plays plain straight lines, as they were before.
 
@@ -21,7 +21,7 @@ import numpy as np
 
 import scene as S
 
-ENTRY, RETURN, END, ANGEL_GONE = 1.2, 23.0, 24.4, 18.65
+ENTRY, RETURN, END, ANGEL_GONE = 1.2, 24.7, 26.1, 18.65
 CLIP_ANGEL_Z = 52.0
 CHASE = 46.4          # vanilla's four blocks behind the eye, stretched 11.6 times for a unit this size
 ANGEL_CLEAR, EVA_CLEAR, ANGEL_CORE = 24.0, 20.0, 12.0     # FirstBattleClient
@@ -163,7 +163,7 @@ def main():
             print('      largest move in one frame %.1f blocks' % max(steps))
 
     # the authored shots
-    measure('authored shots, 1.2 to 23.0 s', list(np.arange(ENTRY, RETURN, step)), lambda t: clip.camera(t)[0])
+    measure('authored shots, 1.2 to 24.7 s', list(np.arange(ENTRY, RETURN, step)), lambda t: clip.camera(t)[0])
 
     eye0 = clip.curve('eva', 'eye_blocks', 0.0)
     look0 = clip.curve('eva', 'look_blocks', 0.0) - eye0

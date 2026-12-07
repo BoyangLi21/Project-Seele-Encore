@@ -70,7 +70,30 @@ public final class BattleMapDirectorR66
     /** The Angel entities behind the last sample's Angel contacts, by contact index. */
     private static final List<Entity> SAMPLED = new ArrayList<>();
 
+    /** R66: a Ramiel that has died stays the broadcast's subject this long: the cross stands for 7.8 s. */
+    private static final int FALLEN_TICKS = 200;
+    private static RamielEntity fallen;
+    private static long fallenUntil;
+    private static double[] fallenLook;
+    private static double fallenCross;
+    private static boolean fallenShot;
+
     private BattleMapDirectorR66() {}
+
+    /** Its blast and cross have gone out to the clients (CrossExplosionFX.ramiel). */
+    public static void ramielFell(RamielEntity angel, net.minecraft.world.phys.Vec3 core, double ground)
+    {
+        fallen = angel;
+        fallenUntil = angel.level().getGameTime() + FALLEN_TICKS;
+        fallenCross = com.projectseele.fx.CrossExplosionFX.CROSS_HEIGHT * com.projectseele.fx.CrossExplosionFX.ramielScale(core.y - ground);
+        fallenLook = new double[] {core.x, ground + fallenCross * 0.5D, core.z};
+        fallenShot = false;
+    }
+
+    private static boolean stillShown(Entity entity)
+    {
+        return entity == fallen && entity.level().getGameTime() < fallenUntil;
+    }
 
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event)
@@ -81,7 +104,7 @@ public final class BattleMapDirectorR66
     @SubscribeEvent
     public static void onLeave(EntityLeaveLevelEvent event)
     {
-        if (!event.getLevel().isClientSide()) ANGELS.remove(event.getEntity());
+        if (!event.getLevel().isClientSide() && !stillShown(event.getEntity())) ANGELS.remove(event.getEntity());
     }
 
     @SubscribeEvent
@@ -90,6 +113,7 @@ public final class BattleMapDirectorR66
         ANGELS.clear();
         SAMPLED.clear();
         DECLINED.clear();
+        fallen = null;
         shot = null;
         shotSubject = null;
         shotHeld = false;
@@ -132,8 +156,24 @@ public final class BattleMapDirectorR66
         ServerPlayer drawer = null;
         if (primary != null && SeeleConfig.BATTLE_BROADCAST.get())
         {
-            look = BattleBroadcastR66.lookPoint(primary, contacts);
-            updateShot(level, primary, contacts, look, now, cameraRange(level, primary));
+            Entity subject = sampled(primary);
+            if (subject != null && stillShown(subject))
+            {
+                look = fallenLook;
+                if (!fallenShot || shot == null)
+                {
+                    shot = BattleBroadcastR66.finale(++shotNumber, now, look, fallenCross,
+                            primary.underground() ? (x, z) -> Double.NaN : ground(level), cameraRange(level, primary));
+                    fallenShot = true;
+                    shotSubject = null;
+                    lastCut = now;
+                }
+            }
+            else
+            {
+                look = BattleBroadcastR66.lookPoint(primary, contacts);
+                updateShot(level, primary, contacts, look, now, cameraRange(level, primary));
+            }
             drawer = chooseRenderer(level, viewers, primary, look, now);
         }
         else
@@ -158,7 +198,7 @@ public final class BattleMapDirectorR66
     /** Every Angel in the dimension and the three canonical Units, primary Angel flagged. */
     static List<BattleBroadcastR66.Contact> contacts(ServerLevel level)
     {
-        ANGELS.removeIf(entity -> entity.isRemoved() || !entity.isAlive());
+        ANGELS.removeIf(entity -> !stillShown(entity) && (entity.isRemoved() || !entity.isAlive()));
         List<Entity> angels = new ArrayList<>();
         for (Entity entity : ANGELS) if (entity.level() == level) angels.add(entity);
         angels.sort(Comparator.comparingInt(Entity::getId));
@@ -174,7 +214,7 @@ public final class BattleMapDirectorR66
             boolean fieldDown = entity instanceof RamielEntity ramiel ? ramiel.isExposed()
                     : entity instanceof Angel angel && angel.getAtField() <= 0;
             String name = EntityType.getKey(entity.getType()).getPath().toUpperCase(Locale.ROOT);
-            String status = "HP " + percent(health) + (entity instanceof RamielEntity
+            String status = "HP " + percent(health) + (!entity.isAlive() ? "" : entity instanceof RamielEntity
                     ? (fieldDown ? "  CORE EXPOSED" : "  AT FIELD") : fieldDown ? "" : "  AT FIELD");
             int flags = (fieldDown ? BattleBroadcastR66.FIELD_DOWN : 0)
                     | (entity.getY() < BattleBroadcastR66.SURFACE_Y ? BattleBroadcastR66.UNDERGROUND : 0);

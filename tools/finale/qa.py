@@ -30,7 +30,7 @@ def main():
         raise SystemExit(1)
     actors = S.Actors()
     sc = chor.Scene(actors)
-    n = 23 * FPS + 1
+    n = round(26.1 * FPS) + 1
     prev_rot, prev_sole = None, {}
     pen, slide, pops, miss, weak, kneedir, twists = [], [], [], [], [], [], []
     for i in range(n):

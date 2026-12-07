@@ -206,7 +206,7 @@ public final class FirstBattleClient
     {
         var eva=actor();if(eva==null)return;float t=eva.firstBattleSignals().time(eva,partial);float fade=FirstBattleClip.smooth(t/.7F)*(1-FirstBattleClip.smooth((t-FirstBattleClip.RETURN_TICK/20F)/1.4F));int bars=Math.round(height*.09F*fade),alpha=Math.round(fade*235);
         g.fill(0,0,width,bars,alpha<<24);g.fill(0,height-bars,width,height,alpha<<24);
-        String title=t<5?I18n.get("hud.projectseele.first_battle.lost"):t<FirstBattleClip.landingTick()/20F?I18n.get("hud.projectseele.first_battle.beast"):t<18.6?I18n.get("hud.projectseele.first_battle.core"):t<21.6?I18n.get("hud.projectseele.first_battle.silent"):eva.isPowerDepleted()?I18n.get("hud.projectseele.first_battle.stopped"):I18n.get("hud.projectseele.first_battle.restored");
+        String title=t<5?I18n.get("hud.projectseele.first_battle.lost"):t<FirstBattleClip.landingTick()/20F?I18n.get("hud.projectseele.first_battle.beast"):t<18.6?I18n.get("hud.projectseele.first_battle.core"):t<Math.max(21.6F,FirstBattleClip.beat("last_roar_end"))?I18n.get("hud.projectseele.first_battle.silent"):eva.isPowerDepleted()?I18n.get("hud.projectseele.first_battle.stopped"):I18n.get("hud.projectseele.first_battle.restored");
         if(bars>12){g.drawString(gui.getFont(),title,14,Math.max(4,bars-15),0xFFFF8250,false);g.drawString(gui.getFont(),I18n.get("hud.projectseele.first_battle.skip"),14,height-bars+6,0xFFB5BABE,false);}
     };
     private FirstBattleClient() {}

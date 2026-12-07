@@ -15,7 +15,7 @@ import rig as R
 import scene as S
 
 FPS = 30
-DURATION_TICKS = 488
+DURATION_TICKS = 522
 COUNT = round(DURATION_TICKS / 20 * FPS) + 1
 
 EVA_EXTRA = ['pylon_l', 'pylon_r', 'knife', 'cannon', 'lance', 'n2', 'entry_plug', 'plug_hatch_l',
@@ -38,21 +38,26 @@ LANDING_TICK = round(chor.T_LAND * 20)
 
 # What the director and the effects hang on (FirstBattleClip.beat/blows/impacts), in clip seconds.
 BEATS = {'step_l': 6.00, 'catch': chor.T_CATCH, 'snap': chor.T_SNAP, 'kick': chor.T_KICK, 'slam': chor.T_SLAM, 'off': chor.T_OFF,
-         'land': chor.T_LAND, 'roar': chor.T_ROAR, 'wrap': chor.T_WRAP, 'death': chor.DEATH}
+         'land': chor.T_LAND, 'roar': chor.T_ROAR, 'wrap': chor.T_WRAP, 'death': chor.DEATH,
+         'last_roar': chor.T_LAST_ROAR, 'last_roar_end': chor.LAST_ROAR_END}
 # (time, strength): the camera is shaken on each (FirstBattleClient)
 IMPACTS = [(chor.T_CATCH, 1.0), (chor.T_SNAP, 0.55), (chor.T_KICK, 0.8), (chor.T_SLAM, 1.0), (chor.BLOWS[0], 1.1)]
 IMPACTS += [(b, 0.6) for b in chor.BLOWS[1:-1]] + [(chor.BLOWS[-1], 1.4), (chor.DEATH, 1.6)]
 # the blast's shock reaches the far camera as its shot begins, and the ground goes on shaking under the cross
 IMPACTS += [(19.34, 1.3), (19.7, 0.7), (20.05, 0.5), (20.4, 0.38), (20.8, 0.28), (21.2, 0.2)]
+# the last roar: one tremble run into the next, as long as the breath lasts
+IMPACTS += [(chor.T_LAST_ROAR + 0.02, 0.42), (23.52, 0.36), (23.74, 0.3), (23.96, 0.34), (24.18, 0.26), (24.38, 0.12)]
 
 # finger preset timeline per hand (EvaAnatomicalHandsR45 preset names)
 HAND_PRESETS = {
     'l': [(0.0, 'relaxed'), (0.3, 'fist'), (0.66, 'spread'), (1.4, 'fist'), (1.62, 'spread'), (2.0, 'grab'), (4.9, 'spread'), (5.3, 'fist'),
           (5.9, 'spread'), (chor.T_CATCH - 0.02, 'grab'), (chor.T_SNAP + 0.24, 'spread'), (9.1, 'fist'), (chor.T_ROAR - 0.15, 'spread'),
-          (chor.T_WRAP - 0.1, 'grab'), (19.4, 'spread'), (22.0, 'relaxed')],
+          (chor.T_WRAP - 0.1, 'grab'), (19.4, 'spread'), (22.0, 'relaxed'), (22.84, 'fist'),
+          (chor.T_LAST_ROAR, 'spread'), (24.6, 'relaxed')],
     'r': [(0.0, 'relaxed'), (0.3, 'fist'), (0.66, 'spread'), (1.4, 'fist'), (1.62, 'spread'), (2.0, 'grab'), (4.9, 'spread'), (5.3, 'fist'),
           (5.9, 'spread'), (chor.T_CATCH - 0.02, 'grab'), (chor.T_KICK + 0.05, 'spread'), (9.1, 'fist'), (chor.T_ROAR - 0.15, 'spread'),
-          (chor.T_WRAP - 0.1, 'grab'), (19.4, 'spread'), (22.0, 'relaxed')],
+          (chor.T_WRAP - 0.1, 'grab'), (19.4, 'spread'), (22.0, 'relaxed'), (22.84, 'fist'),
+          (chor.T_LAST_ROAR, 'spread'), (24.6, 'relaxed')],
 }
 
 

@@ -180,6 +180,32 @@ public final class BattleBroadcastR66
         return found != null ? found : new Shot(number, HELI_WIDE, distance, 62.0D, wrap(base), 0.03D, fov, start);
     }
 
+    /** How far the camera of a Ramiel's blast may stand from the cross, farthest first, and its widest lens. */
+    private static final double[] FINALE_DISTANCES = {600, 520, 440, 380, 320, 280, 240, 200, 160};
+    static final double FINALE_FOV = 84.0D;
+
+    /**
+     * The one shot of Ramiel's blast: a still camera level with the middle of the cross, as far off as a client that
+     * could draw it has the world loaded, the lens wide enough for the fireball, both arms and most of the beam.
+     */
+    public static Shot finale(int number, long start, double[] look, double crossHeight, HeightField ground,
+                              CameraRange range)
+    {
+        for (CameraRange where : new CameraRange[] {range, ANYWHERE})
+        {
+            for (double distance : FINALE_DISTANCES)
+            {
+                double fov = clamp(Math.toDegrees(2.0D * Math.atan(crossHeight * 0.42D / distance)), 40.0D, FINALE_FOV);
+                for (double turn : AZIMUTH_TRIES)
+                {
+                    Shot shot = new Shot(number, RIDGE_CAMERA, distance, 5.0D, wrap(200.0D + turn), 0.0D, fov, start);
+                    if (held(shot, look, where, start) && clear(shot, look, ground, start)) return shot;
+                }
+            }
+        }
+        return new Shot(number, RIDGE_CAMERA, 240.0D, 30.0D, 200.0D, 0.0D, FINALE_FOV, start);
+    }
+
     private static Shot search(int number, int kind, double distance, double base, double fov, long start,
                                double[] look, HeightField field, CameraRange range)
     {

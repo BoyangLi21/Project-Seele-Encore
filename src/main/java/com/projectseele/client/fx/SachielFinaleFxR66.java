@@ -7,10 +7,12 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.projectseele.client.GeoFrontCavernSightR66;
 import com.projectseele.client.RamielTerrainDepthR64;
 import com.projectseele.client.render.EnergyGlowR24;
 import com.projectseele.client.render.RibbonRenderer;
 import com.projectseele.config.SeeleConfig;
+import com.projectseele.fx.CrossExplosionFX;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
@@ -19,7 +21,10 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -29,6 +34,8 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Sachiel's self-destruction at the end of the first battle. The owner, 2026-12-04: the blast is to be a nuclear one
@@ -40,6 +47,12 @@ import org.joml.Vector3f;
  * Drawn at once after the weather through buffers of its own, with the model-view matrix reset and Distant Horizons'
  * ground lent for depth: see SachielPrologueFxR66.LATE for why (under Oculus what goes through the level's shared
  * buffers this late is drawn a frame on, under the shader pack's clouds).
+ *
+ * R66 (owner 2026-12-07): Ramiel's death has the same blast and cross ({@link #startRamiel}). Its core breaks in the
+ * air, so the fireball hangs at the core's height (lift) and the stem climbs to it from the ground, nothing burns on
+ * the ground, and the whole is drawn larger (scale). Everything below is written in the measures of Sachiel's blast:
+ * a larger one is drawn through a camera brought that much nearer to the ground point and a pose that much larger,
+ * which is the same picture, at its real depth. Scale 1 and lift 0 are Sachiel's.
  */
 @Mod.EventBusSubscriber(modid = "projectseele", value = Dist.CLIENT)
 public final class SachielFinaleFxR66
@@ -49,11 +62,41 @@ public final class SachielFinaleFxR66
      * screen, and the directed far shot begins at the fourteenth), is up RISE later, stands until HOLD, is gone by GONE.
      */
     private static final int LIFE = 400, RISE_AT = 12, RISE = 12, HOLD = 104, GONE = 156;
-    private static final float CROSS_HEIGHT = 340, ARM_AT = .62F, ARM_HALF = 104;
+    private static final float CROSS_HEIGHT = CrossExplosionFX.CROSS_HEIGHT, ARM_AT = CrossExplosionFX.CROSS_ARM_AT, ARM_HALF = 104;
     private static final MultiBufferSource.BufferSource LATE = MultiBufferSource.immediate(new BufferBuilder(1 << 18));
+    /** A blast running in the world. {@code heardAt}: the tick of its life its sound reaches the camera, -1 when there is none to play. */
+    private static final class Blast
+    {
+        final Vec3 ground;
+        final long started;
+        final float scale, lift;
+        int heardAt = -1;
+
+        Blast(Vec3 ground, long started, float scale, float lift)
+        {
+            this.ground = ground;
+            this.started = started;
+            this.scale = scale;
+            this.lift = lift;
+        }
+
+        boolean ramiel() { return this.lift > 0; }
+
+        Vec3 core() { return this.ground.add(0, this.lift * this.scale, 0); }
+    }
+    /** With more than this at once the oldest goes. */
+    private static final int MOST = 3;
+    /** A camera this far below the ground point is under the ground: it gets no light, no flash and a muffled sound. */
+    private static final double BURIED = 90;
+    /** How far Ramiel's blast is heard after each tick (blocks): two seconds late at the Yashima position. */
+    private static final double SOUND_SPEED = 55;
+    /** The finale's blast under Ramiel's own subtitle; only the client plays it, so it is in no registry. */
+    private static final SoundEvent RAMIEL_SOUND = SoundEvent.createVariableRangeEvent(new ResourceLocation("projectseele", "ramiel_cross_finale"));
+    private static final List<Blast> BLASTS = new ArrayList<>();
     private static ClientLevel world;
+    /** The blast being drawn: where it stands, and how high over that its core broke (in Sachiel's measures). */
     private static Vec3 ground;
-    private static long started;
+    private static float lift;
     /** This frame's camera and time, for {@link #clearBefore}. */
     private static Vec3 eye = Vec3.ZERO;
     private static float now;
@@ -142,20 +185,74 @@ public final class SachielFinaleFxR66
     /** The blast starts now, on the ground under where the core was. */
     public static void start(ClientLevel level, Vec3 at)
     {
-        world = level;
-        ground = at;
-        started = level.getGameTime();
+        add(level, new Blast(at, level.getGameTime(), 1, 0));
         ClientFxManager.nuclearFlash(1, 28);
     }
 
-    public static boolean active() { return ground != null; }
+    /**
+     * Ramiel's core broke {@code coreHeight} blocks over the ground point {@code at}. Light first; the sound when it
+     * has come the distance. A player under the ground (the command room, the cavern) is not blinded by it, sees
+     * nothing of it but the broadcast, and hears it far off.
+     */
+    public static void startRamiel(ClientLevel level, Vec3 at, float coreHeight)
+    {
+        float scale = CrossExplosionFX.ramielScale(coreHeight);
+        Blast blast = new Blast(at, level.getGameTime(), scale, Math.max(1, coreHeight) / scale);
+        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        double distance = cam.distanceTo(blast.core());
+        blast.heardAt = (int) Math.min(LIFE - 1, distance / SOUND_SPEED);
+        add(level, blast);
+        if (!buried(blast, cam)) ClientFxManager.nuclearFlash(Mth.clamp((float) (1.1 - distance / 4000), .5F, 1), 28);
+    }
+
+    private static void add(ClientLevel level, Blast blast)
+    {
+        if (world != level) BLASTS.clear();
+        world = level;
+        if (BLASTS.size() >= MOST) BLASTS.remove(0);
+        BLASTS.add(blast);
+    }
+
+    /** The ground or the cavern's roof is between this camera and Ramiel's blast. */
+    private static boolean buried(Blast blast, Vec3 cam)
+    {
+        return cam.y < blast.ground.y - BURIED || GeoFrontCavernSightR66.hides(cam.x, cam.y, cam.z, AABB.ofSize(blast.core(), 2, 2, 2));
+    }
+
+    /**
+     * The game's far plane lies at four times the render distance. While Ramiel lives its distant view puts it out to
+     * the Angel; with the Angel gone nothing did, and a blast 2,200 blocks off would be cut away. Far enough for the
+     * dark sky behind the cross, with room for the broadcast's camera standing elsewhere than the player's.
+     */
+    public static Matrix4f projection(Matrix4f original)
+    {
+        var mc = Minecraft.getInstance();
+        if (BLASTS.isEmpty() || mc.level != world) return original;
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        double wanted = 0;
+        for (Blast blast : BLASTS)
+            if (blast.ramiel()) wanted = Math.max(wanted, Math.hypot(cam.distanceTo(blast.core()) + 230 * blast.scale, 1040 * blast.scale) + 1024);
+        float near = original.m32() / (original.m22() - 1), far = original.m32() / (original.m22() + 1), reach = (float) Math.min(16384, wanted);
+        if (reach <= far || !Float.isFinite(near) || near <= 0) return original;
+        return new Matrix4f(original).m22(-(reach + near) / (reach - near)).m32(-2 * reach * near / (reach - near));
+    }
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event)
     {
-        if (event.phase != TickEvent.Phase.END || ground == null) return;
-        var level = Minecraft.getInstance().level;
-        if (level != world || level.getGameTime() - started > LIFE) { ground = null; world = null; }
+        if (event.phase != TickEvent.Phase.END || BLASTS.isEmpty()) return;
+        var mc = Minecraft.getInstance();
+        var level = mc.level;
+        if (level != world) { BLASTS.clear(); world = null; return; }
+        BLASTS.removeIf(blast -> level.getGameTime() - blast.started > LIFE);
+        for (Blast blast : BLASTS)
+        {
+            if (blast.heardAt < 0 || level.getGameTime() - blast.started < blast.heardAt) continue;
+            blast.heardAt = -1;
+            Vec3 core = blast.core();
+            level.playLocalSound(core.x, core.y, core.z, RAMIEL_SOUND, SoundSource.HOSTILE,
+                    buried(blast, mc.gameRenderer.getMainCamera().getPosition()) ? .6F : 6F, 1F, false);
+        }
     }
 
     /**
@@ -178,10 +275,15 @@ public final class SachielFinaleFxR66
         Vec3 build = surgeAt;
         surgeAt = null;
         var mc = Minecraft.getInstance();
-        boolean blast = ground != null && mc.level == world;
-        float t = blast ? world.getGameTime() - started + event.getPartialTick() : -1;
-        if (t < 0 || t > LIFE) blast = false;
-        if (!blast && build == null) return;
+        Vec3 cam = event.getCamera().getPosition();
+        List<Blast> seen = new ArrayList<>();
+        if (mc.level == world)
+            for (Blast blast : BLASTS)
+            {
+                float t = world.getGameTime() - blast.started + event.getPartialTick();
+                if (t >= 0 && t <= LIFE && !(blast.ramiel() && buried(blast, cam))) seen.add(blast);
+            }
+        if (seen.isEmpty() && build == null) return;
         float strength = Math.min(1, SeeleConfig.FX_INTENSITY.get().floatValue());
         if (strength <= 0) return;
         // The game still has the camera's turn in the model-view matrix here (its weather is drawn that way) and the
@@ -199,7 +301,18 @@ public final class SachielFinaleFxR66
         try
         {
             if (build != null) surge(event, build, strength);
-            if (blast) draw(event, mc, t, strength);
+            for (Blast blast : seen)
+            {
+                ground = blast.ground;
+                lift = blast.lift;
+                float s = blast.scale;
+                PoseStack poses = event.getPoseStack();
+                poses.pushPose();
+                if (s != 1) poses.scale(s, s, s);
+                draw(event, mc, s == 1 ? cam : ground.add(cam.subtract(ground).scale(1 / s)),
+                        world.getGameTime() - blast.started + event.getPartialTick(), strength);
+                poses.popPose();
+            }
         }
         finally
         {
@@ -247,9 +360,9 @@ public final class SachielFinaleFxR66
         LATE.endBatch(BeamLayer.get());
     }
 
-    private static void draw(RenderLevelStageEvent event, Minecraft mc, float t, float strength)
+    /** {@code cam}: the camera in the blast's own measures (see the class comment). */
+    private static void draw(RenderLevelStageEvent event, Minecraft mc, Vec3 cam, float t, float strength)
     {
-        Vec3 cam = event.getCamera().getPosition();
         Quaternionf rotation = event.getCamera().rotation();
         Vector3f right = rotation.transform(new Vector3f(1, 0, 0)), up = rotation.transform(new Vector3f(0, 1, 0));
         PoseStack poses = event.getPoseStack();
@@ -285,7 +398,7 @@ public final class SachielFinaleFxR66
         if (t > 1 && t < 46)
         {
             VertexConsumer shell = LATE.getBuffer(EnergyGlowR24.SMOKE);
-            shell(shell, poses, cam, ground.add(0, 16, 0), (t - 1) * 11, (1 - (t - 1) / 45) * .5F * strength);
+            shell(shell, poses, cam, ground.add(0, Math.max(16, lift), 0), (t - 1) * 11, (1 - (t - 1) / 45) * .5F * strength);
             LATE.endBatch(EnergyGlowR24.SMOKE);
         }
     }
@@ -475,6 +588,7 @@ public final class SachielFinaleFxR66
 
     private static void rings(VertexConsumer out, PoseStack poses, Vec3 cam, float t, float strength)
     {
+        t = grounded(t);
         poses.pushPose();
         poses.translate(ground.x - cam.x, ground.y - cam.y + .4, ground.z - cam.z);
         for (int i = 0; i < 3; i++)
@@ -501,9 +615,16 @@ public final class SachielFinaleFxR66
     /** How far the cloud has climbed: the fireball lifts off the ground with it and is the fire inside its cap. */
     private static double climb(double t) { return 150 * (1 - Math.exp(-Math.max(0, t - 12) / 95)); }
 
-    private static Vec3 fireballCentre(double t) { return ground.add(0, fireballRadius(t) * .5 + Math.min(t, 26) * .32 + climb(t) * .9, 0); }
+    private static Vec3 fireballCentre(double t) { return ground.add(0, Math.max(fireballRadius(t) * .5, lift) + Math.min(t, 26) * .32 + climb(t) * .9, 0); }
 
-    private static double stemHeight(double t) { return t < 12 ? 0 : 36 + climb(t); }
+    /** The cap's height: the fireball is the fire inside it. */
+    private static double capHeight(double t) { return t < 12 ? 0 : Math.max(36, lift) + climb(t); }
+
+    /** The stem's top: the cap; under a burst high in the air the stem takes four seconds to climb to it. */
+    private static double stemHeight(double t) { return capHeight(t) * (lift <= 36 ? 1 : smooth((float) ((t - 12) / 80))); }
+
+    /** The blast's time on the ground: the shock front comes down to it from the core, 11 a tick as the shell grows. */
+    private static float grounded(float t) { return t - lift / 11; }
 
     private static double capRadius(double t) { return t < 24 ? 0 : 26 + 62 * (1 - Math.exp(-(t - 24) / 100)); }
 
@@ -551,7 +672,7 @@ public final class SachielFinaleFxR66
             quad(out, pose, rel(at, cam), right, up, (float) (r * (.34 + .24 * hash(i, 3))), (float) (hash(i, 4) * 6.28 + t * .012), col[0], col[1], col[2], a);
         }
         // fire inside the rising stem and under the cap
-        double hs = stemHeight(t), rc = capRadius(t);
+        double hs = stemHeight(t), top = capHeight(t), rc = capRadius(t);
         for (int i = 0; i < 22 && t > 14; i++)
         {
             double k = hash(i, 9), ang = i * 2.39996 + t * .02;
@@ -562,14 +683,15 @@ public final class SachielFinaleFxR66
         for (int i = 0; i < 22 && t > 26; i++)
         {
             double ang = i * Mth.TWO_PI / 22 + t * .006;
-            Vec3 at = ground.add(Math.cos(ang) * rc * .8, hs - rc * .25, Math.sin(ang) * rc * .8);
+            Vec3 at = ground.add(Math.cos(ang) * rc * .8, top - rc * .25, Math.sin(ang) * rc * .8);
             float[] col = heat((float) (.56 * Math.exp(-(t - 26) / 120)));
             quad(out, pose, rel(at, cam), right, up, (float) (rc * .46), (float) (hash(i, 5) * 6.28), col[0], col[1], col[2], (float) (.65 * Math.exp(-(t - 26) / 150)) * strength);
         }
         // The ground burning where the dust wall has passed: thirty fires of four tongues each over a bed of embers,
         // to a Unit's knee, going out one by one. As round sprites they were orange balls lying on the ground, and
         // as low wide ones alone orange stains on it (second and fifth review capture, 2026-12-04).
-        for (int i = 0; i < 30 && t > 4 && t < 320; i++)
+        // Not under Ramiel: it breaks in the air over a city that is left standing.
+        for (int i = 0; i < 30 && lift <= 0 && t > 4 && t < 320; i++)
         {
             double ang = i * 2.39996, reach = (18 + 120 * hash(i, 11)) * Math.min(1, t / 40);
             float left = (float) Mth.clamp((320 - t - 110 * hash(i, 16)) / 50, 0, 1) * Mth.clamp((t - 4) / 8, 0, 1) * strength;
@@ -635,7 +757,8 @@ public final class SachielFinaleFxR66
     {
         float left = lasting(t) * strength;
         if (left <= 0) return;
-        double r = fireballRadius(t), hs = stemHeight(t), rc = capRadius(t);
+        double r = fireballRadius(t), hs = stemHeight(t), top = capHeight(t), rc = capRadius(t);
+        float g = grounded(t);
         Vec3 c = fireballCentre(t);
         // the fireball going dark from the outside in
         for (int i = 0; i < 40 && t > 36; i++)
@@ -647,17 +770,17 @@ public final class SachielFinaleFxR66
                     (float) Mth.clamp((t - 36) / 70, 0, 1) * .8F * left);
         }
         // the wall of dust behind the shock front, and the surge that follows it over the ground
-        double front = 30 + 235 * (1 - Math.exp(-t / 40));
-        for (int i = 0; i < 44 && t > 2; i++)
+        double front = 30 + 235 * (1 - Math.exp(-g / 40));
+        for (int i = 0; i < 44 && g > 2; i++)
         {
             double ang = i * Mth.TWO_PI / 44 + hash(i, 31) * .1, at0 = front * (.86 + .14 * hash(i, 32));
             Vec3 at = ground.add(Math.cos(ang) * at0, 6 + 7 * hash(i, 33), Math.sin(ang) * at0);
-            low(out, pose, rel(at, cam), right, up, (float) (17 + 12 * hash(i, 34) + t * .05), (float) (hash(i, 35) - .5), (.62F + .1F * (float) hash(i, 36)) * daylight,
-                    (float) Mth.clamp(1.1 - t / 210, 0, 1) * .62F * left);
+            low(out, pose, rel(at, cam), right, up, (float) (17 + 12 * hash(i, 34) + g * .05), (float) (hash(i, 35) - .5), (.62F + .1F * (float) hash(i, 36)) * daylight,
+                    (float) Mth.clamp(1.1 - g / 210, 0, 1) * .62F * left);
         }
-        for (int i = 0; i < 34 && t > 8; i++)
+        for (int i = 0; i < 34 && g > 8; i++)
         {
-            double ang = i * 2.39996, reach = (12 + 150 * hash(i, 41)) * Math.min(1, (t - 8) / 70);
+            double ang = i * 2.39996, reach = (12 + 150 * hash(i, 41)) * Math.min(1, (g - 8) / 70);
             Vec3 at = ground.add(Math.cos(ang) * reach, 4 + 9 * hash(i, 42), Math.sin(ang) * reach);
             low(out, pose, rel(at, cam), right, up, (float) (16 + 14 * hash(i, 43)), (float) (hash(i, 44) - .5), (.52F + .12F * (float) hash(i, 45)) * daylight, .55F * left);
         }
@@ -671,13 +794,13 @@ public final class SachielFinaleFxR66
         for (int i = 0; i < 26 && t > 24; i++)
         {
             double ang = i * Mth.TWO_PI / 26 + t * .003, roll = t * .02 + i;
-            Vec3 at = ground.add(Math.cos(ang) * rc * (.9 + .12 * Math.cos(roll)), hs + rc * .16 * Math.sin(roll), Math.sin(ang) * rc * (.9 + .12 * Math.cos(roll)));
+            Vec3 at = ground.add(Math.cos(ang) * rc * (.9 + .12 * Math.cos(roll)), top + rc * .16 * Math.sin(roll), Math.sin(ang) * rc * (.9 + .12 * Math.cos(roll)));
             dark(out, pose, rel(at, cam), right, up, (float) (rc * (.5 + .14 * hash(i, 61))), (float) (hash(i, 62) * 6.28 + t * .005), (.24F + .16F * (float) hash(i, 63)) * daylight, .85F * left);
         }
         for (int i = 0; i < 10 && t > 24; i++)
         {
             double ang = i * 2.39996, k = hash(i, 71);
-            Vec3 at = ground.add(Math.cos(ang) * rc * .45 * k, hs + rc * (.28 + .2 * k), Math.sin(ang) * rc * .45 * k);
+            Vec3 at = ground.add(Math.cos(ang) * rc * .45 * k, top + rc * (.28 + .2 * k), Math.sin(ang) * rc * .45 * k);
             dark(out, pose, rel(at, cam), right, up, (float) (rc * .55), (float) (hash(i, 72) * 6.28), (.3F + .12F * (float) k) * daylight, .8F * left);
         }
     }

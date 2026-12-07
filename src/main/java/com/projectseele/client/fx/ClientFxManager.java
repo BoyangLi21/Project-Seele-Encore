@@ -57,7 +57,16 @@ public final class ClientFxManager
     private ClientFxManager() {}
 
     public static void addCrossExplosion(ClientboundCrossExplosionPacket packet)
-    {addCross(packet,false);}
+    {
+        // R66 (owner 2026-12-07): Ramiel dies in the blast and great cross of Sachiel's finale.
+        if(packet.isRamiel())
+        {
+            var level=Minecraft.getInstance().level;
+            if(level!=null)SachielFinaleFxR66.startRamiel(level,new Vec3(packet.x,packet.y,packet.z),packet.coreHeight());
+            return;
+        }
+        addCross(packet,false);
+    }
     public static void addDirectedBattleCross(ClientboundCrossExplosionPacket packet)
     {addCross(packet,true);}
     private static void addCross(ClientboundCrossExplosionPacket packet,boolean directedBattle)

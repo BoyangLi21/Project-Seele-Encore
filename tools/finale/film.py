@@ -53,7 +53,10 @@ SHOTS = [
     # Unit-01 gets up in the fire, in profile against the beam of the cross
     (21.8, (-86, 11, 62), (0, 24, 71), 48, True),
     (22.6, (-84, 12, 64), (0, 30, 72), 48, False),
-    (24.4, (-80, 13, 66), (0, 33, 72), 48, False),
+    # ... and roars (23.3 to 24.45): the same shot goes in on it, the head and the thrown-back arms in frame
+    (23.25, (-82, 12.5, 65), (0, 33, 72), 48, False),
+    (24.5, (-70, 14, 67), (0, 37, 71.5), 48, False),
+    (26.1, (-69, 14, 67), (0, 37, 71.5), 48, False),
 ]
 
 

@@ -416,6 +416,8 @@ public final class FirstBattleDirector
                 // What is heard in the embrace is the Angel itself: three seconds of it building to the blast.
                 if(record.age==FirstBattleClip.beatTick("wrap"))sound(level,FirstBattleClip.poundCore(record.spec,seconds),ModSounds.SACHIEL_CORE_SURGE.get(),2.0F);
                 if(record.age>=FirstBattleClip.DEATH_TICK&&!record.deathResolved)finishAngel(level,data,eva,angel,pilot);
+                // Owner 2026-12-07: up again before the cross, Unit-01 roars once more (a skipped scene is past it).
+                if(record.age==FirstBattleClip.beatTick("last_roar"))sound(level,FirstBattleClip.point(record.spec,true,"eye_blocks",seconds),ModSounds.EVA_LAST_ROAR.get(),2.6F);
                 if(record.age>=FirstBattleClip.DURATION_TICKS)
                 {
                     com.projectseele.world.PlugCommsR66.event(eva,"finale_after");

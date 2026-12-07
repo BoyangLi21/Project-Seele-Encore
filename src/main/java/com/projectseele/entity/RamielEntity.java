@@ -743,10 +743,18 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
     @Override
     public void die(DamageSource source)
     {
+        boolean before = this.dead;
         super.die(source);
+        // A death called off by its event, or one already died, is no second blast.
+        if (before || !this.dead) return;
         if (this.level() instanceof ServerLevel serverLevel)
         {
-            CrossExplosionFX.spawn(serverLevel, this.position(), 2.8F);
+            // R66 (owner 2026-12-07): the blast and the great cross, for the whole dimension, the Yashima gunner included.
+            Vec3 core = this.beamOrigin();
+            double ground = CrossExplosionFX.ramiel(serverLevel, core);
+            com.projectseele.world.BattleMapDirectorR66.ramielFell(this, core, ground);
+            com.projectseele.ProjectSeele.LOGGER.info("R66RAMIELFINALE core={} ground={} scale={} by {}", core, ground,
+                    CrossExplosionFX.ramielScale(core.y - ground), source.getMsgId());
             if (source.getEntity() instanceof ServerPlayer slayer
                     && !this.hurtPlayers.contains(slayer.getUUID()))
             {

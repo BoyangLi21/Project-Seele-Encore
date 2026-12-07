@@ -18,8 +18,11 @@ import java.util.*;
 /** One authored clock drives world roots, poses, sockets and shots. */
 public final class FirstBattleClip
 {
-    /** R66: the far shot of the cross and Unit-01 getting up before it take 1.4 s more: the return and the end were 432 and 460. */
-    public static final int DURATION_TICKS=488,DEATH_TICK=372,RETURN_TICK=460;
+    /**
+     * R66: the far shot of the cross and Unit-01 getting up before it take 1.4 s more: the return and the end were 432
+     * and 460. Its last roar (owner 2026-12-07) takes another 1.7 s: they were 460 and 488.
+     */
+    public static final int DURATION_TICKS=522,DEATH_TICK=372,RETURN_TICK=494;
     /**
      * Share of the clip's root drop the Angel takes. The clip was written for a rig with its waist
      * 1.7 units higher: the shipped model's waist sits 5.65 units above its root against the rig's
@@ -140,10 +143,14 @@ public final class FirstBattleClip
     private static float[] floats(com.google.gson.JsonArray array){float[] out=new float[array.size()];for(int i=0;i<out.length;i++)out[i]=array.get(i).getAsFloat();return out;}
     private static float[][] pairs(com.google.gson.JsonArray array){float[][] out=new float[array.size()][];for(int i=0;i<out.length;i++)out[i]=floats(array.get(i).getAsJsonArray());return out;}
     public static int eventTick(int original){return DATA==null?original:DATA.eventTicks.getOrDefault(original,original);}
-    /** A named moment of the clip in seconds (catch, snap, kick, slam, off, land, roar, wrap, step_l, death), or -1. */
+    /** A named moment of the clip in seconds (catch, snap, kick, slam, off, land, roar, wrap, step_l, death, last_roar, last_roar_end), or -1. */
     public static float beat(String name){return DATA==null?-1:DATA.beats.getOrDefault(name,-1F);}
     /** The same moment as the server tick it falls on, or -1. */
     public static int beatTick(String name){float t=beat(name);return t<0?-1:Math.round(t*20);}
+    /** How far Unit-01's jaw is open in its last roar over the dead Angel, 0 to 1 (beats last_roar, last_roar_end). */
+    public static float lastRoar(float seconds){return roarJaw(seconds,beat("last_roar"),beat("last_roar_end"));}
+    static float roarJaw(float seconds,float from,float to)
+    {return from<0||to<=from?0:smooth((seconds-from+.1F)/.22F)*(1-smooth((seconds-to)/.35F));}
     /** When each blow lands on the core, in seconds; the last one breaks it. */
     public static float[] blows(){return DATA==null?new float[0]:DATA.blows;}
     /** How many blows have landed on the core by this time. */
