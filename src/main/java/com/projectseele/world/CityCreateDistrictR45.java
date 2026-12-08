@@ -879,7 +879,8 @@ public final class CityCreateDistrictR45
         void spawnAhead() throws Exception
         {
             int index = ahead.size();
-            if (index >= plans.size()) return;
+            // Each one is a whole tower for every client to read and mesh: one every second tick.
+            if (index >= plans.size() || level.getGameTime() % 2 != 0) return;
             entities.put(index, owner(index));
             ahead.add(level.getGameTime());
         }

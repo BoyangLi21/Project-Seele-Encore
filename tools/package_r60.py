@@ -363,7 +363,8 @@ def client_dh_config(text):
     # rebuilds sections near it and its private memory climbed about 1 GB a minute in the R65 render runs.
     # R65 second playtest (owner, perf's measurements 11-24): HIGH draws the database's 1- and 2-block levels out to
     # 563 and 1239 blocks instead of 384 and 768, at about the same frame rate; 8 threads refine a new view sooner.
-    return dh_config(text, {'numberOfThreads': '8', 'threadRunTimeRatio': '"1.0"', 'enableDistantGeneration': 'true',
+    # R66: no "DH is loading chunks" line over the picture and no chat warning about the render distance we set.
+    return dh_config(text, {'showGenerationProgress': '"DISABLED"', 'showHighVanillaRenderDistanceWarning': 'false', 'numberOfThreads': '8', 'threadRunTimeRatio': '"1.0"', 'enableDistantGeneration': 'true',
                             'distantGeneratorMode': '"PRE_EXISTING_ONLY"', 'horizontalQuality': '"HIGH"', **DH_COMPRESSION})
 
 

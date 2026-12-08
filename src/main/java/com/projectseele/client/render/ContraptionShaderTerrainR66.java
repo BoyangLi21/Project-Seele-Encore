@@ -79,7 +79,7 @@ public final class ContraptionShaderTerrainR66
     /** Contraptions not rendered for this many frames give their meshes back. */
     private static final int IDLE_FRAMES = 600;
     private static final int UPLOADS_PER_FRAME = 2;
-    private static final int SNAPSHOTS_PER_FRAME = 4;
+    private static final int SNAPSHOTS_PER_FRAME = 2;
     /** Padded light box cells; a larger contraption keeps Create's own fallback. */
     private static final long MAX_LIGHT_CELLS = 4_000_000L;
     private static final int FAILURES_BEFORE_OFF = 3;
@@ -228,7 +228,7 @@ public final class ContraptionShaderTerrainR66
     {
         if (workers == null)
         {
-            workers = Executors.newFixedThreadPool(2, task ->
+            workers = Executors.newFixedThreadPool(Math.max(2, Math.min(5, Runtime.getRuntime().availableProcessors() / 4)), task ->
             {
                 Thread thread = new Thread(task, "SEELE contraption terrain");
                 thread.setDaemon(true);
