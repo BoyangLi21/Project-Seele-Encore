@@ -432,6 +432,13 @@ def apply(a):
             if not in_doorway(x, y, z) or after not in AIR or before in AIR or (x, y, z) in mechanical:
                 raise SystemExit(f'{(x, y, z)}: inside the launch reservation and not an opening of the declared hall doorway ({before} -> {after})')
         positions = [p for p in positions if p not in inside]
+    if getattr(a, 'hangar_consoles', False):
+        # The hangar crew's consoles on the walkway rails: nothing but those eighteen air cells, none of them mechanical.
+        from plan_r66_hangar_consoles import console
+        mechanical = {tuple(box[:3]) for name, box in launch.boxes if name == 'mechanical-cell'}
+        if signs or given or any(not console(*row) or tuple(row[:3]) in mechanical for row in rows):
+            raise SystemExit('--hangar-consoles only puts the declared hangar consoles into their air cells')
+        positions = []
     launch.assert_positions(positions)
     folder = a.world / REGION
     if given:
@@ -621,5 +628,6 @@ if __name__ == '__main__':
                         help='open the declared EVA doorway to the Central Dogma shaft in the hangar hall (plan_r66_dogma_doorway); nothing else in the launch reservation')
     parser.add_argument('--item42-city-lift-obstructions', action='store_true',
                         help='clear the old glass stair shaft and two floating slabs where they stand in city lift spaces (528 listed cells, listed blocks, to air only); every other cell of a city lift space is still refused')
+    parser.add_argument('--hangar-consoles', action='store_true', help="install the hangar crew's eighteen rail consoles (plan_r66_hangar_consoles)")
     parser.add_argument('--refresh-heightmaps', action='store_true', help='drop the stored heightmaps of touched chunks, for terrain cut or raised')
     apply(parser.parse_args())

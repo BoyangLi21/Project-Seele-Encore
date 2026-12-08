@@ -48,11 +48,11 @@ public final class HangarCrewR66
     /** The piers from west to east, {x0, z0, x1, z1} each, and the Unit on their west and east side (-1 none). */
     static final int[][] PIERS = {{-36, 314, -30, 353}, {6, 314, 12, 353}, {48, 314, 54, 353}, {90, 314, 95, 353}};
     static final int[][] SIDES = {{-1, 2}, {2, 1}, {1, 0}, {0, -1}};
-    /** The side gallery's rail row is this far from the bay's middle; its places (clear of the gallery's lamps). */
+    /** The side gallery's rail row is this far from the bay's middle; its places (clear of the gallery's lamps and of the plug bridge's door at 333-334). */
     static final int RAIL = 18;
-    static final int[] PLACES = {329, 324, 333, 322, 331, 326, 337, 318};
+    static final int[] PLACES = {329, 324, 318, 322, 331, 326, 337, 339};
     /** The places with a console (HangarConsoleBlockR66, over the rail beside the place); they are taken first. */
-    static final int[] CONSOLES = {329, 324, 333};
+    static final int[] CONSOLES = {329, 324, 318};
     /** Somebody at the rail stands this much nearer to it than his cell's middle. */
     private static final double LEAN = .6;
     /** The extras' posts {pier, x, z, yaw}. The roster's hangar/2/0, 1/0 and 0/0 are on the first three piers. */
