@@ -383,7 +383,7 @@ public final class EntryPlugCarrierEntity extends PathfinderMob
     {
         if(!this.level().isClientSide||!this.hasCanonicalPose()||!this.isLockedToEva())return null;
         var unit=this.getLinkedEva();
-        return unit!=null&&(EvaMechanicalFrameR52.active(unit)||EvaAirTransportR31.active(unit)||EvaShutdownR30.displayed(unit))?EntryPlugKinematics.lockedTransform(unit,Mth.clamp(partial,0,1)):null;
+        return unit!=null&&(EvaMechanicalFrameR52.active(unit)||EvaAirTransportR31.active(unit)||EvaShutdownR30.displayed(unit)||EvaBerserkMotionR34.silent(unit))?EntryPlugKinematics.lockedTransform(unit,Mth.clamp(partial,0,1)):null;
     }
 
     /** Camera marker inside the sealed capsule, never on its exterior AABB. */

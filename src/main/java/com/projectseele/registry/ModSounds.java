@@ -57,6 +57,9 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> DECK_KEY=register("deck_key");
     public static final RegistryObject<SoundEvent> DECK_GUARD=register("deck_guard");
     public static final RegistryObject<SoundEvent> DECK_LEVER=register("deck_lever");
+    public static final RegistryObject<SoundEvent> CITY_LIFT_LOOP=register("city_lift_loop");
+    public static final RegistryObject<SoundEvent> CITY_LIFT_UNLOCK=register("city_lift_unlock");
+    public static final RegistryObject<SoundEvent> CITY_LIFT_LOCK=register("city_lift_lock");
     public static final RegistryObject<SoundEvent> PERSONNEL_DOOR_OPEN=register("personnel_door_open");
     public static final RegistryObject<SoundEvent> PERSONNEL_DOOR_CLOSE=register("personnel_door_close");
     public static final RegistryObject<SoundEvent> PRESSURE_DOOR_MOTION=register("pressure_door_motion");

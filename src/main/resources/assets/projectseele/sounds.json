@@ -1447,5 +1447,32 @@
         "attenuation_distance": 160
       }
     ]
+  },
+  "city_lift_loop": {
+    "subtitle": "subtitles.projectseele.city_lift",
+    "sounds": [
+      {
+        "name": "projectseele:city_lift_loop_r66",
+        "attenuation_distance": 420
+      }
+    ]
+  },
+  "city_lift_unlock": {
+    "subtitle": "subtitles.projectseele.city_lift_unlock",
+    "sounds": [
+      {
+        "name": "projectseele:city_lift_unlock_r66",
+        "attenuation_distance": 420
+      }
+    ]
+  },
+  "city_lift_lock": {
+    "subtitle": "subtitles.projectseele.city_lift_lock",
+    "sounds": [
+      {
+        "name": "projectseele:city_lift_lock_r66",
+        "attenuation_distance": 420
+      }
+    ]
   }
 }

@@ -736,3 +736,8 @@ R66 起列车播报的日语、中文、英文三段都是预先合成的语音�
 
 - `magi_report_*.ogg` 共 10 条，由 `tools/build_magi_report_r66.py` 生成：台词是本项目原创，语音是 Microsoft Edge 在线 TTS 的 `ja-JP-NanamiNeural`（经 edge-tts 7.3.1，语速 +2%，音高 -14Hz，和设施广播区分开）。没有官方音轨、剧中台词或声优模仿。
 - 播放时机在 `world/MagiServerR66`，排队和让开设施广播在 `world/MagiReportR66`；中英文字幕是 `radio.projectseele.magi.*`。
+
+## R66 城市升降机组声（原创合成）
+
+- `city_lift_loop_r66.ogg`（机组运转，12 秒无缝循环）、`city_lift_unlock_r66.ogg`（大楼解锁）、`city_lift_lock_r66.ogg`（大楼落位）由 `tools/gen_city_lift_audio_r66.py` 以固定随机种子生成：只有带限噪声加包络，没有任何有音高的成分（不含钟、竖琴、马林巴类鸣响），不读取任何录音或官方音频。48 kHz 单声道 Ogg Vorbis。
+- 由 `client/CityLiftSoundR66` 按每栋楼的实际位移播放，上升和下降都有。

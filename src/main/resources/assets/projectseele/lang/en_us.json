@@ -3936,5 +3936,8 @@
   "radio.projectseele.magi.shot_no": "The MAGI refuse the shot. The gun is not ready.",
   "radio.projectseele.magi.city_down": "The MAGI approve lowering the city.",
   "radio.projectseele.magi.city_up": "The MAGI approve raising the city.",
-  "subtitles.projectseele.magi_report": "MAGI decision reported"
+  "subtitles.projectseele.magi_report": "MAGI decision reported",
+  "subtitles.projectseele.city_lift": "City lift machinery runs",
+  "subtitles.projectseele.city_lift_unlock": "A tower unlocks",
+  "subtitles.projectseele.city_lift_lock": "A tower locks into place"
 }

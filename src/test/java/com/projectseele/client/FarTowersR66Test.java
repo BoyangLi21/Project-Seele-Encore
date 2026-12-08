@@ -71,6 +71,12 @@ public final class FarTowersR66Test
         check(FarTowersR66.shell(true, 5_000), "The shell stays while DH rebuilds after taking the tower back");
         check(!FarTowersR66.shell(true, FarTowersR66.HOLD_MILLIS), "Then DH alone");
 
+        // 12-08: 18 chunks are 288 blocks; the shells start at 230.4 of them, by the farthest corner, in a circle.
+        check(FarTowersR66.pastNative(0, 0, 180, 180, 200, 200, 288), "On the diagonal, 283 blocks off and past the loaded circle's fade: shell");
+        check(FarTowersR66.pastNative(0, 0, 215, -10, 235, 10, 288), "In the fade band: shell");
+        check(!FarTowersR66.pastNative(0, 0, 200, -10, 220, 10, 288), "Native blocks whole: no shell");
+        check(FarTowersR66.pastNative(500, 500, 180, 180, 200, 200, 288) && FarTowersR66.pastNative(-60, 0, 180, -10, 200, 10, 288), "From any side");
+
         // CityShellsDhR66 (12-03): each surveyed face is a slab one block deep behind it, set back from the face.
         double[] east = CityShellsDhR66.slab(0, 10, 2, 3, 4, 5, .06);
         check(near(east, 9, 3, 2, 9.94, 8, 6), "An east face's slab lies west of its plane: " + java.util.Arrays.toString(east));

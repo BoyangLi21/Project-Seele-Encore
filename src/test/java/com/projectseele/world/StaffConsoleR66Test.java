@@ -43,6 +43,7 @@ public final class StaffConsoleR66Test
         arms();
         cues();
         walks();
+        hangar();
         forShowOnly();
         nobodyAsks();
         System.out.println("PASS staff consoles R66: " + checked + " checks");
@@ -421,14 +422,14 @@ public final class StaffConsoleR66Test
 
     // ----- for show only -----
 
-    private static final String OWN = "com/projectseele/world/StaffConsoleDirectorR66", STAFF = "com/projectseele/entity/NervStaffEntity";
+    private static final String OWN = "com/projectseele/world/StaffConsoleDirectorR66", HANGAR = "com/projectseele/world/HangarCrewR66", STAFF = "com/projectseele/entity/NervStaffEntity";
 
     /** Everything of the mod's the director calls. The records are read; the only thing it acts on is the staff member's own body. */
     private static final Set<String> MOD_CALLS = Set.of(
             // the pure parts
             "StaffCuesR66.changes", "StaffCuesR66.cues", "StaffCuesR66$Facts.<init>", "StaffCuesR66$Facts.busy", "StaffCuesR66$Cue.role",
             "StaffCuesR66$Cue.gesture", "StaffCuesR66$Cue.delay", "StaffGestureR66.pack", "StaffReachR66.local", "StaffReachR66.reachable", "StaffWalkR66.safe",
-            "StaffStationsR66.builtIn", "StaffStationsR66.parse", "StaffStationsR66$Room.*", "StaffStationsR66$Station.*", "StaffStationsR66$Own.*",
+            "LaunchBoardR66$Status.ordinal", "LaunchBoardR66$Status.values", "StaffStationsR66.builtIn", "StaffStationsR66.parse", "StaffStationsR66$Room.*", "StaffStationsR66$Station.*", "StaffStationsR66$Own.*",
             // the records it looks at
             "LaunchBoardServerR66.recent", "LaunchBoardR66$Board.units", "LaunchBoardR66$Unit.status", "AngelAlarmSystem.sounding", "TvCampaignSavedData.peek",
             "TvYashimaSavedDataR50.peek", "DialogueContextR66.contexts", "IntegratedNervMapBuilder.tokyo3Origin", "CityCreateDistrictR45.owns",
@@ -479,13 +480,51 @@ public final class StaffConsoleR66Test
         }
     }
 
+    // ----- the hangar's crew -----
+
+    private static void hangar()
+    {
+        // The piers as they stand in the world: an open end at both, two side galleries with lamps, a wall between them.
+        for (int pier = 0; pier < HangarCrewR66.PIERS.length; pier++)
+        {
+            int[] box = HangarCrewR66.PIERS[pier];
+            StaffWalkR66.Cells cells = new StaffWalkR66.Cells()
+            {
+                @Override public boolean clear(int x, int y, int z)
+                {
+                    if (x < box[0] || x > box[2] || z < box[1] || z > box[3]) return false;
+                    boolean lamp = (z == 320 || z == 327 || z == 335 || z == 342) && (x == box[2]);
+                    return !lamp && (z < 319 || z > 347 || x < box[0] + 2 || x > box[2] - 2);
+                }
+                @Override public boolean open(int x, int y, int z) { return clear(x, y, z); }
+                @Override public boolean floor(int x, int y, int z) { return true; }
+            };
+            for (int unit : HangarCrewR66.SIDES[pier])
+            {
+                if (unit < 0) continue;
+                int rail = HangarCrewR66.rail(pier, unit);
+                that(rail == box[0] || rail == box[2], "pier " + pier + ": the rail row along Unit " + unit + " is the pier's own edge");
+                for (int[] post : HangarCrewR66.EXTRAS)
+                    if (post[0] == pier) for (int z : HangarCrewR66.PLACES)
+                    {
+                        var way = HangarCrewR66.way(cells, box, post[1], post[2], rail, z);
+                        that(!way.isEmpty() && way.size() < 90 && way.get(way.size() - 1)[0] == rail && way.get(way.size() - 1)[1] == z,
+                                "pier " + pier + ": from " + post[1] + ", " + post[2] + " to " + rail + ", " + z);
+                    }
+            }
+        }
+        that(HangarCrewR66.PLACES.length >= 5 && HangarCrewR66.way(null, HangarCrewR66.PIERS[0], 30, 320, 6, 320).isEmpty(), "nobody leaves his pier");
+        that(HangarCrewR66.gathers(LaunchBoardR66.Status.PREPARING) && HangarCrewR66.gathers(LaunchBoardR66.Status.STOWING)
+                && !HangarCrewR66.gathers(LaunchBoardR66.Status.STANDBY) && !HangarCrewR66.gathers(LaunchBoardR66.Status.COMBAT), "made ready or brought home, not parked or out");
+    }
+
     private static void forShowOnly() throws Exception
     {
         Path folder = classes().resolve("com/projectseele/world");
         List<Path> own;
         try (var files = Files.list(folder))
         {
-            own = files.filter(p -> p.getFileName().toString().matches("StaffConsoleDirectorR66(\\$.*)?\\.class")).toList();
+            own = files.filter(p -> p.getFileName().toString().matches("(StaffConsoleDirectorR66|HangarCrewR66)(\\$.*)?\\.class")).toList();
         }
         that(own.size() >= 5, "the director's classes are found");
         var refused = new TreeSet<String>();
@@ -502,7 +541,7 @@ public final class StaffConsoleR66Test
                 // No field of anybody else's is written either.
                 for (var instruction : method.instructions)
                     if (instruction instanceof FieldInsnNode f && (f.getOpcode() == org.objectweb.asm.Opcodes.PUTFIELD || f.getOpcode() == org.objectweb.asm.Opcodes.PUTSTATIC)
-                            && !f.owner.startsWith(OWN) && !(f.owner.equals(STAFF) && f.name.equals("yBodyRot"))) refused.add("write " + f.owner + "." + f.name);
+                            && !f.owner.startsWith(OWN) && !f.owner.startsWith(HANGAR) && !(f.owner.equals(STAFF) && f.name.equals("yBodyRot"))) refused.add("write " + f.owner + "." + f.name);
             }
         }
         that(refused.isEmpty(), "the console work calls what it is not known to need: " + refused);
@@ -517,7 +556,7 @@ public final class StaffConsoleR66Test
     private static boolean allowed(String owner, String name)
     {
         String simple = owner.substring(owner.lastIndexOf('/') + 1);
-        if (owner.startsWith(OWN) || owner.startsWith("[L" + OWN) || owner.startsWith("java/") || owner.startsWith("com/google/gson/") || owner.startsWith("org/slf4j/")) return true;
+        if (owner.startsWith(OWN) || owner.startsWith("[L" + OWN) || owner.startsWith(HANGAR) || owner.startsWith("java/") || owner.startsWith("com/google/gson/") || owner.startsWith("org/slf4j/")) return true;
         if (owner.equals(STAFF)) return STAFF_CALLS.contains(name);
         if (owner.startsWith("com/projectseele/")) return MOD_CALLS.contains(simple + "." + name) || MOD_CALLS.contains(simple + ".*");
         if (owner.startsWith("net/minecraftforge/")) return Set.of("get", "getServer").contains(name);
@@ -525,7 +564,7 @@ public final class StaffConsoleR66Test
         {
             case "ServerLevel", "Level", "MinecraftServer" -> WORLD_CALLS.contains(name);
             case "BlockState" -> BLOCK_CALLS.contains(name);
-            case "ServerPlayer", "Player" -> Set.of("distanceToSqr", "isSpectator").contains(name);
+            case "ServerPlayer", "Player" -> Set.of("distanceToSqr", "isSpectator", "getY").contains(name);
             case "EntityType" -> name.equals("create");
             case "PathNavigation" -> Set.of("createPath", "moveTo", "stop", "isDone", "getPath").contains(name);
             case "MoveControl" -> name.equals("setWantedPosition");
@@ -547,8 +586,10 @@ public final class StaffConsoleR66Test
                 seen++;
                 String name = classes().relativize(file).toString().replace('\\', '/').replace(".class", "");
                 if (name.startsWith(OWN)) continue;
+                // The hangar's crew is the same kind of show, held to the same list above; nobody may name it either.
+                if (name.startsWith(HANGAR)) continue;
                 String raw = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
-                if (raw.contains(OWN)) asking.add(name + " names the director");
+                if (raw.contains(OWN) || raw.contains(HANGAR)) asking.add(name + " names the director");
                 if (!raw.contains(STAFF) || name.equals(STAFF) || name.startsWith("com/projectseele/client/render/NervStaffRenderer")) continue;
                 for (MethodNode method : read(file).methods)
                     calls(method, (owner, called) ->

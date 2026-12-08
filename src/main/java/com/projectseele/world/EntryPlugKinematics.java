@@ -314,7 +314,8 @@ public final class EntryPlugKinematics
     public static RigidTransform lockedTransform(EvaUnit01Entity unit,float partial)
     {
         if(NervR50CarrierModeR53.enabled()&&com.projectseele.entity.EvaMechanicalFrameR52.active(unit))return com.projectseele.entity.EvaMechanicalFrameR52.carriedPlugTransformR53(unit,partial);
-        RigidTransform socket=EvaShutdownR30.displayed(unit)&&!unit.isNervLogisticsLocked()
+        // Berserk's silent start has no power: the pilot looks from the capsule, which lies in the body as it is held.
+        RigidTransform socket=(EvaShutdownR30.displayed(unit)||com.projectseele.entity.EvaBerserkMotionR34.silent(unit))&&!unit.isNervLogisticsLocked()
                 ?posedSocketTransform(unit,unit.level().isClientSide?Mth.clamp(partial,0,1):1F)
                 :socketTransform(unit,partial);
         return socket.compose(new RigidTransform(

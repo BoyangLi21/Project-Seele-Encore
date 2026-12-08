@@ -18,8 +18,13 @@ final class FarTowersR66
     static final int TALL = 16;
     /** DH's top may lie this far under the surveyed roof (slabs and parapet gaps at coarse detail). */
     static final int SLACK = 4;
-    /** After DH takes a tower back its shell stays this long, while DH builds its far sections again. */
-    static final long HOLD_MILLIS = 20_000L;
+    /** After DH takes a tower back its shell stays this long, counted from the last rebuild DH was asked for. */
+    static final long HOLD_MILLIS = 30_000L;
+    /**
+     * From this share of the render distance on a tower has its shell. Native chunks load in a circle and the shader
+     * pack fades them out over the last eighth of it; the pack shows DH whole from 0.7.
+     */
+    static final double REACH = .8;
 
     /**
      * The top of the highest point of a Distant Horizons 2.3.4 full-data column (FullDataPointUtil: id 32 bits,
@@ -66,6 +71,18 @@ final class FarTowersR66
     static boolean shell(boolean dhDraws, long millisSinceDh)
     {
         return !dhDraws || millisSinceDh < HOLD_MILLIS;
+    }
+
+    /**
+     * Distant Horizons' shells (12-08): the tower's farthest footprint corner lies in or past the band where the
+     * native picture ends. A square test on the tower's origin left the towers on the diagonal and in the fade with
+     * neither blocks nor shell, and only their window points were seen.
+     */
+    static boolean pastNative(double eyeX, double eyeZ, double minX, double minZ, double maxX, double maxZ, double renderBlocks)
+    {
+        double x = Math.max(Math.abs(minX - eyeX), Math.abs(maxX - eyeX)), z = Math.max(Math.abs(minZ - eyeZ), Math.abs(maxZ - eyeZ));
+        double reach = renderBlocks * REACH;
+        return x * x + z * z >= reach * reach;
     }
 
     private FarTowersR66() {}

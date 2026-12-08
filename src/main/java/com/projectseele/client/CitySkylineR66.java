@@ -129,6 +129,16 @@ public final class CitySkylineR66 {
     private static long renderFrames;
     private static final float[] dhWindowLevels=new float[COUNT];
     /** Distant Horizons is about to draw the shells (CityShellsDhR66): each tower's place and lights this frame. */
+    /** Where a tower's shell is wanted: DH's shells by FarTowersR66.pastNative, the flat ones by the old square. */
+    private static boolean shellRange(int[] s,double x,double z,boolean dhShells,int chunks){
+        if(dhShells)return FarTowersR66.pastNative(x,z,s[0]+s[4],s[2]+s[6],s[0]+s[5]+1,s[2]+s[7]+1,chunks*16D);
+        return Math.max(Math.abs(s[0]-x),Math.abs(s[2]-z))>=Math.max(32,(chunks-2)*16);
+    }
+    /** A tower's street-level middle (CityLiftSoundR66), or null before the survey is read. */
+    static double[] towerMiddle(int i){
+        int[] s=specs[i];
+        return survey==null?null:new double[]{s[0]+(s[4]+s[5]+1)*.5,FarTowersR66.STREET,s[2]+(s[6]+s[7]+1)*.5};
+    }
     static void dhShellFrame(){
         if(!CityShellsDhR66.newFrame(renderFrames))return;
         var mc=Minecraft.getInstance();ClientLevel world=bound;
@@ -136,7 +146,7 @@ public final class CitySkylineR66 {
         var eye=mc.gameRenderer.getMainCamera().getPosition();
         if(offsets==null||eye.y<58||Math.abs(eye.x-30)>4000||Math.abs(eye.z-220)>4000){CityShellsDhR66.hideAll();return;}
         float partial=mc.getFrameTime();
-        double near=Math.max(32,(mc.options.getEffectiveRenderDistance()-2)*16);
+        int chunks=mc.options.getEffectiveRenderDistance();
         float day=TvYashimaNightClientR54.night(world)?0:world.getSkyDarken(partial);
         float t=Math.max(0F,Math.min(1F,(day-.02F)/.88F)),night=1F-t*t*(3F-2F*t);
         float[] power=CityLightWavesR65.lightLevels();
@@ -144,7 +154,7 @@ public final class CitySkylineR66 {
         boolean[] dh=dhDraws;long now=net.minecraft.Util.getMillis();
         for(int i=0;i<COUNT;i++){
             int[] s=specs[i];float f=offsets[i];
-            boolean active=f>=0 && f<.9999F && Math.max(Math.abs(s[0]-eye.x),Math.abs(s[2]-eye.z))>=near && FarTowersR66.shell(dh[i],now-dhSince[i]);
+            boolean active=f>=0 && f<.9999F && shellRange(s,eye.x,eye.z,true,chunks) && FarTowersR66.shell(dh[i],now-Math.max(dhSince[i],lastRebuild));
             CityShellsDhR66.apply(i,active,s[1]+(s[3]-s[1])*(double)Math.max(0F,f),night*power[district[i]]*dhWindowLevels[i]>.5F);
         }
     }
@@ -335,7 +345,8 @@ public final class CitySkylineR66 {
             glUniformMatrix4fv(uniform("projection"),false,event.getProjectionMatrix().get(mem.mallocFloat(16)));
             glUniform3f(uniform("eye"),(float)eye.x,(float)eye.y,(float)eye.z);
             glUniform1fv(uniform("retraction"),offsets);
-            glUniform1f(uniform("nativeRange"),Math.max(32,(mc.options.getEffectiveRenderDistance()-2)*16));
+            // The range is decided per tower below (shellRange).
+            glUniform1f(uniform("nativeRange"),0F);
             float day=TvYashimaNightClientR54.night(world)?0:world.getSkyDarken(event.getPartialTick());
             glUniform1f(uniform("daylight"),day);
             glUniform1fv(uniform("power"),CityLightWavesR65.lightLevels());
@@ -362,10 +373,10 @@ public final class CitySkylineR66 {
             boolean dhShells=CityShellsDhR66.drawing();
             if(dhShells)glColorMaski(0,false,false,false,false);
             try {
-                double near=Math.max(32,(mc.options.getEffectiveRenderDistance()-2)*16);
+                int chunks=mc.options.getEffectiveRenderDistance();
                 boolean[] dh=dhDraws;long now=net.minecraft.Util.getMillis();
-                for(int i=0;i<COUNT;i++){int[] t=specs[i];if(offsets[i]<0 || Math.max(Math.abs(t[0]-eye.x),Math.abs(t[2]-eye.z))<near || offsets[i]>=.9999F)continue;
-                    if(!FarTowersR66.shell(dh[i],now-dhSince[i]))continue;
+                for(int i=0;i<COUNT;i++){int[] t=specs[i];if(offsets[i]<0 || !shellRange(t,eye.x,eye.z,dhShells,chunks) || offsets[i]>=.9999F)continue;
+                    if(!FarTowersR66.shell(dh[i],now-Math.max(dhSince[i],lastRebuild)))continue;
                     quadRange(i);}
             }finally{if(sample){glEndQuery(GL_SAMPLES_PASSED);queryPending=true;}if(dhShells)glColorMaski(0,true,true,true,true);}
             if(beacons!=null && !beaconFailed)drawBeacons(event,world,eye,offsets,day,mem,box,depth==null?null:new float[]{depth.scale(),depth.offset()});

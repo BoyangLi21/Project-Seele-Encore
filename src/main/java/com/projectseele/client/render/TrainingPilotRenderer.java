@@ -36,6 +36,18 @@ public final class TrainingPilotRenderer
         };
     }
 
+    /**
+     * R66: a pilot sealed in a Unit is not drawn, as a player in the plug is not. The seat does not follow every
+     * pose of the body: the standing chest covered the figure, a Unit bent over in its berserk fight did not.
+     */
+    @Override
+    public boolean shouldRender(TrainingPilotEntity entity,net.minecraft.client.renderer.culling.Frustum frustum,
+                                double cameraX,double cameraY,double cameraZ)
+    {
+        return !com.projectseele.world.EvaPilotResolver.sealedInAirframe(entity)
+                &&super.shouldRender(entity,frustum,cameraX,cameraY,cameraZ);
+    }
+
     @Override
     public void render(TrainingPilotEntity entity,float yaw,float partial,
                        com.mojang.blaze3d.vertex.PoseStack pose,

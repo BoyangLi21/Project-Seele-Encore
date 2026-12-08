@@ -3936,5 +3936,8 @@
   "radio.projectseele.magi.shot_no": "MAGI 否决射击。炮还没准备好。",
   "radio.projectseele.magi.city_down": "城区收纳，MAGI 批准。",
   "radio.projectseele.magi.city_up": "城区复位，MAGI 批准。",
-  "subtitles.projectseele.magi_report": "通报 MAGI 决议"
+  "subtitles.projectseele.magi_report": "通报 MAGI 决议",
+  "subtitles.projectseele.city_lift": "城市升降机组运转",
+  "subtitles.projectseele.city_lift_unlock": "大楼解锁",
+  "subtitles.projectseele.city_lift_lock": "大楼落位"
 }
