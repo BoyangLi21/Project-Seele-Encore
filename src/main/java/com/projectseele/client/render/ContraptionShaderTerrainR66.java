@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import com.projectseele.ProjectSeele;
+import com.projectseele.client.CityBodiesR66;
 import com.projectseele.config.SeeleConfig;
 import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
@@ -82,6 +83,9 @@ public final class ContraptionShaderTerrainR66
     /** Padded light box cells; a larger contraption keeps Create's own fallback. */
     private static final long MAX_LIGHT_CELLS = 4_000_000L;
     private static final int FAILURES_BEFORE_OFF = 3;
+    private static final int SAMPLE = 64;
+    /** A new travelling tower waits this long for its mesh; its blocks still stand (CityCreateDistrictR45 AHEAD_TICKS). */
+    private static final long TOWER_WAIT_NANOS = 2_000_000_000L;
     private static final List<RenderType> LAYERS = RenderType.chunkBufferLayers();
     /** Solid, cutout-mipped and cutout come before the pack's deferred passes; translucent and tripwire after. */
     private static final int OPAQUE_LAYERS = 3;
@@ -139,9 +143,14 @@ public final class ContraptionShaderTerrainR66
     private static boolean takeOver(Entity entity) throws Throwable
     {
         if (!SeeleConfig.MOVING_CONTRAPTION_SHADER_TERRAIN.get() || !ShaderShadowPassR44.enabled()
-                || ShaderShadowPassR44.active() || !RenderSystem.isOnRenderThread() || !Iris.READY || !Create.ready())
+                || !RenderSystem.isOnRenderThread() || !Iris.READY || !Create.ready())
             return false;
         Object contraption = Create.CONTRAPTION.invoke(entity);
+        if (ShaderShadowPassR44.active())
+        {
+            Entry shadow = contraption == null ? null : ENTRIES.get(contraption);
+            return shadow != null && shadow.blocks.stand();
+        }
         // Train carriages hide and show blocks per portal; they keep Create's own path.
         if (contraption == null || contraption.getClass().getName().contains("Carriage")) return false;
         Object client = Create.CLIENT.invoke(contraption);
@@ -149,14 +158,10 @@ public final class ContraptionShaderTerrainR66
         Object ids = Iris.ids();
         boolean extended = Iris.extended();
         Object models = Minecraft.getInstance().getModelManager().getMissingModel();
-        Entry entry = ENTRIES.get(contraption);
-        if (entry == null)
-        {
-            entry = new Entry(entity);
-            ENTRIES.put(contraption, entry);
-        }
+        Entry entry = ENTRIES.computeIfAbsent(contraption, ignored -> new Entry(entity));
         entry.seen = frame;
-        if (entry.failed) return false;
+        if (entry.sample != null) entry.blocks.look(entity.level().getGameTime(), entity.tickCount, () -> entry.blocksStand(entity));
+        if (entry.failed) return entry.blocks.stand();
         if (!entry.current(version, ids, extended, models))
         {
             // The whole city starts at once; spread the render-thread snapshots over frames.
@@ -165,8 +170,12 @@ public final class ContraptionShaderTerrainR66
                 snapshotsThisFrame++;
                 schedule(entry, contraption, client, version, ids, extended, models, entity);
             }
-            return false;
+            // Create's fallback builds a whole tower on this thread, and the city comes a tower a tick.
+            if (entry.blocks.stand()) return true;
+            return !entry.built && entity.tickCount < 60 && System.nanoTime() - entry.born < TOWER_WAIT_NANOS
+                    && CityBodiesR66.movingTower(entity);
         }
+        if (entry.blocks.stand()) return true;
         // Stage events that never come would leave Create's structure undrawn; give it back instead.
         if (DRAWS.size() > ENTRIES.size() * 2 + 64)
         {
@@ -211,6 +220,7 @@ public final class ContraptionShaderTerrainR66
                 states.toArray(new BlockState[0]), data.toArray(new ModelData[0]), anchor == null ? BlockPos.ZERO : anchor,
                 level, (Object2IntMap<BlockState>) ids, Iris.noDirectionalShade());
         entry.job = job;
+        if (entry.sample == null && CityBodiesR66.movingTower(entity)) entry.sample(job.at, job.states);
         workers().execute(job);
     }
 
@@ -457,15 +467,48 @@ public final class ContraptionShaderTerrainR66
         int version = Integer.MIN_VALUE;
         Object ids, models;
         boolean extended, failed, built;
+        final long born = System.nanoTime();
         long seen;
         int quads;
         Job job;
+        /** A travelling tower's own blocks, some of them: while they stand in the world nothing is drawn over them. */
+        long[] sample;
+        BlockState[] sampleStates;
+        final StandingBlocks blocks = new StandingBlocks();
 
         Entry(Entity entity) { this.entity = new WeakReference<>(entity); }
 
         boolean current(int version, Object ids, boolean extended, Object models)
         {
             return built && this.version == version && this.ids == ids && this.extended == extended && this.models == models;
+        }
+
+        void sample(long[] at, BlockState[] states)
+        {
+            int count = Math.min(SAMPLE, at.length);
+            sample = new long[count];
+            sampleStates = new BlockState[count];
+            for (int i = 0; i < count; i++)
+            {
+                int k = count == 1 ? 0 : (int) ((long) i * (at.length - 1) / (count - 1));
+                sample[i] = at[k];
+                sampleStates[i] = states[k];
+            }
+        }
+
+        /** The entity rests on the block grid and every sampled block of it is in the world, at its own place. */
+        boolean blocksStand(Entity entity)
+        {
+            long y = Math.round(entity.getY());
+            if (sample.length == 0 || entity.getY() != entity.yo || Math.abs(entity.getY() - y) > 1e-3) return false;
+            int x = entity.getBlockX(), z = entity.getBlockZ();
+            var at = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < sample.length; i++)
+            {
+                at.set(x + BlockPos.getX(sample[i]), (int) y + BlockPos.getY(sample[i]), z + BlockPos.getZ(sample[i]));
+                if (!entity.level().getBlockState(at).is(sampleStates[i].getBlock())) return false;
+            }
+            return true;
         }
 
         int layerCount()

@@ -35,6 +35,12 @@ public final class DhNearFillR61
      */
     private static final double JUMP = 48;
 
+    /**
+     * The hangar and the halls at its level are closed rooms of rock: the far view has nothing to fill there, and its
+     * coarse LCL and floors came through the walls and walkways for up to ten seconds after an arrival (owner, 12-08).
+     */
+    private static final double HANGAR_BOTTOM = -1100, HANGAR_TOP = -940;
+
     private static Method instance;
     private static Method sectionReady;
     private static boolean unavailable;
@@ -60,9 +66,19 @@ public final class DhNearFillR61
         // The next sample is up to six frames away, and on arrival those frames are the slowest there are (the
         // Sachiel prologue's first shot, rig run s2: 1.5 s with the near ground the sky's colour).
         Vec3 last = sampledAt;
-        if (last != null && !feedPass()
-                && Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(last) > JUMP * JUMP) return 1;
+        if (last != null && !feedPass())
+        {
+            Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            if (closedHall(eye.y)) return 0;
+            if (eye.distanceToSqr(last) > JUMP * JUMP) return 1;
+        }
         return fill;
+    }
+
+    /** No other dimension reaches this deep. */
+    static boolean closedHall(double y)
+    {
+        return y > HANGAR_BOTTOM && y < HANGAR_TOP;
     }
 
     /**

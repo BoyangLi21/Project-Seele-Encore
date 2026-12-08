@@ -68,6 +68,8 @@ public final class CityCreateDistrictR45
      * for a frame as only the few sections already redrawn (floating walls and slabs).
      */
     private static final int MESH_SETTLE_TICKS = 10;
+    /** A contraption stands in its tower this long before the blocks go: clients mesh a whole city in that time. */
+    private static final int AHEAD_TICKS = 40;
     private static final int PREPARE_READ_LIMIT = 16384;
     private static final long WORK_NANOS = 8_000_000L;
     private static final double SPEED = .25;
@@ -207,6 +209,17 @@ public final class CityCreateDistrictR45
             if (Double.isFinite(f)) offsets[plan.spec.index()] = (byte)Math.round(254 * Math.max(0, Math.min(1, f)));
         }
         return offsets;
+    }
+
+    /**
+     * The raised city has begun to lower. Preparing takes over half a minute with every tower still standing, which
+     * is the time Distant Horizons needs to take the standing towers out of its picture.
+     */
+    static boolean leaving(ServerLevel level, BlockPos origin)
+    {
+        return active != null && active.level == level && active.origin.equals(origin) && !active.loadingPlans
+                && active.state.depth == 0 && active.state.target != 0
+                && !active.state.phase.equals("IDLE") && !active.state.phase.equals("FAULT");
     }
 
     public static Tokyo3RetractionDirector.Status status(ServerLevel level, BlockPos origin)
@@ -859,7 +872,7 @@ public final class CityCreateDistrictR45
         /**
          * Owner 12-08: towers went out at once when the city began to sink. Every tower's blocks were taken away
          * first and the contraptions then came one a tick, so a tower could be missing for ten seconds and more. Now
-         * each contraption stands in its tower for {@link #MESH_SETTLE_TICKS} before that tower's blocks go. Nothing
+         * each contraption stands in its tower for {@link #AHEAD_TICKS} before that tower's blocks go. Nothing
          * of this is written down: state.created still counts in SPAWN only, so a crash here replays as before and
          * finds the owners that reached the disk by their UUID.
          */
@@ -873,7 +886,7 @@ public final class CityCreateDistrictR45
 
         boolean ownerShown(int index)
         {
-            return index < ahead.size() && level.getGameTime() - ahead.get(index) >= MESH_SETTLE_TICKS;
+            return index < ahead.size() && level.getGameTime() - ahead.get(index) >= AHEAD_TICKS;
         }
 
         void spawn() throws Exception
@@ -1134,7 +1147,7 @@ public final class CityCreateDistrictR45
             Tokyo3RetractionSavedData.get(level).put(new Tokyo3RetractionSavedData.StoredDistrict(origin, endpoint, endpoint, level.getGameTime()));
         }
 
-        String ownerTag() { return "r45_city_rigid/" + world + "/" + origin.asLong(); }
+        String ownerTag() { return FacilityVisibilityR54.TOWER_TAG + world + "/" + origin.asLong(); }
 
         boolean occupied()
         {

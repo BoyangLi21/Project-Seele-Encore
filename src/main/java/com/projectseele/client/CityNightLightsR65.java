@@ -25,7 +25,7 @@ public final class CityNightLightsR65
     private static final int OWNERS=100, STRIDE=9, DEPTH_UNIT=8, TERRAIN_UNIT=9;
     private static ClientLevel world;
     private static long updated;
-    private static boolean city, failed, reported;
+    private static boolean city, leaving, failed, reported;
     private static final float[] from=new float[OWNERS], target=new float[OWNERS], shown=new float[OWNERS];
     private static int program, array, buffer, sampler, count, terrainTexture, heightBuffer;
     private static int colourTarget, colourTexture, colourWidth, colourHeight, composite;
@@ -35,13 +35,14 @@ public final class CityNightLightsR65
     private static final float[] windowLevels=new float[OWNERS];
     private static final boolean REVIEW=Boolean.getBoolean("projectseele.cityLightsReviewR65");
 
-    public static void receive(ResourceLocation dimension, byte[] offsets)
+    public static void receive(ResourceLocation dimension, byte[] offsets, boolean soon)
     {
         ClientLevel level=Minecraft.getInstance().level;
         if (level==null || !level.dimension().location().equals(dimension)) return;
         if (offsets.length!=0 && offsets.length!=1 && offsets.length!=OWNERS) return;
         boolean newWorld=level!=world || !city;
         city=offsets.length!=0;
+        leaving=city && soon;
         world=level;
         CitySkylineR66.bind(level,city);
         if (!city) return;
@@ -74,6 +75,9 @@ public final class CityNightLightsR65
         interpolate(tick);
         return shown;
     }
+
+    /** The raised city is getting ready to lower: its towers still stand, for half a minute or so. */
+    static boolean leaving() {return city && leaving;}
 
     private static void interpolate(double tick)
     {

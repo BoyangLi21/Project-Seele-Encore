@@ -195,7 +195,8 @@ public final class CitySkylineR66 {
         long now=net.minecraft.Util.getMillis();
         float[] shown=CityNightLightsR65.skylineOffsets(world,world.getGameTime());
         boolean special=ClientAlarmState.isActive()||dark!=0||TvYashimaNightClientR54.night(world)||CityLightWavesR65.restoring(world);
-        boolean rest=FarTowersR66.atRest(shown,special), enabled=farTowersFromDh();
+        boolean leaving=CityNightLightsR65.leaving();
+        boolean rest=FarTowersR66.atRest(shown,special||leaving), enabled=farTowersFromDh();
         boolean[] current=dhDraws, next=new boolean[COUNT];
         boolean changed=false;int drawn=0;StringBuilder lacking=new StringBuilder();
         for(int i=0;i<COUNT;i++){
@@ -210,7 +211,7 @@ public final class CitySkylineR66 {
             if(changed){dhDraws=next;rebuildPending=true;}
             lastFarState=state;
             ProjectSeele.LOGGER.info("Tokyo-3 far towers R66: Distant Horizons draws {} of {}, shells {} (switch {}, city at rest {}{}, DH lacks the standing tower: [{}])",
-                    drawn,COUNT,COUNT-drawn,enabled?"on":"off",rest,rest?"":" - "+(shown==null?"no city state":special?"alert/Yashima":"towers moving"),lacking);
+                    drawn,COUNT,COUNT-drawn,enabled?"on":"off",rest,rest?"":" - "+(shown==null?"no city state":special?"alert/Yashima":leaving?"about to lower":"towers moving"),lacking);
         }
         // After a rise DH reads the standing towers back over minutes, a few at a time. Their shells stand meanwhile,
         // so those rebuilds wait for each other; a city that starts to move is cut out at once.
