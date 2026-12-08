@@ -29,14 +29,21 @@ import org.slf4j.Logger;
  * The outer ring was never saved as chunks, so Xaero has nothing to convert there. A run with
  * -Dprojectseele.xaeroBakePregen=x0,z0,x1,z1 (block bounds) generates and saves every chunk in the bounds
  * instead, then quits; only ever on the bake copy. It is a separate run because Xaero lists the world's
- * region files once, when the dimension opens.
+ * region files once, when the dimension opens. -Dprojectseele.xaeroBakePregenList=FILE does the same for the
+ * chunks the file names, one "x z" pair of chunk coordinates per line.
+ *
+ * With confirmedMultiworld:cm$converted in dimension_config.txt Xaero already uses its own map files; the same
+ * run then only draws their tile caches and leaves the files as they are.
  */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID, value = Dist.CLIENT)
 public final class XaeroMapBake
 {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = Boolean.getBoolean("projectseele.xaeroBake");
-    private static final String PREGEN = System.getProperty("projectseele.xaeroBakePregen");
+    private static final String PREGEN_LIST = System.getProperty("projectseele.xaeroBakePregenList");
+    private static final String PREGEN = PREGEN_LIST != null ? PREGEN_LIST : System.getProperty("projectseele.xaeroBakePregen");
+    /** "x,z" the baking player waits at: Xaero keeps rewriting the regions around it, so their caches end up outdated. */
+    private static final String PLAYER_AT = System.getProperty("projectseele.xaeroBakeAt", "0,0");
     /** Chunks waiting on generation at once; the generator works on all of them in parallel. */
     private static final int PREGEN_WINDOW = Integer.getInteger("projectseele.xaeroBakePregenWindow", 256);
     private static final int SURFACE_LAYER = Integer.MAX_VALUE;
@@ -56,6 +63,7 @@ public final class XaeroMapBake
 
     private static int chunkX0, chunkZ0, width;
     private static long total, cursor, done;
+    private static long[] listed;
     private static final ArrayDeque<ChunkPos> outstanding = new ArrayDeque<>();
     private static volatile boolean serverStepQueued;
     private static volatile boolean pregenFinished;
@@ -127,8 +135,9 @@ public final class XaeroMapBake
 
     private static void startReload(Object dimension, Object processor, int layer) throws ReflectiveOperationException
     {
+        Object convert = dimension.getClass().getMethod("isUsingWorldSave").invoke(dimension);
         dimension.getClass().getMethod("startFullMapReload", int.class, boolean.class, processor.getClass())
-                .invoke(dimension, layer, true, processor);
+                .invoke(dimension, layer, convert, processor);
     }
 
     private static void pregen(Minecraft mc)
@@ -144,7 +153,19 @@ public final class XaeroMapBake
             }
             return;
         }
-        if (total == 0)
+        if (total == 0 && PREGEN_LIST != null)
+        {
+            try (var lines = java.nio.file.Files.lines(java.nio.file.Path.of(PREGEN_LIST)))
+            {
+                listed = lines.filter(line -> !line.isBlank()).map(line -> line.trim().split("\\s+"))
+                        .mapToLong(pair -> ChunkPos.asLong(Integer.parseInt(pair[0]), Integer.parseInt(pair[1]))).toArray();
+            }
+            catch (java.io.IOException unreadable) { throw new java.io.UncheckedIOException(unreadable); }
+            total = listed.length;
+            pregenStarted = System.nanoTime();
+            LOGGER.info("Xaero bake pregeneration of {} listed chunks", total);
+        }
+        else if (total == 0)
         {
             String[] bounds = PREGEN.split(",");
             chunkX0 = Integer.parseInt(bounds[0].trim()) >> 4;
@@ -189,7 +210,8 @@ public final class XaeroMapBake
         }
         while (outstanding.size() < PREGEN_WINDOW && cursor < total)
         {
-            ChunkPos pos = new ChunkPos(chunkX0 + (int) (cursor % width), chunkZ0 + (int) (cursor / width));
+            ChunkPos pos = listed != null ? new ChunkPos(listed[(int) cursor])
+                    : new ChunkPos(chunkX0 + (int) (cursor % width), chunkZ0 + (int) (cursor / width));
             cursor++;
             chunks.addRegionTicket(PREGEN_TICKET, pos, 0, pos);
             outstanding.add(pos);
@@ -210,7 +232,8 @@ public final class XaeroMapBake
             ServerLevel geoFront = server.getLevel(GeoFrontCommands.GEOFRONT);
             var player = server.getPlayerList().getPlayers().get(0);
             player.setGameMode(GameType.SPECTATOR);
-            player.teleportTo(geoFront, 0.5, 320.0, 0.5, 0.0F, 0.0F);
+            String[] at = PLAYER_AT.split(",");
+            player.teleportTo(geoFront, Integer.parseInt(at[0].trim()) + 0.5, 320.0, Integer.parseInt(at[1].trim()) + 0.5, 0.0F, 0.0F);
         });
     }
 }

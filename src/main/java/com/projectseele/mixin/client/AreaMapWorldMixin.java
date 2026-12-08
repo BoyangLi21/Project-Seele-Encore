@@ -32,6 +32,8 @@ abstract class AreaMapWorldMixin
     @Shadow private static boolean attachedCamera;
     @Shadow private ResourceKey<Level> lastViewedDimensionId;
     @Unique private AreaMapLayer projectseele$layer;
+    /** The whole-area picture under or over Xaero's tiles: the surface, or the cavern floor, whose view is Xaero's own. */
+    @Unique private AreaMapLayer projectseele$base;
     @Unique private double projectseele$nativeZoom, projectseele$fitZoom, projectseele$resumeZoom;
     @Unique private boolean projectseele$ownsZoom;
     @Unique private boolean projectseele$undergroundView;
@@ -44,6 +46,8 @@ abstract class AreaMapWorldMixin
         var layer = AreaMapAtlas.current(lastViewedDimensionId);
         boolean same = layer != null && layer == projectseele$layer;
         projectseele$layer = layer;
+        var selected = AreaMapAtlas.selected(lastViewedDimensionId);
+        projectseele$base = selected != null && selected.id().equals("geofront") ? selected : layer;
         if (layer == null)
         {
             if (projectseele$ownsZoom)
@@ -105,14 +109,15 @@ abstract class AreaMapWorldMixin
 
     @Unique private boolean projectseele$showNativeDetail()
     {
-        return projectseele$layer != null && projectseele$layer.id().equals("surface") && scale >= 0.5;
+        return projectseele$base != null && scale >= 0.5
+                && (projectseele$base.id().equals("surface") || projectseele$base.id().equals("geofront"));
     }
 
     @Inject(method = {"render", "m_88315_"}, at = @At(value = "INVOKE", target = "Lxaero/map/MapProcessor;getGlobalVersion()I"))
     private void projectseele$underNativeDetail(GuiGraphics graphics, int x, int y, float partial, CallbackInfo ci)
     {
         projectseele$undergroundView = projectseele$layer != null && !projectseele$layer.id().equals("surface");
-        if (projectseele$showNativeDetail()) AreaMapDisplay.worldTerrain(graphics, projectseele$layer, cameraX, cameraZ, false);
+        if (projectseele$showNativeDetail()) AreaMapDisplay.worldTerrain(graphics, projectseele$base, cameraX, cameraZ, false);
     }
 
     @Inject(method = {"render", "m_88315_"}, at = @At(value = "INVOKE",
@@ -121,7 +126,8 @@ abstract class AreaMapWorldMixin
     private void projectseele$terrainBeforeMarkers(GuiGraphics graphics, int x, int y, float partial, CallbackInfo ci)
     {
         if (projectseele$undergroundView) mouseBlockPosY = projectseele$layer.cursorHeight(mouseBlockPosX + 0.5, mouseBlockPosZ + 0.5);
-        if (!projectseele$showNativeDetail()) AreaMapDisplay.worldTerrain(graphics, projectseele$layer, cameraX, cameraZ, projectseele$undergroundView);
+        // Zoomed out the picture is the whole map: no tile still loading, left over or half drawn shows beside it.
+        if (!projectseele$showNativeDetail()) AreaMapDisplay.worldTerrain(graphics, projectseele$base, cameraX, cameraZ, true);
     }
 
     @Redirect(method = {"render", "m_88315_"}, at = @At(value = "INVOKE", target = "Lxaero/map/region/LeveledRegion;loadingAnimation()Z"))
@@ -129,12 +135,7 @@ abstract class AreaMapWorldMixin
     {
         var region = (AreaMapRegionAccess)value;
         if (!region.projectseele$loading()) return false;
-        if (projectseele$undergroundView) return false;
-        if (projectseele$layer == null || !projectseele$layer.id().equals("surface") || projectseele$showNativeDetail()) return true;
-        double side = 512L << region.projectseele$level();
-        double x = (region.projectseele$x() + 0.5) * side, z = (region.projectseele$z() + 0.5) * side;
-        var b = projectseele$layer.bounds();
-        return x < b.minX() || x >= b.maxX() || z < b.minZ() || z >= b.maxZ();
+        return projectseele$base == null || projectseele$showNativeDetail();
     }
 
     @ModifyArg(method = {"render", "m_88315_"}, at = @At(value = "INVOKE", target = LABEL, ordinal = 0), index = 2)
