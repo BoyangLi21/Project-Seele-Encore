@@ -4,6 +4,7 @@ import com.projectseele.ProjectSeele;
 import com.projectseele.config.SeeleConfig;
 import com.projectseele.entity.NervStaffEntity;
 import com.projectseele.registry.ModEntities;
+import com.projectseele.registry.ModSounds;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -29,7 +31,8 @@ import net.minecraftforge.fml.common.Mod;
  * R66 (owner, 2026-12-08): the hangar's people look busy. While a Unit is made ready for launch or brought home, the
  * technicians of the two piers beside its cage line the side galleries along it, work, point, report and change
  * places; afterwards they go back to their posts. A pier between two Units under way divides its people. Nobody
- * leaves his pier: the moving walkways and the boarding bridges between them are left to the pilots.
+ * leaves his pier: the moving walkways and the boarding bridges between them are left to the pilots. Keys are worked
+ * only where a console stands; in quiet hours one or the other goes round to look at one.
  * <p>
  * For show only, as StaffConsoleDirectorR66: it reads the launch board and moves bodies. No block is used, no order
  * given, and no procedure waits for anybody here. The three posted technicians are the roster's; the rest are extras
@@ -48,6 +51,8 @@ public final class HangarCrewR66
     /** The side gallery's rail row is this far from the bay's middle; its places (clear of the gallery's lamps). */
     static final int RAIL = 18;
     static final int[] PLACES = {329, 324, 333, 322, 331, 326, 337, 318};
+    /** The places with a console (HangarConsoleBlockR66, over the rail beside the place); they are taken first. */
+    static final int[] CONSOLES = {329, 324, 333};
     /** Somebody at the rail stands this much nearer to it than his cell's middle. */
     private static final double LEAN = .6;
     /** The extras' posts {pier, x, z, yaw}. The roster's hangar/2/0, 1/0 and 0/0 are on the first three piers. */
@@ -60,13 +65,13 @@ public final class HangarCrewR66
     {
         final NervStaffEntity npc;
         final int number, pier;
-        /** The Unit he works at, or -1 at his post; the cell {x, z} he is to stand in, and the way there. */
-        int unit = -1;
+        /** The Unit he is called to, or -1; the one whose side he stands at, or -1 at his post; the cell {x, z} he is to stand in, and the way there. */
+        int called = -1, unit = -1;
         int[] goal;
         List<double[]> way = List.of();
         int step;
         boolean walking, alone;
-        long stepSince, nextTry, nextMove, until;
+        long stepSince, nextTry, nextMove, until, typing;
         Vec3 point;
 
         Worker(NervStaffEntity npc, int number, int pier)
@@ -134,12 +139,13 @@ public final class HangarCrewR66
             int west = SIDES[w.pier][0], east = SIDES[w.pier][1];
             boolean first = west >= 0 && now < busyUntil[west], second = east >= 0 && now < busyUntil[east];
             int unit = first && (!second || w.number % 2 == 0) ? west : second ? east : -1;
-            if (unit == w.unit && w.goal != null) continue;
+            if (unit == w.called && w.goal != null) continue;
             if (w.walking && w.npc.free()) halt(w);
-            w.unit = unit;
+            w.called = w.unit = unit;
             w.goal = unit < 0 ? home(w) : place(w, unit, level.random);
-            // They do not all set off in one tick.
+            // They do not all set off in one tick, and the first round of a quiet hour comes a while after the work.
             w.nextTry = now + level.random.nextInt(30);
+            if (unit < 0) w.nextMove = now + 200 + level.random.nextInt(600);
         }
     }
 
@@ -220,16 +226,40 @@ public final class HangarCrewR66
         return BAY[unit] + (SIDES[pier][1] == unit ? -RAIL : RAIL);
     }
 
-    /** A place along the Unit that nobody else has. */
+    /** A place along the Unit that nobody else has: a console while one is free, else anywhere at the rail. */
     private static int[] place(Worker w, int unit, RandomSource random)
     {
-        int x = rail(w.pier, unit), first = random.nextInt(PLACES.length);
-        for (int i = 0; i < PLACES.length; i++)
+        int[] at = free(rail(w.pier, unit), CONSOLES, random);
+        if (at == null) at = free(rail(w.pier, unit), PLACES, random);
+        return at != null ? at : w.goal != null ? w.goal : home(w);
+    }
+
+    private static int[] free(int x, int[] places, RandomSource random)
+    {
+        int first = random.nextInt(places.length);
+        for (int i = 0; i < places.length; i++)
         {
-            int z = PLACES[(first + i) % PLACES.length];
+            int z = places[(first + i) % places.length];
             if (WORKERS.values().stream().noneMatch(o -> o.goal != null && o.goal[0] == x && o.goal[1] == z)) return new int[]{x, z};
         }
-        return w.goal != null ? w.goal : home(w);
+        return null;
+    }
+
+    /** In quiet hours: from his post to a console of his pier, and back. */
+    private static void round(Worker w, RandomSource random, long now)
+    {
+        int[] at = null;
+        int side = SIDES[w.pier][random.nextInt(2)];
+        if (w.unit < 0 && side >= 0 && WORKERS.values().stream().noneMatch(o -> o.pier == w.pier && o.unit >= 0)) at = free(rail(w.pier, side), CONSOLES, random);
+        w.unit = at == null ? -1 : side;
+        w.goal = at == null ? home(w) : at;
+        w.nextMove = now + 500 + random.nextInt(700);
+    }
+
+    /** Whether he stands at a console. */
+    private static boolean console(Worker w)
+    {
+        return w.unit >= 0 && java.util.Arrays.stream(CONSOLES).anyMatch(z -> z == w.goal[1]);
     }
 
     /** Where exactly he stands: at the rail when at work, else in the middle of his cell. */
@@ -279,13 +309,19 @@ public final class HangarCrewR66
             if (now >= w.nextTry) set(level, w, now);
             return;
         }
-        if (w.unit >= 0 && now >= w.nextMove && now >= w.until)
+        if (w.called < 0 && now >= w.nextMove && now >= w.until)
         {
-            w.nextMove = now + 160 + npc.getRandom().nextInt(240);
-            w.goal = place(w, w.unit, npc.getRandom());
+            round(w, npc.getRandom(), now);
             return;
         }
-        stand(w, now);
+        if (w.called >= 0 && now >= w.nextMove && now >= w.until)
+        {
+            w.nextMove = now + 160 + npc.getRandom().nextInt(240);
+            // Whoever has a console mostly stays with it.
+            if (!console(w) || npc.getRandom().nextInt(3) == 0) w.goal = place(w, w.unit, npc.getRandom());
+            return;
+        }
+        stand(level, w, now);
     }
 
     private static void set(ServerLevel level, Worker w, long now)
@@ -324,7 +360,7 @@ public final class HangarCrewR66
                 return;
             }
             halt(w);
-            w.nextMove = now + 160 + npc.getRandom().nextInt(240);
+            w.nextMove = now + (w.called >= 0 ? 160 : 400) + npc.getRandom().nextInt(240);
             return;
         }
         // The next cell is looked at as he comes to it, and a player in the way is waited for.
@@ -337,11 +373,11 @@ public final class HangarCrewR66
             w.nextTry = now + 60;
             return;
         }
-        if (!blocked) npc.getMoveControl().setWantedPosition(to[0], FLOOR, to[1], w.unit >= 0 ? 1.15 : .8);
+        if (!blocked) npc.getMoveControl().setWantedPosition(to[0], FLOOR, to[1], w.called >= 0 ? 1.15 : .8);
     }
 
-    /** At his place: hands at the rail's controls, a look or an arm toward the Unit, a word to the others. */
-    private static void stand(Worker w, long now)
+    /** At his place: hands at the console if he has one, a look or an arm toward the Unit, a word to the others. */
+    private static void stand(ServerLevel level, Worker w, long now)
     {
         NervStaffEntity npc = w.npc;
         if (w.unit < 0 && w.until == 0 && !npc.isCrew() && !npc.atWork() && Math.abs(Mth.wrapDegrees(npc.stationYaw() - npc.getYRot())) < 1)
@@ -353,21 +389,23 @@ public final class HangarCrewR66
         {
             RandomSource random = npc.getRandom();
             int roll = random.nextInt(100), length = 40 + random.nextInt(60);
-            boolean busy = w.unit >= 0;
-            int bay = busy ? w.unit : nearest(npc.getX());
-            int gesture = busy && roll < 45 ? StaffGestureR66.TYPE : roll < 70 ? StaffGestureR66.LOOK
-                    : busy && roll < 85 ? StaffGestureR66.POINT : busy ? StaffGestureR66.REPORT : StaffGestureR66.NONE;
+            boolean busy = w.called >= 0, console = console(w);
+            int bay = w.unit >= 0 ? w.unit : nearest(npc.getX());
+            int gesture = console && roll < 75 ? StaffGestureR66.TYPE : roll < (console ? 88 : 60) ? StaffGestureR66.LOOK
+                    : busy && roll < (console ? 94 : 82) ? StaffGestureR66.POINT : busy ? StaffGestureR66.REPORT : StaffGestureR66.NONE;
             w.point = new Vec3(BAY[bay] + .5, UNIT_Y + random.nextInt(24), UNIT_Z);
             if (gesture == StaffGestureR66.TYPE)
             {
-                // His hands go to the top of the rail.
-                Vec3 keys = new Vec3(npc.getX() + Math.signum(BAY[bay] - npc.getX()) * .55, FLOOR + 1.05, npc.getZ());
-                if (StaffReachR66.reachable(StaffReachR66.local(keys.x - npc.getX(), keys.y - npc.getY(), 0, facing(w)))) w.point = keys;
+                Vec3 keys = keys(w.goal, bay);
+                if (StaffReachR66.reachable(StaffReachR66.local(keys.x - npc.getX(), keys.y - npc.getY(), keys.z - npc.getZ(), facing(w)))) w.point = keys;
                 else gesture = StaffGestureR66.LOOK;
             }
-            w.until = now + length + (busy ? 5 : 100 + random.nextInt(200));
+            w.typing = gesture == StaffGestureR66.TYPE ? now + length : 0;
+            w.until = now + length + (busy || console ? 5 : 100 + random.nextInt(200));
             npc.work(StaffGestureR66.pack(gesture, length, false, w.point.x, w.point.y, w.point.z), BlockPos.containing(w.point));
         }
+        if (now < w.typing && npc.getRandom().nextInt(14) == 0)
+            level.playSound(null, npc.blockPosition().above(), ModSounds.DECK_KEY.get(), SoundSource.BLOCKS, .18F, 1.05F + npc.getRandom().nextFloat() * .2F);
         float body = facing(w);
         npc.setYRot(Mth.approachDegrees(npc.getYRot(), body, 12));
         npc.yBodyRot = npc.getYRot();
@@ -377,6 +415,13 @@ public final class HangarCrewR66
         look = npc.getYRot() + Mth.clamp(Mth.wrapDegrees(look - npc.getYRot()), -70, 70);
         npc.setYHeadRot(Mth.approachDegrees(npc.getYHeadRot(), look, 14));
         npc.setXRot(Mth.approach(npc.getXRot(), Mth.clamp((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))), -40, 40), 6));
+    }
+
+    /** The middle of the keys of the console at a place {x, z} along a Unit. */
+    static Vec3 keys(int[] place, int unit)
+    {
+        double out = Math.signum(BAY[unit] - place[0]);
+        return new Vec3(place[0] + .5 + out * (1.5 - HangarConsoleBlockR66.KEYS_IN), FLOOR + HangarConsoleBlockR66.KEYS_UP, place[1] + .5);
     }
 
     /** At the rail toward the Unit, at his post as posted. */

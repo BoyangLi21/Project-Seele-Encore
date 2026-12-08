@@ -39,7 +39,8 @@ public abstract class LargeStructureRenderMixin
                 ||entity instanceof com.projectseele.entity.NervCarrierPlatformEntity
                 ||entity instanceof com.projectseele.entity.NervHangarDoorEntity
                 ||entity instanceof com.projectseele.entity.NervSiloDoorEntity
-                ||entity instanceof com.projectseele.entity.EntryPlugCarrierEntity)
+                ||entity instanceof com.projectseele.entity.EntryPlugCarrierEntity
+                ||com.projectseele.client.CityBodiesR66.movingTower(entity))
                 &&entity.blockPosition().equals(position))
         {
             // Tracking and the entity renderer's distance/frustum checks already

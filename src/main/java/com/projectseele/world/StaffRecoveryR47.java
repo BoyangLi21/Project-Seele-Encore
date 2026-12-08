@@ -101,7 +101,11 @@ public final class StaffRecoveryR47
         if (receipt == null) return "ops.projectseele.recovery.unit_registration_is_unavailable_recovery_cannot_be";
         if (receipt.phase() != EvaFleetSavedData.Phase.DEPLOYED && receipt.phase() != EvaFleetSavedData.Phase.PARKED
                 &&receipt.phase()!=EvaFleetSavedData.Phase.PLUG_FAULT)
+        {
+            if(NervRouteRuntimeR52.heldOnLaunchTrackR66(level,unit))
+                for(var answer:NervRouteRuntimeR52.cancelOwner(level,caller.getUUID(),unit))return answer.message();
             return "ops.projectseele.recovery.the_unit_is_moving_through_hangar_machinery";
+        }
         var eva = EvaLogisticsDirector.canonicalUnit(level, unit);
         boolean emptyFault=receipt.phase()==EvaFleetSavedData.Phase.PLUG_FAULT;
         if(emptyFault&&(eva==null||!AutoSortieR32.releaseEmptyFaultBayDelegationR50(caller,eva)))

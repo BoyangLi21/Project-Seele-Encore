@@ -513,6 +513,15 @@ public final class StaffConsoleR66Test
                     }
             }
         }
+        for (int pier = 0; pier < HangarCrewR66.PIERS.length; pier++)
+            for (int unit : HangarCrewR66.SIDES[pier])
+                for (int z : unit < 0 ? new int[0] : HangarCrewR66.CONSOLES)
+                {
+                    int rail = HangarCrewR66.rail(pier, unit), out = Integer.signum(HangarCrewR66.BAY[unit] - rail);
+                    var keys = HangarCrewR66.keys(new int[] {rail, z}, unit);
+                    that(StaffReachR66.reachable(StaffReachR66.local(keys.x - (rail + .5 + out * .6), keys.y - HangarCrewR66.FLOOR, keys.z - z - .5, out > 0 ? -90 : 90)), "hands reach the console at " + rail + ", " + z);
+                    that(HangarConsoleBlockR66.unitFrom(new net.minecraft.core.BlockPos(rail + out, HangarCrewR66.FLOOR + 1, z), out > 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST) == unit, "and it tells of Unit " + unit);
+                }
         that(HangarCrewR66.PLACES.length >= 5 && HangarCrewR66.way(null, HangarCrewR66.PIERS[0], 30, 320, 6, 320).isEmpty(), "nobody leaves his pier");
         that(HangarCrewR66.gathers(LaunchBoardR66.Status.PREPARING) && HangarCrewR66.gathers(LaunchBoardR66.Status.STOWING)
                 && !HangarCrewR66.gathers(LaunchBoardR66.Status.STANDBY) && !HangarCrewR66.gathers(LaunchBoardR66.Status.COMBAT), "made ready or brought home, not parked or out");

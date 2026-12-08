@@ -889,6 +889,13 @@ public final class EvaCommandFeedClient
         {
             return;
         }
+        // Chunk-layer stages also come in the shader pack's shadow pass. The screens' own targets bind the main picture
+        // again afterwards, so the rest of the room was drawn into it as the sun sees it (owner, 12-08: screens and
+        // alarm lamps in the air outside the second command room's windows).
+        if (com.projectseele.client.render.ShaderShadowPassR44.active())
+        {
+            return;
+        }
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
         if (level == null || minecraft.player == null

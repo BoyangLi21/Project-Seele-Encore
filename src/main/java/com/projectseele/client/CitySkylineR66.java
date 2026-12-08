@@ -123,7 +123,7 @@ public final class CitySkylineR66 {
         lastDark=dark;dark=CityRoofBeaconsR66.stepDark(dark,ClientAlarmState.isActive());
         if(dark!=lastDark && (dark==CityRoofBeaconsR66.DARK_STEPS || dark==0))
             ProjectSeele.LOGGER.info(dark==0?"Tokyo-3 windows lit again after the alert":"Tokyo-3 windows dark for the Angel alert");
-        decideFarTowers();
+        decideFarTowers();findBodies();
         CityShellsDhR66.tick(unavailable?null:bound,survey,COUNT);
     }
     private static long renderFrames;
@@ -133,6 +133,28 @@ public final class CitySkylineR66 {
     private static boolean shellRange(int[] s,double x,double z,boolean dhShells,int chunks){
         if(dhShells)return FarTowersR66.pastNative(x,z,s[0]+s[4],s[2]+s[6],s[0]+s[5]+1,s[2]+s[7]+1,chunks*16D);
         return Math.max(Math.abs(s[0]-x),Math.abs(s[2]-z))>=Math.max(32,(chunks-2)*16);
+    }
+    private static final boolean[] contraptions=new boolean[COUNT];
+    private static final float[] lightOffsets=new float[COUNT];
+    private static final int[][] centres=new int[COUNT][];
+    /** Once a client tick while towers travel: which of them have their contraption here (CityBodiesR66). */
+    private static void findBodies(){
+        ClientLevel world=bound;
+        if(world==null||survey==null||world!=Minecraft.getInstance().level)return;
+        float[] shown=CityNightLightsR65.skylineOffsets(world,world.getGameTime());
+        boolean travelling=false;
+        if(shown!=null)for(float f:shown)travelling|=f>0F&&f<.9999F;
+        if(!travelling)return;
+        for(int i=0;i<COUNT;i++)if(centres[i]==null)centres[i]=new int[]{specs[i][0],specs[i][2]};
+        CityBodiesR66.find(world,centres,contraptions);
+    }
+    /** The towers' offsets for their window points and beacons: a travelling tower without a body shows no light. */
+    static float[] lightOffsets(float[] shown,double x,double z){
+        if(survey==null||bound==null)return shown;
+        boolean dhShells=CityShellsDhR66.drawing();
+        int chunks=Minecraft.getInstance().options.getEffectiveRenderDistance();
+        for(int i=0;i<COUNT;i++)lightOffsets[i]=CityBodiesR66.lights(shown[i],shellRange(specs[i],x,z,dhShells,chunks),contraptions[i]);
+        return lightOffsets;
     }
     /** A tower's street-level middle (CityLiftSoundR66), or null before the survey is read. */
     static double[] towerMiddle(int i){
@@ -190,7 +212,9 @@ public final class CitySkylineR66 {
             ProjectSeele.LOGGER.info("Tokyo-3 far towers R66: Distant Horizons draws {} of {}, shells {} (switch {}, city at rest {}{}, DH lacks the standing tower: [{}])",
                     drawn,COUNT,COUNT-drawn,enabled?"on":"off",rest,rest?"":" - "+(shown==null?"no city state":special?"alert/Yashima":"towers moving"),lacking);
         }
-        if(rebuildPending && now-lastRebuild>=3000){rebuildPending=false;lastRebuild=now;YashimaBlackoutR64.rebuildFarView();}
+        // After a rise DH reads the standing towers back over minutes, a few at a time. Their shells stand meanwhile,
+        // so those rebuilds wait for each other; a city that starts to move is cut out at once.
+        if(rebuildPending && now-lastRebuild>=(rest && drawn<COUNT?FarTowersR66.TAKE_BACK_MILLIS:3000)){rebuildPending=false;lastRebuild=now;YashimaBlackoutR64.rebuildFarView();}
     }
     /** The alert's window darkness this frame, 0 lit to 1 out (also for CityNightLightsR65's far window points). */
     static float alertDark(float partial){return (lastDark+(dark-lastDark)*partial)/CityRoofBeaconsR66.DARK_STEPS;}
@@ -392,7 +416,7 @@ public final class CitySkylineR66 {
         float night=CityRoofBeaconsR66.night(day);
         if(night<=0)return;
         double cycles=(world.getGameTime()%CityRoofBeaconsR66.PERIOD_TICKS+event.getPartialTick())/(double)CityRoofBeaconsR66.PERIOD_TICKS;
-        beacons.levels(beaconLevels,offsets,cycles,night,CityLightWavesR65.lightLevels(),district);
+        beacons.levels(beaconLevels,lightOffsets(offsets,eye.x,eye.z),cycles,night,CityLightWavesR65.lightLevels(),district);
         try {
             if(beaconProgram==0)initializeBeacons();
             glUseProgram(beaconProgram);glBindVertexArray(beaconVao);

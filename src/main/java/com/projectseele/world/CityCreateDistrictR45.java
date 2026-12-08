@@ -247,6 +247,7 @@ public final class CityCreateDistrictR45
             context.clearReconcileFold();
             context.endpointFinalizer = null;
             context.meshSettleFrom = -1;
+            context.ahead.clear();
             context.state.allowMissingRecovery = true;
             context.state.phase = !rollback && java.util.Set.of("OPEN", "DETACH", "SPAWN", "READY", "MOVE").contains(context.state.faultPhase)
                     ? "REPLAY_OPEN" : "RECONCILE";
@@ -419,6 +420,8 @@ public final class CityCreateDistrictR45
         final List<CityRigidTopologyR45.Tower> towers;
         final List<Plan> plans = new ArrayList<>();
         final Map<Integer, Entity> entities = new HashMap<>();
+        /** Game time each tower's owner was placed during DETACH, in tower order; in memory only. */
+        final List<Long> ahead = new ArrayList<>();
         CityEndpointFinalizerR51<EndpointOwner> endpointFinalizer;
         CityEndpointSaveR64 endpointSave;
         CompletableFuture<ForcedCheckpoint> preparedMove;
@@ -539,7 +542,7 @@ public final class CityCreateDistrictR45
             state.journalEntries.clear();
             state.progress = 0; state.rollback = false; plans.clear(); preparing = null;
             state.motionTick = 0; state.motionProfile = CityRegionalMotionR54.PROFILE;
-            state.worldTouched = false; state.created = 0; state.allowMissingRecovery = false;
+            state.worldTouched = false; state.created = 0; state.allowMissingRecovery = false; ahead.clear();
             prepCursor = prepStage = 0; actualWrites = 0; persist(); claim(true);
         }
 
@@ -627,7 +630,11 @@ public final class CityCreateDistrictR45
                     if (state.phase.equals("OPEN")) { state.index = state.cursor = 0; persist(); }
                 }
                 case "OPEN" -> applyStage(0, "DETACH", start);
-                case "DETACH" -> applyStage(1, "SPAWN", start);
+                case "DETACH" ->
+                {
+                    spawnAhead();
+                    applyStage(1, "SPAWN", start);
+                }
                 case "REPLAY_OPEN" -> applyStage(0, "REPLAY_DETACH", start);
                 case "REPLAY_DETACH" -> applyStage(1, "SPAWN", start);
                 case "SPAWN" -> spawn();
@@ -823,6 +830,7 @@ public final class CityCreateDistrictR45
             while (state.index < plans.size() && writes < WORK_LIMIT && scanned < WORK_LIMIT && System.nanoTime() - began < WORK_NANOS)
             {
                 Plan plan = plans.get(state.index); List<Write> operations = plan.operations(stage);
+                if (stage == 1 && state.phase.equals("DETACH") && !ownerShown(state.index)) break;
                 if (state.cursor >= operations.size()) { state.index++; state.cursor = 0; continue; }
                 Write operation = operations.get(state.cursor++); scanned++;
                 Image actual = Image.read(level, operation.pos);
@@ -848,10 +856,45 @@ public final class CityCreateDistrictR45
             checkpoint();
         }
 
+        /**
+         * Owner 12-08: towers went out at once when the city began to sink. Every tower's blocks were taken away
+         * first and the contraptions then came one a tick, so a tower could be missing for ten seconds and more. Now
+         * each contraption stands in its tower for {@link #MESH_SETTLE_TICKS} before that tower's blocks go. Nothing
+         * of this is written down: state.created still counts in SPAWN only, so a crash here replays as before and
+         * finds the owners that reached the disk by their UUID.
+         */
+        void spawnAhead() throws Exception
+        {
+            int index = ahead.size();
+            if (index >= plans.size()) return;
+            entities.put(index, owner(index));
+            ahead.add(level.getGameTime());
+        }
+
+        boolean ownerShown(int index)
+        {
+            return index < ahead.size() && level.getGameTime() - ahead.get(index) >= MESH_SETTLE_TICKS;
+        }
+
         void spawn() throws Exception
         {
-            if (state.index >= plans.size()) { state.phase = "READY"; state.index = 0; persist(); return; }
-            Plan plan = plans.get(state.index);
+            while (state.index < ahead.size() && entities.get(state.index) != null && entities.get(state.index).isAlive())
+            {
+                state.index++; state.created = Math.max(state.created, state.index);
+            }
+            if (state.index >= plans.size()) { ahead.clear(); state.phase = "READY"; state.index = 0; persist(); return; }
+            Entity entity = owner(state.index);
+            // Written with READY, not per district. A crash during SPAWN leaves
+            // the count at its value when SPAWN began, so loading finds the
+            // districts that reached the disk and makes the rest again from the
+            // durable cargo, instead of holding for the ones that never did.
+            entities.put(state.index, entity); state.index++; state.created = Math.max(state.created, state.index);
+        }
+
+        /** The tower's one moving owner: the resident one after its checks, or a new one from the durable cargo. */
+        Entity owner(int index) throws Exception
+        {
+            Plan plan = plans.get(index);
             Entity entity = level.getEntity(plan.owner);
             if (entity != null)
             {
@@ -861,7 +904,7 @@ public final class CityCreateDistrictR45
             }
             else
             {
-                if (state.index < state.created && !state.allowMissingRecovery)
+                if (index < state.created && !state.allowMissingRecovery)
                     throw new IllegalStateException("Previously spawned owner UUID missing after entities-loaded barrier; explicit inverse/owner recovery required");
                 entity = CityCreateBridgeR45.create(level, plan.cargo(), new BlockPos(plan.spec.centre().getX(), plan.sourceY, plan.spec.centre().getZ()), plan.owner);
                 entity.addTag(ownerTag()); entity.getPersistentData().putUUID("R45CityJourney", state.journey);
@@ -872,18 +915,14 @@ public final class CityCreateDistrictR45
                     plan.sourceY + Math.signum(plan.targetY - plan.sourceY) * offset, plan.spec.centre().getZ() + .5);
             if (entity.position().distanceTo(checkpointPose) > 1e-5)
             {
-                if (state.index < state.created && !state.allowMissingRecovery)
+                if (index < state.created && !state.allowMissingRecovery)
                     throw new IllegalStateException("Persisted entity/control pose epochs disagree; no occupant teleport, explicit recovery required");
                 // Full route occupancy and source inverse have already been
                 // checked. Rehydrate only the exact persisted moving owner.
                 entity.setPos(checkpointPose.x, checkpointPose.y, checkpointPose.z);
                 entity.xo = entity.getX(); entity.yo = entity.getY(); entity.zo = entity.getZ();
             }
-            // Written with READY, not per district. A crash during SPAWN leaves
-            // the count at its value when SPAWN began, so loading finds the
-            // districts that reached the disk and makes the rest again from the
-            // durable cargo, instead of holding for the ones that never did.
-            entities.put(state.index, entity); state.index++; state.created = Math.max(state.created, state.index);
+            return entity;
         }
 
         Tokyo3RetractionDirector.Motion observedMotion()

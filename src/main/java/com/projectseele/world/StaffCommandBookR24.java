@@ -160,10 +160,13 @@ public final class StaffCommandBookR24
             ORDERS.get(player.serverLevel()).remove(job.actor);
             if (player.serverLevel().getEntity(job.actor) instanceof NervStaffEntity operator) operator.finishTask();
         }
+        java.util.List<EvaLogisticsDirector.ActionResult> track = java.util.List.of();
         if(NervStaffDialogue.authorized(player)&&StaffAuthorityR25.commandContact(npc))
-            AutoSortieR32.cancel(player,job==null?unit:job.unit);
+            track = AutoSortieR32.cancel(player,job==null?unit:job.unit);
         npc.finishTask();
-        NervStaffDialogue.reply(player, npc, "ops.projectseele.orders.further_button_operations_canceled_machinery_already_moving");
+        // The launch track answers for the Unit itself: it comes home, or the catapult has already taken it.
+        if (track.isEmpty()) NervStaffDialogue.reply(player, npc, "ops.projectseele.orders.further_button_operations_canceled_machinery_already_moving");
+        else for (var answer : track) NervStaffDialogue.reply(player, npc, answer.message());
         return 1;
     }
 

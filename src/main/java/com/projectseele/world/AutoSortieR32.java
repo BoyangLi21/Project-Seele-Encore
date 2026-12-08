@@ -179,10 +179,12 @@ public final class AutoSortieR32
     }
     public static void assignCommander(EvaUnit01Entity eva,ServerPlayer player)
     {if(eva!=null)eva.getPersistentData().putUUID("R32SortieCommander",player.getUUID());}
-    public static void cancel(ServerPlayer player,int unit)
+    /** Returns what the launch track answered for each Unit that had a sortie running. */
+    public static java.util.List<EvaLogisticsDirector.ActionResult> cancel(ServerPlayer player,int unit)
     {
         var level=player.serverLevel();
-        if(NervRouteRuntimeR52.claimed(level))NervRouteRuntimeR52.cancelOwner(level,player.getUUID(),unit);
+        java.util.List<EvaLogisticsDirector.ActionResult> answers=NervRouteRuntimeR52.claimed(level)
+                ?NervRouteRuntimeR52.cancelOwner(level,player.getUUID(),unit):java.util.List.of();
         for(int i=0;i<3;i++)if(unit<0||i==unit)
         {
             var e=EvaLogisticsDirector.canonicalUnit(level,i);if(e==null)continue;var tag=e.getPersistentData();
@@ -193,6 +195,7 @@ public final class AutoSortieR32
                 StaffCommandBookR24.cancelAutomatic(level,i);
             }
         }
+        return answers;
     }
     private static NervStaffEntity officer(ServerLevel level,String skin)
     {

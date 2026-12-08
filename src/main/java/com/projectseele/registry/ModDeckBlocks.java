@@ -4,6 +4,7 @@ import com.projectseele.ProjectSeele;
 import com.projectseele.world.DeckConsoleBlockR66;
 import com.projectseele.world.DeckFittingsR66;
 import com.projectseele.world.DeckPartBlockR66;
+import com.projectseele.world.HangarConsoleBlockR66;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.world.item.BlockItem;
@@ -57,6 +58,8 @@ public final class ModDeckBlocks
         block("deck_rail", name -> new DeckFittingsR66.Rail(name, fitting()));
         block("deck_gate", name -> new DeckFittingsR66.Gate(name, fitting()));
         block("deck_hatch", name -> new DeckFittingsR66.Hatch(fitting()));
+        // (not the bridge's: the technicians' consoles along the EVA cages, drawn by tools/build_hangar_console_r66.py)
+        block("hangar_console", name -> new HangarConsoleBlockR66(fitting().lightLevel(state -> 5)));
     }
 
     private ModDeckBlocks() {}

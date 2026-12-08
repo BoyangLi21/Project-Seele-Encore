@@ -20,6 +20,8 @@ final class FarTowersR66
     static final int SLACK = 4;
     /** After DH takes a tower back its shell stays this long, counted from the last rebuild DH was asked for. */
     static final long HOLD_MILLIS = 30_000L;
+    /** While DH is still reading towers back after a rise it is asked to rebuild at most this often. */
+    static final long TAKE_BACK_MILLIS = 20_000L;
     /**
      * From this share of the render distance on a tower has its shell. Native chunks load in a circle and the shader
      * pack fades them out over the last eighth of it; the pack shows DH whole from 0.7.

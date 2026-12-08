@@ -32,6 +32,7 @@ public final class NervRouteRuntimeR52
         if(known.isPresent())return known.get();if(!create)return null;
         var s=level.getDataStorage().computeIfAbsent(NervRouteRuntimeStateR52::load,NervRouteRuntimeStateR52::new,NervRouteRuntimeStateR52.NAME);SAVES.put(level,Optional.of(s));return s;
     }
+    static final String PILOT_ABORT_R55="PilotAbortR55";
     public static boolean claimed(ServerLevel level){var state=state(level,false);return LIVE.containsKey(level)||state!=null&&state.claimed();}
     public static boolean ready(ServerLevel level){var c=LIVE.get(level);return c!=null&&(c.saved.pendingInstallationR52()==null||INSTALLING.contains(level))&&c.saved.fault().isEmpty()&&c.saved.epoch()==c.directory.epoch()&&c.owner.fullRigidFramesReady(level,c.directory);}
     /** Only the current ordinary phone boarding receipt may delegate an idle original NPC. */
@@ -186,7 +187,7 @@ public final class NervRouteRuntimeR52
     {
         var c=LIVE.get(caller.serverLevel());if(c==null||!ready(caller.serverLevel()))return unavailable();
         var job=c.saved.job(variant);if(job==null||!job.snapshot().original().owner().equals(caller.getUUID()))return new EvaLogisticsDirector.ActionResult(false,"这台机体由其他指挥员调度。");
-        if(!open)return c.cancel(variant,caller.getUUID());return c.launch(variant,"geofront");
+        if(!open)return c.pilotAbortR55(variant);return c.launch(variant,"geofront");
     }
     public static EvaLogisticsDirector.ActionResult recover(ServerLevel level,int variant)
     {var c=LIVE.get(level);return c==null||!ready(level)?unavailable():c.recover(variant);}
@@ -203,8 +204,10 @@ public final class NervRouteRuntimeR52
     }
     public static EvaLogisticsDirector.ActionResult recover(ServerPlayer caller,int variant)
     {var c=LIVE.get(caller.serverLevel());if(c==null||!ready(caller.serverLevel()))return unavailable();var job=c.saved.job(variant);return job==null||!job.snapshot().original().owner().equals(caller.getUUID())?new EvaLogisticsDirector.ActionResult(false,"只有下达本次出动的指挥员可以安排回收。"):c.recover(variant);}
+    /** R66: an operator's cancel brings the Unit home like the pilot's own abort. Stopped in place it stayed at the
+     * launch position behind closed gates, and no order reached it there. */
     public static EvaLogisticsDirector.ActionResult cancel(ServerLevel level,int variant)
-    {var c=LIVE.get(level);var s=state(level,false);var job=s==null?null:s.job(variant);return c==null||job==null?unavailable():c.cancel(variant,job.snapshot().original().owner());}
+    {var c=LIVE.get(level);return c==null||!ready(level)||c.saved.job(variant)==null?unavailable():c.pilotAbortR55(variant);}
     /** Pilot C-key abort. Unlike the operator's stop-in-place cancel, the
      * original is always brought back to its bay through the existing verified
      * mechanics: dock reversal before insertion, otherwise preparation finishes
@@ -224,7 +227,7 @@ public final class NervRouteRuntimeR52
     public static EvaLogisticsDirector.ActionResult exitHeldR64(ServerLevel level,int variant,UUID pilot)
     {
         var c=LIVE.get(level);if(c==null||!ready(level))return null;var job=c.saved.job(variant);if(job==null)return null;
-        boolean aborted=job.ownerData().getBoolean(Controller.PILOT_ABORT_R55);
+        boolean aborted=job.ownerData().getBoolean(PILOT_ABORT_R55);
         return switch(job.phase())
         {
             case CANCELLED -> pilotAbortR55(level,variant,pilot);
@@ -234,8 +237,22 @@ public final class NervRouteRuntimeR52
             default -> null;
         };
     }
-    public static void cancelOwner(ServerLevel level,UUID owner,int variant)
-    {var c=LIVE.get(level);if(c==null)return;for(int v=0;v<3;v++)if(variant<0||variant==v)c.cancel(v,owner);}
+    /** A commander calls off the sorties he ordered; each Unit goes back to its bay. Returns the answer of every Unit that had one running. */
+    public static List<EvaLogisticsDirector.ActionResult> cancelOwner(ServerLevel level,UUID owner,int variant)
+    {
+        var answers=new ArrayList<EvaLogisticsDirector.ActionResult>();var c=LIVE.get(level);if(c==null||!ready(level))return answers;
+        for(int v=0;v<3;v++)if(variant<0||variant==v)
+        {
+            var job=c.saved.job(v);
+            if(job==null||!job.snapshot().original().owner().equals(owner)||Set.of(Phase.PARKED,Phase.DEPLOYED).contains(job.phase()))continue;
+            var answer=c.pilotAbortR55(v);answers.add(answer);
+            com.projectseele.ProjectSeele.LOGGER.info("R66 command cancel EVA-0{} from {}: {}",v,job.phase(),answer.message());
+        }
+        return answers;
+    }
+    /** A Unit called off on the launch track, which the phone's recovery order has to bring home as well. */
+    public static boolean heldOnLaunchTrackR66(ServerLevel level,int variant)
+    {var c=LIVE.get(level);var job=c==null?null:c.saved.job(variant);return job!=null&&Set.of(Phase.PREPARING,Phase.READY,Phase.CANCELLED).contains(job.phase());}
     public static EvaUnit01Entity resetOriginalMaintenanceR53(ServerLevel level,int variant){var c=LIVE.get(level);if(c==null||!(c.owner instanceof NervAssemblyOwnerR52 owner))throw new IllegalStateException("原编队正在加载，尚未执行复位");var eva=owner.resetOriginalMaintenanceR53(level,variant);c.pool.clearOriginalMaintenanceR53(eva.getUUID());c.saved.clearOriginalMaintenanceR53(variant);return eva;}
     public static EvaLogisticsDirector.Status status(ServerLevel level,int variant)
     {
@@ -520,7 +537,7 @@ public final class NervRouteRuntimeR52
             if(level.getPlayerByUUID(pilot) instanceof ServerPlayer seated&&seated.getRootVehicle() instanceof EvaUnit01Entity)
                 seated.sendSystemMessage(net.minecraft.network.chat.Component.translatable("message.projectseele.launch.canceled"));
         }
-        static final String PILOT_ABORT_R55="PilotAbortR55",ABORT_RETRY_R55="PilotAbortRetryR55",ABORT_MISSION_R55="R55PilotAbortMission";
+        static final String ABORT_RETRY_R55="PilotAbortRetryR55",ABORT_MISSION_R55="R55PilotAbortMission";
         EvaLogisticsDirector.ActionResult pilotAbortR55(int variant)
         {
             var job=saved.job(variant);
@@ -540,7 +557,7 @@ public final class NervRouteRuntimeR52
             var eva=EvaLogisticsDirector.canonicalUnit(level,variant);
             if(eva!=null)eva.getPersistentData().putString(ABORT_MISSION_R55,AutoSortieR32.missionToken(level,variant));
             if(job.phase()==Phase.CANCELLED)
-            {saved.put(job.update(job.snapshot(),Phase.CANCELLED,data,"驾驶员中止：准备回库"));return new EvaLogisticsDirector.ActionResult(true,"中止已接受：机体将从当前停止位置回库。");}
+            {saved.put(job.update(job.snapshot(),Phase.CANCELLED,data,"中止出击：准备回库"));return new EvaLogisticsDirector.ActionResult(true,"中止已接受：机体将从当前停止位置回库。");}
             boolean stopped=data.getCompound("ContinuousClockR52").getDouble("SpeedMps")<=0;
             String stage=data.getString("Prepare");
             if(job.phase()==Phase.PREPARING&&stopped&&!data.getBoolean("Prepared")&&!Set.of("","HATCH","BRIDGE").contains(stage))
@@ -549,7 +566,7 @@ public final class NervRouteRuntimeR52
                 // carrier steps only run forward, so let them reach READY and
                 // reverse from there; never launch meanwhile.
                 data.remove("ReleaseWhenReady");data.remove("ContinuousAutoLaunchR52");
-                saved.put(job.update(job.snapshot(),Phase.PREPARING,data,"驾驶员中止：完成当前整备步骤后回库"));
+                saved.put(job.update(job.snapshot(),Phase.PREPARING,data,"中止出击：完成当前整备步骤后回库"));
                 return new EvaLogisticsDirector.ActionResult(true,"中止已接受：整备完成当前不可逆步骤后自动反向回库，不会发射。");
             }
             saved.put(job.update(job.snapshot(),job.phase(),data,job.waiting()));
@@ -579,7 +596,7 @@ public final class NervRouteRuntimeR52
             if(atDock&&Set.of("","HATCH","BRIDGE").contains(stage))
             {
                 if(!stage.isEmpty()&&!(owner instanceof NervAssemblyOwnerR52 plant&&plant.restoreDockAfterAbortR55(level,snapshot.original(),data)))
-                {saved.put(job.update(snapshot,Phase.CANCELLED,data,"驾驶员中止：登机桥复位中"));return;}
+                {saved.put(job.update(snapshot,Phase.CANCELLED,data,"中止出击：登机桥复位中"));return;}
                 String hold=owner instanceof NervAssemblyOwnerR52 plant?plant.parkedServiceHoldR53(level,snapshot.original()):"";
                 if(!hold.isEmpty()){data.putLong(ABORT_RETRY_R55,level.getGameTime()+20);saved.put(job.update(snapshot,Phase.CANCELLED,data,hold));return;}
                 saved.put(job.update(snapshot,Phase.PARKED,new CompoundTag(),""));mirror(saved.job(variant));
@@ -589,7 +606,7 @@ public final class NervRouteRuntimeR52
             if(atDock&&!stage.equals("READY"))
             {
                 var resumed=resumeAbortedPreparationR55(job,data);
-                if(!resumed.accepted()){data.putLong(ABORT_RETRY_R55,level.getGameTime()+20);saved.put(job.update(snapshot,Phase.CANCELLED,data,"驾驶员中止："+resumed.message()));}
+                if(!resumed.accepted()){data.putLong(ABORT_RETRY_R55,level.getGameTime()+20);saved.put(job.update(snapshot,Phase.CANCELLED,data,"中止出击："+resumed.message()));}
                 return;
             }
             var route=directory.route(snapshot.route());
@@ -605,7 +622,7 @@ public final class NervRouteRuntimeR52
             }
             // Retries re-run full route proofs; keep them off the per-tick path.
             data.putLong(ABORT_RETRY_R55,level.getGameTime()+20);
-            saved.put(job.update(snapshot,Phase.CANCELLED,data,"驾驶员中止："+result.message()));
+            saved.put(job.update(snapshot,Phase.CANCELLED,data,"中止出击："+result.message()));
         }
         /** An earlier stop-in-place cancel at the bay left preparation half done;
          * re-reserve the same route and finish it forward under the abort flag. */
@@ -616,7 +633,7 @@ public final class NervRouteRuntimeR52
             if(!owner.restoreOriginalPreparation(level,original,data))return new EvaLogisticsDirector.ActionResult(false,"现场整备状态与保存记录不一致");
             var result=pool.reserve(UUID.randomUUID(),original,stopped.route(),nativeAccess);if(!result.accepted())return new EvaLogisticsDirector.ActionResult(false,result.reason());
             data.remove("ReleaseWhenReady");data.remove("ContinuousAutoLaunchR52");data.remove("Prepared");data.putUUID("ResumedPreparationTaskR53",stopped.task());
-            saved.put(new Job(result.state(),Phase.PREPARING,data,"驾驶员中止：完成当前整备步骤后回库"));mirror(saved.job(original.variant()));
+            saved.put(new Job(result.state(),Phase.PREPARING,data,"中止出击：完成当前整备步骤后回库"));mirror(saved.job(original.variant()));
             return new EvaLogisticsDirector.ActionResult(true,"");
         }
         void mirror(Job job)

@@ -118,7 +118,7 @@ public final class CityNightLightsR65
             glUniformMatrix4fv(projection,false,e.getProjectionMatrix().get(stack.mallocFloat(16)));
             glUniform3f(eye,(float)camera.x,(float)camera.y,(float)camera.z);
             glUniform4f(viewport,box[0],box[1],box[2],box[3]);
-            glUniform1fv(owners,shown); glUniform1fv(levels,brightness);
+            glUniform1fv(owners,CitySkylineR66.lightOffsets(shown,camera.x,camera.z)); glUniform1fv(levels,brightness);
             glUniform1f(nativeRange,mc.options.getEffectiveRenderDistance()*16F);
             glUniform1i(available,terrain==null?0:1);
             glUniform1i(beacons,CitySkylineR66.beaconsShown(level)?1:0);
