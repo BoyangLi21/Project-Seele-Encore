@@ -25,7 +25,7 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = 'R65'
+VERSION = 'R66'
 NAME = 'EVANGELION_Encore_' + VERSION
 SHADER = 'SEELE_Local_Cavern_R53_Review_20261026.zip'
 SERVER_WORLD = 'SEELE_R53_WORLD'
@@ -81,6 +81,8 @@ uniform float inDry;
 # is there. The mod raises this uniform while the sections in view are still unmeshed.
 DH_FADE_ORIGINAL = 'color.a *= mix(smoothstep(far * 0.5, far * 0.7, lengthCylinder), 1.0, SeeleCavernWeight());'
 DH_FADE_REPLACEMENT = 'color.a *= mix(smoothstep(far * 0.5, far * 0.7, lengthCylinder), 1.0, max(SeeleCavernWeight(), seeleDhNearFill));'
+# The owner's own files: gendo_player.png would give every friend the commander's skin on their own player.
+OWNER_ONLY = {'config/projectseele-private-visuals-r46.json', 'projectseele-local-maps/gendo_player.png'}
 SERVER_LOD_AGE_MS = 86_400_000
 SHADER_PATCHES = (
     ('shaders/lib/uniforms.glsl', DRY_ORIGINAL, DRY_REPLACEMENT),
@@ -729,7 +731,7 @@ def build_inputs(a, work):
             client_mods[name] = dict(source=str(mod), bytes=mod.stat().st_size, sha256=digest, already_in_main_client=installed)
     for name in list(current):
         inactive_shader = name.startswith('shaderpacks/') and Path(name).name not in {SHADER, SHADER + '.txt'}
-        if inactive_shader or name == 'config/projectseele-private-visuals-r46.json':
+        if inactive_shader or name in OWNER_ONLY:
             del current[name]
     bundle = json.loads(current['projectseele-local-maps/combat_bundle_r44.json'].read_text('utf8'))
     missing = [n for n in bundle['files'] if 'projectseele-local-maps/' + n not in current]

@@ -21,7 +21,7 @@ SLOT = 'F:/eva/.claude/client-slots/slot.py'
 JAVA = Path('E:/Users/liboy/jdks/jdk-17.0.19+10/bin')
 MAIN_JAR = Path('F:/eva/artifacts/r53_repair_20261015/client/mods/projectseele-0.1.0-all.jar')
 ARGS_TEMPLATE = Path('F:/eva/.claude/map-work/run17.args')
-NAME, IP, PORT = 'PackR65User', '127.0.0.2', 25565
+NAME, IP, PORT = 'PackR66User', '127.0.0.2', 25565
 JAR = 'mods/projectseele-0.1.0-all.jar'
 
 
@@ -188,8 +188,8 @@ def minimap_census(client):
 
 
 def zips(a):
-    return (a.delivery / f'Project_SEELE_Encore_R65_{a.date}_Client_PCL.zip', a.delivery / f'Project_SEELE_Encore_R65_{a.date}_Server.zip',
-            json.loads((a.delivery / f'R65_{a.date}_receipt.json').read_bytes())['main_jar'])
+    return (a.delivery / f'Project_SEELE_Encore_R66_{a.date}_Client_PCL.zip', a.delivery / f'Project_SEELE_Encore_R66_{a.date}_Server.zip',
+            json.loads((a.delivery / f'R66_{a.date}_receipt.json').read_bytes())['main_jar'])
 
 
 def prepare(a):
@@ -234,13 +234,13 @@ def start(out, receipts, purpose):
     for log in (server / 'logs/latest.log', client / 'logs/latest.log'):
         if log.exists():  # an earlier run's log would satisfy every wait at once
             log.replace(log.with_name('latest.%s.log' % time.strftime('%H%M%S')))
-    slot('r63-pack', 'R65 packaged dedicated server: ' + purpose, True); receipts['_slots'] = ['r63-pack']
+    slot('r63-pack', 'R66 packaged dedicated server: ' + purpose, True); receipts['_slots'] = ['r63-pack']
     with (out / 'server.stdout').open('ab') as o:
         sp = subprocess.Popen([str(JAVA / 'java.exe'), '-jar', 'server.jar', 'nogui'], cwd=server, stdin=subprocess.PIPE,
                               stdout=o, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
     receipts['_server'] = sp
     receipts['boot'] = wait(sp, server / 'logs/latest.log', r'^.*Done \([0-9.,]+s\)!.*$', 600)
-    slot('r63-pack-cli', 'R65 packaged client (6G, muted): ' + purpose, True); receipts['_slots'].append('r63-pack-cli')
+    slot('r63-pack-cli', 'R66 packaged client (6G, muted): ' + purpose, True); receipts['_slots'].append('r63-pack-cli')
     with (out / 'client.stdout').open('ab') as o:
         cp = subprocess.Popen([str(JAVA / 'javaw.exe'), '@' + str(out / 'client.args')], cwd=client, stdout=o,
                               stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
@@ -283,7 +283,7 @@ def run(a):
     r21_before = r21_saved(server / 'SEELE_R53_WORLD')
     try:
         sp, cp = start(out, r, 'join test')
-        marker = 'R65-PACK-HEARTBEAT-' + time.strftime('%H%M%S')
+        marker = 'R66-PACK-HEARTBEAT-' + time.strftime('%H%M%S')
         send(sp, 'execute in projectseele:geofront run teleport ' + NAME + ' -729 124 1205')
         where = marker + '-GEOFRONT'
         send(sp, 'execute as ' + NAME + ' at @s if dimension projectseele:geofront run tellraw @s ' + json.dumps({'text': where}))
@@ -398,7 +398,7 @@ def main():
     p.add_argument('--out', type=Path, required=True)
     a = p.parse_args()
     a.out = a.out.resolve()
-    assert a.out.is_relative_to(Path('F:/eva/.claude/r63-pack-work')), 'test copies live under F:/eva/.claude/r63-pack-work'
+    assert any(a.out.is_relative_to(Path(p)) for p in ('F:/eva/.claude/r63-pack-work', 'D:/eva-r66-pack')), 'test copies live in a pack work folder'
     if a.step == 'prepare':
         prepare(a)
         return
