@@ -26,12 +26,22 @@ def main(world,batches):
     for x,y,z in [(-48,162,772),(-190,102,514)]:
         assert r.block_entity(x,y,z)=='minecraft:furnace'
     route(r,(-191,103,518),[(-190,103,518),(-189,103,515),(-189,103,518),(-190,103,517)],(-192,514,-187,519))
-    route(r,(-28,-527,388),[(-31,-527,395),(-29,-527,401),(-27,-527,401),(-23,-527,401)],(-33,388,-23,403))
+    route(r,(-28,-527,388),[(-31,-527,395),(-29,-527,401),(-27,-527,401),(-23,-527,403)],(-33,388,-23,403))
     route(r,(-51,163,781),[(-46,163,780),(-39,163,777),(-54,163,772),(-55,163,770),(-56,163,779),(-55,163,781),(-59,163,774)],(-61,767,-37,784))
     assert r.get(-188,103,518)=='another_furniture:brown_stool[low=false,waterlogged=false]'
-    assert 'ward_door' in r.get(-23,-527,401)
+    assert 'ward_door' in r.get(-23,-527,403)
     assert all('ward_lining' in r.get(-22,-527,z) for z in range(395,403))
-    assert r.get(-33,-526,403).endswith('kind=ward_sun]') and r.get(-23,-526,403).endswith('kind=ward_wall]')
+    assert r.get(-33,-527,403).endswith('kind=ward_wall]') and r.get(-23,-526,402).endswith('kind=ward_wall]')
+    assert all(r.get(x,y,404).endswith('kind=ward_wall]') for x in range(-33,-22) for y in range(-527,-523))
+    assert all(r.get(-33,y,z).endswith('kind=ward_wall]') for y in range(-527,-523) for z in range(396,404))
+    lamps=set()
+    for x in range(-34,-21):
+        for y in range(-527,-523):
+            for z in range(396,405):
+                block=r.get(x,y,z)
+                assert not any(k in block for k in ('glass','minecraft:light[','sea_lantern','glowstone','ward_diffuser')), (x,y,z,block)
+                if 'ward_lamp' in block:lamps.add((x,y,z))
+    assert lamps=={(x,-525,z) for x in (-29,-28) for z in (400,401)}
     assert all(r.get(x,-526,403)=='minecraft:air' for x in range(-32,-23))
     print(f'{count} unique cells. All five bed pairs, both furnaces, and all three room routes checked.')
 if __name__=='__main__':

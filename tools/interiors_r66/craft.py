@@ -114,13 +114,8 @@ def cloth(x,y,z,X,Z,m,ampl=.5):
 def furniture():
     for n in ['stucco','salmon','concrete','tatami','ward_wall','ward_floor','ward_shade','ward_sun','ward_ceiling']:
         unit(n); box(0,0,0,16,16,16,dict(stucco='plaster',salmon='clay',concrete='cement',tatami='tatami',ward_wall='wall',ward_floor='tile',ward_shade='shadow',ward_sun='ivory',ward_ceiling='shadow')[n])
-    for k in range(3):
-        unit('ward_diag'+str(k))
-        box(0,0,0,16,16,16,'wall')
-        a=(k+1)*16/3;b=k*16/3
-        corner=[(0,0,-.012),(0,a,-.012),(16,b,-.012)]
-        if b:corner.append((16,0,-.012))
-        face('ivory',corner)
+    for key in ('ward_diag0','ward_diag1','ward_diag2'):
+        unit(key);box(0,0,0,16,16,16,'wall')
     unit('terrace_edge');box(0,0,0,16,3.1,16,'cement');box(0,3.1,0,16,16,16,'clay')
     unit('kitchen_tiles');box(0,0,0,16,16,16,'backsplash')
     unit('hood')
