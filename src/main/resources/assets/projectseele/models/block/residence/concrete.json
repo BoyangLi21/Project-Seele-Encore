@@ -1,0 +1,82 @@
+{
+  "textures": {
+    "particle": "projectseele:block/residence_atlas",
+    "finish": "projectseele:block/residence_atlas"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            6.05,
+            4.05,
+            7.95,
+            5.95
+          ],
+          "texture": "#finish",
+          "cullface": "down"
+        },
+        "up": {
+          "uv": [
+            6.05,
+            4.05,
+            7.95,
+            5.95
+          ],
+          "texture": "#finish",
+          "cullface": "up"
+        },
+        "north": {
+          "uv": [
+            6.05,
+            4.05,
+            7.95,
+            5.95
+          ],
+          "texture": "#finish",
+          "cullface": "north"
+        },
+        "south": {
+          "uv": [
+            6.05,
+            4.05,
+            7.95,
+            5.95
+          ],
+          "texture": "#finish",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            6.05,
+            4.05,
+            7.95,
+            5.95
+          ],
+          "texture": "#finish",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            6.05,
+            4.05,
+            7.95,
+            5.95
+          ],
+          "texture": "#finish",
+          "cullface": "east"
+        }
+      }
+    }
+  ]
+}

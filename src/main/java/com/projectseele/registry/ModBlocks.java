@@ -222,5 +222,13 @@ public final class ModBlocks
                             // bay and stalled the render thread; the cages have floodlights.
                             .noLootTable()));
 
+    public static final RegistryObject<Block> RESIDENTIAL_FIXTURE = BLOCKS.register("residential_fixture",
+            () -> new com.projectseele.world.ResidentialFixture(BlockBehaviour.Properties.copy(Blocks.WHITE_CONCRETE)
+                    .dynamicShape().lightLevel(s -> s.getValue(com.projectseele.world.ResidentialFixture.KIND)
+                            == com.projectseele.world.ResidentialFixture.Kind.WARD_LAMP ? 14 : 0)));
+
+    public static final RegistryObject<Block> RESIDENTIAL_FUTON = BLOCKS.register("residential_futon",
+            () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED)));
+
     private ModBlocks() {}
 }
