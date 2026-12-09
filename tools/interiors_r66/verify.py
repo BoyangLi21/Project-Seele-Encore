@@ -8,7 +8,7 @@ from plan import AIR, REG, World
 def walkable(state):
     if not state:
         return False
-    return (state == AIR or '_door[' in state or '_button[' in state or '_wall_sign[' in state
+    return (state == AIR or state.startswith('minecraft:light[') or '_door[' in state or '_button[' in state or '_wall_sign[' in state
             or 'pressure_plate[' in state or ',kind=shoes]' in state)
 
 def route(world, start, goals, bounds):

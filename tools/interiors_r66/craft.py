@@ -23,6 +23,8 @@ COLORS = {
     'panel':'c7b69c','rice':'e8dabb','broth':'a67c45','scrub':'729597',
     'stain':'9a796d','mirror':'b8cccd','foil':'9ba4a0','chalk':'f3e8cf','backsplash':'d9ca9f'
 }
+COLORS.update(iron='34373c', hospital='566b70', cuff='e2e8dd', blanket='92aba1', seat='624f43',
+              wire='cca445', tabletop='a58555', burgundy='74434d', vinyl='b99872', carpet='af9191', slab='8a8382')
 NAMES=list(COLORS)
 GEO={}
 def atlas():
@@ -36,6 +38,10 @@ def atlas():
         if mat=='tatami': v+=(y%3==0)*8-(x%4==0)*4; v[:,:2]-=15
         if mat=='backsplash': v[(y%8==0)|(x%8==0)]-=36
         if mat in ('cement','clay','tile','wall'): v+=rng.normal(0,2,(32,32)); v[:1,:]-=9;v[:,:1]-=8
+        if mat=='carpet':v+=rng.normal(0,2.6,(32,32))+(x%2==0)*1.2
+        if mat=='slab':
+            v+=2.3*np.sin(x*.20+y*.13)+1.4*np.cos(y*.23);v[0,:]-=19;v[:,0]-=16
+        if mat=='vinyl':v+=1.4*np.sin(x*.14+y*.12)
         if mat=='cement':
             for xx in (5,27):
                 for yy in (5,27): v[yy:yy+2,xx:xx+2]-=22
@@ -299,9 +305,20 @@ def furniture():
             cloth(1.1,-5.35,7,9.4,12.4,'denim',.65)
 def export():
     outdir=ASSETS/'textures/block';outdir.mkdir(exist_ok=True,parents=True)
+    # Direct reference from the active commander skin: dark red near the bridge, warm rose at the temples.
+    lens=Image.new('RGBA',(64,32))
+    for x in range(64):
+        edge=abs((x+.5)/32-1)**.85
+        for y in range(32):
+            glint=max(0,1-abs(y-7-.22*x)/2)*.16
+            rgb=np.array((144,49,32))*(1-edge)+np.array((214,108,98))*edge
+            lens.putpixel((x,y),(*map(int,rgb*(1-glint)+np.array((244,190,145))*glint),161))
+    lens.save(outdir/'residence_spectacle_glass.png')
     atlas().save(outdir/'residence_atlas.png',optimize=True)
     MODELS.mkdir(parents=True,exist_ok=True)
     (MODELS/'surfaces.mtl').write_text('newmtl finish\nKa 0 0 0\nKd 1 1 1\nmap_Kd '+TEX+'\n',encoding='ascii')
+    (MODELS/'lenses.mtl').write_text('newmtl finish\nKa 0 0 0\nKd 1 1 1\nmap_Kd projectseele:block/residence_spectacle_glass\n',encoding='ascii')
+    mesh_only={'steel_cot_head','steel_cot_foot','clinical_bed_head','clinical_bed_foot','spectacle_lenses','apartment_futon_head','apartment_futon_foot','apartment_bed_head','apartment_bed_foot'}
     variants={}
     for key,faces in GEO.items():
         lines=['mtllib surfaces.mtl','o '+key,'usemtl finish']
@@ -315,9 +332,13 @@ def export():
             for point,(u,v) in zip(pts,uv):
                 pos=tuple(round(t/16,6) for t in point)
                 tex=(round((tx+.025+u*.95)/8,6),round((ty+.025+(1-v)*.95)/8,6))
+                if key=='spectacle_lenses':
+                    tex=(round(max(.01,min(.99,(point[0]-6.66)/2.69)),6),
+                         round(max(.01,min(.99,(point[1]-12.5)/.65)),6))
                 ids.append((verts.setdefault(pos,len(verts)+1),uvs.setdefault(tex,len(uvs)+1)))
             fs.append('f '+' '.join('%d/%d'%z for z in ids))
         lines+=['v '+' '.join(map(str,v)) for v in verts]+['vt '+' '.join(map(str,v)) for v in uvs]+fs
+        if key=='spectacle_lenses':lines[0]='mtllib lenses.mtl'
         (MODELS/(key+'.obj')).write_text('\n'.join(lines)+'\n',encoding='ascii')
         if len(faces)==6 and len({m for m,pts in faces})==1 and all(np.all((pts==0)|(pts==16)) for m,pts in faces):
             # Native full-block faces get vanilla neighbor culling, UV orientation and light sampling.
@@ -327,12 +348,28 @@ def export():
             model={'textures':{'particle':TEX,'finish':TEX},'elements':[{'from':[0,0,0],'to':[16,16,16],'faces':cube}]}
         else:
             model=dict(loader='forge:obj',model='projectseele:models/block/residence/'+key+'.obj',automatic_culling=False,shade_quads=True,flip_v=False,textures={'particle':TEX})
+        if key=='glasses':
+            model={'loader':'forge:composite','textures':{'particle':TEX},'children':{
+                'cabinet':model,'lenses':{'loader':'forge:obj','model':'projectseele:models/block/residence/spectacle_lenses.obj',
+                'render_type':'minecraft:translucent','automatic_culling':False,'textures':{'particle':TEX}}}}
         (MODELS/(key+'.json')).write_text(json.dumps(model,indent=2)+'\n',encoding='ascii')
+        if key in mesh_only:continue
         for j,d in enumerate(('north','east','south','west')):
             variants['facing='+d+',kind='+key]={'model':'projectseele:block/residence/'+key,'y':j*90}
     (ASSETS/'blockstates/residential_fixture.json').write_text(json.dumps({'variants':variants},indent=2)+'\n',encoding='ascii')
     bedding={f'facing={facing},part={part}':{'model':'projectseele:block/residence/futon_'+part,'y':(j*90+180)%360}
              for j,facing in enumerate(('north','east','south','west')) for part in ('head','foot')}
     (ASSETS/'blockstates/residential_futon.json').write_text(json.dumps({'variants':bedding},indent=2)+'\n',encoding='ascii')
+    for bed in ('steel_cot','clinical_bed','apartment_futon','apartment_bed'):
+        states={f'facing={d},part={part}':{'model':'projectseele:block/residence/'+bed+'_'+part,'y':90*j}
+                for j,d in enumerate(('north','east','south','west')) for part in ('head','foot')}
+        (ASSETS/('blockstates/'+bed+'.json')).write_text(json.dumps({'variants':states},indent=2)+'\n',encoding='ascii')
+
+    from ward_finishes import export as ward_finishes
+    ward_finishes(ASSETS)
+
 furniture()
+from detail import populate
+import sys
+populate(sys.modules[__name__])
 if __name__=='__main__':export()
