@@ -215,7 +215,7 @@ public final class StaffConversationR24
                 String[] parts=request.split(":",-1);
                 if(parts.length!=3)throw new IllegalArgumentException();
                 int variant=Integer.parseInt(parts[1]);
-                if ((variant != 0 && variant != 2) || !Set.of("human", "npc").contains(parts[2]))
+                if (variant != 2 || !Set.of("human", "npc").contains(parts[2]))
                     throw new IllegalArgumentException();
                 session.pilotContact=-1;
                 var result=StaffOperationsR48.armedSortie(player,npc,variant,parts[2].equals("npc"));
@@ -243,15 +243,13 @@ public final class StaffConversationR24
             }
             send(player, npc, session, false); return;
         }
-        if(request.equals("WEAPONS:shield")||request.equals("WEAPONS:sword"))
+        if(request.equals("WEAPONS:sword"))
         {
             if(!NervStaffDialogue.authorized(player)||!StaffAuthorityR25.allows(npc,"weapons"))session.reply="ops.projectseele.staff.contact_combat_command_to_deploy_a_dedicated_weapons";
             else
             {
-                boolean shield=request.endsWith("shield");
-                int payload=shield?com.projectseele.entity.EvaUnit01Entity.WEAPON_SHIELD_R45:com.projectseele.entity.EvaUnit01Entity.WEAPON_SWORD_R45;
-                var station=EquipmentVaultsR47.recordedStationR47(player.serverLevel(),payload);
-                Component purpose = Component.translatable(shield ? "ops.projectseele.staff.shield_silo" : "ops.projectseele.staff.sword_silo");
+                var station=EquipmentVaultsR47.recordedStationR47(player.serverLevel(),com.projectseele.entity.EvaUnit01Entity.WEAPON_SWORD_R45);
+                Component purpose = Component.translatable("ops.projectseele.staff.sword_silo");
                 session.reply = station == null ? OperationText.format("ops.projectseele.staff.silo_offline", purpose)
                         : station.deploy() ? OperationText.format("ops.projectseele.staff.silo_rising", purpose, station.blockPosition().toShortString())
                         : OperationText.format(station.isReadyAndStocked() ? "ops.projectseele.staff.silo_ready"

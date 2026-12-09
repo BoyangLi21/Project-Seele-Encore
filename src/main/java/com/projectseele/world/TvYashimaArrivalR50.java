@@ -122,9 +122,6 @@ public final class TvYashimaArrivalR50
         var tag=eva.getPersistentData();
         if(tag.getLong("R50YashimaRouteGeneration")!=data.generationR43||!tag.getString("R50YashimaRouteLayout").equals(data.encounterLayoutR45))
         {tag.putLong("R50YashimaRouteGeneration",data.generationR43);tag.putString("R50YashimaRouteLayout",data.encounterLayoutR45);tag.putInt("R50YashimaRouteCursor",0);tag.putInt("R50YashimaCoverCursor",0);tag.putBoolean("R50YashimaRampDone",false);tag.putBoolean("R50YashimaCoverDone",false);}
-        // A shield issued in the hangar proceeds directly to the fixed station.
-        if(equipped&&!tag.getBoolean("R50YashimaRampDone"))
-        {tag.putBoolean("R50YashimaRampDone",true);tag.putInt("R50YashimaCoverCursor",p.cover().size()-1);}
         if(!tag.getBoolean("R50YashimaRampDone"))
         {if(at(eva,p.equipment(),1.5))tag.putBoolean("R50YashimaRampDone",true);else return follow(eva,p.access(),"R50YashimaRouteCursor",p.radius());}
         if(!equipped)return new Next(null,false); // The actual finite original shield rack owns its handoff.

@@ -377,11 +377,12 @@ public final class TvMissionEquipmentR45
         loan.item=original;loan.status=STORED;state.setDirty();eva.returnedTvMissionCargoR50(loan.unit);
         com.projectseele.ProjectSeele.LOGGER.info("R50 original cargo returned: cargo={} eva={} container={} slot={}",loan.cargo,loan.eva,position,slot);return true;
     }
-    /** Next sortie removes the exact stored stack, then the original fleet carries it through normal launch. */
+    /** Next sortie removes the exact stored stack, then the original fleet carries it through normal launch.
+     * Not the shield: it goes back to its summit rack (restockSummitShieldR66) and Unit-00 takes it there. */
     public static boolean issueFromRecoveryStorage(EvaUnit01Entity eva,LivingEntity pilot)
     {
         if(!(eva.level() instanceof ServerLevel level)||!context(level,eva)||!operational(eva)||!assignedPilot(level,eva,pilot))return false;
-        if(eva.getUnitVariant()==0&&(eva.getArmamentMask()&EvaUnit01Entity.ARMAMENT_MASK_SHIELD_R45)!=0)return false;
+        if(eva.getUnitVariant()==0)return false;
         var data=TvCampaignSavedData.get(level);if(!java.util.Set.of("alert","approach","combat").contains(data.phase))return false;
         var state=state(level);if(loanFor(state,eva)!=null)return false;
         for(var stock:state.physical.values())
@@ -399,6 +400,36 @@ public final class TvMissionEquipmentR45
             state.loans.put(loan.cargo,loan);stock.container=false;stock.slot=-1;stock.position=null;stock.rack=stock.carrier=null;
             state.setDirty();applyCargoWear(loan,eva);eva.acceptIssuedTvMissionEquipmentR45();
             com.projectseele.ProjectSeele.LOGGER.info("R50 original stored cargo issued: cargo={} eva={} pilot={}",loan.cargo,loan.eva,loan.pilot);return true;
+        }
+        return false;
+    }
+    /**
+     * R66 (owner 2026-12-09): during the operation the Yashima shield waits in its summit rack, not in the hangar. A
+     * shield the bay's recovery cabinet holds from an earlier sortie is carried back into the empty, stowed rack, the
+     * same stack under the same cargo ID, so the rack rises for Unit-00 and hands it over there.
+     */
+    public static boolean restockSummitShieldR66(NervArmamentStationEntity rack)
+    {
+        if(!(rack.level() instanceof ServerLevel level)||rack.payloadR47()!=EvaUnit01Entity.WEAPON_SHIELD_R45||!surfaceSupplyRackR50(rack))return false;
+        var slot=rack.getPersistentData();
+        if(slot.contains(CARGO)||slot.hasUUID(CARGO_ID)||slot.getInt(RACK_UNIT)!=0||rack.getStationState()!=NervArmamentStationEntity.STOWED)return false;
+        var data=TvCampaignSavedData.get(level);
+        if(!data.active.equals("ramiel")||!java.util.Set.of("alert","approach","combat").contains(data.phase)||data.targetDeathConfirmedR45)return false;
+        var state=state(level);
+        for(var stock:state.physical.values())
+        {
+            if(!stock.container||stock.position==null||stock.rack!=null||stock.carrier!=null||cargoUnit(ItemStack.of(stock.item))!=0)continue;
+            var loan=state.loans.get(stock.cargo);if(loan==null||!loan.status.equals(STORED)||!loan.item.equals(stock.item))continue;
+            retainStock(level,stock.position);level.getChunkAt(stock.position);
+            if(!(level.getBlockEntity(stock.position) instanceof Container container)||stock.slot<0||stock.slot>=container.getContainerSize()
+                    ||!stock.item.equals(container.getItem(stock.slot).save(new CompoundTag())))continue;
+            var exact=container.removeItem(stock.slot,1);if(exact.getCount()!=1)continue;container.setChanged();
+            var item=exact.save(new CompoundTag());
+            loan.item=item.copy();loan.source=rack.getUUID();
+            stock.item=item.copy();stock.container=false;stock.slot=-1;stock.rack=rack.getUUID();stock.position=rack.blockPosition();
+            slot.putUUID(CARGO_ID,stock.cargo);slot.put(CARGO,item.copy());state.setDirty();rack.refreshFiniteMissionStockR52();
+            com.projectseele.ProjectSeele.LOGGER.info("R66 stored original shield carried back to its summit rack: cargo={} rack={}",stock.cargo,rack.getUUID());
+            return true;
         }
         return false;
     }

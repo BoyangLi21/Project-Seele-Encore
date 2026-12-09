@@ -1832,8 +1832,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     {
         if(this.level().isClientSide)return;
         this.refreshTvMissionEquipmentR45();
-        if(unit==0&&!com.projectseele.world.TvMissionEquipmentR45.shieldLoanAuthorizedR48(this)
-                &&!com.projectseele.world.EquipmentVaultsR47.physicalShieldLoanAuthorizedR48(this))
+        if(unit==0&&!com.projectseele.world.TvMissionEquipmentR45.shieldLoanAuthorizedR48(this))
         {
             this.entityData.set(DATA_ARMAMENT_MASK,this.getArmamentMask()&~ARMAMENT_MASK_SHIELD_R45);
             if(this.getWeapon()==WEAPON_SHIELD_R45)this.selectWeapon(WEAPON_FISTS);
@@ -8200,8 +8199,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public boolean receiveYashimaShieldHitR48(DamageSource source,boolean third)
     {
         if(!actualYashimaRayR48(source)||!EvaShieldRigR47.equipped(this)
-                ||!(com.projectseele.world.TvMissionEquipmentR45.shieldLoanAuthorizedR48(this)
-                   ||com.projectseele.world.EquipmentVaultsR47.physicalShieldLoanAuthorizedR48(this)))return false;
+                ||!com.projectseele.world.TvMissionEquipmentR45.shieldLoanAuthorizedR48(this))return false;
         float before=getHealth();
         boolean fieldRaised=isAtFieldOn()&&getAtFieldEnergy()>0;
         // R66: Ramiel's beam on the shielding Unit's raised field is the field's heavy hit, once per beam.

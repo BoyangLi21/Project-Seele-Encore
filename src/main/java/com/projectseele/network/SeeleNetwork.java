@@ -50,7 +50,9 @@ public final class SeeleNetwork
     // 102 removes the Ultraman transform's two packets, so every later packet id moves down by two.
     // 103 adds the command room's launch-track screen (ClientboundLaunchTrackR66: the board, each Unit's route, the
     // routes), which a 102 peer has no packet for.
-    private static final String PROTOCOL_VERSION = "106";
+    // 107 adds a synchronized door side on an equipment well's station (NervArmamentStationEntity), which a 106 peer
+    // has no entity data slot for.
+    private static final String PROTOCOL_VERSION = "107";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),

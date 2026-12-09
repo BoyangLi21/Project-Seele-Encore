@@ -18,11 +18,17 @@ import net.minecraftforge.fml.common.Mod;
 import java.nio.file.Files;
 import java.util.*;
 
-/** Versioned civil mask and original equipment UUIDs own the two new physical wells. */
+/** Versioned civil mask and original equipment UUIDs own the physical sword well. */
 @Mod.EventBusSubscriber(modid=ProjectSeele.MODID)
 public final class EquipmentVaultsR47
 {
-    private record Vault(String id,int payload,double x,double y,double z,List<BlockPos> lids){}
+    private record Vault(String id,int payload,double x,double y,double z,List<BlockPos> lids,int doorFacing){}
+    /**
+     * R66 (owner 2026-12-09): Unit-00's shield well in the launch row is filled in and paved as a helipad, and the
+     * shield comes only from the Yashima summit rack. A table that still lists the well, a station or a record that
+     * still names it, are taken out of service.
+     */
+    private static final Set<String> RETIRED_R66=Set.of("r47/shield_vault");
     private static final Map<ServerLevel,List<Vault>> PLANS=new WeakHashMap<>();
     private static final Map<NervArmamentStationEntity,Integer> LID_PHASES=new WeakHashMap<>();
     private static List<Vault> plans(ServerLevel level)
@@ -43,7 +49,11 @@ public final class EquipmentVaultsR47
                     int payload=row.get("payload").getAsInt();if(payload!=6&&payload!=7)throw new IllegalStateException("Invalid dedicated payload");
                     int span=row.get("lid_span").getAsInt();
                     if(span!=(payload==7?29:9)||lids.size()!=span*span)throw new IllegalStateException("Incomplete well lid");
-                    result.add(new Vault(row.get("id").getAsString(),payload,centre.get(0).getAsDouble(),centre.get(1).getAsDouble(),centre.get(2).getAsDouble(),List.copyOf(lids)));
+                    String id=row.get("id").getAsString();
+                    if(retiredR66(id,payload))continue;
+                    int facing=row.has("door_facing")?row.get("door_facing").getAsInt():NervArmamentStationEntity.DOOR_NORTH_R66;
+                    if(facing<0||facing>3)throw new IllegalStateException("Invalid well door side");
+                    result.add(new Vault(id,payload,centre.get(0).getAsDouble(),centre.get(1).getAsDouble(),centre.get(2).getAsDouble(),List.copyOf(lids),facing));
                 }
                 return List.copyOf(result);
             }
@@ -68,25 +78,8 @@ public final class EquipmentVaultsR47
         return plans(level).stream().filter(vault->vault.payload==payload&&state.ids.containsKey(vault.id))
                 .map(vault->BlockPos.containing(vault.x,vault.y,vault.z)).findFirst();
     }
-    /** A carried shield keeps its original saved loan while its distant well is unloaded. */
-    public static boolean physicalShieldLoanAuthorizedR48(EvaUnit01Entity eva)
-    {
-        if(!(eva.level() instanceof ServerLevel level)||eva.isExperimentalUnit()||eva.getUnitVariant()!=0)return false;
-        var fleet=EvaFleetSavedData.get(level.getServer()).entry(0).orElse(null);
-        if(fleet==null||!eva.getUUID().equals(fleet.canonicalId()))return false;
-        State state=level.getDataStorage().get(State::load,"projectseele_equipment_vaults_r47");
-        if(state==null)return false;
-        for(var vault:plans(level))if(vault.payload==EvaUnit01Entity.WEAPON_SHIELD_R45)
-        {
-            UUID original=state.ids.get(vault.id);
-            if(original==null||!eva.getUUID().equals(state.loans.get(vault.id)))continue;
-            var loaded=level.getEntity(original);
-            return loaded==null||loaded instanceof NervArmamentStationEntity station
-                    &&station.payloadR47()==vault.payload
-                    &&vault.id.equals(station.getPersistentData().getString("R47Vault"));
-        }
-        return false;
-    }
+    private static boolean retiredR66(String id,int payload)
+    {return payload==EvaUnit01Entity.WEAPON_SHIELD_R45||RETIRED_R66.contains(id);}
     /** Commands resolve the commissioned physical object, never spawn a substitute. */
     public static NervArmamentStationEntity recordedStationR47(ServerLevel level,int payload)
     {
@@ -134,6 +127,9 @@ public final class EquipmentVaultsR47
         if(event.phase!=TickEvent.Phase.END||!(event.level instanceof ServerLevel level)
                 ||!level.dimension().location().toString().equals("projectseele:geofront")||level.getGameTime()%20!=0)return;
         State state=level.getDataStorage().computeIfAbsent(State::load,State::new,"projectseele_equipment_vaults_r47");
+        // A retired well's station leaves on its own next tick (beforeMechanicalTick); its record goes now.
+        if(state.ids.keySet().removeIf(id->RETIRED_R66.contains(id))|state.loans.keySet().removeIf(id->RETIRED_R66.contains(id)))
+        {state.setDirty();ProjectSeele.LOGGER.info("R66 retired equipment well record removed: {}",RETIRED_R66);}
         for(var vault:plans(level))
         {
             BlockPos position=BlockPos.containing(vault.x,vault.y,vault.z);
@@ -152,7 +148,7 @@ public final class EquipmentVaultsR47
                     if(level.addFreshEntity(station)){state.ids.put(vault.id,station.getUUID());state.setDirty();found=station;}
                 }
             }
-            if(found instanceof NervArmamentStationEntity station)updateLid(level,station,vault);
+            if(found instanceof NervArmamentStationEntity station){station.setDoorFacingR66(vault.doorFacing);updateLid(level,station,vault);}
         }
     }
     private static void updateLid(ServerLevel level,NervArmamentStationEntity station,Vault vault)
@@ -177,6 +173,7 @@ public final class EquipmentVaultsR47
     {
         if(!(station.level() instanceof ServerLevel level))return true;
         String id=station.getPersistentData().getString("R47Vault");if(id.isEmpty())return true;
+        if(retiredR66(id,station.payloadR47())){retireStationR66(level,station);return false;}
         for(var vault:plans(level))if(vault.id.equals(id))
         {
             int phase=station.getStationState();
@@ -189,6 +186,15 @@ public final class EquipmentVaultsR47
         }
         return false;
     }
+    /** A retired well's station goes; a lid it left open over its shaft is closed first, nothing else is touched. */
+    private static void retireStationR66(ServerLevel level,NervArmamentStationEntity station)
+    {
+        BlockPos centre=station.blockPosition();int half=station.rackHalfWidthR47();
+        for(int x=-half;x<=half;x++)for(int z=-half;z<=half;z++)
+        {var position=centre.offset(x,0,z);if(level.getBlockState(position).isAir())level.setBlock(position,Blocks.BARRIER.defaultBlockState(),3);}
+        ProjectSeele.LOGGER.info("R66 retired equipment well station removed: {} at {}",station.getUUID(),centre);
+        station.discard();
+    }
     /** The original mountain shield shares the existing wells' occupant-safe physical cover. */
     public static boolean surfaceShieldLidR54(NervArmamentStationEntity station)
     {
@@ -198,7 +204,7 @@ public final class EquipmentVaultsR47
         List<BlockPos> lids=new ArrayList<>();
         BlockPos centre=station.blockPosition().below();
         for(int x=-14;x<=14;x++)for(int z=-14;z<=14;z++)lids.add(centre.offset(x,0,z));
-        updateLid(level,station,new Vault("surface-shield",7,station.getX(),station.getY(),station.getZ(),lids));
+        updateLid(level,station,new Vault("surface-shield",7,station.getX(),station.getY(),station.getZ(),lids,NervArmamentStationEntity.DOOR_NORTH_R66));
         return phase!=NervArmamentStationEntity.CLOSING||Objects.equals(LID_PHASES.get(station),phase);
     }
     private EquipmentVaultsR47(){}

@@ -189,20 +189,15 @@ public final class NervPilotCombatR30
             if(!held)
             {
                 var depot=TvMissionEquipmentR45.nearestPhysicalCargo(l,eva);
-                boolean physicalShield=false;
                 if(depot==null)
                 {
                     var known=TvMissionEquipmentR45.knownCargoForUnitR47(l,sortie.unit)
                             .filter(position->position.getY()>=eva.getBoundingBox().minY-4&&position.getY()<=eva.getBoundingBox().maxY+4);
-                    if(known.isEmpty()&&sortie.unit==0)
-                    {known=EquipmentVaultsR47.knownVaultPositionR47(l,EvaUnit01Entity.WEAPON_SHIELD_R45);physicalShield=known.isPresent();}
                     if(known.isPresent())
                     {
                         var position=known.get();retain(l,position);
                         if(eva.position().subtract(Vec3.atCenterOf(position)).horizontalDistance()>21)
                         {move(l,eva,pilot,b,Vec3.atCenterOf(position),null,false);say(owner,pilot,b,"weapon_approach");return;}
-                        if(physicalShield)depot=l.getEntitiesOfClass(NervArmamentStationEntity.class,new AABB(position).inflate(4),
-                                station->station.payloadR47()==EvaUnit01Entity.WEAPON_SHIELD_R45&&station.isStocked()).stream().findFirst().orElse(null);
                     }
                 }
                 if(depot==null){eva.stopAutonomousR30();d.notice=sortie.unit==0?"等待运输部门送达防护盾。":"等待运输部门送达阳离子炮。";return;}
@@ -220,7 +215,7 @@ public final class NervPilotCombatR30
                     say(owner,pilot,b,"weapon_approach");return;
                 }
                 eva.autonomousDriveR30(pilot,Vec3.ZERO,depot.position().add(0,35,0),false);
-                boolean issued=physicalShield?depot.issueToAssignedPilotR30(pilot,eva):TvEncounterRulesR45.issueMissionAtStation(depot,eva,pilot);
+                boolean issued=TvEncounterRulesR45.issueMissionAtStation(depot,eva,pilot);
                 if(issued){if(sortie.unit==0)eva.autonomousWeaponR30(pilot,EvaUnit01Entity.WEAPON_SHIELD_R45);say(owner,pilot,b,"weapon_acquired");}
                 return;
             }

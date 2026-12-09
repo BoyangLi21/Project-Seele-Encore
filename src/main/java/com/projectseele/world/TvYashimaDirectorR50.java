@@ -116,6 +116,7 @@ public final class TvYashimaDirectorR50
                 for(int unit=0;unit<=1;unit++)rack.commissionTvMissionSupplyR50(unit,receipt);
                 if(rack.payloadR47()==EvaUnit01Entity.WEAPON_SHIELD_R45)
                 {
+                    TvMissionEquipmentR45.restockSummitShieldR66(rack);
                     var data=TvCampaignSavedData.get(level);var cover=TvSortiesR32.assignedUnit(level,data,0);
                     if(cover!=null&&TvSortiesR32.readyAssigned(level,data.sorties.get(0))&&TvMissionEquipmentR45.operational(cover)
                             &&rack.position().subtract(cover.position()).horizontalDistance()<=96

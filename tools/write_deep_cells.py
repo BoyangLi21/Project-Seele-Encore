@@ -439,6 +439,17 @@ def apply(a):
         if signs or given or any(not console(*row) or tuple(row[:3]) in mechanical for row in rows):
             raise SystemExit('--hangar-consoles only puts the declared hangar consoles into their air cells')
         positions = []
+    if getattr(a, 'launch_rim_seal', False):
+        # The seams round the three street exits (inside the launch reservation): only the declared seal cells, only
+        # open cells filled with the seal's block, never a machinery-owned cell.
+        from plan_r66_launch_rim_seal import exits as street_exits, seal_refusal
+        mechanical = {tuple(box[:3]) for name, box in launch.boxes if name == 'mechanical-cell'}
+        if signs or given:
+            raise SystemExit('--launch-rim-seal writes blocks only, no signs or block entities')
+        refusal = seal_refusal(rows, mechanical, street_exits(a.world))
+        if refusal:
+            raise SystemExit(refusal)
+        positions = []
     launch.assert_positions(positions)
     folder = a.world / REGION
     if given:
@@ -629,5 +640,7 @@ if __name__ == '__main__':
     parser.add_argument('--item42-city-lift-obstructions', action='store_true',
                         help='clear the old glass stair shaft and two floating slabs where they stand in city lift spaces (528 listed cells, listed blocks, to air only); every other cell of a city lift space is still refused')
     parser.add_argument('--hangar-consoles', action='store_true', help="install the hangar crew's eighteen rail consoles (plan_r66_hangar_consoles)")
+    parser.add_argument('--launch-rim-seal', action='store_true',
+                        help='close the light gaps round the three street launch exits (plan_r66_launch_rim_seal)')
     parser.add_argument('--refresh-heightmaps', action='store_true', help='drop the stored heightmaps of touched chunks, for terrain cut or raised')
     apply(parser.parse_args())

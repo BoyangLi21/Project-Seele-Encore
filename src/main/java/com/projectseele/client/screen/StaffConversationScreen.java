@@ -174,8 +174,7 @@ public final class StaffConversationScreen extends Screen
         else if(tab==10)
         {
             addButton(I18n.get("screen.projectseele.phone.deploy_nearest_rifle_silo"),x+12,controlsY,panelWidth-24,()->send("WEAPONS"),denial("weapons"));
-            addButton(I18n.get("screen.projectseele.phone.deploy_unit_00_shield_silo"),x+12,controlsY+22,panelWidth-24,()->send("WEAPONS:shield"),denial("weapons"));
-            addButton(I18n.get("screen.projectseele.phone.deploy_unit_02_sword_silo"),x+12,controlsY+44,panelWidth-24,()->send("WEAPONS:sword"),denial("weapons"));
+            addButton(I18n.get("screen.projectseele.phone.deploy_unit_02_sword_silo"),x+12,controlsY+22,panelWidth-24,()->send("WEAPONS:sword"),denial("weapons"));
         }
         else if(tab==2)
         {
@@ -398,7 +397,7 @@ public final class StaffConversationScreen extends Screen
     static String sortieRequest(String mission,int unit,boolean npc,String equipment)
     {
         String driver=npc?"npc":"human";
-        if(equipment.equals("special")&&(unit==0||unit==2))return "ARMEDSORTIE:"+unit+":"+driver;
+        if(equipment.equals("special")&&unit==2)return "ARMEDSORTIE:"+unit+":"+driver;
         return "CAMPAIGN:sortie:"+mission+":"+unit+":"+driver+":"+(equipment.equals("rifle")?"rifle":"melee");
     }
     private int parentTab()

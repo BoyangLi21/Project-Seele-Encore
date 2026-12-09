@@ -33,9 +33,11 @@ public final class StaffUndergroundMenuR52Test
             String driver=npc?"npc":"human";
             if(!StaffConversationScreen.sortieRequest("sachiel",2,npc,"special").equals("ARMEDSORTIE:2:"+driver))
                 throw new AssertionError("Unit02 standard sword selection stopped using its original equipment order");
+            if(StaffConversationScreen.sortieRequest("sachiel",0,npc,"special").startsWith("ARMEDSORTIE:"))
+                throw new AssertionError("Unit00 still sent to the shield well retired in R66");
             if(!StaffConversationScreen.sortieRequest("sachiel",1,npc,"melee").equals("CAMPAIGN:sortie:sachiel:1:"+driver+":melee"))
                 throw new AssertionError("Ordinary sortie dispatch changed");
         }
-        System.out.println("PASS: 3 units x2 underground choices; malformed requests rejected; prepare waits for SILO_READY; underground never maps to surface launch; retired standalone gate requests rejected; existing human/NPC Unit02 sword dispatch retained");
+        System.out.println("PASS: 3 units x2 underground choices; malformed requests rejected; prepare waits for SILO_READY; underground never maps to surface launch; retired standalone gate requests rejected; existing human/NPC Unit02 sword dispatch retained; no Unit00 shield well order");
     }
 }

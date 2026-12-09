@@ -53,8 +53,7 @@ public final class ShieldCoverR48
     public static boolean authorized(EvaUnit01Entity holder)
     {
         return holder.level() instanceof ServerLevel && holder.isAlive() && EvaShieldRigR47.equipped(holder)
-                && (TvMissionEquipmentR45.shieldLoanAuthorizedR48(holder)
-                    || EquipmentVaultsR47.physicalShieldLoanAuthorizedR48(holder));
+                && TvMissionEquipmentR45.shieldLoanAuthorizedR48(holder);
     }
 
     /** The segment ends at the actual body/terrain contact, never the intended target's centre. */
