@@ -126,6 +126,7 @@
       }
     }
   ],
+  "PassengerRenderScale": 0.85,
   "EngineType": "Wheel",
   "EngineInfo": {
     "Buoyancy": 0,
