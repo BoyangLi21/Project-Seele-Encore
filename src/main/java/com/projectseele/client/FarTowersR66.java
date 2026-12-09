@@ -18,10 +18,13 @@ final class FarTowersR66
     static final int TALL = 16;
     /** DH's top may lie this far under the surveyed roof (slabs and parapet gaps at coarse detail). */
     static final int SLACK = 4;
-    /** After DH takes a tower back its shell stays this long, counted from the last rebuild DH was asked for. */
-    static final long HOLD_MILLIS = 30_000L;
-    /** While DH is still reading towers back after a rise it is asked to rebuild at most this often. */
-    static final long TAKE_BACK_MILLIS = 20_000L;
+    /**
+     * After DH last read one of a taken-back tower's columns into its picture uncut, its shell stays this long more:
+     * DH still builds and uploads the section's mesh after reading its columns.
+     */
+    static final long QUIET_MILLIS = 5_000L;
+    /** While DH is still reading towers back after a rise it is asked to rebuild the city's sections at most this often. */
+    static final long TAKE_BACK_MILLIS = 10_000L;
     /**
      * From this share of the render distance on a tower has its shell. Native chunks load in a circle and the shader
      * pack fades them out over the last eighth of it; the pack shows DH whole from 0.7.
@@ -69,10 +72,19 @@ final class FarTowersR66
         return enabled && atRest && !absent;
     }
 
-    /** The shell is drawn while DH does not draw the tower, and for a while after DH took it back. */
-    static boolean shell(boolean dhDraws, long millisSinceDh)
+    /**
+     * The shell is drawn while DH does not draw the tower, and after DH took it back until DH has read the tower into
+     * its picture again uncut. Owner 12-09: a far tower missing, the far hills showing through where it stood, after
+     * a rise. The shell used to go 30 s after the rebuild was asked for, but the whole far view took longer than that
+     * to rebuild, and the tower was still cut out of DH's picture. A shell set behind a tower DH draws is not seen.
+     *
+     * @param dhSince     when DH took the tower back
+     * @param lastRebuild when DH was last asked to rebuild the city's sections
+     * @param lastUncut   when DH last read one of the tower's columns uncut, 0 for never
+     */
+    static boolean shell(boolean dhDraws, long dhSince, long lastRebuild, long lastUncut, long now)
     {
-        return !dhDraws || millisSinceDh < HOLD_MILLIS;
+        return !dhDraws || lastRebuild < dhSince || lastUncut < lastRebuild || now - lastUncut < QUIET_MILLIS;
     }
 
     /**

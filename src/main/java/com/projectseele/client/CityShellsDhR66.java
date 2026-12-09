@@ -50,6 +50,11 @@ final class CityShellsDhR66
 
     private static boolean wanted()
     {
+        // Owner 12-09, far towers "covered by the far hills" after a rise: under a shader pack (Oculus 1.8 with the
+        // SEELE Complementary pack, which has no dh_generic program) DH's box groups come out pale and behind the DH
+        // terrain they stand in front of. Without a pack they are right. The flat shells are right in both, so a pack
+        // in use gets those.
+        if (com.projectseele.client.render.ShaderShadowPassR44.enabled()) return false;
         try { return com.projectseele.config.SeeleConfig.CITY_SHELLS_THROUGH_DH.get(); }
         catch (IllegalStateException notLoaded) { return true; }
     }

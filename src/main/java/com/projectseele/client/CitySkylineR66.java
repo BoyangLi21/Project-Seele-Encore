@@ -29,6 +29,8 @@ public final class CitySkylineR66 {
     /** Towers DH draws itself; read on DH's threads. Until the first decision every tower is cut out (as before). */
     private static volatile boolean[] dhDraws=new boolean[COUNT];
     private static final long[] dhSince=new long[COUNT];
+    /** When DH last read one of each tower's columns into its picture uncut (written on DH's threads). */
+    private static final long[] lastUncut=new long[COUNT];
     private static boolean rebuildPending;
     private static long lastRebuild;
     private static int lastFarState=-1;
@@ -169,14 +171,13 @@ public final class CitySkylineR66 {
         if(offsets==null||eye.y<58||Math.abs(eye.x-30)>4000||Math.abs(eye.z-220)>4000){CityShellsDhR66.hideAll();return;}
         float partial=mc.getFrameTime();
         int chunks=mc.options.getEffectiveRenderDistance();
-        float day=TvYashimaNightClientR54.night(world)?0:world.getSkyDarken(partial);
-        float t=Math.max(0F,Math.min(1F,(day-.02F)/.88F)),night=1F-t*t*(3F-2F*t);
+        float night=windowNight(world,partial);
         float[] power=CityLightWavesR65.lightLevels();
         CityRoofBeaconsR66.windowLevels(dhWindowLevels,alertDark(partial));
         boolean[] dh=dhDraws;long now=net.minecraft.Util.getMillis();
         for(int i=0;i<COUNT;i++){
             int[] s=specs[i];float f=offsets[i];
-            boolean active=f>=0 && f<.9999F && shellRange(s,eye.x,eye.z,true,chunks) && FarTowersR66.shell(dh[i],now-Math.max(dhSince[i],lastRebuild));
+            boolean active=f>=0 && f<.9999F && shellRange(s,eye.x,eye.z,true,chunks) && shellWanted(dh,i,now);
             CityShellsDhR66.apply(i,active,s[1]+(s[3]-s[1])*(double)Math.max(0F,f),night*power[district[i]]*dhWindowLevels[i]>.5F);
         }
     }
@@ -194,7 +195,10 @@ public final class CitySkylineR66 {
         if(world==null||survey==null||unavailable)return;
         long now=net.minecraft.Util.getMillis();
         float[] shown=CityNightLightsR65.skylineOffsets(world,world.getGameTime());
-        boolean special=ClientAlarmState.isActive()||dark!=0||TvYashimaNightClientR54.night(world)||CityLightWavesR65.restoring(world);
+        // 12-09: the alert darkens the far windows, which are lit only from dusk on. By day DH keeps drawing the
+        // standing towers through an alert, in the shader pack's light like the near ones.
+        boolean alert=(ClientAlarmState.isActive()||dark!=0) && windowNight(world,1F)>0F;
+        boolean special=alert||TvYashimaNightClientR54.night(world)||CityLightWavesR65.restoring(world);
         boolean leaving=CityNightLightsR65.leaving();
         boolean rest=FarTowersR66.atRest(shown,special||leaving), enabled=farTowersFromDh();
         boolean[] current=dhDraws, next=new boolean[COUNT];
@@ -215,8 +219,15 @@ public final class CitySkylineR66 {
         }
         // After a rise DH reads the standing towers back over minutes, a few at a time. Their shells stand meanwhile,
         // so those rebuilds wait for each other; a city that starts to move is cut out at once.
-        if(rebuildPending && now-lastRebuild>=(rest && drawn<COUNT?FarTowersR66.TAKE_BACK_MILLIS:3000)){rebuildPending=false;lastRebuild=now;YashimaBlackoutR64.rebuildFarView();}
+        if(rebuildPending && now-lastRebuild>=(rest && drawn<COUNT?FarTowersR66.TAKE_BACK_MILLIS:3000)){rebuildPending=false;lastRebuild=now;YashimaBlackoutR64.rebuildFarView(MIN_X,MIN_Z,MIN_X+WIDTH,MIN_Z+HEIGHT);}
     }
+    /** How far the far towers' windows are lit by the time of day, 0 by day to 1 at night (the Yashima night is night). */
+    private static float windowNight(ClientLevel world,float partial){
+        float day=TvYashimaNightClientR54.night(world)?0:world.getSkyDarken(partial);
+        float t=Math.max(0F,Math.min(1F,(day-.02F)/.88F));
+        return 1F-t*t*(3F-2F*t);
+    }
+    private static boolean shellWanted(boolean[] dh,int i,long now){return FarTowersR66.shell(dh[i],dhSince[i],lastRebuild,lastUncut[i],now);}
     /** The alert's window darkness this frame, 0 lit to 1 out (also for CityNightLightsR65's far window points). */
     static float alertDark(float partial){return (lastDark+(dark-lastDark)*partial)/CityRoofBeaconsR66.DARK_STEPS;}
     /** A transient DH meshing input for an authored shaft. No geometry or database outside it changes. */
@@ -229,7 +240,7 @@ public final class CitySkylineR66 {
         if(columnTop[k]-FarTowersR66.STREET>=FarTowersR66.TALL)
             seen[k]=FarTowersR66.observe(FarTowersR66.solidTop(original,world.getMaxBuildHeight()-min),columnTop[k]-min);
         int owner=columnOwner[k]-1;
-        if(owner>=0 && dhDraws[owner])return original;
+        if(owner>=0 && dhDraws[owner]){lastUncut[owner]=net.minecraft.Util.getMillis();return original;}
         int low=FarTowersR66.STREET-min, high=top-min;
         LongArrayList visible=null;
         // DH 2.3.4 FullDataPointUtil: [ID:32 | height:12 | relative bottom:12 | light:8].
@@ -401,7 +412,7 @@ public final class CitySkylineR66 {
                 int chunks=mc.options.getEffectiveRenderDistance();
                 boolean[] dh=dhDraws;long now=net.minecraft.Util.getMillis();
                 for(int i=0;i<COUNT;i++){int[] t=specs[i];if(offsets[i]<0 || !shellRange(t,eye.x,eye.z,dhShells,chunks) || offsets[i]>=.9999F)continue;
-                    if(!FarTowersR66.shell(dh[i],now-Math.max(dhSince[i],lastRebuild)))continue;
+                    if(!shellWanted(dh,i,now))continue;
                     quadRange(i);}
             }finally{if(sample){glEndQuery(GL_SAMPLES_PASSED);queryPending=true;}if(dhShells)glColorMaski(0,true,true,true,true);}
             if(beacons!=null && !beaconFailed)drawBeacons(event,world,eye,offsets,day,mem,box,depth==null?null:new float[]{depth.scale(),depth.offset()});

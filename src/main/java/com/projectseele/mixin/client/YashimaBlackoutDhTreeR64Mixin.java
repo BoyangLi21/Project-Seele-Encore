@@ -39,14 +39,23 @@ public abstract class YashimaBlackoutDhTreeR64Mixin implements YashimaBlackoutR6
 
     @Unique
     @Override
-    public boolean seele$relight()
+    public boolean seele$relight(int minX, int minZ, int maxX, int maxZ)
     {
         long[] sections = new long[1024];
         int count = 0;
+        boolean everywhere = minX == Integer.MIN_VALUE && minZ == Integer.MIN_VALUE && maxX == Integer.MAX_VALUE && maxZ == Integer.MAX_VALUE;
         try
         {
             // The tree's nodes are its parent class's to list (QuadTree.nodeIterator), each with its section's place.
             Method nodes = this.getClass().getMethod("nodeIterator");
+            Method cornerX = null, cornerZ = null, width = null;
+            if (!everywhere)
+            {
+                Class<?> pos = Class.forName("com.seibel.distanthorizons.core.pos.DhSectionPos", false, this.getClass().getClassLoader());
+                cornerX = pos.getMethod("getMinCornerBlockX", long.class);
+                cornerZ = pos.getMethod("getMinCornerBlockZ", long.class);
+                width = pos.getMethod("getBlockWidth", long.class);
+            }
             Field place = null;
             // Distant Horizons' own threads walk and change the tree under this lock.
             this.treeReadWriteLock.lock();
@@ -57,8 +66,14 @@ public abstract class YashimaBlackoutDhTreeR64Mixin implements YashimaBlackoutR6
                     Object node = each.next();
                     if (node == null) continue;
                     if (place == null) place = node.getClass().getField("sectionPos");
+                    long section = place.getLong(node);
+                    if (!everywhere)
+                    {
+                        int x = (int) cornerX.invoke(null, section), z = (int) cornerZ.invoke(null, section), w = (int) width.invoke(null, section);
+                        if (x >= maxX || z >= maxZ || x + w <= minX || z + w <= minZ) continue;
+                    }
                     if (count == sections.length) sections = java.util.Arrays.copyOf(sections, count * 2);
-                    sections[count++] = place.getLong(node);
+                    sections[count++] = section;
                 }
             }
             finally

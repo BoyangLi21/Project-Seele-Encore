@@ -67,9 +67,13 @@ public final class FarTowersR66Test
         check(!FarTowersR66.dhDraws(true, true, true), "DH lacking the standing tower: the shell");
         check(!FarTowersR66.dhDraws(false, true, false), "Switched off: always the shell, as before");
 
-        check(FarTowersR66.shell(false, 0), "The shell while DH does not draw the tower");
-        check(FarTowersR66.shell(true, 5_000), "The shell stays while DH rebuilds after taking the tower back");
-        check(!FarTowersR66.shell(true, FarTowersR66.HOLD_MILLIS), "Then DH alone");
+        check(FarTowersR66.shell(false, 0, 0, 0, 100_000), "The shell while DH does not draw the tower");
+        // 12-09: taken back at 10 s, rebuild asked at 20 s.
+        check(FarTowersR66.shell(true, 10_000, 5_000, 9_000, 15_000), "Taken back, rebuild not yet asked: the shell");
+        check(FarTowersR66.shell(true, 10_000, 20_000, 9_000, 200_000), "Rebuild asked, tower not read again: the shell, however long DH takes");
+        check(FarTowersR66.shell(true, 10_000, 20_000, 60_000, 63_000), "Read again uncut a moment ago: the shell while the mesh is built");
+        check(!FarTowersR66.shell(true, 10_000, 20_000, 60_000, 60_000 + FarTowersR66.QUIET_MILLIS), "Then DH alone");
+        check(FarTowersR66.shell(true, 10_000, 70_000, 60_000, 80_000), "A later rebuild: the shell again until it is read once more");
 
         // 12-08: 18 chunks are 288 blocks; the shells start at 230.4 of them, by the farthest corner, in a circle.
         check(FarTowersR66.pastNative(0, 0, 180, 180, 200, 200, 288), "On the diagonal, 283 blocks off and past the loaded circle's fade: shell");
