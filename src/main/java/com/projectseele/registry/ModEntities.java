@@ -30,6 +30,11 @@ public class ModEntities
 {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ProjectSeele.MODID);
+    /** Misato's Alpine A310, a Superb Warfare vehicle; null when Superb Warfare is not installed. */
+    public static final RegistryObject<EntityType<net.minecraft.world.entity.Entity>> MISATO_CAR_R66 = !com.projectseele.entity.MisatoCarR66.AVAILABLE ? null
+            : ENTITY_TYPES.register(com.projectseele.entity.MisatoCarR66.ID,
+            () -> EntityType.Builder.<net.minecraft.world.entity.Entity>of(com.projectseele.entity.MisatoCarR66::create, MobCategory.MISC)
+                    .sized(2.5F, 1.7F).clientTrackingRange(16).updateInterval(1).fireImmune().build(com.projectseele.entity.MisatoCarR66.ID));
     public static final RegistryObject<EntityType<com.projectseele.entity.YashimaCannonEntityR52>> YASHIMA_CANNON_R52=ENTITY_TYPES.register("yashima_cannon_r52",
             ()->EntityType.Builder.<com.projectseele.entity.YashimaCannonEntityR52>of(com.projectseele.entity.YashimaCannonEntityR52::new,MobCategory.MISC)
                     .sized(1,1).clientTrackingRange(64).updateInterval(1).fireImmune().build("yashima_cannon_r52"));

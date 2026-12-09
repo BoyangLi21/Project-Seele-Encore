@@ -1,0 +1,229 @@
+{
+  "MaxHealth": 120,
+  "MaxEnergy": 5000000,
+  "OBB": [
+    {
+      "Part": "Collision",
+      "Size": [
+        1.2,
+        0.45,
+        2.85
+      ],
+      "Position": [
+        0,
+        0.68,
+        0.02
+      ]
+    },
+    {
+      "Size": [
+        0.82,
+        0.38,
+        1.25
+      ],
+      "Position": [
+        0,
+        1.5,
+        -0.25
+      ]
+    },
+    {
+      "Part": "WheelLeft",
+      "Size": [
+        0.16,
+        0.42,
+        0.42
+      ],
+      "Position": [
+        0.97,
+        0.42,
+        1.603
+      ]
+    },
+    {
+      "Part": "WheelRight",
+      "Size": [
+        0.16,
+        0.42,
+        0.42
+      ],
+      "Position": [
+        -0.97,
+        0.42,
+        1.603
+      ]
+    },
+    {
+      "Part": "WheelLeft",
+      "Size": [
+        0.16,
+        0.42,
+        0.42
+      ],
+      "Position": [
+        0.97,
+        0.42,
+        -1.447
+      ]
+    },
+    {
+      "Part": "WheelRight",
+      "Size": [
+        0.16,
+        0.42,
+        0.42
+      ],
+      "Position": [
+        -0.97,
+        0.42,
+        -1.447
+      ]
+    }
+  ],
+  "Seats": [
+    {
+      "IsEnclosed": true,
+      "Transform": "Vehicle",
+      "Position": [
+        0.45,
+        -0.15,
+        -0.2
+      ],
+      "RotateWithVehicle": true,
+      "MinPitch": -60,
+      "MaxPitch": 60,
+      "MinYaw": -80,
+      "MaxYaw": 80,
+      "DismountInfo": {
+        "Transform": "Vehicle",
+        "Position": [
+          1.8,
+          0.25,
+          -0.2
+        ]
+      }
+    },
+    {
+      "IsEnclosed": true,
+      "Transform": "Vehicle",
+      "Position": [
+        -0.45,
+        -0.15,
+        -0.2
+      ],
+      "RotateWithVehicle": true,
+      "MinPitch": -60,
+      "MaxPitch": 60,
+      "MinYaw": -80,
+      "MaxYaw": 80,
+      "DismountInfo": {
+        "Transform": "Vehicle",
+        "Position": [
+          -1.8,
+          0.25,
+          -0.2
+        ]
+      }
+    }
+  ],
+  "EngineType": "Wheel",
+  "EngineInfo": {
+    "Buoyancy": 0,
+    "EnergyCostRate": 32,
+    "WheelRotSpeed": 1.1,
+    "WheelDifferential": 0.5,
+    "MaxForwardSpeedRate": 1.85,
+    "MaxBackwardSpeedRate": 1.1,
+    "Increment": 0.03,
+    "Decrement": 0.012,
+    "SteeringSpeed": 0.08,
+    "EngineSoundVolume": 0.6
+  },
+  "UpStep": 1.1,
+  "Mass": 2,
+  "RotateOffsetHeight": 1.0,
+  "DamageModifiers": [
+    "All - 2",
+    "minecraft:lava + 2",
+    "All * 0.6",
+    "minecraft:arrow * 0.2",
+    "minecraft:trident * 0.4",
+    "minecraft:mob_attack * 0.4",
+    "minecraft:mob_attack_no_aggro * 0.4",
+    "minecraft:mob_projectile * 0.4",
+    "minecraft:player_attack * 0.4",
+    "minecraft:lava * 4",
+    "@minecraft:tnt * 3",
+    "@minecraft:tnt_minecart * 3",
+    "minecraft:explosion * 5",
+    "minecraft:player_explosion * 5",
+    "superbwarfare:projectile_hit * 1.1",
+    "superbwarfare:grapeshot_hit * 0.8",
+    "@#superbwarfare:aerial_bomb * 2",
+    "#superbwarfare:projectile * 0.4",
+    "#superbwarfare:projectile_absolute * 0.6",
+    "superbwarfare:vehicle_strike * 1.4",
+    "@superbwarfare:cannon_shell * 1.3",
+    "@superbwarfare:small_cannon_shell * 1.3",
+    "@superbwarfare:gun_grenade * 3",
+    "@superbwarfare:rgo_grenade * 6",
+    "@superbwarfare:hand_grenade * 5",
+    "@superbwarfare:c4 * 2",
+    "@superbwarfare:mortar_shell * 4",
+    "@#superbwarfare:aa_missile * 1.5",
+    "$entity.getSourceAngle(source, 0.25) * damage"
+  ],
+  "DestroyInfo": {
+    "ExplosionDamage": 30,
+    "ExplosionRadius": 4
+  },
+  "ThirdPersonCameraPos": [
+    0,
+    0.5,
+    3
+  ],
+  "VehicleIcon": "projectseele:textures/vehicle_icon/misato_alpine_icon.png",
+  "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/civilian.png",
+  "Type": "Car",
+  "CollisionLevel": {
+    "Level": 2,
+    "PowerLimits": [
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0,
+        0,
+        true
+      ]
+    ]
+  },
+  "EngineSound": "superbwarfare:sodayo_pick_up_engine",
+  "HornSound": "superbwarfare:car_horn",
+  "TerrainCompat": [
+    [
+      0.97,
+      0,
+      1.603
+    ],
+    [
+      -0.97,
+      0,
+      1.603
+    ],
+    [
+      0.97,
+      0,
+      -1.447
+    ],
+    [
+      -0.97,
+      0,
+      -1.447
+    ]
+  ],
+  "TerrainCompatRotateRate": 1.5,
+  "InertiaRotateRate": 0.6
+}

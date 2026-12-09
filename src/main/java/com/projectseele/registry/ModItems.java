@@ -24,6 +24,8 @@ public class ModItems
     public static final RegistryObject<Item> UN_SATELLITE_PHONE=ITEMS.register("un_satellite_phone",
             ()->new com.projectseele.item.UNSatellitePhoneItem(new Item.Properties().stacksTo(1)));
 
+    public static final RegistryObject<Item> MISATO_ALPINE = ITEMS.register("misato_alpine",
+            () -> new com.projectseele.item.MisatoCarItemR66(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> NERV_16_BOX = ITEMS.register("nerv_16_box",
             () -> new com.projectseele.item.Nerv16BoxItem(new Item.Properties().stacksTo(1)));
 

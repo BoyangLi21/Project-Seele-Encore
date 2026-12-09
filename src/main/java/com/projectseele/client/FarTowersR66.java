@@ -78,13 +78,19 @@ final class FarTowersR66
      * a rise. The shell used to go 30 s after the rebuild was asked for, but the whole far view took longer than that
      * to rebuild, and the tower was still cut out of DH's picture. A shell set behind a tower DH draws is not seen.
      *
+     * @param settled     the shell had already gone since DH took the tower back
      * @param dhSince     when DH took the tower back
      * @param lastRebuild when DH was last asked to rebuild the city's sections
      * @param lastUncut   when DH last read one of the tower's columns uncut, 0 for never
      */
-    static boolean shell(boolean dhDraws, long dhSince, long lastRebuild, long lastUncut, long now)
+    static boolean shell(boolean dhDraws, boolean settled, long dhSince, long lastRebuild, long lastUncut, long now)
     {
-        return !dhDraws || lastRebuild < dhSince || lastUncut < lastRebuild || now - lastUncut < QUIET_MILLIS;
+        if (!dhDraws) return true;
+        // Owner 12-09: back in the far view after a visit to the city, towers flickered between DH and their shells.
+        // DH reads a tower's columns again whenever its chunks load or change, and each read used to bring the shell
+        // back for QUIET_MILLIS over the tower DH already drew. Once taken back, a tower stays DH's.
+        if (settled) return false;
+        return lastRebuild < dhSince || lastUncut < lastRebuild || now - lastUncut < QUIET_MILLIS;
     }
 
     /**

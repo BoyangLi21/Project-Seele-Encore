@@ -66,6 +66,8 @@ public class ClientEvents
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event)
     {
         event.registerEntityRenderer(ModEntities.YASHIMA_CANNON_R52.get(),com.projectseele.client.render.YashimaCannonRendererR52::new);
+        if (ModEntities.MISATO_CAR_R66 != null)
+            event.registerEntityRenderer(ModEntities.MISATO_CAR_R66.get(), com.projectseele.client.render.MisatoCarRendererR66::new);
         event.registerBlockEntityRenderer(com.projectseele.registry.ModBlockEntities.DEAD_SEA_ARCHIVE.get(),com.projectseele.client.render.DeadSeaArchiveRendererR45::new);
         event.registerEntityRenderer(ModEntities.RAMIEL.get(), RamielRenderer::new);
         event.registerEntityRenderer(ModEntities.GAGHIEL.get(), com.projectseele.client.render.GaghielRendererR50::new);

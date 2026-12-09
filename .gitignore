@@ -78,3 +78,5 @@ src/main/resources/assets/projectseele/geofront/dome_far_r65.bin.gz
 # R66 far city surveys are supplied only by the authorised private map pack.
 src/main/resources/assets/projectseele/city/city_shells_r66.bin.gz
 src/main/resources/assets/projectseele/geofront/surface_cover_r65.bin.gz
+# Misato's Alpine A310 meshes (boitaloran, CC BY 4.0): shipped in the pack jar with credit, kept out of Git for size
+src/main/resources/assets/projectseele/mesh/misato_alpine_*.mesh.json

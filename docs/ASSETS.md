@@ -206,6 +206,30 @@ must point at an ignored staging pack until the matching renderer and Visual
 Lab batch have passed. `tools/render_tiger_variant_rig_preview.py` provides
 deterministic four-view identity/stress checks without starting Minecraft.
 
+## Misato's car: boitaloran Renault Alpine A310 (added 2026-12-09)
+
+The owner chose this model on 2026-12-09 and asked for it to be painted blue and
+driven through Superb Warfare. It is CC BY 4.0, so every release that carries it
+shows this credit (release notes and the pack README):
+
+> "Renault Alpine A310" by boitaloran
+> (https://sketchfab.com/3d-models/renault-alpine-a310-97d7336f9d9d47b3b4f8d292e23d0d16),
+> licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+> Reduced, repainted blue and split into body, glass and wheel for Project SEELE.
+
+- Source: the user's download `renault-alpine-a310.zip` (FBX and textures).
+- The converter (kept with the work files on D:, Blender 5.1) drops the indicator,
+  window-winder, gear-knob and sill pieces, reduces the rest to 25,107 body and
+  633 glass triangles, replaces the tyres with a 932-triangle lathe wheel and bakes
+  colours into an 8-pixel palette (`textures/entity/misato_alpine.png`, paint
+  RGB 30,62,160). The meshes `mesh/misato_alpine_{body,glass,wheel}.mesh.json`
+  ship in the pack jar but stay out of Git (size); without them the car is
+  invisible but still drivable.
+- The item icon and the Superb Warfare HUD outline are drawn from the same mesh.
+- Driving, seats, damage and energy are Superb Warfare's own data vehicle
+  (`data/projectseele/sbw/vehicles/misato_alpine.json`); the engine and horn
+  sounds are Superb Warfare's pickup sounds, nothing new is added.
+
 ## Local Entry Plug evaluation (2026-07-26)
 
 - Exterior: [Crymsin `Entry Plug (Evangelion)`](https://www.thingiverse.com/thing:2501188),

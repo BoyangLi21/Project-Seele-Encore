@@ -3940,5 +3940,9 @@
   "subtitles.projectseele.magi_report": "通报 MAGI 决议",
   "subtitles.projectseele.city_lift": "城市升降机组运转",
   "subtitles.projectseele.city_lift_unlock": "大楼解锁",
-  "subtitles.projectseele.city_lift_lock": "大楼落位"
+  "subtitles.projectseele.city_lift_lock": "大楼落位",
+  "item.projectseele.misato_alpine": "美里的 Alpine A310",
+  "entity.projectseele.misato_alpine": "美里的 Alpine A310",
+  "message.projectseele.misato_car_needs_sbw": "需要安装 Superb Warfare 才能放出这辆车",
+  "message.projectseele.misato_car_no_room": "这里放不下车"
 }

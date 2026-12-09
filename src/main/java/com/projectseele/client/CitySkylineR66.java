@@ -31,7 +31,7 @@ public final class CitySkylineR66 {
     private static final long[] dhSince=new long[COUNT];
     /** When DH last read one of each tower's columns into its picture uncut (written on DH's threads). */
     private static final long[] lastUncut=new long[COUNT];
-    private static boolean rebuildPending;
+    private static boolean rebuildPending, refreshAsked;
     private static long lastRebuild;
     private static int lastFarState=-1;
     private static final int[][] specs=new int[COUNT][8];
@@ -65,7 +65,7 @@ public final class CitySkylineR66 {
             }
             lastDh=null; lastWorld=null;
             bound=enabled?level:null;
-            dhDraws=new boolean[COUNT]; rebuildPending=false; lastFarState=-1; java.util.Arrays.fill(seen,FarTowersR66.UNSEEN);
+            dhDraws=new boolean[COUNT]; rebuildPending=false; refreshAsked=false; java.util.Arrays.fill(settled,false); lastFarState=-1; java.util.Arrays.fill(seen,FarTowersR66.UNSEEN);
             // Old rendered sections may predate the authoritative login snapshot.
             if (level!=null) {lastRebuild=net.minecraft.Util.getMillis();YashimaBlackoutR64.rebuildFarView();}
         } catch(IOException failure) {
@@ -210,6 +210,16 @@ public final class CitySkylineR66 {
             if(next[i])drawn++;
             if(next[i]!=current[i]){changed=true;if(next[i])dhSince[i]=now;}
         }
+        // Towers near the eye have no shell drawn, so their take-back is followed here too.
+        for(int i=0;i<COUNT;i++)shellWanted(dhDraws,i,now);
+        // 12-09: in a single-player world DH is handed the server's standing towers instead of waiting for a visit.
+        if(!rest)refreshAsked=false;
+        else if(enabled && !refreshAsked){
+            java.util.List<int[]> lack=new java.util.ArrayList<>();
+            for(int i=0;i<COUNT;i++)if(tallColumns[i]!=null && FarTowersR66.absent(seen,tallColumns[i])){int[] s=specs[i];lack.add(new int[]{s[0]+s[4],s[2]+s[6],s[0]+s[5],s[2]+s[7]});}
+            if(!lack.isEmpty())refreshAsked=true;
+            if(!lack.isEmpty() && !CityDhRefreshR66.request(world,lack.toArray(new int[0][])))ProjectSeele.LOGGER.info("Tokyo-3 far towers R66: no server chunks to hand to Distant Horizons; shells stand in until the city is near");
+        }
         int state=(rest?1:0)|(enabled?2:0);
         if(changed || state!=lastFarState){
             if(changed){dhDraws=next;rebuildPending=true;}
@@ -227,13 +237,21 @@ public final class CitySkylineR66 {
         float t=Math.max(0F,Math.min(1F,(day-.02F)/.88F));
         return 1F-t*t*(3F-2F*t);
     }
-    private static boolean shellWanted(boolean[] dh,int i,long now){return FarTowersR66.shell(dh[i],dhSince[i],lastRebuild,lastUncut[i],now);}
+    /** Towers DH has taken back for good since it last began to draw them; no shell again until DH stops. */
+    private static final boolean[] settled=new boolean[COUNT];
+    private static boolean shellWanted(boolean[] dh,int i,long now){
+        boolean shell=FarTowersR66.shell(dh[i],settled[i],dhSince[i],lastRebuild,lastUncut[i],now);
+        settled[i]=dh[i]&&!shell;
+        return shell;
+    }
     /** The alert's window darkness this frame, 0 lit to 1 out (also for CityNightLightsR65's far window points). */
     static float alertDark(float partial){return (lastDark+(dark-lastDark)*partial)/CityRoofBeaconsR66.DARK_STEPS;}
     /** A transient DH meshing input for an authored shaft. No geometry or database outside it changes. */
-    public static LongArrayList surveyColumn(Object dhLevel,int x,int z,LongArrayList original) {
+    public static LongArrayList surveyColumn(Object dhLevel,Object idMap,int x,int z,LongArrayList original) {
         ClientLevel world=bound;
-        if(world==null || original==null || x<MIN_X || z<MIN_Z || x>=MIN_X+WIDTH || z>=MIN_Z+HEIGHT) return original;
+        if(world==null || original==null) return original;
+        if(x<MIN_X || z<MIN_Z || x>=MIN_X+WIDTH || z>=MIN_Z+HEIGHT)
+            return FarLidsR66.near(x,z) && dimensionMatches(dhLevel,world)?FarLidsR66.cover(idMap,x,z,original,world.getMinBuildHeight()):original;
         int k=(z-MIN_Z)*WIDTH+x-MIN_X, top=columnRoof[k];
         if(top==0 || !dimensionMatches(dhLevel,world))return original;
         int min=world.getMinBuildHeight();

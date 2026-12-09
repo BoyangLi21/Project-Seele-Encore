@@ -3940,5 +3940,9 @@
   "subtitles.projectseele.magi_report": "MAGI decision reported",
   "subtitles.projectseele.city_lift": "City lift machinery runs",
   "subtitles.projectseele.city_lift_unlock": "A tower unlocks",
-  "subtitles.projectseele.city_lift_lock": "A tower locks into place"
+  "subtitles.projectseele.city_lift_lock": "A tower locks into place",
+  "item.projectseele.misato_alpine": "Misato's Alpine A310",
+  "entity.projectseele.misato_alpine": "Misato's Alpine A310",
+  "message.projectseele.misato_car_needs_sbw": "Superb Warfare is needed for this car",
+  "message.projectseele.misato_car_no_room": "No room for the car here"
 }

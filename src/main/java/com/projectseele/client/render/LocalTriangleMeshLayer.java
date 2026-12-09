@@ -447,6 +447,43 @@ public class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRenderLa
         return true;
     }
 
+    /**
+     * {@link #renderStandalone} for glass: the same origin, drawn translucent with the given alpha (each triangle as a
+     * quad with its last corner twice, since the translucent entity type takes quads).
+     */
+    public static boolean renderStandaloneTranslucent(PoseStack poseStack, MultiBufferSource bufferSource,
+                                                      ResourceLocation meshResource, ResourceLocation textureResource,
+                                                      int packedLight, int packedOverlay, float alpha)
+    {
+        MeshData mesh = getMesh(meshResource);
+        if (mesh == null) return false;
+        VertexConsumer target = bufferSource.getBuffer(RenderType.entityTranslucent(textureResource));
+        Matrix4f pose = poseStack.last().pose();
+        Matrix3f normal = poseStack.last().normal();
+        int stride = mesh.stride();
+        for (MeshPart part : mesh.parts().values())
+        {
+            float[] values = part.vertices();
+            for (int index = 0; index + stride * 3 <= values.length; index += stride * 3)
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    int i = index + Math.min(corner, 2) * stride;
+                    float x = -(values[i] + part.pivotX() - mesh.centreX()) / 16.0F;
+                    float y = (values[i + 1] + part.pivotY() - mesh.minimumY()) / 16.0F;
+                    float z = (values[i + 2] + part.pivotZ() - mesh.centreZ()) / 16.0F;
+                    float px = pose.m00() * x + pose.m10() * y + pose.m20() * z + pose.m30();
+                    float py = pose.m01() * x + pose.m11() * y + pose.m21() * z + pose.m31();
+                    float pz = pose.m02() * x + pose.m12() * y + pose.m22() * z + pose.m32();
+                    float nx = -values[i + 5], ny = values[i + 6], nz = values[i + 7];
+                    target.vertex(px, py, pz, 1, 1, 1, alpha, values[i + 3], values[i + 4], packedOverlay, packedLight,
+                            normal.m00() * nx + normal.m10() * ny + normal.m20() * nz,
+                            normal.m01() * nx + normal.m11() * ny + normal.m21() * nz,
+                            normal.m02() * nx + normal.m12() * ny + normal.m22() * nz);
+                }
+        }
+        return true;
+    }
+
     static net.minecraft.world.phys.AABB standaloneBounds(ResourceLocation resource)
     {
         MeshData mesh = getMesh(resource);

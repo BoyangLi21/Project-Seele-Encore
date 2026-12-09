@@ -67,13 +67,16 @@ public final class FarTowersR66Test
         check(!FarTowersR66.dhDraws(true, true, true), "DH lacking the standing tower: the shell");
         check(!FarTowersR66.dhDraws(false, true, false), "Switched off: always the shell, as before");
 
-        check(FarTowersR66.shell(false, 0, 0, 0, 100_000), "The shell while DH does not draw the tower");
+        check(FarTowersR66.shell(false, false, 0, 0, 0, 100_000), "The shell while DH does not draw the tower");
         // 12-09: taken back at 10 s, rebuild asked at 20 s.
-        check(FarTowersR66.shell(true, 10_000, 5_000, 9_000, 15_000), "Taken back, rebuild not yet asked: the shell");
-        check(FarTowersR66.shell(true, 10_000, 20_000, 9_000, 200_000), "Rebuild asked, tower not read again: the shell, however long DH takes");
-        check(FarTowersR66.shell(true, 10_000, 20_000, 60_000, 63_000), "Read again uncut a moment ago: the shell while the mesh is built");
-        check(!FarTowersR66.shell(true, 10_000, 20_000, 60_000, 60_000 + FarTowersR66.QUIET_MILLIS), "Then DH alone");
-        check(FarTowersR66.shell(true, 10_000, 70_000, 60_000, 80_000), "A later rebuild: the shell again until it is read once more");
+        check(FarTowersR66.shell(true, false, 10_000, 5_000, 9_000, 15_000), "Taken back, rebuild not yet asked: the shell");
+        check(FarTowersR66.shell(true, false, 10_000, 20_000, 9_000, 200_000), "Rebuild asked, tower not read again: the shell, however long DH takes");
+        check(FarTowersR66.shell(true, false, 10_000, 20_000, 60_000, 63_000), "Read again uncut a moment ago: the shell while the mesh is built");
+        check(!FarTowersR66.shell(true, false, 10_000, 20_000, 60_000, 60_000 + FarTowersR66.QUIET_MILLIS), "Then DH alone");
+        check(FarTowersR66.shell(true, false, 10_000, 70_000, 60_000, 80_000), "A later rebuild before the shell went: the shell until read once more");
+        check(!FarTowersR66.shell(true, true, 10_000, 70_000, 60_000, 80_000), "Once the shell went, a later rebuild does not bring it back");
+        check(!FarTowersR66.shell(true, true, 10_000, 20_000, 90_000, 91_000), "Nor does DH reading the tower again (owner 12-09 flicker)");
+        check(FarTowersR66.shell(false, true, 10_000, 20_000, 90_000, 91_000), "DH no longer drawing it: the shell");
 
         // 12-08: 18 chunks are 288 blocks; the shells start at 230.4 of them, by the farthest corner, in a circle.
         check(FarTowersR66.pastNative(0, 0, 180, 180, 200, 200, 288), "On the diagonal, 283 blocks off and past the loaded circle's fade: shell");
@@ -93,6 +96,26 @@ public final class FarTowersR66Test
         double[] top = CityShellsDhR66.slab(4, 50, 2, 3, 4, 5, .06);
         check(near(top, 2, 49, 3, 6, 49.94, 8), "A roof's slab lies under it: " + java.util.Arrays.toString(top));
         check(CityShellsDhR66.newFrame(7) && !CityShellsDhR66.newFrame(7) && CityShellsDhR66.newFrame(8), "Towers are placed once a frame");
+        // 12-09 far lids (FarLidsR66): Tokyo-3's middle shaft at (30, -35), lid block y 80; GeoFront build bottom -1344.
+        int lidY = 80 + 1344, min = -1344;
+        Object map = new Object();
+        LongArrayList rim = LongArrayList.of(point(0, lidY + 1, build - lidY), point(5, lidY - 3, 4), point(8, 0, lidY - 3));
+        check(FarLidsR66.cover(map, 30, -60, rim, min) == rim, "A street column next to the lid is left alone");
+        LongArrayList shaft = LongArrayList.of(point(0, 200, build + 1 - 200), point(8, 0, 200));
+        LongArrayList lidded = FarLidsR66.cover(map, 30, -35, shaft, min);
+        check(lidded.size() == 4, "The shaft's air is split round a lid: " + lidded.size());
+        check((int) lidded.getLong(1) == 5 && ((lidded.getLong(1) >>> 44) & 4095) == lidY && ((lidded.getLong(1) >>> 32) & 4095) == 1,
+                "One block of the street's block at the lid's height");
+        check(((lidded.getLong(0) >>> 44) & 4095) == lidY + 1 && ((lidded.getLong(2) >>> 44) & 4095) == 200
+                && ((lidded.getLong(2) >>> 32) & 4095) == lidY - 200, "Air above and below the lid keeps the rest of the shaft");
+        int covered = 0;
+        for (long q : lidded) covered += (int) (q >>> 32) & 4095;
+        check(covered == build + 1, "The split column still spans the build: " + covered);
+        check(FarLidsR66.cover(new Object(), 30, -35, shaft, min).size() == 4
+                && (int) FarLidsR66.cover(new Object(), 30, -35, shaft, min).getLong(1) == 8, "Without a street block known, the shaft floor's block");
+        LongArrayList shut = LongArrayList.of(point(0, lidY + 1, build - lidY), point(9, lidY, 1), point(8, 0, lidY));
+        check(FarLidsR66.cover(map, 30, -35, shut, min) == shut, "A column already solid at the lid is left alone");
+        check(!FarLidsR66.near(30, 300) && FarLidsR66.near(30, -35) && FarLidsR66.near(-1250, -1520), "Only the lids' surroundings are looked at");
         System.out.println("FarTowersR66Test: " + checks + " checks passed.");
     }
 }

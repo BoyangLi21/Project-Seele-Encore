@@ -26,6 +26,7 @@ public class ModCreativeTabs
                         output.accept(ModItems.EVA_UNIT02_SPAWN_EGG.get());
                         output.accept(ModItems.MASS_PRODUCTION_EVA_SPAWN_EGG.get());
                         if (com.projectseele.item.Nerv16BoxItem.available()) output.accept(ModItems.NERV_16_BOX.get());
+                        if (ModEntities.MISATO_CAR_R66 != null) output.accept(ModItems.MISATO_ALPINE.get());
                         output.accept(ModItems.UMBILICAL_PYLON.get());
                         output.accept(ModItems.EVA_PROGRESSIVE_KNIFE.get());
                         output.accept(ModItems.EVA_PALLET_RIFLE.get());

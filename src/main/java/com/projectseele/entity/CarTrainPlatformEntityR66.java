@@ -454,7 +454,7 @@ public final class CarTrainPlatformEntityR66 extends Entity
             else
             {
                 e.setPos(at.x, at.y, at.z);
-                e.setYRot(this.pose.yaw() + seat.yaw());
+                turn(e, this.pose.yaw() + seat.yaw());
             }
             e.setDeltaMovement(this.velocity);
             e.hasImpulse = true;
@@ -663,8 +663,7 @@ public final class CarTrainPlatformEntityR66 extends Entity
         move.accept(passenger, at.x, at.y, at.z);
         if (!(passenger instanceof Player))
         {
-            float yaw = this.pose.yaw() + seat.yaw();
-            passenger.setYRot(yaw);
+            float yaw = turn(passenger, this.pose.yaw() + seat.yaw());
             if (passenger instanceof LivingEntity living)
             {
                 living.setYBodyRot(yaw);
@@ -672,6 +671,19 @@ public final class CarTrainPlatformEntityR66 extends Entity
             }
         }
         passenger.resetFallDistance();
+    }
+
+    /**
+     * Owner 12-09: a Superb Warfare pickup spun wildly on the deck. Its yaw was set unwrapped here (say -237) while
+     * the server's rotation packets bring it wrapped (123), and its renderer turned it the long way between the two
+     * every frame. The yaw is wrapped, and the previous yaw moved to the same turn, so the picture takes the short way.
+     */
+    private static float turn(Entity e, float yaw)
+    {
+        float wrapped = Mth.wrapDegrees(yaw);
+        e.setYRot(wrapped);
+        e.yRotO = wrapped - Mth.wrapDegrees(wrapped - e.yRotO);
+        return wrapped;
     }
 
     @Override
