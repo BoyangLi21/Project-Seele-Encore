@@ -225,10 +225,25 @@ public final class ModBlocks
     public static final RegistryObject<Block> RESIDENTIAL_FIXTURE = BLOCKS.register("residential_fixture",
             () -> new com.projectseele.world.ResidentialFixture(BlockBehaviour.Properties.copy(Blocks.WHITE_CONCRETE)
                     .dynamicShape().lightLevel(s -> s.getValue(com.projectseele.world.ResidentialFixture.KIND)
-                            == com.projectseele.world.ResidentialFixture.Kind.WARD_LAMP ? 14 : 0)));
+                            == com.projectseele.world.ResidentialFixture.Kind.WARD_LAMP ? 13 :
+                            s.getValue(com.projectseele.world.ResidentialFixture.KIND) == com.projectseele.world.ResidentialFixture.Kind.FLAT_LAMP ? 11 : 0)));
 
     public static final RegistryObject<Block> RESIDENTIAL_FUTON = BLOCKS.register("residential_futon",
-            () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED)));
+            () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED), 2.5, 0.5, 15.5, 16));
+
+    public static final RegistryObject<Block> STEEL_COT = BLOCKS.register("steel_cot",
+            () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED).dynamicShape(), 8.7, -5.5, 15.1, 24.6));
+    public static final RegistryObject<Block> CLINICAL_BED = BLOCKS.register("clinical_bed",
+            () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED).dynamicShape(), 11.50, -2.5, 18.5, 18.0));
+
+    public static final RegistryObject<Block> APARTMENT_FUTON = BLOCKS.register("apartment_futon",
+            () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED).dynamicShape(),
+                    2.75, -1.8, 17.8, 20.6));
+    public static final RegistryObject<Block> APARTMENT_BED = BLOCKS.register("apartment_bed",
+            () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED).dynamicShape(),
+                    7.5, -2.1, 18.1, 20.6));
+    public static final RegistryObject<Block> WARD_DOOR = BLOCKS.register("ward_door",
+            () -> new com.projectseele.world.ResidentialWardDoor(BlockBehaviour.Properties.copy(Blocks.BIRCH_DOOR)));
 
     private ModBlocks() {}
 }

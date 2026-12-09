@@ -32,7 +32,7 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
         WASHSTAND, TUB, WC, DESK, WARDROBE, FUTON_HEAD, FUTON_FOOT, CARTONS, CLUTTER, SHOES,
         WARD_BEDRAIL, WARD_STOOL, WARD_LAMP, WARD_OUTLETS, GLASSES, MEDICINE, REI_CHAIR, CURTAIN,
         REI_RAIL, BED_LAMP, BANDAGES, HANGER, TERRACE_EDGE, REI_PILLOW, REI_DUVET, WARD_PILLOW, WARD_DUVET,
-        KITCHEN_TILES, HOOD;
+        KITCHEN_TILES, HOOD, FLOOR_CUSHIONS, CLOSET_RAIL, VANITY, VANITY_CHAIR, FLAT_LAMP, WARD_SERVICE, VISITOR_SEAT, UTENSILS, DINING_VINYL, LOUNGE_CARPET, SLAB_FLOOR, WARD_LINING;
         public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
     }
 
@@ -55,24 +55,29 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
     private static VoxelShape geometry(Kind kind) {
         return switch (kind) {
             case STUCCO, SALMON, CONCRETE, TATAMI, WARD_WALL, WARD_FLOOR, WARD_SHADE, WARD_SUN, WARD_CEILING,
-                    WARD_DIAG0, WARD_DIAG1, WARD_DIAG2, TERRACE_EDGE, KITCHEN_TILES -> Shapes.block();
+                    WARD_DIAG0, WARD_DIAG1, WARD_DIAG2, TERRACE_EDGE, KITCHEN_TILES, DINING_VINYL, LOUNGE_CARPET, SLAB_FLOOR -> Shapes.block();
             case BLADE, RAKE0, RAKE1, RAKE2 -> box(5.8,0,kind==Kind.RAKE2?10:kind==Kind.RAKE1?5:0,10.2,16,16);
             case BALCONY -> box(0,0,3.6,16,12.6,8.4);
             case SLIDER -> Shapes.or(box(0,0,6,1.2,16,8), box(14.8,0,6,16,16,8), box(0,15,6,16,16,8));
             case PAPER_SCREEN -> box(0,0,6.4,16,16,8);
+            case WARD_LINING -> box(0,0,14,16,16,16);
             case CURTAIN -> box(0,0,9.4,16,16,12);
             case BED_LAMP, HANGER, REI_PILLOW -> box(4,11,4,13,16,14);
             case REI_DUVET, WARD_PILLOW, WARD_DUVET -> Shapes.empty();
             case WARD_LAMP -> box(0,14.1,0,16,16,16);
             case CUPBOARD, PLATE_RACK, HOOD -> box(0,5.3,3,16,16,16);
-            case WARD_OUTLETS -> box(1,7,14.5,15,10,16);
+            case UTENSILS -> box(2,8,13,14,14,16);
+            case CLOSET_RAIL -> box(1,0,5,15,13,16);
+            case FLAT_LAMP -> box(4,14.7,4,12,16,12);
+            case FLOOR_CUSHIONS -> box(3,0,3,13,1,13);
+            case WARD_SERVICE, WARD_OUTLETS -> box(1,7,14.5,15,10,16);
             case REI_RAIL, WARD_BEDRAIL -> box(1,0,12,15,14,14);
             case FUTON_HEAD, FUTON_FOOT, CLUTTER, SHOES, BANDAGES -> box(1,0,1,15,2.5,15);
-            case DINING_CHAIR, REI_CHAIR, WARD_STOOL -> box(3,0,3,13,7.5,13);
+            case VANITY_CHAIR, VISITOR_SEAT, DINING_CHAIR, REI_CHAIR, WARD_STOOL -> box(3,0,3,13,7.5,13);
             case LOW_TABLE, SUN_LOUNGER, WC, TUB, CARTONS -> box(1,0,1,15,6,15);
             case MEDICINE, FRIDGE, FREEZER_TOP, PEN_CABIN, WARDROBE -> box(.6,0,1,15.4,15.5,16);
             case BALCONY_POT -> box(5,0,5,11,7,11);
-            case GLASSES, DESK, DINING_LEFT, DINING_RIGHT, SINK, HOB, RICE_COUNTER, DISHES, REI_SINK, REI_HOB,
+            case VANITY, GLASSES, DESK, DINING_LEFT, DINING_RIGHT, SINK, HOB, RICE_COUNTER, DISHES, REI_SINK, REI_HOB,
                     SIDEBOARD, WASHSTAND, TV -> box(.3,0,1,15.7,11.5,15.8);
         };
     }
@@ -96,7 +101,7 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }
         }
-        if (k==Kind.DINING_CHAIR || k==Kind.WARD_STOOL || k==Kind.REI_CHAIR)
+        if (k==Kind.DINING_CHAIR || k==Kind.WARD_STOOL || k==Kind.REI_CHAIR || k==Kind.VISITOR_SEAT || k==Kind.VANITY_CHAIR)
             return NervOfficeChairBlock.sit(level,pos,player,s.getValue(FACING),-.15);
         return InteractionResult.PASS;
     }
