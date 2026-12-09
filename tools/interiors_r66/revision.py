@@ -73,21 +73,21 @@ def ward(p):
         for z in range(396,404):
             for y in range(-527,-523):
                 p.put(x,y,z,AIR)
-    # Change the oversized frosted panel into a solid side wall and an access gallery.
+    # A thin lining leaves the public access gallery clear beside the ward door.
     for z in range(396,404):
         for y in range(-527,-523):
             p.prop(-22,y,z,'ward_lining','west')
             p.prop(-23,y,z,'ward_wall')
-    p.doorway(-23,-527,401,'east','iron_door')
+    p.doorway(-23,-527,403,'east','iron_door')
     for y in (-527,-526):
-        pos=(-23,y,401);p.put(*pos,p.cells[pos].replace('minecraft:iron_door','projectseele:ward_door'))
+        pos=(-23,y,403);p.put(*pos,p.cells[pos].replace('minecraft:iron_door','projectseele:ward_door'))
     # Ward leaves open by hand; keep the floor level at both sides of the jamb.
     p.prop(-34,-526,401,'ward_wall')
-    for z in range(398,404):
-        for y in range(-527,-523):p.prop(-33,y,z,'ward_sun')
     for z in range(396,404):
-        if z!=401:p.prop(-23,-527,z,'ward_shade')
+        for y in range(-527,-523):p.prop(-33,y,z,'ward_wall')
         for x in range(-32,-23):p.prop(x,-524,z,'ward_ceiling')
+    for x in range(-33,-22):
+        for y in range(-527,-523):p.prop(x,y,404,'ward_wall')
     # Rear left gallery joins the public lobby, the original doors remain a second exit.
     for y in (-527,-526):
         p.put(-23,y,395,AIR)

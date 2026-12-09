@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "projectseele:block/residence_ward_diag1"
-  }
+  "parent": "projectseele:block/residence/ward_wall"
 }
