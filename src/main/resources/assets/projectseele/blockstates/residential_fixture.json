@@ -1,0 +1,1076 @@
+{
+  "variants": {
+    "facing=north,kind=stucco": {
+      "model": "projectseele:block/residence/stucco",
+      "y": 0
+    },
+    "facing=east,kind=stucco": {
+      "model": "projectseele:block/residence/stucco",
+      "y": 90
+    },
+    "facing=south,kind=stucco": {
+      "model": "projectseele:block/residence/stucco",
+      "y": 180
+    },
+    "facing=west,kind=stucco": {
+      "model": "projectseele:block/residence/stucco",
+      "y": 270
+    },
+    "facing=north,kind=salmon": {
+      "model": "projectseele:block/residence/salmon",
+      "y": 0
+    },
+    "facing=east,kind=salmon": {
+      "model": "projectseele:block/residence/salmon",
+      "y": 90
+    },
+    "facing=south,kind=salmon": {
+      "model": "projectseele:block/residence/salmon",
+      "y": 180
+    },
+    "facing=west,kind=salmon": {
+      "model": "projectseele:block/residence/salmon",
+      "y": 270
+    },
+    "facing=north,kind=concrete": {
+      "model": "projectseele:block/residence/concrete",
+      "y": 0
+    },
+    "facing=east,kind=concrete": {
+      "model": "projectseele:block/residence/concrete",
+      "y": 90
+    },
+    "facing=south,kind=concrete": {
+      "model": "projectseele:block/residence/concrete",
+      "y": 180
+    },
+    "facing=west,kind=concrete": {
+      "model": "projectseele:block/residence/concrete",
+      "y": 270
+    },
+    "facing=north,kind=tatami": {
+      "model": "projectseele:block/residence/tatami",
+      "y": 0
+    },
+    "facing=east,kind=tatami": {
+      "model": "projectseele:block/residence/tatami",
+      "y": 90
+    },
+    "facing=south,kind=tatami": {
+      "model": "projectseele:block/residence/tatami",
+      "y": 180
+    },
+    "facing=west,kind=tatami": {
+      "model": "projectseele:block/residence/tatami",
+      "y": 270
+    },
+    "facing=north,kind=ward_wall": {
+      "model": "projectseele:block/residence/ward_wall",
+      "y": 0
+    },
+    "facing=east,kind=ward_wall": {
+      "model": "projectseele:block/residence/ward_wall",
+      "y": 90
+    },
+    "facing=south,kind=ward_wall": {
+      "model": "projectseele:block/residence/ward_wall",
+      "y": 180
+    },
+    "facing=west,kind=ward_wall": {
+      "model": "projectseele:block/residence/ward_wall",
+      "y": 270
+    },
+    "facing=north,kind=ward_floor": {
+      "model": "projectseele:block/residence/ward_floor",
+      "y": 0
+    },
+    "facing=east,kind=ward_floor": {
+      "model": "projectseele:block/residence/ward_floor",
+      "y": 90
+    },
+    "facing=south,kind=ward_floor": {
+      "model": "projectseele:block/residence/ward_floor",
+      "y": 180
+    },
+    "facing=west,kind=ward_floor": {
+      "model": "projectseele:block/residence/ward_floor",
+      "y": 270
+    },
+    "facing=north,kind=ward_shade": {
+      "model": "projectseele:block/residence/ward_shade",
+      "y": 0
+    },
+    "facing=east,kind=ward_shade": {
+      "model": "projectseele:block/residence/ward_shade",
+      "y": 90
+    },
+    "facing=south,kind=ward_shade": {
+      "model": "projectseele:block/residence/ward_shade",
+      "y": 180
+    },
+    "facing=west,kind=ward_shade": {
+      "model": "projectseele:block/residence/ward_shade",
+      "y": 270
+    },
+    "facing=north,kind=ward_sun": {
+      "model": "projectseele:block/residence/ward_sun",
+      "y": 0
+    },
+    "facing=east,kind=ward_sun": {
+      "model": "projectseele:block/residence/ward_sun",
+      "y": 90
+    },
+    "facing=south,kind=ward_sun": {
+      "model": "projectseele:block/residence/ward_sun",
+      "y": 180
+    },
+    "facing=west,kind=ward_sun": {
+      "model": "projectseele:block/residence/ward_sun",
+      "y": 270
+    },
+    "facing=north,kind=ward_ceiling": {
+      "model": "projectseele:block/residence/ward_ceiling",
+      "y": 0
+    },
+    "facing=east,kind=ward_ceiling": {
+      "model": "projectseele:block/residence/ward_ceiling",
+      "y": 90
+    },
+    "facing=south,kind=ward_ceiling": {
+      "model": "projectseele:block/residence/ward_ceiling",
+      "y": 180
+    },
+    "facing=west,kind=ward_ceiling": {
+      "model": "projectseele:block/residence/ward_ceiling",
+      "y": 270
+    },
+    "facing=north,kind=ward_diag0": {
+      "model": "projectseele:block/residence/ward_diag0",
+      "y": 0
+    },
+    "facing=east,kind=ward_diag0": {
+      "model": "projectseele:block/residence/ward_diag0",
+      "y": 90
+    },
+    "facing=south,kind=ward_diag0": {
+      "model": "projectseele:block/residence/ward_diag0",
+      "y": 180
+    },
+    "facing=west,kind=ward_diag0": {
+      "model": "projectseele:block/residence/ward_diag0",
+      "y": 270
+    },
+    "facing=north,kind=ward_diag1": {
+      "model": "projectseele:block/residence/ward_diag1",
+      "y": 0
+    },
+    "facing=east,kind=ward_diag1": {
+      "model": "projectseele:block/residence/ward_diag1",
+      "y": 90
+    },
+    "facing=south,kind=ward_diag1": {
+      "model": "projectseele:block/residence/ward_diag1",
+      "y": 180
+    },
+    "facing=west,kind=ward_diag1": {
+      "model": "projectseele:block/residence/ward_diag1",
+      "y": 270
+    },
+    "facing=north,kind=ward_diag2": {
+      "model": "projectseele:block/residence/ward_diag2",
+      "y": 0
+    },
+    "facing=east,kind=ward_diag2": {
+      "model": "projectseele:block/residence/ward_diag2",
+      "y": 90
+    },
+    "facing=south,kind=ward_diag2": {
+      "model": "projectseele:block/residence/ward_diag2",
+      "y": 180
+    },
+    "facing=west,kind=ward_diag2": {
+      "model": "projectseele:block/residence/ward_diag2",
+      "y": 270
+    },
+    "facing=north,kind=terrace_edge": {
+      "model": "projectseele:block/residence/terrace_edge",
+      "y": 0
+    },
+    "facing=east,kind=terrace_edge": {
+      "model": "projectseele:block/residence/terrace_edge",
+      "y": 90
+    },
+    "facing=south,kind=terrace_edge": {
+      "model": "projectseele:block/residence/terrace_edge",
+      "y": 180
+    },
+    "facing=west,kind=terrace_edge": {
+      "model": "projectseele:block/residence/terrace_edge",
+      "y": 270
+    },
+    "facing=north,kind=kitchen_tiles": {
+      "model": "projectseele:block/residence/kitchen_tiles",
+      "y": 0
+    },
+    "facing=east,kind=kitchen_tiles": {
+      "model": "projectseele:block/residence/kitchen_tiles",
+      "y": 90
+    },
+    "facing=south,kind=kitchen_tiles": {
+      "model": "projectseele:block/residence/kitchen_tiles",
+      "y": 180
+    },
+    "facing=west,kind=kitchen_tiles": {
+      "model": "projectseele:block/residence/kitchen_tiles",
+      "y": 270
+    },
+    "facing=north,kind=hood": {
+      "model": "projectseele:block/residence/hood",
+      "y": 0
+    },
+    "facing=east,kind=hood": {
+      "model": "projectseele:block/residence/hood",
+      "y": 90
+    },
+    "facing=south,kind=hood": {
+      "model": "projectseele:block/residence/hood",
+      "y": 180
+    },
+    "facing=west,kind=hood": {
+      "model": "projectseele:block/residence/hood",
+      "y": 270
+    },
+    "facing=north,kind=rake0": {
+      "model": "projectseele:block/residence/rake0",
+      "y": 0
+    },
+    "facing=east,kind=rake0": {
+      "model": "projectseele:block/residence/rake0",
+      "y": 90
+    },
+    "facing=south,kind=rake0": {
+      "model": "projectseele:block/residence/rake0",
+      "y": 180
+    },
+    "facing=west,kind=rake0": {
+      "model": "projectseele:block/residence/rake0",
+      "y": 270
+    },
+    "facing=north,kind=rake1": {
+      "model": "projectseele:block/residence/rake1",
+      "y": 0
+    },
+    "facing=east,kind=rake1": {
+      "model": "projectseele:block/residence/rake1",
+      "y": 90
+    },
+    "facing=south,kind=rake1": {
+      "model": "projectseele:block/residence/rake1",
+      "y": 180
+    },
+    "facing=west,kind=rake1": {
+      "model": "projectseele:block/residence/rake1",
+      "y": 270
+    },
+    "facing=north,kind=rake2": {
+      "model": "projectseele:block/residence/rake2",
+      "y": 0
+    },
+    "facing=east,kind=rake2": {
+      "model": "projectseele:block/residence/rake2",
+      "y": 90
+    },
+    "facing=south,kind=rake2": {
+      "model": "projectseele:block/residence/rake2",
+      "y": 180
+    },
+    "facing=west,kind=rake2": {
+      "model": "projectseele:block/residence/rake2",
+      "y": 270
+    },
+    "facing=north,kind=blade": {
+      "model": "projectseele:block/residence/blade",
+      "y": 0
+    },
+    "facing=east,kind=blade": {
+      "model": "projectseele:block/residence/blade",
+      "y": 90
+    },
+    "facing=south,kind=blade": {
+      "model": "projectseele:block/residence/blade",
+      "y": 180
+    },
+    "facing=west,kind=blade": {
+      "model": "projectseele:block/residence/blade",
+      "y": 270
+    },
+    "facing=north,kind=balcony": {
+      "model": "projectseele:block/residence/balcony",
+      "y": 0
+    },
+    "facing=east,kind=balcony": {
+      "model": "projectseele:block/residence/balcony",
+      "y": 90
+    },
+    "facing=south,kind=balcony": {
+      "model": "projectseele:block/residence/balcony",
+      "y": 180
+    },
+    "facing=west,kind=balcony": {
+      "model": "projectseele:block/residence/balcony",
+      "y": 270
+    },
+    "facing=north,kind=slider": {
+      "model": "projectseele:block/residence/slider",
+      "y": 0
+    },
+    "facing=east,kind=slider": {
+      "model": "projectseele:block/residence/slider",
+      "y": 90
+    },
+    "facing=south,kind=slider": {
+      "model": "projectseele:block/residence/slider",
+      "y": 180
+    },
+    "facing=west,kind=slider": {
+      "model": "projectseele:block/residence/slider",
+      "y": 270
+    },
+    "facing=north,kind=paper_screen": {
+      "model": "projectseele:block/residence/paper_screen",
+      "y": 0
+    },
+    "facing=east,kind=paper_screen": {
+      "model": "projectseele:block/residence/paper_screen",
+      "y": 90
+    },
+    "facing=south,kind=paper_screen": {
+      "model": "projectseele:block/residence/paper_screen",
+      "y": 180
+    },
+    "facing=west,kind=paper_screen": {
+      "model": "projectseele:block/residence/paper_screen",
+      "y": 270
+    },
+    "facing=north,kind=balcony_pot": {
+      "model": "projectseele:block/residence/balcony_pot",
+      "y": 0
+    },
+    "facing=east,kind=balcony_pot": {
+      "model": "projectseele:block/residence/balcony_pot",
+      "y": 90
+    },
+    "facing=south,kind=balcony_pot": {
+      "model": "projectseele:block/residence/balcony_pot",
+      "y": 180
+    },
+    "facing=west,kind=balcony_pot": {
+      "model": "projectseele:block/residence/balcony_pot",
+      "y": 270
+    },
+    "facing=north,kind=sun_lounger": {
+      "model": "projectseele:block/residence/sun_lounger",
+      "y": 0
+    },
+    "facing=east,kind=sun_lounger": {
+      "model": "projectseele:block/residence/sun_lounger",
+      "y": 90
+    },
+    "facing=south,kind=sun_lounger": {
+      "model": "projectseele:block/residence/sun_lounger",
+      "y": 180
+    },
+    "facing=west,kind=sun_lounger": {
+      "model": "projectseele:block/residence/sun_lounger",
+      "y": 270
+    },
+    "facing=north,kind=dining_chair": {
+      "model": "projectseele:block/residence/dining_chair",
+      "y": 0
+    },
+    "facing=east,kind=dining_chair": {
+      "model": "projectseele:block/residence/dining_chair",
+      "y": 90
+    },
+    "facing=south,kind=dining_chair": {
+      "model": "projectseele:block/residence/dining_chair",
+      "y": 180
+    },
+    "facing=west,kind=dining_chair": {
+      "model": "projectseele:block/residence/dining_chair",
+      "y": 270
+    },
+    "facing=north,kind=dining_left": {
+      "model": "projectseele:block/residence/dining_left",
+      "y": 0
+    },
+    "facing=east,kind=dining_left": {
+      "model": "projectseele:block/residence/dining_left",
+      "y": 90
+    },
+    "facing=south,kind=dining_left": {
+      "model": "projectseele:block/residence/dining_left",
+      "y": 180
+    },
+    "facing=west,kind=dining_left": {
+      "model": "projectseele:block/residence/dining_left",
+      "y": 270
+    },
+    "facing=north,kind=dining_right": {
+      "model": "projectseele:block/residence/dining_right",
+      "y": 0
+    },
+    "facing=east,kind=dining_right": {
+      "model": "projectseele:block/residence/dining_right",
+      "y": 90
+    },
+    "facing=south,kind=dining_right": {
+      "model": "projectseele:block/residence/dining_right",
+      "y": 180
+    },
+    "facing=west,kind=dining_right": {
+      "model": "projectseele:block/residence/dining_right",
+      "y": 270
+    },
+    "facing=north,kind=low_table": {
+      "model": "projectseele:block/residence/low_table",
+      "y": 0
+    },
+    "facing=east,kind=low_table": {
+      "model": "projectseele:block/residence/low_table",
+      "y": 90
+    },
+    "facing=south,kind=low_table": {
+      "model": "projectseele:block/residence/low_table",
+      "y": 180
+    },
+    "facing=west,kind=low_table": {
+      "model": "projectseele:block/residence/low_table",
+      "y": 270
+    },
+    "facing=north,kind=sink": {
+      "model": "projectseele:block/residence/sink",
+      "y": 0
+    },
+    "facing=east,kind=sink": {
+      "model": "projectseele:block/residence/sink",
+      "y": 90
+    },
+    "facing=south,kind=sink": {
+      "model": "projectseele:block/residence/sink",
+      "y": 180
+    },
+    "facing=west,kind=sink": {
+      "model": "projectseele:block/residence/sink",
+      "y": 270
+    },
+    "facing=north,kind=hob": {
+      "model": "projectseele:block/residence/hob",
+      "y": 0
+    },
+    "facing=east,kind=hob": {
+      "model": "projectseele:block/residence/hob",
+      "y": 90
+    },
+    "facing=south,kind=hob": {
+      "model": "projectseele:block/residence/hob",
+      "y": 180
+    },
+    "facing=west,kind=hob": {
+      "model": "projectseele:block/residence/hob",
+      "y": 270
+    },
+    "facing=north,kind=rice_counter": {
+      "model": "projectseele:block/residence/rice_counter",
+      "y": 0
+    },
+    "facing=east,kind=rice_counter": {
+      "model": "projectseele:block/residence/rice_counter",
+      "y": 90
+    },
+    "facing=south,kind=rice_counter": {
+      "model": "projectseele:block/residence/rice_counter",
+      "y": 180
+    },
+    "facing=west,kind=rice_counter": {
+      "model": "projectseele:block/residence/rice_counter",
+      "y": 270
+    },
+    "facing=north,kind=dishes": {
+      "model": "projectseele:block/residence/dishes",
+      "y": 0
+    },
+    "facing=east,kind=dishes": {
+      "model": "projectseele:block/residence/dishes",
+      "y": 90
+    },
+    "facing=south,kind=dishes": {
+      "model": "projectseele:block/residence/dishes",
+      "y": 180
+    },
+    "facing=west,kind=dishes": {
+      "model": "projectseele:block/residence/dishes",
+      "y": 270
+    },
+    "facing=north,kind=rei_sink": {
+      "model": "projectseele:block/residence/rei_sink",
+      "y": 0
+    },
+    "facing=east,kind=rei_sink": {
+      "model": "projectseele:block/residence/rei_sink",
+      "y": 90
+    },
+    "facing=south,kind=rei_sink": {
+      "model": "projectseele:block/residence/rei_sink",
+      "y": 180
+    },
+    "facing=west,kind=rei_sink": {
+      "model": "projectseele:block/residence/rei_sink",
+      "y": 270
+    },
+    "facing=north,kind=rei_hob": {
+      "model": "projectseele:block/residence/rei_hob",
+      "y": 0
+    },
+    "facing=east,kind=rei_hob": {
+      "model": "projectseele:block/residence/rei_hob",
+      "y": 90
+    },
+    "facing=south,kind=rei_hob": {
+      "model": "projectseele:block/residence/rei_hob",
+      "y": 180
+    },
+    "facing=west,kind=rei_hob": {
+      "model": "projectseele:block/residence/rei_hob",
+      "y": 270
+    },
+    "facing=north,kind=cupboard": {
+      "model": "projectseele:block/residence/cupboard",
+      "y": 0
+    },
+    "facing=east,kind=cupboard": {
+      "model": "projectseele:block/residence/cupboard",
+      "y": 90
+    },
+    "facing=south,kind=cupboard": {
+      "model": "projectseele:block/residence/cupboard",
+      "y": 180
+    },
+    "facing=west,kind=cupboard": {
+      "model": "projectseele:block/residence/cupboard",
+      "y": 270
+    },
+    "facing=north,kind=plate_rack": {
+      "model": "projectseele:block/residence/plate_rack",
+      "y": 0
+    },
+    "facing=east,kind=plate_rack": {
+      "model": "projectseele:block/residence/plate_rack",
+      "y": 90
+    },
+    "facing=south,kind=plate_rack": {
+      "model": "projectseele:block/residence/plate_rack",
+      "y": 180
+    },
+    "facing=west,kind=plate_rack": {
+      "model": "projectseele:block/residence/plate_rack",
+      "y": 270
+    },
+    "facing=north,kind=fridge": {
+      "model": "projectseele:block/residence/fridge",
+      "y": 0
+    },
+    "facing=east,kind=fridge": {
+      "model": "projectseele:block/residence/fridge",
+      "y": 90
+    },
+    "facing=south,kind=fridge": {
+      "model": "projectseele:block/residence/fridge",
+      "y": 180
+    },
+    "facing=west,kind=fridge": {
+      "model": "projectseele:block/residence/fridge",
+      "y": 270
+    },
+    "facing=north,kind=freezer_top": {
+      "model": "projectseele:block/residence/freezer_top",
+      "y": 0
+    },
+    "facing=east,kind=freezer_top": {
+      "model": "projectseele:block/residence/freezer_top",
+      "y": 90
+    },
+    "facing=south,kind=freezer_top": {
+      "model": "projectseele:block/residence/freezer_top",
+      "y": 180
+    },
+    "facing=west,kind=freezer_top": {
+      "model": "projectseele:block/residence/freezer_top",
+      "y": 270
+    },
+    "facing=north,kind=pen_cabin": {
+      "model": "projectseele:block/residence/pen_cabin",
+      "y": 0
+    },
+    "facing=east,kind=pen_cabin": {
+      "model": "projectseele:block/residence/pen_cabin",
+      "y": 90
+    },
+    "facing=south,kind=pen_cabin": {
+      "model": "projectseele:block/residence/pen_cabin",
+      "y": 180
+    },
+    "facing=west,kind=pen_cabin": {
+      "model": "projectseele:block/residence/pen_cabin",
+      "y": 270
+    },
+    "facing=north,kind=tv": {
+      "model": "projectseele:block/residence/tv",
+      "y": 0
+    },
+    "facing=east,kind=tv": {
+      "model": "projectseele:block/residence/tv",
+      "y": 90
+    },
+    "facing=south,kind=tv": {
+      "model": "projectseele:block/residence/tv",
+      "y": 180
+    },
+    "facing=west,kind=tv": {
+      "model": "projectseele:block/residence/tv",
+      "y": 270
+    },
+    "facing=north,kind=sideboard": {
+      "model": "projectseele:block/residence/sideboard",
+      "y": 0
+    },
+    "facing=east,kind=sideboard": {
+      "model": "projectseele:block/residence/sideboard",
+      "y": 90
+    },
+    "facing=south,kind=sideboard": {
+      "model": "projectseele:block/residence/sideboard",
+      "y": 180
+    },
+    "facing=west,kind=sideboard": {
+      "model": "projectseele:block/residence/sideboard",
+      "y": 270
+    },
+    "facing=north,kind=washstand": {
+      "model": "projectseele:block/residence/washstand",
+      "y": 0
+    },
+    "facing=east,kind=washstand": {
+      "model": "projectseele:block/residence/washstand",
+      "y": 90
+    },
+    "facing=south,kind=washstand": {
+      "model": "projectseele:block/residence/washstand",
+      "y": 180
+    },
+    "facing=west,kind=washstand": {
+      "model": "projectseele:block/residence/washstand",
+      "y": 270
+    },
+    "facing=north,kind=tub": {
+      "model": "projectseele:block/residence/tub",
+      "y": 0
+    },
+    "facing=east,kind=tub": {
+      "model": "projectseele:block/residence/tub",
+      "y": 90
+    },
+    "facing=south,kind=tub": {
+      "model": "projectseele:block/residence/tub",
+      "y": 180
+    },
+    "facing=west,kind=tub": {
+      "model": "projectseele:block/residence/tub",
+      "y": 270
+    },
+    "facing=north,kind=wc": {
+      "model": "projectseele:block/residence/wc",
+      "y": 0
+    },
+    "facing=east,kind=wc": {
+      "model": "projectseele:block/residence/wc",
+      "y": 90
+    },
+    "facing=south,kind=wc": {
+      "model": "projectseele:block/residence/wc",
+      "y": 180
+    },
+    "facing=west,kind=wc": {
+      "model": "projectseele:block/residence/wc",
+      "y": 270
+    },
+    "facing=north,kind=desk": {
+      "model": "projectseele:block/residence/desk",
+      "y": 0
+    },
+    "facing=east,kind=desk": {
+      "model": "projectseele:block/residence/desk",
+      "y": 90
+    },
+    "facing=south,kind=desk": {
+      "model": "projectseele:block/residence/desk",
+      "y": 180
+    },
+    "facing=west,kind=desk": {
+      "model": "projectseele:block/residence/desk",
+      "y": 270
+    },
+    "facing=north,kind=wardrobe": {
+      "model": "projectseele:block/residence/wardrobe",
+      "y": 0
+    },
+    "facing=east,kind=wardrobe": {
+      "model": "projectseele:block/residence/wardrobe",
+      "y": 90
+    },
+    "facing=south,kind=wardrobe": {
+      "model": "projectseele:block/residence/wardrobe",
+      "y": 180
+    },
+    "facing=west,kind=wardrobe": {
+      "model": "projectseele:block/residence/wardrobe",
+      "y": 270
+    },
+    "facing=north,kind=futon_head": {
+      "model": "projectseele:block/residence/futon_head",
+      "y": 0
+    },
+    "facing=east,kind=futon_head": {
+      "model": "projectseele:block/residence/futon_head",
+      "y": 90
+    },
+    "facing=south,kind=futon_head": {
+      "model": "projectseele:block/residence/futon_head",
+      "y": 180
+    },
+    "facing=west,kind=futon_head": {
+      "model": "projectseele:block/residence/futon_head",
+      "y": 270
+    },
+    "facing=north,kind=futon_foot": {
+      "model": "projectseele:block/residence/futon_foot",
+      "y": 0
+    },
+    "facing=east,kind=futon_foot": {
+      "model": "projectseele:block/residence/futon_foot",
+      "y": 90
+    },
+    "facing=south,kind=futon_foot": {
+      "model": "projectseele:block/residence/futon_foot",
+      "y": 180
+    },
+    "facing=west,kind=futon_foot": {
+      "model": "projectseele:block/residence/futon_foot",
+      "y": 270
+    },
+    "facing=north,kind=cartons": {
+      "model": "projectseele:block/residence/cartons",
+      "y": 0
+    },
+    "facing=east,kind=cartons": {
+      "model": "projectseele:block/residence/cartons",
+      "y": 90
+    },
+    "facing=south,kind=cartons": {
+      "model": "projectseele:block/residence/cartons",
+      "y": 180
+    },
+    "facing=west,kind=cartons": {
+      "model": "projectseele:block/residence/cartons",
+      "y": 270
+    },
+    "facing=north,kind=clutter": {
+      "model": "projectseele:block/residence/clutter",
+      "y": 0
+    },
+    "facing=east,kind=clutter": {
+      "model": "projectseele:block/residence/clutter",
+      "y": 90
+    },
+    "facing=south,kind=clutter": {
+      "model": "projectseele:block/residence/clutter",
+      "y": 180
+    },
+    "facing=west,kind=clutter": {
+      "model": "projectseele:block/residence/clutter",
+      "y": 270
+    },
+    "facing=north,kind=shoes": {
+      "model": "projectseele:block/residence/shoes",
+      "y": 0
+    },
+    "facing=east,kind=shoes": {
+      "model": "projectseele:block/residence/shoes",
+      "y": 90
+    },
+    "facing=south,kind=shoes": {
+      "model": "projectseele:block/residence/shoes",
+      "y": 180
+    },
+    "facing=west,kind=shoes": {
+      "model": "projectseele:block/residence/shoes",
+      "y": 270
+    },
+    "facing=north,kind=ward_bedrail": {
+      "model": "projectseele:block/residence/ward_bedrail",
+      "y": 0
+    },
+    "facing=east,kind=ward_bedrail": {
+      "model": "projectseele:block/residence/ward_bedrail",
+      "y": 90
+    },
+    "facing=south,kind=ward_bedrail": {
+      "model": "projectseele:block/residence/ward_bedrail",
+      "y": 180
+    },
+    "facing=west,kind=ward_bedrail": {
+      "model": "projectseele:block/residence/ward_bedrail",
+      "y": 270
+    },
+    "facing=north,kind=ward_stool": {
+      "model": "projectseele:block/residence/ward_stool",
+      "y": 0
+    },
+    "facing=east,kind=ward_stool": {
+      "model": "projectseele:block/residence/ward_stool",
+      "y": 90
+    },
+    "facing=south,kind=ward_stool": {
+      "model": "projectseele:block/residence/ward_stool",
+      "y": 180
+    },
+    "facing=west,kind=ward_stool": {
+      "model": "projectseele:block/residence/ward_stool",
+      "y": 270
+    },
+    "facing=north,kind=ward_lamp": {
+      "model": "projectseele:block/residence/ward_lamp",
+      "y": 0
+    },
+    "facing=east,kind=ward_lamp": {
+      "model": "projectseele:block/residence/ward_lamp",
+      "y": 90
+    },
+    "facing=south,kind=ward_lamp": {
+      "model": "projectseele:block/residence/ward_lamp",
+      "y": 180
+    },
+    "facing=west,kind=ward_lamp": {
+      "model": "projectseele:block/residence/ward_lamp",
+      "y": 270
+    },
+    "facing=north,kind=ward_outlets": {
+      "model": "projectseele:block/residence/ward_outlets",
+      "y": 0
+    },
+    "facing=east,kind=ward_outlets": {
+      "model": "projectseele:block/residence/ward_outlets",
+      "y": 90
+    },
+    "facing=south,kind=ward_outlets": {
+      "model": "projectseele:block/residence/ward_outlets",
+      "y": 180
+    },
+    "facing=west,kind=ward_outlets": {
+      "model": "projectseele:block/residence/ward_outlets",
+      "y": 270
+    },
+    "facing=north,kind=glasses": {
+      "model": "projectseele:block/residence/glasses",
+      "y": 0
+    },
+    "facing=east,kind=glasses": {
+      "model": "projectseele:block/residence/glasses",
+      "y": 90
+    },
+    "facing=south,kind=glasses": {
+      "model": "projectseele:block/residence/glasses",
+      "y": 180
+    },
+    "facing=west,kind=glasses": {
+      "model": "projectseele:block/residence/glasses",
+      "y": 270
+    },
+    "facing=north,kind=medicine": {
+      "model": "projectseele:block/residence/medicine",
+      "y": 0
+    },
+    "facing=east,kind=medicine": {
+      "model": "projectseele:block/residence/medicine",
+      "y": 90
+    },
+    "facing=south,kind=medicine": {
+      "model": "projectseele:block/residence/medicine",
+      "y": 180
+    },
+    "facing=west,kind=medicine": {
+      "model": "projectseele:block/residence/medicine",
+      "y": 270
+    },
+    "facing=north,kind=rei_chair": {
+      "model": "projectseele:block/residence/rei_chair",
+      "y": 0
+    },
+    "facing=east,kind=rei_chair": {
+      "model": "projectseele:block/residence/rei_chair",
+      "y": 90
+    },
+    "facing=south,kind=rei_chair": {
+      "model": "projectseele:block/residence/rei_chair",
+      "y": 180
+    },
+    "facing=west,kind=rei_chair": {
+      "model": "projectseele:block/residence/rei_chair",
+      "y": 270
+    },
+    "facing=north,kind=curtain": {
+      "model": "projectseele:block/residence/curtain",
+      "y": 0
+    },
+    "facing=east,kind=curtain": {
+      "model": "projectseele:block/residence/curtain",
+      "y": 90
+    },
+    "facing=south,kind=curtain": {
+      "model": "projectseele:block/residence/curtain",
+      "y": 180
+    },
+    "facing=west,kind=curtain": {
+      "model": "projectseele:block/residence/curtain",
+      "y": 270
+    },
+    "facing=north,kind=rei_rail": {
+      "model": "projectseele:block/residence/rei_rail",
+      "y": 0
+    },
+    "facing=east,kind=rei_rail": {
+      "model": "projectseele:block/residence/rei_rail",
+      "y": 90
+    },
+    "facing=south,kind=rei_rail": {
+      "model": "projectseele:block/residence/rei_rail",
+      "y": 180
+    },
+    "facing=west,kind=rei_rail": {
+      "model": "projectseele:block/residence/rei_rail",
+      "y": 270
+    },
+    "facing=north,kind=bed_lamp": {
+      "model": "projectseele:block/residence/bed_lamp",
+      "y": 0
+    },
+    "facing=east,kind=bed_lamp": {
+      "model": "projectseele:block/residence/bed_lamp",
+      "y": 90
+    },
+    "facing=south,kind=bed_lamp": {
+      "model": "projectseele:block/residence/bed_lamp",
+      "y": 180
+    },
+    "facing=west,kind=bed_lamp": {
+      "model": "projectseele:block/residence/bed_lamp",
+      "y": 270
+    },
+    "facing=north,kind=bandages": {
+      "model": "projectseele:block/residence/bandages",
+      "y": 0
+    },
+    "facing=east,kind=bandages": {
+      "model": "projectseele:block/residence/bandages",
+      "y": 90
+    },
+    "facing=south,kind=bandages": {
+      "model": "projectseele:block/residence/bandages",
+      "y": 180
+    },
+    "facing=west,kind=bandages": {
+      "model": "projectseele:block/residence/bandages",
+      "y": 270
+    },
+    "facing=north,kind=hanger": {
+      "model": "projectseele:block/residence/hanger",
+      "y": 0
+    },
+    "facing=east,kind=hanger": {
+      "model": "projectseele:block/residence/hanger",
+      "y": 90
+    },
+    "facing=south,kind=hanger": {
+      "model": "projectseele:block/residence/hanger",
+      "y": 180
+    },
+    "facing=west,kind=hanger": {
+      "model": "projectseele:block/residence/hanger",
+      "y": 270
+    },
+    "facing=north,kind=rei_pillow": {
+      "model": "projectseele:block/residence/rei_pillow",
+      "y": 0
+    },
+    "facing=east,kind=rei_pillow": {
+      "model": "projectseele:block/residence/rei_pillow",
+      "y": 90
+    },
+    "facing=south,kind=rei_pillow": {
+      "model": "projectseele:block/residence/rei_pillow",
+      "y": 180
+    },
+    "facing=west,kind=rei_pillow": {
+      "model": "projectseele:block/residence/rei_pillow",
+      "y": 270
+    },
+    "facing=north,kind=rei_duvet": {
+      "model": "projectseele:block/residence/rei_duvet",
+      "y": 0
+    },
+    "facing=east,kind=rei_duvet": {
+      "model": "projectseele:block/residence/rei_duvet",
+      "y": 90
+    },
+    "facing=south,kind=rei_duvet": {
+      "model": "projectseele:block/residence/rei_duvet",
+      "y": 180
+    },
+    "facing=west,kind=rei_duvet": {
+      "model": "projectseele:block/residence/rei_duvet",
+      "y": 270
+    },
+    "facing=north,kind=ward_pillow": {
+      "model": "projectseele:block/residence/ward_pillow",
+      "y": 0
+    },
+    "facing=east,kind=ward_pillow": {
+      "model": "projectseele:block/residence/ward_pillow",
+      "y": 90
+    },
+    "facing=south,kind=ward_pillow": {
+      "model": "projectseele:block/residence/ward_pillow",
+      "y": 180
+    },
+    "facing=west,kind=ward_pillow": {
+      "model": "projectseele:block/residence/ward_pillow",
+      "y": 270
+    },
+    "facing=north,kind=ward_duvet": {
+      "model": "projectseele:block/residence/ward_duvet",
+      "y": 0
+    },
+    "facing=east,kind=ward_duvet": {
+      "model": "projectseele:block/residence/ward_duvet",
+      "y": 90
+    },
+    "facing=south,kind=ward_duvet": {
+      "model": "projectseele:block/residence/ward_duvet",
+      "y": 180
+    },
+    "facing=west,kind=ward_duvet": {
+      "model": "projectseele:block/residence/ward_duvet",
+      "y": 270
+    }
+  }
+}

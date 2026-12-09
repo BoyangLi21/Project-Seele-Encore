@@ -306,13 +306,13 @@ public class GameEvents
     }
 
     /** Shinji's room in Misato's apartment, Comfort 17 unit 11-A-2: feet on the floor, south of his door. */
-    static final double HOME_X = -54.5D, HOME_Y = 163.0D, HOME_Z = 776.5D;
+    static final double HOME_X = -50.5D, HOME_Y = 163.0D, HOME_Z = 781.5D;
     static final float HOME_YAW = 180.0F;
 
     /**
      * R65 owner feedback: a new game starts in Misato's apartment (11-A-2), not at the empty overworld spawn. Only a
      * player who has never played here is moved, once; a returning player keeps their place and is only marked. The
-     * apartment also becomes the respawn point, forced, since there is no bed of their own there.
+     * bedroom doorway is the initial respawn point, until the player chooses a bed.
      */
     private static void startAtHomeOnce(ServerPlayer player)
     {
