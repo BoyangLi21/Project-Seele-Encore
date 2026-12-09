@@ -29,6 +29,7 @@ public final class MisatoCarParkingR66
     static final double BAY_X = -8.5D, BAY_Y = 137.0D, BAY_Z = 775.0D;
     static final float BAY_YAW = 180.0F;
     private static final String DATA = "projectseele_misato_car_r66";
+    private static boolean blockedLogged;
 
     private MisatoCarParkingR66() {}
 
@@ -61,17 +62,27 @@ public final class MisatoCarParkingR66
         if (state.parked) return;
         BlockPos bay = BlockPos.containing(BAY_X, BAY_Y, BAY_Z);
         if (!level.isLoaded(bay) || !level.areEntitiesLoaded(ChunkPos.asLong(bay))) return;
-        state.parked = true;
-        state.setDirty();
         AABB around = new AABB(bay).inflate(6);
         if (!level.getEntities(ModEntities.MISATO_CAR_R66.get(), around, e -> true).isEmpty())
         {
             ProjectSeele.LOGGER.info("Misato's car: one already stands under Comfort 17");
+            state.parked = true;
+            state.setDirty();
             return;
         }
         Entity car = ModEntities.MISATO_CAR_R66.get().create(level);
         if (car == null) return;
         car.moveTo(BAY_X, BAY_Y, BAY_Z, BAY_YAW, 0);
+        // The car park is being rebuilt (Codex, 12-09); until a world has a clear bay the car waits instead of
+        // standing in trees or a wall.
+        if (!level.noCollision(car))
+        {
+            if (!blockedLogged) ProjectSeele.LOGGER.info("Misato's car: the bay under Comfort 17 is not clear; it is not parked yet");
+            blockedLogged = true;
+            return;
+        }
+        state.parked = true;
+        state.setDirty();
         MisatoCarR66.charge(car);
         level.addFreshEntity(car);
         ProjectSeele.LOGGER.info("Misato's car parked under Comfort 17 at {} {} {}", BAY_X, BAY_Y, BAY_Z);
