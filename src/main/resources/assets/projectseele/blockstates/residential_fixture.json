@@ -1263,6 +1263,38 @@
     "facing=west,kind=ward_lining": {
       "model": "projectseele:block/residence/ward_lining",
       "y": 270
+    },
+    "facing=north,kind=dresser": {
+      "model": "projectseele:block/residence/dresser",
+      "y": 0
+    },
+    "facing=east,kind=dresser": {
+      "model": "projectseele:block/residence/dresser",
+      "y": 90
+    },
+    "facing=south,kind=dresser": {
+      "model": "projectseele:block/residence/dresser",
+      "y": 180
+    },
+    "facing=west,kind=dresser": {
+      "model": "projectseele:block/residence/dresser",
+      "y": 270
+    },
+    "facing=north,kind=lab_bandages": {
+      "model": "projectseele:block/residence/lab_bandages",
+      "y": 0
+    },
+    "facing=east,kind=lab_bandages": {
+      "model": "projectseele:block/residence/lab_bandages",
+      "y": 90
+    },
+    "facing=south,kind=lab_bandages": {
+      "model": "projectseele:block/residence/lab_bandages",
+      "y": 180
+    },
+    "facing=west,kind=lab_bandages": {
+      "model": "projectseele:block/residence/lab_bandages",
+      "y": 270
     }
   }
 }

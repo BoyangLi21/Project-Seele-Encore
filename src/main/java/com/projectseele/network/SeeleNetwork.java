@@ -52,7 +52,9 @@ public final class SeeleNetwork
     // routes), which a 102 peer has no packet for.
     // 107 adds a synchronized door side on an equipment well's station (NervArmamentStationEntity), which a 106 peer
     // has no entity data slot for.
-    private static final String PROTOCOL_VERSION = "107";
+    // 108 adds the Comfort 17 / ward furnishing blocks and fixture kinds (residential_fixture, steel_cot, lab_cot, ...):
+    // a 107 peer computes different block state ids, so every later block would show up as something else.
+    private static final String PROTOCOL_VERSION = "108";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),

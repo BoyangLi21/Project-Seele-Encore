@@ -299,6 +299,11 @@ def furniture():
         if key=='rei_duvet':
             cloth(1.1,-5.35,7,9.4,12.4,'denim',.65)
 def export():
+    # The Lilith-level copy of Rei's room (owner 2026-12-10) has neither the commander's broken glasses nor blood:
+    # the same chest of drawers without the case and glasses on top; Rei's cot and the bandage box without blood.
+    GEO['dresser']=[(m,p) for m,p in GEO['glasses'] if p[:,1].max()<=12.15]
+    GEO['steel_cot_clean_head']=[(m,p) for m,p in GEO['steel_cot_head'] if m!='blood']
+    GEO['lab_bandages']=[(m,p) for m,p in GEO['bandages'] if m!='blood']
     outdir=ASSETS/'textures/block';outdir.mkdir(exist_ok=True,parents=True)
     # Direct reference from the active commander skin: dark red near the bridge, warm rose at the temples.
     lens=Image.new('RGBA',(64,32))
@@ -313,7 +318,7 @@ def export():
     MODELS.mkdir(parents=True,exist_ok=True)
     (MODELS/'surfaces.mtl').write_text('newmtl finish\nKa 0 0 0\nKd 1 1 1\nmap_Kd '+TEX+'\n',encoding='ascii')
     (MODELS/'lenses.mtl').write_text('newmtl finish\nKa 0 0 0\nKd 1 1 1\nmap_Kd projectseele:block/residence_spectacle_glass\n',encoding='ascii')
-    mesh_only={'steel_cot_head','steel_cot_foot','clinical_bed_head','clinical_bed_foot','spectacle_lenses','apartment_futon_head','apartment_futon_foot','apartment_bed_head','apartment_bed_foot'}
+    mesh_only={'steel_cot_head','steel_cot_foot','steel_cot_clean_head','clinical_bed_head','clinical_bed_foot','spectacle_lenses','apartment_futon_head','apartment_futon_foot','apartment_bed_head','apartment_bed_foot'}
     variants={}
     for key,faces in GEO.items():
         lines=['mtllib surfaces.mtl','o '+key,'usemtl finish']
@@ -359,6 +364,9 @@ def export():
         states={f'facing={d},part={part}':{'model':'projectseele:block/residence/'+bed+'_'+part,'y':90*j}
                 for j,d in enumerate(('north','east','south','west')) for part in ('head','foot')}
         (ASSETS/('blockstates/'+bed+'.json')).write_text(json.dumps({'variants':states},indent=2)+'\n',encoding='ascii')
+    states={f'facing={d},part={part}':{'model':'projectseele:block/residence/'+('steel_cot_clean_head' if part=='head' else 'steel_cot_foot'),'y':90*j}
+            for j,d in enumerate(('north','east','south','west')) for part in ('head','foot')}
+    (ASSETS/'blockstates/lab_cot.json').write_text(json.dumps({'variants':states},indent=2)+'\n',encoding='ascii')
 
     from ward_finishes import export as ward_finishes
     ward_finishes(ASSETS)

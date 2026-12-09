@@ -233,6 +233,9 @@ public final class ModBlocks
 
     public static final RegistryObject<Block> STEEL_COT = BLOCKS.register("steel_cot",
             () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED).dynamicShape(), 8.7, -5.5, 15.1, 24.6));
+    /** Rei's room on the Lilith level (owner 2026-12-10): the steel cot without the blood on its pillow and sheet. */
+    public static final RegistryObject<Block> LAB_COT = BLOCKS.register("lab_cot",
+            () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED).dynamicShape(), 8.7, -5.5, 15.1, 24.6));
     public static final RegistryObject<Block> CLINICAL_BED = BLOCKS.register("clinical_bed",
             () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED).dynamicShape(), 11.50, -2.5, 18.5, 18.0));
 

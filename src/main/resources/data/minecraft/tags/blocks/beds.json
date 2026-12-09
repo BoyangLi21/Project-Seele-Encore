@@ -1,4 +1,4 @@
 {
   "replace": false,
-  "values": ["projectseele:residential_futon", "projectseele:steel_cot", "projectseele:clinical_bed", "projectseele:apartment_futon", "projectseele:apartment_bed"]
+  "values": ["projectseele:residential_futon", "projectseele:steel_cot", "projectseele:lab_cot", "projectseele:clinical_bed", "projectseele:apartment_futon", "projectseele:apartment_bed"]
 }
