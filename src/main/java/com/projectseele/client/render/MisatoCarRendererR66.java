@@ -29,6 +29,11 @@ public final class MisatoCarRendererR66 extends EntityRenderer<Entity>
     private static final ResourceLocation TEXTURE = new ResourceLocation(ProjectSeele.MODID, "textures/entity/misato_alpine.png");
     /** The body mesh rests on its lowest point; lifting it this far puts the hubs at the wheel radius. */
     private static final float BODY_LIFT = 0.231F, WHEEL_RADIUS = 0.4212F;
+    /**
+     * The glass texel is a near-black blue-grey (40, 52, 60). At 0.42 it hid the driver from behind (owner 12-10, third
+     * person); at 0.18 the driver shows and the windows still read as tinted glass.
+     */
+    private static final float GLASS_ALPHA = 0.18F;
     /** Hubs in the car's frame (+x left, +z front), measured from the mesh. */
     private static final float HUB_X = 0.97F, HUB_FRONT = 1.603F, HUB_REAR = -1.447F;
     private static final String VEHICLE = "com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity";
@@ -81,7 +86,7 @@ public final class MisatoCarRendererR66 extends EntityRenderer<Entity>
             // shader pack the far passes compare against depth, and translucent glass in front of the camera breaks that either
             // way, so the glass is left out while this car's rider looks through it in first person.
             if (!lookingOutFromInside(car))
-                LocalTriangleMeshLayer.renderStandaloneTranslucent(poses, buffers, GLASS, TEXTURE, light, OverlayTexture.NO_OVERLAY, 0.42F);
+                LocalTriangleMeshLayer.renderStandaloneTranslucent(poses, buffers, GLASS, TEXTURE, light, OverlayTexture.NO_OVERLAY, GLASS_ALPHA);
             poses.popPose();
             float left = 1.5F * Mth.lerp(partial, (float) leftWheelO.invoke(car), (float) leftWheel.invoke(car));
             float right = 1.5F * Mth.lerp(partial, (float) rightWheelO.invoke(car), (float) rightWheel.invoke(car));
