@@ -46,7 +46,8 @@ def prepare(p):
         cd = [(CX - 2, y + dy, z) for dy in (0, 1) for z in (CZ - 1, CZ)]
         for pt in ld:
             p.put(*pt, LANDING)
-        pos = (CX - 4, y + 1, CZ + 1)
+        # On the bare shaft face beside the doors, where the gallery wall cannot hide it.
+        pos = (CX - 4, y + 1, CZ - 2)
         p.put(*pos, CALL)
         for z in range(CZ - 2, CZ + 3):
             p.put(CX - 3, y - 1, z, m("smooth_quartz"))

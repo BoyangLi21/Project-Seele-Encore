@@ -22,6 +22,7 @@ import ward102
 
 HERE = Path(__file__).resolve().parent
 STRUCT = "projectseele:comfort17_structure[tile={}]"
+BATCH = "b911_comfort17"  # 908 installed the building; 911 is the 12-10 playability repair
 
 
 def clearance(p):
@@ -71,8 +72,8 @@ def building(p):
             p.futon(*pos, direction)
         else:
             p.prop(*pos, kind, direction)
-    # The fine model of the stove opens this working furnace beneath the hob.
-    p.furnace(-19, 166, 778, "west")
+    # The fine model of the stove opens this working furnace beneath the hob on the back wall.
+    p.furnace(-19, 166, 783, "north")
     for pos in light_cells():
         if p.cells.get(pos, AIR) == AIR:
             p.put(*pos, m("light[level=11,waterlogged=false]"))
@@ -94,12 +95,12 @@ def main():
     c, w = Plan(world), Plan(world)
     binding = building(c)
     ward102.build(w)
-    emit({"b908_comfort17": c, "b909_ward102": w}, args.output)
+    emit({BATCH: c, "ward102_check": w}, args.output)
     public = json.loads((args.world / "public_lifts_r65.json").read_text("utf-8-sig"))
     found = [i for i, m in enumerate(public["lifts"]) if m["id"] == LIFT_ID]
     assert len(found) == 1, found
     public["lifts"][found[0]] = binding
-    (args.output / "b908_comfort17/public_lifts_r65.json").write_text(
+    (args.output / BATCH / "public_lifts_r65.json").write_text(
         json.dumps(public, ensure_ascii=False, indent=1) + "\n", "utf8"
     )
 

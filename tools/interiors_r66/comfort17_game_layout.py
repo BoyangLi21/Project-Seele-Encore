@@ -10,8 +10,9 @@ from comfort17_layout import (
     MISATO_FLOOR,
     MISATO_UNIT,
     MISATO_WALLS,
-    BATH_WALL,
+    BATH_DOOR,
     LOBBY_X,
+    ROOF,
     floor_z,
     glazing_line,
     mirror,
@@ -44,37 +45,44 @@ def doors():
         yield pos, side, "projectseele:c17_entry_door"
         a, b = SPANS[i]
         glass = glazing_line(k)
-        # The sitting area rather than a bedroom opens onto the Katsuragi terrace.
-        cx = 19.9 if (k, rear, i) == (MISATO_FLOOR, False, MISATO_UNIT) else (a + b) / 2 + 0.4
-        yield cell(cx, mirror(glass) if rear else glass, k), side, "projectseele:c17_glass_door"
+        # The balcony leaf closes on the room side of its block, where the glazing line runs. The double unit's
+        # door sits inside its east window rather than across the pier between its two windows.
+        cx = (a + b) / 2 + (2.5 if b - a > 10 else 0.5)
+        if (k, rear, i) == (MISATO_FLOOR, False, MISATO_UNIT):
+            cx = 20.5  # Katsuragi: from the living room, clear of the television and the lounger
+        yield cell(cx, mirror(glass) if rear else glass, k), "south" if rear else "north", "projectseele:c17_glass_door"
     for offset in (-0.55, 0.55):
         yield cell(LOBBY_X + offset, -1.34, 1), "north", "projectseele:c17_glass_door"
     for axis, at, _, _, openings in MISATO_WALLS:
         for start, end in openings:
             s, d = (at, (start + end) / 2) if axis == "s" else ((start + end) / 2, at)
+            pos = cell(24 - s, glazing_line(11) - d, 11)
             yield (
-                cell(24 - s, glazing_line(11) - d, 11),
+                pos,
                 "east" if axis == "s" else "south",
-                ("projectseele:ward_door" if at == BATH_WALL else "minecraft:birch_door"),
+                ("projectseele:ward_door" if (pos[0], pos[2]) == BATH_DOOR else "minecraft:birch_door"),
             )
+    # Roof access from the west stair, through the penthouse's east wall.
+    yield (-59, ORIGIN[1] + ROOF, 784), "east", "projectseele:c17_entry_door"
 
 
 def fixtures():
     # Real furniture retains its block interaction in the test world.
     level = ORIGIN[1] + floor_z(11)
+    # Chairs stand on the table's long sides only; the x -19 column from the hall to the kitchen stays clear.
     for x, z, k, d in (
-        (-22, 778, "dining_left", "north"),
-        (-21, 778, "dining_right", "north"),
-        (-22, 777, "dining_chair", "south"),
-        (-21, 777, "dining_chair", "south"),
-        (-22, 779, "dining_chair", "north"),
-        (-21, 779, "dining_chair", "north"),
-        (-19, 775, "vanity", "north"),
-        (-20, 775, "vanity_chair", "east"),
-        (-22, 773, "low_table", "north"),
-        (-23, 772, "tv", "south"),
-        (-24, 779, "pen_cabin", "east"),
-        (-26, 777, "shoes", "east"),
+        (-21, 780, "dining_left", "north"),
+        (-20, 780, "dining_right", "north"),
+        (-21, 779, "dining_chair", "south"),
+        (-20, 779, "dining_chair", "south"),
+        (-21, 781, "dining_chair", "north"),
+        (-20, 781, "dining_chair", "north"),
+        (-20, 775, "vanity", "north"),
+        (-20, 774, "vanity_chair", "south"),
+        (-22, 774, "low_table", "north"),
+        (-23, 772, "tv", "east"),
+        (-22, 778, "pen_cabin", "north"),
+        (-27, 776, "shoes", "east"),
     ):
         yield (x, level, z), k, d
 
@@ -98,9 +106,8 @@ def ordinary_fixtures():
 def home_beds():
     y = ORIGIN[1] + floor_z(MISATO_FLOOR)
     return [
-        ((-19, y, 772), "apartment_futon", "north"),
-        ((-25, y, 772), "apartment_futon", "north"),
-        ((-24, y, 775), "apartment_bed", "east"),
+        ((-20, y, 772), "apartment_futon", "north"),  # Misato
+        ((-26, y, 773), "apartment_futon", "north"),  # Shinji
     ]
 
 
@@ -113,4 +120,5 @@ def light_cells():
         for z in (776, 794):
             for a, b in SPANS:
                 yield ORIGIN[0] + floor((a + b) / 2), y, z
-    yield -21, 169, 778
+    for cell_ in ((-20, 169, 780), (-25, 169, 774), (-19, 169, 773), (-23, 169, 780), (-24, 169, 782), (-61, 177, 785)):
+        yield cell_

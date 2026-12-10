@@ -31,11 +31,11 @@ from comfort17_layout import (
     LONG_GALLERY_Y,
     PARTY_CORNER_X,
     SIDE_AXIS,
-    BATH_OPENING,
-    BATH_WALL,
-    BATH_WEST,
     ENTRY_CENTERS,
-    SHINJI_BACK,
+    BATH_TILE,
+    TATAMI,
+    GENKAN,
+    ms,
     INNER,
     partition_jog,
     LOBBY_X,
@@ -419,29 +419,57 @@ def terrace_table(g, x, y, z):
 
 
 def lounger(g, x, y, z):
-    # The high end backs toward the glass, to the viewer's right in the city-side shot.
-    def p(length, width, height):
-        return (x - 0.81 * length + 0.586 * width, y - 0.586 * length - 0.81 * width, z + height)
+    """Teak sun lounger parallel to the glass: slatted bed on a frame, raised back at the west end,
+    a two-part cushion, a folded towel and a small side tray. x is the west end, y the centre line."""
+    b = g.box
+    L, W, seat = 1.96, 0.68, 0.34
+    x1, y0, y1 = x + L, y - W / 2, y + W / 2
+    for yy in (y0, y1 - 0.05):
+        b("foyer oak", x + 0.04, yy, z + seat - 0.075, x1, yy + 0.05, z + seat)
+    for xx in (x + 0.1, x1 - 0.14):
+        for yy in (y0 + 0.005, y1 - 0.045):
+            b("umber", xx, yy, z + 0.035, xx + 0.04, yy + 0.04, z + seat - 0.075)
+    for xx in (x + 0.1, x1 - 0.14):
+        b("umber", xx, y0 + 0.04, z + 0.12, xx + 0.04, y1 - 0.04, z + 0.15)
+    hinge = x + 0.66
+    n = 10
+    for j in range(n):
+        a = hinge + j * (x1 - hinge) / n
+        b("foyer oak", a + 0.01, y0 + 0.05, z + seat, a + (x1 - hinge) / n - 0.01, y1 - 0.05, z + seat + 0.024)
 
-    stations = [(-0.99, 0.42), (-0.58, 0.49), (-0.07, 0.45), (0.33, 0.47), (0.70, 0.84), (0.99, 1.11)]
-    for v in (-0.337, 0.337):
-        for a, A in zip(stations, stations[1:]):
-            g.rod("rail", p(a[0], v, a[1]), p(A[0], v, A[1]), 0.025, sides=10)
-        for start, end in ((-0.76, -0.39), (0.66, 0.33)):
-            g.rod("anodized", p(start, v, 0.035), p(end, v, 0.45), 0.022, sides=8)
-    for a, A in zip(stations, stations[1:]):
-        l, z1 = a[0] + 0.012, a[1]
-        L, z2 = A[0] - 0.012, A[1]
-        verts = [
-            p(u, v, Z + lift)
-            for lift in (0.008, 0.062)
-            for u, v, Z in ((l, -0.32, z1), (L, -0.32, z2), (L, 0.32, z2), (l, 0.32, z1))
-        ]
-        g.piece(
-            verts,
-            [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)],
-            "pale mint",
-        )
+    def slab(mat, xa, za, xb, zb, t, inset):
+        # A plank whose underside runs from (xa, za) to (xb, zb), thickness t on its upper side.
+        dx, dz = xb - xa, zb - za
+        length = (dx * dx + dz * dz) ** 0.5
+        nx, nz = dz / length * t, -dx / length * t
+        if nz < 0:
+            nx, nz = -nx, -nz
+        quad = [(xa, za), (xb, zb), (xb + nx, zb + nz), (xa + nx, za + nz)]
+        verts = [(px, yy, z + pz) for px, pz in quad for yy in (y0 + inset, y1 - inset)]
+        faces = [(0, 2, 4, 6), (1, 7, 5, 3)] + [(2 * i, 2 * i + 1, 2 * ((i + 1) % 4) + 1, 2 * ((i + 1) % 4)) for i in range(4)]
+        g.piece(verts, faces, mat)
+
+    top = (x + 0.12, seat + 0.62)
+    base = (hinge, seat + 0.01)
+    for j in range(7):
+        t0, t1 = j / 7 + 0.01, (j + 1) / 7 - 0.01
+        a = (base[0] + (top[0] - base[0]) * t0, base[1] + (top[1] - base[1]) * t0)
+        c = (base[0] + (top[0] - base[0]) * t1, base[1] + (top[1] - base[1]) * t1)
+        slab("foyer oak", a[0], a[1], c[0], c[1], 0.024, 0.05)
+    g.rod("umber", (x + 0.32, y0 + 0.07, z + seat), (x + 0.3, y0 + 0.07, z + seat + 0.36), 0.014, sides=8)
+    g.rod("umber", (x + 0.32, y1 - 0.07, z + seat), (x + 0.3, y1 - 0.07, z + seat + 0.36), 0.014, sides=8)
+    b("pale mint", hinge + 0.02, y0 + 0.07, z + seat + 0.024, x1 - 0.04, y1 - 0.07, z + seat + 0.09)
+    b("linen", hinge + 0.02, y0 + 0.07, z + seat + 0.09, x1 - 0.04, y0 + 0.085, z + seat + 0.092)
+    slab("pale mint", base[0] - 0.02, base[1] + 0.045, top[0] + 0.05, top[1] + 0.02, 0.06, 0.07)
+    b("linen", x1 - 0.46, y0 + 0.12, z + seat + 0.09, x1 - 0.14, y0 + 0.40, z + seat + 0.135)
+    b("indigo", x1 - 0.46, y0 + 0.12, z + seat + 0.135, x1 - 0.14, y0 + 0.40, z + seat + 0.14)
+    for yy in (y0 + 0.02, y1 - 0.02):
+        g.rod("charcoal", (x1 - 0.12, yy, z + 0.07), (x1 - 0.12, yy + (0.03 if yy < y else -0.03), z + 0.07), 0.055, sides=14)
+    # Side tray on the east end with a glass.
+    tx = x1 + 0.28
+    g.rod("anodized", (tx, y, z + 0.03), (tx, y, z + 0.46), 0.018)
+    g.rod("foyer oak", (tx, y, z + 0.46), (tx, y, z + 0.49), 0.19, sides=20)
+    g.rod("glass teal", (tx + 0.05, y + 0.03, z + 0.49), (tx + 0.05, y + 0.03, z + 0.62), 0.035, 0.04, 12)
 
 
 def site(g):
@@ -571,7 +599,7 @@ def perimeter_slab(g, k, h, z0, z1, mat, north):
     # Keep the stair aperture open on upper floors. The east lift has an actual shaft.
     for x, X in ((WEST, -COURT_X), (COURT_X, EAST)):
         a, A = (-22.72, -17.98) if x < 0 else (18.1, 20.63)
-        cut = -16.55 if x < 0 else -16.80
+        cut = MID + 1.06 if x < 0 else -16.80
         if k == 1:
             b(mat, x, MID, h + z0, X, COURT_N, h + z1)
         else:
@@ -624,6 +652,14 @@ def facade(g):
             if not upper:
                 b("podium plaster", x, -0.22, h + H - 0.55, X, 0.018, h + H - 0.16)
             windows(g, x, X, glazing_line(k), h, H)
+            # Balcony door: the leaf is one map block; frame it and keep the glazing above as a transom.
+            cx = (x + X) / 2 + (2.5 if X - x > 10 else 0.5)
+            if (k, i) == (MISATO_FLOOR, MISATO_UNIT) and not g.south:
+                cx = 20.5
+            gl = glazing_line(k)
+            for a in (cx - 0.56, cx + 0.5):
+                b("anodized", a, gl - 0.10, h + 0.055, a + 0.06, gl + 0.10, h + 2.115)
+            b("anodized", cx - 0.56, gl - 0.10, h + 2.055, cx + 0.56, gl + 0.10, h + 2.115)
             if not upper and (k * 3 + i + (1 if g.south else 0)) % 7 == 0:
                 plant(g, x + 0.85, -0.68, h + 0.054, 0.87, k * 19 + i)
         for i, x in enumerate(EDGES):
@@ -679,6 +715,9 @@ def facade(g):
     perimeter_slab(g, TOP_FLOOR + 1, ROOF, -0.19, 0.04, "roof", end - 0.025)
     b("terracotta", WEST, end - 0.32, ROOF, EAST, end - 0.07, ROOF + 0.34)
     b("rose edge", WEST - 0.03, end - 0.34, ROOF + 0.34, EAST + 0.03, end - 0.04, ROOF + 0.40)
+    # The coping is a 0.35 m lip; a guard rail on it keeps the roof walkable.
+    g.group = "Roof | guard rail"
+    guard_rail(g, "x", end - 0.195, WEST + 0.12, EAST - 0.12)
 
 
 def outdoor_fittings(g):
@@ -690,14 +729,15 @@ def outdoor_fittings(g):
             seed = k * 100 + i + (640 if g.south else 0)
             rng = Random(seed)
             if (k, i) == (MISATO_FLOOR, MISATO_UNIT) and not g.south:
-                # Left-hand end of the street view: a round table, recliner, greenery on either side.
-                lounger(g, x + 3.36, e - 1.59, h)
-                terrace_table(g, x + 5.01, e - 1.40, h)
+                # The terrace door is map x -22..-21 (local 4..5): the lounger runs along the west end, the table
+                # and greenery sit east of the door, and the strip in front of the door stays clear.
+                lounger(g, x + 0.28, e - 1.78, h)
+                terrace_table(g, x + 6.62, e - 1.62, h)
                 for px, py, height in (
-                    (0.68, 1.17, 1.25),
-                    (1.16, 1.65, 0.83),
-                    (6.85, 1.22, 1.41),
-                    (6.34, 1.83, 0.88),
+                    (2.62, 0.88, 1.08),
+                    (3.38, 2.62, 0.86),
+                    (7.6, 0.82, 1.36),
+                    (7.52, 2.5, 0.9),
                 ):
                     plant(g, x + px, e - py, h, height, seed + int(px * 10))
             else:
@@ -741,7 +781,8 @@ def walls_and_doors(g):
             b("cream", inner - 0.075, DOOR_N + 0.08, h + 0.035, inner + 0.075, jog + 0.07, h + H - 0.12)
         # The entire courtyard-facing wall is on this one line, including both end flats.
         # A northbound walker reaches the east end door with the courtyard on the left.
-        openings = [(x - 0.64, x + 0.64) for x in ENTRY_CENTERS]
+        # Openings are exactly the door block; the frame and lintel sit outside it.
+        openings = [(x - 0.5, x + 0.5) for x in ENTRY_CENTERS]
         g.group = f"Gallery | {k:02d} door walls"
         for a, z in panels(-DOOR_X, DOOR_X, openings):
             b("gallery wall", a, DOOR_N - 0.08, h + 0.035, z, DOOR_N + 0.08, h + H - 0.12)
@@ -749,33 +790,36 @@ def walls_and_doors(g):
             g.group = f"Gallery | {k:02d} door walls"
             b(
                 "gallery wall",
-                center - 0.64,
+                center - 0.5,
                 DOOR_N - 0.08,
-                h + 2.49,
-                center + 0.64,
+                h + 2.055,
+                center + 0.5,
                 DOOR_N + 0.08,
                 h + H - 0.12,
             )
             door(g, k, i, center, DOOR_N)
         for sign in (-1, 1):
             outer = sign * DOOR_X
+            # The lift's two landing doors are map z 785..787 (south of MID): open the south-east return to 787.
+            lift = g.south and sign > 0
+            start = MID + (2.0 if lift else 1.07)
             g.group = f"Gallery | {k:02d} door walls"
             b(
                 "gallery wall",
                 outer - 0.08,
-                MID + 1.07,
+                start,
                 h + 0.035,
                 outer + 0.08,
                 DOOR_N - 0.08,
                 h + H - 0.12,
             )
             a, z = sorted((outer, WEST if sign < 0 else EAST))
-            b("gallery wall", a, MID + 1.06, h + 0.035, z, MID + 1.16, h + H - 0.12)
+            b("gallery wall", a, start - 0.01, h + 0.035, z, start + 0.09, h + H - 0.12)
             # Flush inspection panels and a continuous dark skirting on the outer side of the passage.
             g.group = f"Gallery | {k:02d} service panels"
             x, X = sorted((outer - sign * 0.102, outer - sign * 0.084))
-            b("anodized", x, MID + 1.17, h + 0.042, X, DOOR_N - 0.08, h + 0.176)
-            for yc in (MID + 2.0, MID + 3.03):
+            b("anodized", x, start + 0.10, h + 0.042, X, DOOR_N - 0.08, h + 0.176)
+            for yc in (start + 0.93, start + 1.96):
                 b("gallery rim", x, yc - 0.41, h + 0.22, X, yc + 0.41, h + 1.36)
                 a, z = sorted((outer - sign * 0.117, outer - sign * 0.101))
                 b("gallery wall", a, yc - 0.38, h + 0.241, z, yc + 0.38, h + 1.33)
@@ -849,12 +893,13 @@ def door(g, k, i, x, y):
     if is_katsuragi:
         g.group = "Katsuragi | hinged entry leaf"
     sill = 0.105 if is_katsuragi else 0.051
-    part("gallery door", -0.579, 0.579, -0.059, -0.009, sill, 2.425)
+    part("gallery door", -0.5, 0.5, -0.059, -0.009, sill, 2.055)
     g.group = entry_group
-    for a, z in ((-0.64, -0.579), (0.579, 0.64)):
-        part("gallery rim", a, z, -0.075, 0.028, 0.045, 2.49)
-    part("gallery rim", -0.64, 0.64, -0.075, 0.028, 2.425, 2.49)
-    part("bronze trim", -0.64, 0.64, -0.07, 0.014, 0.039, 0.06)
+    # The leaf is a map door block (x +-0.5, 2 m); the pale frame wraps it from outside the block.
+    for a, z in ((-0.565, -0.5), (0.5, 0.565)):
+        part("gallery rim", a, z, -0.11, 0.11, 0.045, 2.12)
+    part("gallery rim", -0.565, 0.565, -0.11, 0.11, 2.055, 2.12)
+    part("bronze trim", -0.565, 0.565, -0.11, 0.11, 0.039, 0.06)
     if is_katsuragi:
         g.group = "Katsuragi | hinged entry leaf"
     if is_katsuragi:
@@ -968,6 +1013,29 @@ def sidewalls(g):
     for x in (WEST, EAST - 0.19):
         g.box("side plaster", x, MID, ROOF + 0.025, x + 0.19, cap, ROOF + 0.34)
         g.box("rose edge", x - 0.027, MID, ROOF + 0.34, x + 0.217, cap + 0.025, ROOF + 0.40)
+    g.group = "Roof | guard rail ends"
+    for x in (WEST + 0.095, EAST - 0.095):
+        guard_rail(g, "y", x, MID, cap - 0.06)
+
+
+def guard_rail(g, axis, at, a, z):
+    """1.1 m roof rail on a coping: posts every 1.5 m, a flat top rail and two intermediate bars."""
+    b = g.box
+    lo = ROOF + 0.40
+
+    def bar(u, U, w, z0, z1, mat):
+        if axis == "x":
+            b(mat, u, at - w, z0, U, at + w, z1)
+        else:
+            b(mat, at - w, u, z0, at + w, U, z1)
+
+    count = max(1, round((z - a) / 1.5))
+    for n in range(count + 1):
+        u = a + (z - a) * n / count
+        bar(u - 0.025, u + 0.025, 0.025, lo, ROOF + 1.10, "anodized")
+    bar(a - 0.025, z + 0.025, 0.035, ROOF + 1.10, ROOF + 1.15, "aluminium")
+    for zz in (ROOF + 0.62, ROOF + 0.86):
+        bar(a, z, 0.012, zz, zz + 0.03, "aluminium")
 
 
 def public_core(g):
@@ -979,29 +1047,26 @@ def public_core(g):
         steps = round(H / 0.33)
         step = (H / 2) / steps
         stride = 3.32 / steps
+        # Both half-flights sit inside the 2.1 m cross passage (MID +- 1.06) with a solid spine between them,
+        # so neither the steps nor the stair well run into the end flats.
         for i in range(steps):
             x = -18.04 - (i + 1) * stride
-            b("concrete", x, -19.40, h + i * step - 0.10, x + stride, -18.17, h + (i + 1) * step)
+            top = h + (i + 1) * step
+            b("concrete", x, -19.06, h + i * step - 0.10, x + stride, -18.06, top)
+            b("charcoal", x + stride - 0.05, -19.04, top, x + stride - 0.01, -18.08, top + 0.006)
             x = -21.36 + i * stride
-            b(
-                "concrete",
-                x,
-                -17.83,
-                h + H / 2 + i * step - 0.10,
-                x + stride,
-                -16.59,
-                h + H / 2 + (i + 1) * step,
-            )
-        b("concrete", -22.68, -19.40, h + H / 2 - 0.14, -21.36, -16.59, h + H / 2)
-        for y, a, z, aa, zz in (
-            (-18.13, -18.03, h + 0.97, -21.34, h + H / 2 + 0.96),
-            (-17.87, -21.34, h + H / 2 + 0.96, -18.03, h + H + 0.96),
-        ):
-            g.rod("rail", (a, y, z), (aa, y, zz), 0.027)
-            for t in (0.06, 0.51, 0.97):
+            top = h + H / 2 + (i + 1) * step
+            b("concrete", x, -17.94, h + H / 2 + i * step - 0.10, x + stride, -16.94, top)
+            b("charcoal", x + 0.01, -17.92, top, x + 0.05, -16.96, top + 0.006)
+        b("concrete", -22.68, -19.06, h + H / 2 - 0.14, -21.36, -16.94, h + H / 2)
+        b("gallery wall", -21.36, -18.06, h - 0.10, -18.04, -17.94, h + H)
+        for y, z, zz in ((-18.10, h + 0.90, h + H / 2 + 0.90), (-17.90, h + H / 2 + 0.90, h + H + 0.90)):
+            a, aa = (-18.10, -21.30) if z == h + 0.90 else (-21.30, -18.10)
+            g.rod("rail", (a, y, z), (aa, y, zz), 0.024)
+            for t in (0.08, 0.5, 0.92):
                 xx = a + (aa - a) * t
                 top = z + (zz - z) * t
-                g.rod("anodized", (xx, y, top - 0.94), (xx, y, top), 0.018)
+                g.rod("anodized", (xx, y, top - 0.05), (xx, -18.0 + (y + 18.0) * 0.4, top - 0.05), 0.012)
         g.group = f"Lift | {k:02d} east landing"
         for x, X, y, Y in (
             (20.62, 20.78, -19.3, -16.70),
@@ -1015,7 +1080,21 @@ def public_core(g):
         for y in (-18.66, -18.0):
             b("aluminium", 18.075, y + 0.008, h + 0.04, 18.115, y + 0.655, h + 2.32)
         b("anodized", 17.935, -18.97, h + 0.99, 17.96, -18.85, h + 1.25)
-    for x, X in ((-22.95, -17.65), (17.8, 20.9)):
+    g.group = "Roof | stair penthouse"
+    # Hollow, 3 m tall, door to the roof in the east wall (map block -59, 175, 784; wall fills x 0..0.16).
+    x0, x1, y0, y1, t, top = -22.95, -16.84, -19.68, -16.32, 0.16, ROOF + 3.1
+    for a, A, c, C in ((x0, x0 + t, y0, y1), (x1 - t, x1, y0, y1), (x0, x1, y0, y0 + t), (x0, x1, y1 - t, y1)):
+        b("concrete", a, c, ROOF + 0.035, A, C, top)
+    b("roof", x0 - 0.11, y0 - 0.11, top, x1 + 0.11, y1 + 0.11, top + 0.2)
+    b("concrete", x0, y0, top - 0.06, x1, y1, top)
+    for yy in (-18.06, -17.0):
+        b("gallery rim", x1, yy, ROOF + 0.04, x1 + 0.05, yy + 0.06, ROOF + 2.115)
+    b("gallery rim", x1, -18.06, ROOF + 2.055, x1 + 0.05, -16.94, ROOF + 2.115)
+    # The spine and a parapet guard the stair well where the upper flight arrives.
+    b("gallery wall", -21.36, -18.06, ROOF, -18.04, -17.94, ROOF + 1.1)
+    b("gallery wall", -17.98, -19.06, ROOF + 0.035, -17.86, -18.06, ROOF + 1.1)
+    b("aluminium", -18.0, -19.08, ROOF + 1.1, -17.84, -17.94, ROOF + 1.14)
+    for x, X in ((17.8, 20.9),):
         g.group = "Roof | service housings"
         b("concrete", x, -19.68, ROOF + 0.035, X, -16.32, ROOF + 1.99)
         b("roof", x - 0.11, -19.79, ROOF + 1.99, X + 0.11, -16.21, ROOF + 2.19)
@@ -1111,219 +1190,183 @@ def ground_lobby(g):
 
 
 def misato_interior(g):
+    """Katsuragi 11-A-2 on the map grid: genkan, hall, LDK, Shinji's and Misato's rooms, washroom, bath and WC.
+    Coordinates below are map x/z; heights are above the finished floor (map y 167)."""
     h = floor_z(MISATO_FLOOR) + 0.055
-    y = glazing_line(MISATO_FLOOR)
 
-    def box(mat, s, d, z, S, D, Z):
-        g.box(mat, EAST - S, y - D, h + z, EAST - s, y - d, h + Z)
+    def P(x, z, up):
+        return (x + 42.0, 767.0 - z, h + up)
 
-    def wall(mat, axis, at, lo, hi, z, Z, thick):
+    def mbox(mat, x0, x1, z0, z1, lo, hi):
+        g.box(mat, x0 + 42.0, 767.0 - z1, h + lo, x1 + 42.0, 767.0 - z0, h + hi)
+
+    def disk(mat, x, z, up, height, radius, top=None):
+        g.rod(mat, P(x, z, up), P(x, z, up + height), radius, top, 24)
+
+    def run(axis, c, a0, a1, lo, hi, mat, half):
         if axis == "s":
-            box(mat, at - thick, lo, z, at + thick, hi, Z)
+            mbox(mat, c - half, c + half, a0, a1, lo, hi)
         else:
-            box(mat, lo, at - thick, z, hi, at + thick, Z)
+            mbox(mat, a0, a1, c - half, c + half, lo, hi)
 
     g.group = "Katsuragi | apartment chambers"
     height = HEIGHTS[MISATO_FLOOR - 1] - 0.23
-    for axis, at, start, end, opening in MISATO_WALLS:
-        for lo, hi in panels(start, end, opening):
-            wall("cream", axis, at, lo, hi, 0, height, 0.052)
-            wall("foyer oak", axis, at, lo, hi, 0.01, 0.085, 0.058)
-        for lo, hi in opening:
-            wall("cream", axis, at, lo, hi, 2.22, height, 0.052)
-            if axis == "d" and at == BATH_WALL and (lo, hi) == BATH_OPENING:
-                # The leaf runs along the bath side of the partition. Its far jamb leaves space for the tub.
-                for jamb in (lo, hi - 0.035):
-                    box("aluminium", jamb, at - 0.061, 0.012, jamb + 0.035, at + 0.062, 2.226)
-                box("aluminium", lo, at - 0.061, 2.18, hi, at + 0.064, 2.232)
-                box("aluminium", lo, at - 0.066, 0.007, hi, at + 0.110, 0.025)
-                continue
-            wall("door panel", axis, at, lo + 0.016, hi - 0.016, 0.011, 2.205, 0.032)
-            wall("brass", axis, at, hi - 0.17, hi - 0.095, 0.97, 1.03, 0.046)
+    for axis, at, start, end, openings in MISATO_WALLS:
+        if axis == "s":
+            c, span, ops = ms(at), (771.9 + start, 771.9 + end), [(771.9 + a, 771.9 + b) for a, b in openings]
+        else:
+            c, span, ops = 771.9 + at, (ms(end), ms(start)), sorted((ms(b), ms(a)) for a, b in openings)
+        for a0, a1 in panels(span[0], span[1], ops):
+            run(axis, c, a0, a1, 0, height, "cream", 0.08)
+            run(axis, c, a0, a1, 0.01, 0.085, "foyer oak", 0.092)
+        for a0, a1 in ops:
+            # Lintel from the top of the door block; oak casing outside the block on both faces.
+            run(axis, c, a0, a1, 2.0, height, "cream", 0.08)
+            for j0, j1 in ((a0 - 0.065, a0), (a1, a1 + 0.065)):
+                run(axis, c, j0, j1, 0.0, 2.065, "foyer oak", 0.105)
+            run(axis, c, a0 - 0.065, a1 + 0.065, 2.0, 2.065, "foyer oak", 0.105)
     outline = flat_outline(MISATO_FLOOR, MISATO_UNIT)
     verts = [(x, yy, h - 0.012) for x, yy in outline]
     g.piece(verts, [tuple(range(len(verts)))], "foyer oak")
-    entry_depth = y - DOOR_N
-    edge = EAST - DOOR_X
-    box(
-        "balcony paving",
-        edge + 0.055,
-        SHINJI_BACK + 0.072,
-        0.002,
-        EAST - PARTY_CORNER_X - 0.074,
-        entry_depth - 0.066,
-        0.026,
-    )
-    box("foyer oak", edge - 0.025, SHINJI_BACK + 0.072, 0.008, edge + 0.055, entry_depth - 0.066, 0.066)
-    box("bath tile", 2.78, BATH_WALL + 0.062, 0.002, BATH_WEST - 0.06, 9.76, 0.018)
-    for s in (3.14, 3.64, 4.14, 4.64, 5.14, 5.64):
-        box("stone joint", s, BATH_WALL + 0.075, 0.018, s + 0.009, 9.75, 0.021)
-    for depth in (8.62, 9.12, 9.62):
-        box("stone joint", 2.79, depth, 0.018, BATH_WEST - 0.07, depth + 0.009, 0.021)
-    g.group = "Katsuragi | bath sliding door"
-    left, right = BATH_OPENING
-    track = BATH_WALL + 0.081
-    for a in (left + 0.01, right - 0.052):
-        box("aluminium", a, track - 0.021, 0.032, a + 0.042, track + 0.021, 2.175)
-    for bottom, top in ((0.034, 0.11), (0.93, 0.96), (2.126, 2.176)):
-        box("aluminium", left + 0.049, track - 0.021, bottom, right - 0.048, track + 0.021, top)
-    for bottom, top in ((0.105, 0.934), (0.957, 2.128)):
-        box("frosted bath glass", left + 0.05, track - 0.011, bottom, right - 0.05, track + 0.011, top)
-    box("anodized", left + 0.075, track + 0.012, 0.92, left + 0.12, track + 0.027, 1.10)
-    g.group = "Katsuragi | apartment chambers"
-    for s, S, depth in ((0.11, 2.56, 4.07), (5.57, 7.91, 3.04)):
-        box("sage", s, 0.13, 0.012, S, depth, 0.042)
-        for d in (depth / 3, 2 * depth / 3):
-            box("umber", s, d, 0.043, S, d + 0.023, 0.047)
-    for name, s, d, S, D in MISATO_FITTINGS:
+    # Genkan: stone paving and the oak step up into the hall.
+    x0, x1, z0, z1 = GENKAN
+    mbox("balcony paving", x0, x1, z0, min(z1, 778.0), 0.002, 0.026)
+    for xx in (-26.86, -26.4):
+        mbox("stone joint", xx, xx + 0.009, z0, 778.0, 0.026, 0.029)
+    mbox("foyer oak", x0, x1, z0 - 0.06, z0, 0.008, 0.07)
+    for x0, x1, z0, z1 in TATAMI:
+        mbox("sage", x0, x1, z0, z1, 0.012, 0.042)
+        n = max(1, round((z1 - z0) / 0.9))
+        for j in range(1, n):
+            zz = z0 + (z1 - z0) * j / n
+            mbox("umber", x0, x1, zz - 0.012, zz + 0.012, 0.043, 0.047)
+        mbox("umber", (x0 + x1) / 2 - 0.012, (x0 + x1) / 2 + 0.012, z0, z1, 0.043, 0.047)
+        for zz in (z0, z1 - 0.03):
+            mbox("umber", x0, x1, zz, zz + 0.03, 0.043, 0.048)
+    for x0, x1, z0, z1 in BATH_TILE:
+        mbox("bath tile", x0, x1, z0, z1, 0.002, 0.018)
+        xx = x0 + 0.5
+        while xx < x1 - 0.1:
+            mbox("stone joint", xx, xx + 0.009, z0, z1, 0.018, 0.021)
+            xx += 0.5
+        zz = z0 + 0.5
+        while zz < z1 - 0.1:
+            mbox("stone joint", x0, x1, zz, zz + 0.009, 0.018, 0.021)
+            zz += 0.5
+    # Living-room rug under the low table.
+    mbox("pale mint", -23.62, -21.18, 773.18, 775.62, 0.012, 0.022)
+    mbox("indigo", -23.5, -21.3, 773.3, 775.5, 0.022, 0.024)
+
+    for name, x0, x1, z0, z1 in MISATO_FITTINGS:
         g.group = "Katsuragi | " + name
-        if name in ("bed", "futon"):
-            base = 0.29 if name == "bed" else 0.05
-            if name == "bed":
-                for a in (s + 0.05, S - 0.13):
-                    for b in (d + 0.05, D - 0.13):
-                        box("foyer oak", a, b, 0, a + 0.08, b + 0.08, base)
-                box("foyer oak", s, d, base - 0.08, S, D, base + 0.025)
-            box("linen", s + 0.022, d + 0.018, base, S - 0.022, D - 0.018, base + 0.12)
-            if name == "bed":
-                box("indigo", s + 0.56, d + 0.02, base + 0.10, S - 0.02, D - 0.02, base + 0.19)
-                box("linen", s + 0.09, d + 0.12, base + 0.11, s + 0.46, D - 0.12, base + 0.23)
-            else:
-                box("pale mint", s + 0.018, d + 0.58, base + 0.10, S - 0.02, D - 0.02, base + 0.19)
-                box("linen", s + 0.13, d + 0.085, base + 0.11, S - 0.13, d + 0.42, base + 0.23)
-        elif name in ("low_table", "dining_table", "vanity", "desk"):
-            top = 0.39 if name == "low_table" else 0.76
-            for a in (s + 0.035, S - 0.09):
-                for b in (d + 0.04, D - 0.09):
-                    box("umber", a, b, 0.03, a + 0.06, b + 0.06, top)
-            box("foyer oak", s, d, top, S, D, top + 0.062)
-            if name == "dining_table":
-                for b in (d - 0.39, D + 0.05):
-                    for a in (s + 0.22, S - 0.63):
-                        box("foyer oak", a, b, 0.43, a + 0.40, b + 0.34, 0.48)
-                        for xx in (a + 0.02, a + 0.335):
-                            for dd in (b + 0.015, b + 0.265):
-                                box("umber", xx, dd, 0.03, xx + 0.045, dd + 0.045, 0.44)
-                        outside = b if b < d else b + 0.31
-                        box("foyer oak", a, outside, 0.51, a + 0.40, outside + 0.035, 0.83)
-        elif name in ("washstand", "sink", "counter"):
-            box("foyer oak" if name == "sink" else "cream", s, d, 0.06, S, D, 0.80)
-            box("porcelain", s - 0.01, d - 0.01, 0.80, S + 0.01, D + 0.01, 0.86)
-            if name != "counter":
-                box("aluminium", s + 0.11, d + 0.12, 0.861, S - 0.12, d + min(0.55, D - d - 0.1), 0.872)
-        elif name in ("fridge", "penpen", "wardrobe"):
-            top = 1.66 if name == "fridge" else 1.42 if name == "penpen" else 1.94
-            box("pale mint" if name != "wardrobe" else "foyer oak", s, d, 0.03, S, D, top)
-            box("anodized", S, d + 0.09, 0.85, S + 0.035, d + 0.15, 1.11)
+        if name == "desk":
+            for a in (x0 + 0.03, x1 - 0.08):
+                for c in (z0 + 0.03, z1 - 0.08):
+                    mbox("umber", a, a + 0.05, c, c + 0.05, 0.03, 0.72)
+            mbox("foyer oak", x0, x1, z0, z1, 0.72, 0.76)
+            mbox("cream", x0 + 0.05, x0 + 0.38, z0 + 0.04, z1 - 0.04, 0.45, 0.70)
+            mbox("indigo", x0 + 0.48, x0 + 0.72, z0 + 0.12, z0 + 0.42, 0.76, 0.79)
+            disk("anodized", x1 - 0.14, z0 + 0.14, 0.76, 0.02, 0.06)
+            g.rod("anodized", P(x1 - 0.14, z0 + 0.14, 0.78), P(x1 - 0.2, z0 + 0.3, 1.12), 0.012)
+            disk("linen", x1 - 0.2, z0 + 0.3, 1.06, 0.1, 0.07, 0.04)
+        elif name == "wardrobe":
+            mbox("foyer oak", x0, x1, z0, z1, 0.03, 1.94)
+            mbox("umber", x1, x1 + 0.01, (z0 + z1) / 2 - 0.005, (z0 + z1) / 2 + 0.005, 0.06, 1.9)
+            for zz in ((z0 + z1) / 2 - 0.08, (z0 + z1) / 2 + 0.06):
+                mbox("anodized", x1 + 0.01, x1 + 0.03, zz, zz + 0.02, 0.85, 1.15)
+        elif name == "washstand":
+            mbox("cream", x0, x1, z0, z1, 0.06, 0.80)
+            mbox("porcelain", x0 - 0.01, x1 + 0.01, z0, z1 + 0.01, 0.80, 0.86)
+            mbox("aluminium", x0 + 0.14, x1 - 0.14, z0 + 0.1, z1 - 0.12, 0.861, 0.872)
+            g.rod("aluminium", P((x0 + x1) / 2, z0 + 0.06, 0.86), P((x0 + x1) / 2, z0 + 0.06, 1.02), 0.016)
+            g.rod("aluminium", P((x0 + x1) / 2, z0 + 0.06, 1.01), P((x0 + x1) / 2, z0 + 0.2, 1.0), 0.013)
+            mbox("anodized", x0 - 0.02, x1 + 0.02, z0, z0 + 0.02, 1.02, 1.80)
+            mbox("glass teal", x0 + 0.02, x1 - 0.02, z0 + 0.02, z0 + 0.03, 1.06, 1.76)
+            for c in (z1 - 0.18,):
+                mbox("kitchen doors", x0 + 0.03, x1 - 0.03, z1, z1 + 0.012, 0.1, 0.76)
+        elif name == "washer":
+            mbox("porcelain", x0, x1, z0, z1, 0.03, 0.86)
+            mbox("aluminium", x0, x1, z0, z1, 0.86, 0.88)
+            g.rod("charcoal", P((x0 + x1) / 2, z1, 0.45), P((x0 + x1) / 2, z1 + 0.025, 0.45), 0.2, sides=24)
+            g.rod("glass teal", P((x0 + x1) / 2, z1 + 0.025, 0.45), P((x0 + x1) / 2, z1 + 0.03, 0.45), 0.15, sides=24)
+            mbox("anodized", x0 + 0.06, x1 - 0.06, z1, z1 + 0.012, 0.74, 0.82)
         elif name == "tub":
-            box("porcelain", s, d, 0.05, S, D, 0.19)
-            for a in (s, S - 0.09):
-                box("porcelain", a, d, 0.19, a + 0.09, D, 0.49)
-            for b in (d, D - 0.09):
-                box("porcelain", s, b, 0.19, S, b + 0.09, 0.49)
+            mbox("porcelain", x0, x1, z0, z1, 0.05, 0.19)
+            for a in (x0, x1 - 0.09):
+                mbox("porcelain", a, a + 0.09, z0, z1, 0.19, 0.55)
+            for c in (z0, z1 - 0.09):
+                mbox("porcelain", x0, x1, c, c + 0.09, 0.19, 0.55)
+            mbox("glass teal", x0 + 0.09, x1 - 0.09, z0 + 0.09, z1 - 0.09, 0.40, 0.41)
+            # Folding lid rolled at one end, and the wall-side shower.
+            for j in range(4):
+                mbox("aluminium", x1 - 0.42 + j * 0.1, x1 - 0.33 + j * 0.1, z0 + 0.05, z1 - 0.05, 0.55, 0.58)
+            g.rod("aluminium", P(-25.08, 782.2, 0.70), P(-24.98, 782.2, 0.70), 0.03)
+            g.rod("rail", P(-25.08, 782.45, 1.05), P(-25.08, 782.45, 1.85), 0.016)
+            g.rod("aluminium", P(-25.08, 782.45, 1.82), P(-24.94, 782.45, 1.80), 0.04, 0.06)
+            g.rod("rail", P(-25.06, 782.2, 0.72), P(-25.06, 782.45, 1.1), 0.01)
+            disk("foyer oak", -24.1, 781.75, 0.0, 0.24, 0.14)
+            disk("foyer oak", -23.75, 781.6, 0.0, 0.18, 0.12, 0.13)
+            mbox("bath tile", -25.12, -25.1, 781.16, 783.84, 0.02, 1.25)
+            mbox("bath tile", -25.12, -23.16, 783.82, 783.84, 0.02, 1.25)
         elif name == "wc":
-            x = EAST - (s + S) * 0.5
-            cy = y - (d + D) * 0.5
-            g.rod("porcelain", (x, cy, h + 0.09), (x, cy, h + 0.42), 0.16, 0.24, 24)
-            g.rod("linen", (x, cy, h + 0.42), (x, cy, h + 0.46), 0.246, sides=24)
-            box("porcelain", s + 0.04, D - 0.20, 0.05, S - 0.04, D, 0.75)
-        elif name == "shoes":
-            box("foyer oak", s, d, 0.04, S, D, 1.03)
-        elif name == "tv":
-            box("foyer oak", s, d, 0.04, S, D, 0.42)
-            box("charcoal", s + 0.01, d + 0.05, 0.43, S - 0.02, D - 0.06, 1.04)
-            box("glass teal", s + 0.024, D - 0.068, 0.54, S - 0.034, D - 0.052, 0.95)
-
-    def at(s, depth, z):
-        return EAST - s, y - depth, h + z
-
-    def disk(mat, s, depth, z, height, radius, top=None):
-        g.rod(mat, at(s, depth, z), at(s, depth, z + height), radius, top, 24)
-
-    # Stainless worktop, cream cabinetry and open crockery shelves on the two runs of the L.
+            x = (x0 + x1) / 2
+            g.rod("porcelain", P(x, 783.36, 0.05), P(x, 783.36, 0.40), 0.16, 0.22, 24)
+            g.rod("linen", P(x, 783.36, 0.40), P(x, 783.36, 0.44), 0.226, sides=24)
+            mbox("porcelain", x0 + 0.04, x1 - 0.04, z1 - 0.20, z1, 0.05, 0.78)
+            mbox("aluminium", x0 + 0.12, x1 - 0.12, z1 - 0.20, z1 - 0.02, 0.78, 0.80)
+            g.rod("aluminium", P(-22.82, 782.6, 0.72), P(-22.74, 782.6, 0.72), 0.018)
+            g.rod("linen", P(-22.83, 782.52, 0.68), P(-22.83, 782.68, 0.68), 0.055, sides=14)
+            mbox("cream", -22.84, -22.0, 783.5, 783.84, 1.55, 1.58)
+    # System kitchen along the back wall (map z 783.84), fridge at the bath-block end, hood over the hob.
     g.group = "Katsuragi | system kitchen"
-    box("porcelain", 0.142, 4.24, 0.84, 2.26, 4.51, 0.887)
-    box("kitchen doors", 0.18, 4.21, 1.57, 2.38, 4.55, 2.54)
-    for s in (0.20, 0.74, 1.28, 1.82):
-        box("cream", s, 4.553, 1.60, s + 0.52, 4.574, 2.50)
-        disk("umber", s + 0.44, 4.585, 1.64, 0.045, 0.022)
-    box("tile grout", 0.105, 4.25, 0.88, 0.139, 6.94, 1.57)
+    back = 783.84
+    mbox("pale mint", -21.82, -21.08, back - 0.72, back - 0.02, 0.03, 1.72)
+    mbox("cream", -21.82, -21.08, back - 0.735, back - 0.72, 1.16, 1.18)
+    mbox("anodized", -21.2, -21.16, back - 0.76, back - 0.735, 0.9, 1.1)
+    mbox("anodized", -21.2, -21.16, back - 0.76, back - 0.735, 1.3, 1.55)
+    mbox("cream", -21.06, -18.16, back - 0.6, back, 0.06, 0.82)
+    mbox("umber", -21.06, -18.16, back - 0.58, back - 0.5, 0.0, 0.06)
+    for j in range(5):
+        a = -21.04 + j * 0.576
+        mbox("kitchen doors", a, a + 0.56, back - 0.62, back - 0.6, 0.1, 0.78)
+        mbox("anodized", a + 0.2, a + 0.36, back - 0.64, back - 0.62, 0.68, 0.705)
+    mbox("aluminium", -21.06, -18.16, back - 0.64, back, 0.82, 0.86)
+    mbox("anodized", -20.55, -19.85, back - 0.52, back - 0.12, 0.861, 0.871)
+    g.rod("aluminium", P(-20.2, back - 0.08, 0.86), P(-20.2, back - 0.08, 1.12), 0.018)
+    g.rod("aluminium", P(-20.2, back - 0.08, 1.11), P(-20.2, back - 0.24, 1.1), 0.015)
+    for x in (-19.05, -18.62):
+        disk("charcoal", x, back - 0.32, 0.86, 0.022, 0.15)
+        disk("anodized", x, back - 0.32, 0.882, 0.016, 0.085)
+    disk("porcelain", -20.92, back - 0.3, 0.86, 0.2, 0.14, 0.15)
+    disk("linen", -20.92, back - 0.3, 1.06, 0.035, 0.155, 0.1)
     for row in range(4):
-        for col in range(16):
-            depth = 4.27 + col * 0.166
-            box(
-                "bath tile", 0.139, depth, 0.899 + row * 0.165, 0.149, depth + 0.158, 1.057 + row * 0.165
-            )
-    for depth in (4.60, 5.17, 5.74, 6.31):
-        box("kitchen doors", 0.846, depth, 0.105, 0.864, depth + 0.53, 0.78)
-        box("anodized", 0.865, depth + 0.12, 0.68, 0.886, depth + 0.30, 0.705)
-    # Burner pair is at the end of the counter opposite the sink.
-    for depth in (6.10, 6.55):
-        disk("charcoal", 0.49, depth, 0.87, 0.022, 0.145)
-        disk("anodized", 0.49, depth, 0.892, 0.022, 0.083)
-    box("aluminium", 0.145, 5.93, 1.78, 0.76, 6.84, 1.875)
-    box("porcelain", 0.16, 6.08, 1.87, 0.56, 6.69, 2.58)
-    for z in (1.35, 1.65):
-        box("cream", 0.18, 4.23, z, 1.46, 4.60, z + 0.046)
-        for j in range(4):
-            disk("porcelain", 0.72, 4.425, z + 0.05 + j * 0.023, 0.024, 0.122 + 0.004 * j)
-    g.rod("aluminium", at(0.40, 4.73, 0.88), at(0.40, 4.73, 1.13), 0.022)
-    g.rod("aluminium", at(0.40, 4.73, 1.12), at(0.54, 4.78, 1.12), 0.020)
-    for z in (0.37, 1.35):
-        box("aluminium", 0.907, 7.10, z, 0.942, 7.30, z + 0.024)
-    box("porcelain", 0.20, 7.09, 1.68, 0.83, 7.80, 2.08)
-    box("glass teal", 0.829, 7.18, 1.74, 0.842, 7.68, 2.005)
-    disk("porcelain", 1.83, 4.79, 0.866, 0.19, 0.145, 0.165)
-    disk("linen", 1.83, 4.79, 1.056, 0.042, 0.165, 0.11)
-
-    g.group = "Katsuragi | tableware"
-    for s, depth in ((2.76, 6.03), (3.89, 6.46)):
-        disk("porcelain", s, depth, 0.824, 0.019, 0.165)
-        disk("porcelain", s, depth, 0.843, 0.067, 0.086, 0.118)
-        for dx in (0, 0.026):
-            g.rod(
-                "umber",
-                at(s - 0.17 + dx, depth + 0.15, 0.839),
-                at(s + 0.09 + dx, depth + 0.22, 0.839),
-                0.008,
-                sides=8,
-            )
-    box("table lacquer", 3.13, 6.18, 0.824, 3.49, 6.39, 0.854)
-    disk("umber", 3.25, 6.28, 0.854, 0.132, 0.042, 0.036)
-    disk("charcoal", 3.25, 6.28, 0.986, 0.037, 0.036)
-    disk("porcelain", 3.39, 6.29, 0.855, 0.082, 0.033)
-    disk("porcelain", 2.67, 6.46, 0.825, 0.094, 0.042, 0.051)
-    g.group = "Katsuragi | bath fittings"
-    for s in (4.84, 5.20):
-        g.rod("aluminium", at(s, 9.75, 0.66), at(s, 9.65, 0.66), 0.029)
-    g.rod("aluminium", at(5.03, 9.716, 0.84), at(5.03, 9.54, 0.79), 0.026)
-    g.rod("rail", at(5.44, 9.744, 1.10), at(5.44, 9.744, 1.83), 0.019)
-    g.rod("aluminium", at(5.44, 9.744, 1.80), at(5.44, 9.57, 1.77), 0.047, 0.066)
-    for length in (0.0, 0.26):
-        box("aluminium", 2.812, 9.14 + length, 1.14, 2.842, 9.18 + length, 1.20)
-    g.rod("rail", at(2.827, 9.15, 1.165), at(2.827, 9.43, 1.165), 0.014)
-    box("linen", 2.832, 9.18, 0.94, 2.851, 9.40, 1.18)
+        for col in range(18):
+            x = -21.05 + col * 0.161
+            if x + 0.153 > -18.16:
+                break
+            mbox("bath tile", x, x + 0.153, back - 0.012, back - 0.002, 0.88 + row * 0.16, 1.03 + row * 0.16)
+    mbox("kitchen doors", -21.06, -19.32, back - 0.36, back, 1.52, 2.30)
+    for j in range(3):
+        a = -21.04 + j * 0.575
+        mbox("cream", a, a + 0.56, back - 0.38, back - 0.36, 1.55, 2.27)
+        disk("umber", a + 0.48, back - 0.385, 1.6, 0.0, 0.02)
+    mbox("aluminium", -19.3, -18.16, back - 0.52, back, 1.62, 1.76)
+    mbox("aluminium", -19.1, -18.36, back - 0.3, back, 1.76, 2.30)
+    mbox("cream", -21.06, -19.32, back - 0.3, back, 1.30, 1.33)
+    for j in range(4):
+        disk("porcelain", -20.7 + j * 0.13, back - 0.15, 1.33, 0.09, 0.05, 0.06)
     g.group = "Katsuragi | dining light"
-    disk("aluminium", 3.24, 5.72, 3.52, 0.045, 0.33)
-    disk("entry light", 3.24, 5.72, 3.46, 0.06, 0.30, 0.327)
-    # Three moving-day boxes against the left jamb leave the approach and the threshold clear.
+    disk("aluminium", -20.0, 780.5, 3.40, 0.045, 0.33)
+    disk("entry light", -20.0, 780.5, 3.34, 0.06, 0.30, 0.327)
+    g.rod("rail", P(-20.0, 780.5, 3.445), P(-20.0, 780.5, height), 0.008)
+    # Moving-day cartons against the genkan's west wall, clear of the entry door block.
     g.group = "Katsuragi | cartons"
-    for j, (dx, dy, width, depth) in enumerate(
-        ((0, 0, 0.39, 0.28), (0.012, 0.012, 0.36, 0.26), (0.04, 0.018, 0.31, 0.24))
-    ):
-        x = SIDE_AXIS - 0.96 + dx
-        yy = DOOR_N - 0.397 + dy
-        z = h - 0.015 + j * 0.27
-        g.box("carton", x, yy, z, x + width, yy + depth, z + 0.265)
-        g.box(
-            "packing tape",
-            x + width * 0.42,
-            yy - 0.002,
-            z + 0.11,
-            x + width * 0.58,
-            yy + depth + 0.002,
-            z + 0.268,
-        )
+    for j, (dx, dz, width, depth) in enumerate(((0, 0, 0.30, 0.38), (0.012, 0.012, 0.28, 0.36), (0.02, 0.03, 0.25, 0.3))):
+        x = -27.31 + dx
+        zz = 777.12 + dz
+        z = -0.015 + j * 0.27
+        mbox("carton", x, x + width, zz, zz + depth, z, z + 0.265)
+        mbox("packing tape", x - 0.002, x + width + 0.002, zz + depth * 0.42, zz + depth * 0.58, z + 0.11, z + 0.268)
 
 
 def entrance_lettering(g):
@@ -1364,7 +1407,7 @@ def entrance_lettering(g):
     sign(
         "Apartment 11-A-2",
         "11-A-2  葛城",
-        (SIDE_AXIS, DOOR_N - 0.105, floor_z(MISATO_FLOOR) + 2.604),
+        (ENTRY_CENTERS[-1], DOOR_N - 0.105, floor_z(MISATO_FLOOR) + 2.604),
         (0, -1, 0),
         0.048,
         "umber",
