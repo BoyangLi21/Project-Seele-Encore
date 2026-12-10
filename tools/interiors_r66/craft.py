@@ -370,6 +370,8 @@ def export():
 
     from ward_finishes import export as ward_finishes
     ward_finishes(ASSETS)
+    from ward_room_art import export as ward_room_art
+    ward_room_art(ASSETS)
 
 furniture()
 from detail import populate

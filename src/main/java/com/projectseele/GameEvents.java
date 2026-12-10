@@ -326,8 +326,11 @@ public class GameEvents
         ServerLevel geofront = player.server.getLevel(FacilitySchemaV2.DIMENSION);
         if (!fresh || geofront == null || player.isPassenger()) return;
         BlockPos home = BlockPos.containing(HOME_X, HOME_Y, HOME_Z);
+        // The revised building and earlier saves have different floor heights.
+        if (geofront.getBlockState(new BlockPos(-24, 167, 775)).is(com.projectseele.registry.ModBlocks.APARTMENT_BED.get()))
+            home = new BlockPos(-25, 167, 776);
         player.setRespawnPosition(geofront.dimension(), home, HOME_YAW, true, false);
-        player.teleportTo(geofront, HOME_X, HOME_Y, HOME_Z, HOME_YAW, 0.0F);
+        player.teleportTo(geofront, home.getX() + 0.5, home.getY(), home.getZ() + 0.5, HOME_YAW, 0.0F);
         ProjectSeele.LOGGER.info("New player {} starts in apartment 11-A-2", player.getGameProfile().getName());
     }
 

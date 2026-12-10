@@ -89,6 +89,7 @@ public class ClientEvents
                 NervCarrierPlatformRenderer::new);
         event.registerEntityRenderer(ModEntities.NERV_LIFT_CABIN.get(),
                 NervCarrierPlatformRenderer::new);
+        event.registerEntityRenderer(ModEntities.CLINICAL_REST.get(), NervCommandSeatRenderer::new);
         event.registerEntityRenderer(ModEntities.NERV_COMMAND_SEAT.get(),
                 NervCommandSeatRenderer::new);
         event.registerEntityRenderer(ModEntities.PILOT_REST_SEAT_R47.get(),
