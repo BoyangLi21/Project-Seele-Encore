@@ -399,7 +399,7 @@ def main():
     p.add_argument('--out', type=Path, required=True)
     a = p.parse_args()
     a.out = a.out.resolve()
-    assert any(a.out.is_relative_to(Path(p)) for p in ('F:/eva/.claude/r63-pack-work', 'D:/eva-r66-pack')), 'test copies live in a pack work folder'
+    assert any(a.out.is_relative_to(Path(p)) for p in ('F:/eva/.claude/r63-pack-work', 'D:/eva-r66-pack', 'D:/eva-impact-pack')), 'test copies live in a pack work folder'
     if a.step == 'prepare':
         prepare(a)
         return
