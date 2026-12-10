@@ -297,8 +297,10 @@ def preflight(folder, grouped, allow_block_entities):
 
 
 # Project block entities a row may give (the block's own state machine, no data needed): the NERV staff gate's lower
-# half ticks its lane from its block entity, so a gate written without one would never open.
-PROJECT_ENTITIES = {'projectseele:nerv_staff_gate', 'projectseele:umbilical_pylon', 'projectseele:period_fixture'}
+# half ticks its lane from its block entity, so a gate written without one would never open. The Comfort 17 oven holds
+# its furnace inventory in one.
+PROJECT_ENTITIES = {'projectseele:nerv_staff_gate', 'projectseele:umbilical_pylon', 'projectseele:period_fixture',
+                    'projectseele:comfort17_furnace'}
 # These blocks use a different registry ID for the entity holding their renderer or display data.
 FURNISHING_ENTITIES = {
     'minecraft:bed': {'minecraft:' + color + '_bed' for color in

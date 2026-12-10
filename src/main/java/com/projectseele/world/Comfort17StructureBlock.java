@@ -30,11 +30,15 @@ public final class Comfort17StructureBlock extends Block {
     @Override public net.minecraft.world.InteractionResult use(BlockState state, net.minecraft.world.level.Level level,
             BlockPos pos, net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand,
             net.minecraft.world.phys.BlockHitResult hit) {
-        if (level.getBlockState(pos.below()).is(net.minecraft.world.level.block.Blocks.FURNACE)) {
+        if (level.getBlockState(pos.below()).getBlock() instanceof net.minecraft.world.level.block.AbstractFurnaceBlock) {
             if (!level.isClientSide) player.openMenu(level.getBlockState(pos.below()).getMenuProvider(level,pos.below()));
             return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
         }
         return net.minecraft.world.InteractionResult.PASS;
+    }
+
+    static VoxelShape shapeAt(BlockPos pos) {
+        return Geometry.at(pos);
     }
 
     @Override public RenderShape getRenderShape(BlockState state) {

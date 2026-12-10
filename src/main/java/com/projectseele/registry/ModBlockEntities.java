@@ -35,4 +35,6 @@ public final class ModBlockEntities
             BLOCK_ENTITY_TYPES.register("period_fixture",()->BlockEntityType.Builder.of(com.projectseele.world.PeriodFixtureBlockEntity::new,ModBlocks.PERIOD_FIXTURE.get()).build(null));
     public static final RegistryObject<BlockEntityType<com.projectseele.world.WallArtworkBlockEntity>> WALL_ARTWORK=
             BLOCK_ENTITY_TYPES.register("wall_artwork",()->BlockEntityType.Builder.of(com.projectseele.world.WallArtworkBlockEntity::new,ModBlocks.WALL_ARTWORK.get()).build(null));
+    public static final RegistryObject<BlockEntityType<com.projectseele.world.Comfort17FurnaceBlockEntity>> COMFORT17_FURNACE=
+            BLOCK_ENTITY_TYPES.register("comfort17_furnace",()->BlockEntityType.Builder.of(com.projectseele.world.Comfort17FurnaceBlockEntity::new,ModBlocks.COMFORT17_FURNACE.get()).build(null));
 }

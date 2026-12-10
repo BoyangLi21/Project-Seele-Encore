@@ -229,6 +229,9 @@ public final class ModBlocks
     public static final RegistryObject<Block> COMFORT17_STRUCTURE = BLOCKS.register("comfort17_structure",
             () -> new com.projectseele.world.Comfort17StructureBlock(BlockBehaviour.Properties.copy(Blocks.SMOOTH_QUARTZ)
                     .dynamicShape().noOcclusion().noLootTable()));
+    public static final RegistryObject<Block> COMFORT17_FURNACE = BLOCKS.register("comfort17_furnace",
+            () -> new com.projectseele.world.Comfort17FurnaceBlock(BlockBehaviour.Properties.copy(Blocks.SMOOTH_QUARTZ)
+                    .dynamicShape().noOcclusion().noLootTable()));
 
     public static final RegistryObject<Block> RESIDENTIAL_FIXTURE = BLOCKS.register("residential_fixture",
             () -> new com.projectseele.world.ResidentialFixture(BlockBehaviour.Properties.copy(Blocks.WHITE_CONCRETE)

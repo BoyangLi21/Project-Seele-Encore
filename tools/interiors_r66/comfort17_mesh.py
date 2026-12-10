@@ -41,6 +41,10 @@ from comfort17_layout import (
     LOBBY_X,
     MISATO_WALLS,
     MISATO_FITTINGS,
+    WINDOW_SPLITS,
+    BALCONY_DOORS,
+    VERANDAH_PASS,
+    katsuragi_outline,
     floor_z,
     flat_outline,
     front,
@@ -418,6 +422,25 @@ def terrace_table(g, x, y, z):
         g.rod("rail", (x, y, z + 0.085), (x + 0.28 * cos(a), y + 0.28 * sin(a), z + 0.035), 0.022)
 
 
+def patio_chair(g, x, y, z, toward):
+    """Folding slatted chair; toward is +1 or -1, the side of x the sitter faces."""
+    b = g.box
+    w = 0.21
+    for dx in (-w + 0.02, w - 0.02):
+        for dy in (-w + 0.02, w - 0.02):
+            g.rod("anodized", (x + dx, y + dy, z + 0.02), (x + dx, y + dy, z + 0.44), 0.012, sides=8)
+    for j in range(4):
+        a = x - w + j * 0.105
+        b("foyer oak", a + 0.005, y - w, z + 0.44, a + 0.1, y + w, z + 0.465)
+    back = x - toward * (w - 0.01)
+    g.rod("anodized", (back, y - w + 0.02, z + 0.44), (back - toward * 0.04, y - w + 0.02, z + 0.86), 0.012, sides=8)
+    g.rod("anodized", (back, y + w - 0.02, z + 0.44), (back - toward * 0.04, y + w - 0.02, z + 0.86), 0.012, sides=8)
+    for j in range(3):
+        zz = z + 0.58 + j * 0.1
+        lo, hi = sorted((back - toward * 0.012, back - toward * 0.035))
+        b("foyer oak", lo, y - w, zz, hi, y + w, zz + 0.07)
+
+
 def lounger(g, x, y, z):
     """Teak sun lounger parallel to the glass: slatted bed on a frame, raised back at the west end,
     a two-part cushion, a folded towel and a small side tray. x is the west end, y the centre line."""
@@ -608,12 +631,13 @@ def perimeter_slab(g, k, h, z0, z1, mat, north):
             b(mat, a, cut, h + z0, A, COURT_N, h + z1)
 
 
-def windows(g, x, X, y, h, H):
+def windows(g, x, X, y, h, H, split=None):
     b = g.box
     groups = 2 if X - x > 10 else 1
-    for j in range(groups):
-        a = x + j * (X - x) / groups
-        end = x + (j + 1) * (X - x) / groups
+    ranges = [(x + j * (X - x) / groups, x + (j + 1) * (X - x) / groups) for j in range(groups)]
+    if split is not None:
+        ranges = [(x, split), (split, X)]
+    for a, end in ranges:
         lo = a + 0.64
         hi = end - 0.67
         head = min(2.66, H - 0.29)
@@ -651,15 +675,17 @@ def facade(g):
             b("rose edge", x + 0.06, y - 0.28, h + 0.91, X - 0.06, y + 0.048, h + 0.977)
             if not upper:
                 b("podium plaster", x, -0.22, h + H - 0.55, X, 0.018, h + H - 0.16)
-            windows(g, x, X, glazing_line(k), h, H)
+            katsuragi = k == MISATO_FLOOR and not g.south
+            windows(g, x, X, glazing_line(k), h, H, WINDOW_SPLITS.get(i) if katsuragi else None)
             # Balcony door: the leaf is one map block; frame it and keep the glazing above as a transom.
-            cx = (x + X) / 2 + (2.5 if X - x > 10 else 0.5)
-            if (k, i) == (MISATO_FLOOR, MISATO_UNIT) and not g.south:
-                cx = 20.5
+            centres = ((x + X) / 2 + (2.5 if X - x > 10 else 0.5),)
+            if katsuragi and i in BALCONY_DOORS:
+                centres = BALCONY_DOORS[i]
             gl = glazing_line(k)
-            for a in (cx - 0.56, cx + 0.5):
-                b("anodized", a, gl - 0.10, h + 0.055, a + 0.06, gl + 0.10, h + 2.115)
-            b("anodized", cx - 0.56, gl - 0.10, h + 2.055, cx + 0.56, gl + 0.10, h + 2.115)
+            for cx in centres:
+                for a in (cx - 0.56, cx + 0.5):
+                    b("anodized", a, gl - 0.10, h + 0.055, a + 0.06, gl + 0.10, h + 2.115)
+                b("anodized", cx - 0.56, gl - 0.10, h + 2.055, cx + 0.56, gl + 0.10, h + 2.115)
             if not upper and (k * 3 + i + (1 if g.south else 0)) % 7 == 0:
                 plant(g, x + 0.85, -0.68, h + 0.054, 0.87, k * 19 + i)
         for i, x in enumerate(EDGES):
@@ -668,12 +694,16 @@ def facade(g):
             thick = 0.205 if major else 0.118
             if upper:
                 inside = e - DECK - 0.045 if x not in (WEST, EAST) else -9.8
-                g.profile(
-                    "terracotta",
-                    x - thick,
-                    x + thick,
-                    [(inside, h), (e + 0.13, h), (e + 0.13 - RETREAT, h + H), (inside, h + H)],
-                )
+                outline = [(inside, h), (e + 0.13, h), (e + 0.13 - RETREAT, h + H), (inside, h + H)]
+                if k == MISATO_FLOOR and not g.south and x == SPANS[MISATO_UNIT][0]:
+                    # Katsuragi's verandah runs through this divider: a glass-side strip, an outer wedge under the
+                    # rake and the full fin above head height, each convex so that its collision is exact.
+                    near, far, top = VERANDAH_PASS
+                    rake = e + 0.13 - RETREAT * top / H
+                    outline = [(inside, h + top), (rake, h + top), (e + 0.13 - RETREAT, h + H), (inside, h + H)]
+                    g.profile("terracotta", x - thick, x + thick, [(inside, h), (near, h), (near, h + top), (inside, h + top)])
+                    g.profile("terracotta", x - thick, x + thick, [(far, h), (e + 0.13, h), (rake, h + top), (far, h + top)])
+                g.profile("terracotta", x - thick, x + thick, outline)
             else:
                 b(
                     "side plaster" if major else "podium plaster",
@@ -729,16 +759,22 @@ def outdoor_fittings(g):
             seed = k * 100 + i + (640 if g.south else 0)
             rng = Random(seed)
             if (k, i) == (MISATO_FLOOR, MISATO_UNIT) and not g.south:
-                # The terrace door is map x -22..-21 (local 4..5): the lounger runs along the west end, the table
-                # and greenery sit east of the door, and the strip in front of the door stays clear.
-                lounger(g, x + 0.28, e - 1.78, h)
-                terrace_table(g, x + 6.62, e - 1.62, h)
-                for px, py, height in (
-                    (2.62, 0.88, 1.08),
-                    (3.38, 2.62, 0.86),
-                    (7.6, 0.82, 1.36),
-                    (7.52, 2.5, 0.9),
-                ):
+                # East verandah: the laundry rack outside Shinji's room, greenery at the parapet; the strip in front
+                # of the living-room door (local 2..3) and the pass through the divider (local 0, map z 770.3..771.65)
+                # stay clear.
+                rack(g, x + 4.6, e - 1.0, h, seed)
+                hanging(g, "pale mint", x + 5.2, e - 0.343, h + 0.93, 1.02, 0.83, seed * 0.12)
+                for px, py, height in ((0.95, 0.75, 1.2), (3.55, 0.6, 0.95), (7.45, 0.75, 1.05)):
+                    plant(g, x + px, e - py, h, height, seed + int(px * 10))
+            elif (k, i) == (MISATO_FLOOR, MISATO_UNIT - 1) and not g.south:
+                # West verandah: the summer bed outside Misato's room beside her door (local 1..2), the round table
+                # and two chairs off the living-room door (local 5..6), plants at the parapet.
+                lounger(g, x + 2.1, e - 1.78, h)
+                terrace_table(g, x + 6.9, e - 1.62, h)
+                patio_chair(g, x + 6.35, e - 1.62, h, 1)
+                patio_chair(g, x + 7.45, e - 1.62, h, -1)
+                hanging(g, "pink", x + 3.4, e - 0.343, h + 0.93, 1.02, 0.83, seed * 0.12)
+                for px, py, height in ((0.55, 0.75, 1.0), (5.6, 0.75, 0.85)):
                     plant(g, x + px, e - py, h, height, seed + int(px * 10))
             else:
                 if (seed + i) % 5 != 1:
@@ -768,6 +804,8 @@ def walls_and_doors(g):
         jog = partition_jog(k)
         g.group = f"Flats | {k:02d} party walls"
         for x, inner in zip(EDGES[1:-1], INNER[1:-1]):
+            if k == MISATO_FLOOR and not g.south and x == SPANS[MISATO_UNIT][0]:
+                continue  # 11-A-2 and the empty flat beside it are one dwelling; misato_interior draws its walls
             b("cream", x - 0.075, jog, h + 0.035, x + 0.075, face + 0.02, h + H - 0.12)
             b(
                 "cream",
@@ -782,11 +820,15 @@ def walls_and_doors(g):
         # The entire courtyard-facing wall is on this one line, including both end flats.
         # A northbound walker reaches the east end door with the courtyard on the left.
         # Openings are exactly the door block; the frame and lintel sit outside it.
-        openings = [(x - 0.5, x + 0.5) for x in ENTRY_CENTERS]
+        # The empty flat beside 11-A-2 is part of the Katsuragi flat: its doorway is walled up.
+        sealed = MISATO_UNIT - 1 if k == MISATO_FLOOR and not g.south else None
+        openings = [(x - 0.5, x + 0.5) for i, x in enumerate(ENTRY_CENTERS) if i != sealed]
         g.group = f"Gallery | {k:02d} door walls"
         for a, z in panels(-DOOR_X, DOOR_X, openings):
             b("gallery wall", a, DOOR_N - 0.08, h + 0.035, z, DOOR_N + 0.08, h + H - 0.12)
         for i, center in enumerate(ENTRY_CENTERS):
+            if i == sealed:
+                continue
             g.group = f"Gallery | {k:02d} door walls"
             b(
                 "gallery wall",
@@ -1199,8 +1241,15 @@ def ground_lobby(g):
             b("side plaster", a - 0.20, y, 0.03, a + 0.20, y + 0.40, 3.87)
 
 
+# The kitchen fittings are authored against the old back wall (map z 783.84, end wall x -18.2) and mirrored onto the
+# gallery wall behind Misato's room (z 778.02, the neighbour's west wall x -34.525).
+KITCHEN_MIRROR, KITCHEN_SHIFT = -52.725, 5.82
+
+
 def misato_interior(g):
-    """Katsuragi 11-A-2 on the map grid: genkan, hall, LDK, Shinji's and Misato's rooms, washroom, bath and WC.
+    """Katsuragi 11-A-2 with the neighbouring flat, after the original plan turned a quarter left: genkan with getabako
+    and pipe space, dining table and system kitchen, living room, Misato's Japanese room, Shinji's western room, the wet
+    block off the hall, and Asuka's room across a short corridor from Shinji's.
     Coordinates below are map x/z; heights are above the finished floor (map y 167)."""
     h = floor_z(MISATO_FLOOR) + 0.055
 
@@ -1235,17 +1284,19 @@ def misato_interior(g):
             for j0, j1 in ((a0 - 0.065, a0), (a1, a1 + 0.065)):
                 run(axis, c, j0, j1, 0.0, 2.065, "foyer oak", 0.105)
             run(axis, c, a0 - 0.065, a1 + 0.065, 2.0, 2.065, "foyer oak", 0.105)
-    outline = flat_outline(MISATO_FLOOR, MISATO_UNIT)
-    verts = [(x, yy, h - 0.012) for x, yy in outline]
+    outline = katsuragi_outline()
+    # Flush with the slab top (floor_z + 0.035): the later oak face wins the coplanar pair in the exporter.
+    verts = [(x, yy, h - 0.020) for x, yy in outline]
     g.piece(verts, [tuple(range(len(verts)))], "foyer oak")
     # Genkan: stone paving and the oak step up into the hall.
     x0, x1, z0, z1 = GENKAN
-    mbox("balcony paving", x0, x1, z0, min(z1, 778.0), 0.002, 0.026)
-    for xx in (-26.86, -26.4):
+    mbox("balcony paving", x0, x1, z0, min(z1, 778.0), -0.020, 0.026)
+    for xx in (-26.65, -26.3):
         mbox("stone joint", xx, xx + 0.009, z0, 778.0, 0.026, 0.029)
-    mbox("foyer oak", x0, x1, z0 - 0.06, z0, 0.008, 0.07)
+    # The step up into the hall runs along the genkan's east side; the getabako stands on its north wall.
+    mbox("foyer oak", x1, x1 + 0.06, z0, z1, 0.008, 0.07)
     for x0, x1, z0, z1 in TATAMI:
-        mbox("sage", x0, x1, z0, z1, 0.012, 0.042)
+        mbox("sage", x0, x1, z0, z1, -0.020, 0.042)
         n = max(1, round((z1 - z0) / 0.9))
         for j in range(1, n):
             zz = z0 + (z1 - z0) * j / n
@@ -1254,7 +1305,7 @@ def misato_interior(g):
         for zz in (z0, z1 - 0.03):
             mbox("umber", x0, x1, zz, zz + 0.03, 0.043, 0.048)
     for x0, x1, z0, z1 in BATH_TILE:
-        mbox("bath tile", x0, x1, z0, z1, 0.002, 0.018)
+        mbox("bath tile", x0, x1, z0, z1, -0.020, 0.018)
         xx = x0 + 0.5
         while xx < x1 - 0.1:
             mbox("stone joint", xx, xx + 0.009, z0, z1, 0.018, 0.021)
@@ -1263,9 +1314,11 @@ def misato_interior(g):
         while zz < z1 - 0.1:
             mbox("stone joint", x0, x1, zz, zz + 0.009, 0.018, 0.021)
             zz += 0.5
-    # Living-room rug under the low table.
-    mbox("pale mint", -23.62, -21.18, 773.18, 775.62, 0.012, 0.022)
-    mbox("indigo", -23.5, -21.3, 773.3, 775.5, 0.022, 0.024)
+    # Living-room rug under the low table, a plain rug in Shinji's western room and a pink one in Asuka's.
+    mbox("pale mint", -27.35, -24.65, 772.38, 774.6, -0.020, 0.022)
+    mbox("indigo", -27.23, -24.77, 772.5, 774.48, 0.022, 0.024)
+    mbox("dove", -21.15, -19.25, 772.3, 774.6, -0.020, 0.016)
+    mbox("pink", -21.0, -18.7, 778.5, 781.6, -0.020, 0.016)
 
     for name, x0, x1, z0, z1 in MISATO_FITTINGS:
         g.group = "Katsuragi | " + name
@@ -1279,11 +1332,6 @@ def misato_interior(g):
             disk("anodized", x1 - 0.14, z0 + 0.14, 0.76, 0.02, 0.06)
             g.rod("anodized", P(x1 - 0.14, z0 + 0.14, 0.78), P(x1 - 0.2, z0 + 0.3, 1.12), 0.012)
             disk("linen", x1 - 0.2, z0 + 0.3, 1.06, 0.1, 0.07, 0.04)
-        elif name == "wardrobe":
-            mbox("foyer oak", x0, x1, z0, z1, 0.03, 1.94)
-            mbox("umber", x1, x1 + 0.01, (z0 + z1) / 2 - 0.005, (z0 + z1) / 2 + 0.005, 0.06, 1.9)
-            for zz in ((z0 + z1) / 2 - 0.08, (z0 + z1) / 2 + 0.06):
-                mbox("anodized", x1 + 0.01, x1 + 0.03, zz, zz + 0.02, 0.85, 1.15)
         elif name == "washstand":
             mbox("cream", x0, x1, z0, z1, 0.06, 0.80)
             mbox("porcelain", x0 - 0.01, x1 + 0.01, z0, z1 + 0.01, 0.80, 0.86)
@@ -1314,7 +1362,7 @@ def misato_interior(g):
             g.rod("rail", P(-25.08, 782.45, 1.05), P(-25.08, 782.45, 1.85), 0.016)
             g.rod("aluminium", P(-25.08, 782.45, 1.82), P(-24.94, 782.45, 1.80), 0.04, 0.06)
             g.rod("rail", P(-25.06, 782.2, 0.72), P(-25.06, 782.45, 1.1), 0.01)
-            disk("foyer oak", -24.1, 781.75, 0.0, 0.24, 0.14)
+            disk("foyer oak", -23.55, 782.05, 0.0, 0.24, 0.14)
             disk("foyer oak", -23.75, 781.6, 0.0, 0.18, 0.12, 0.13)
             mbox("bath tile", -25.12, -25.1, 781.16, 783.84, 0.02, 1.25)
             mbox("bath tile", -25.12, -23.16, 783.82, 783.84, 0.02, 1.25)
@@ -1327,56 +1375,250 @@ def misato_interior(g):
             g.rod("aluminium", P(-22.82, 782.6, 0.72), P(-22.74, 782.6, 0.72), 0.018)
             g.rod("linen", P(-22.83, 782.52, 0.68), P(-22.83, 782.68, 0.68), 0.055, sides=14)
             mbox("cream", -22.84, -22.0, 783.5, 783.84, 1.55, 1.58)
-    # System kitchen along the back wall (map z 783.84), fridge at the bath-block end, hood over the hob.
+    katsuragi_joinery(g, mbox, disk, P, height)
+    # System kitchen behind Misato's room on the gallery wall (map z 778.02): the hob at the west wall with the utensil
+    # rail, the fridge at the dining-room end. Authored in the old back-wall frame and mirrored into place.
     g.group = "Katsuragi | system kitchen"
     back = 783.84
-    mbox("pale mint", -21.82, -21.08, back - 0.72, back - 0.02, 0.03, 1.72)
-    mbox("cream", -21.82, -21.08, back - 0.735, back - 0.72, 1.16, 1.18)
-    mbox("anodized", -21.2, -21.16, back - 0.76, back - 0.735, 0.9, 1.1)
-    mbox("anodized", -21.2, -21.16, back - 0.76, back - 0.735, 1.3, 1.55)
-    mbox("cream", -21.06, -18.16, back - 0.6, back, 0.06, 0.82)
-    mbox("umber", -21.06, -18.16, back - 0.58, back - 0.5, 0.0, 0.06)
+
+    def KX(x):
+        return KITCHEN_MIRROR - x
+
+    def kbox(mat, x0, x1, z0, z1, lo, hi):
+        mbox(mat, KX(x1), KX(x0), z0 - KITCHEN_SHIFT, z1 - KITCHEN_SHIFT, lo, hi)
+
+    def kdisk(mat, x, z, up, height, radius, top=None):
+        disk(mat, KX(x), z - KITCHEN_SHIFT, up, height, radius, top)
+
+    def KP(x, z, up):
+        return P(KX(x), z - KITCHEN_SHIFT, up)
+
+    kbox("pale mint", -21.82, -21.08, back - 0.72, back - 0.02, 0.03, 1.72)
+    kbox("cream", -21.82, -21.08, back - 0.735, back - 0.72, 1.16, 1.18)
+    kbox("anodized", -21.2, -21.16, back - 0.76, back - 0.735, 0.9, 1.1)
+    kbox("anodized", -21.2, -21.16, back - 0.76, back - 0.735, 1.3, 1.55)
+    kbox("cream", -21.06, -18.16, back - 0.6, back, 0.06, 0.82)
+    kbox("umber", -21.06, -18.16, back - 0.58, back - 0.5, 0.0, 0.06)
     for j in range(5):
         a = -21.04 + j * 0.576
-        mbox("kitchen doors", a, a + 0.56, back - 0.62, back - 0.6, 0.1, 0.78)
-        mbox("anodized", a + 0.2, a + 0.36, back - 0.64, back - 0.62, 0.68, 0.705)
-    mbox("aluminium", -21.06, -18.16, back - 0.64, back, 0.82, 0.86)
-    mbox("anodized", -20.55, -19.85, back - 0.52, back - 0.12, 0.861, 0.871)
-    g.rod("aluminium", P(-20.2, back - 0.08, 0.86), P(-20.2, back - 0.08, 1.12), 0.018)
-    g.rod("aluminium", P(-20.2, back - 0.08, 1.11), P(-20.2, back - 0.24, 1.1), 0.015)
+        kbox("kitchen doors", a, a + 0.56, back - 0.62, back - 0.6, 0.1, 0.78)
+        kbox("anodized", a + 0.2, a + 0.36, back - 0.64, back - 0.62, 0.68, 0.705)
+    kbox("aluminium", -21.06, -18.16, back - 0.64, back, 0.82, 0.86)
+    kbox("anodized", -20.55, -19.85, back - 0.52, back - 0.12, 0.861, 0.871)
+    g.rod("aluminium", KP(-20.2, back - 0.08, 0.86), KP(-20.2, back - 0.08, 1.12), 0.018)
+    g.rod("aluminium", KP(-20.2, back - 0.08, 1.11), KP(-20.2, back - 0.24, 1.1), 0.015)
     for x in (-19.05, -18.62):
-        disk("charcoal", x, back - 0.32, 0.86, 0.022, 0.15)
-        disk("anodized", x, back - 0.32, 0.882, 0.016, 0.085)
-    disk("porcelain", -20.92, back - 0.3, 0.86, 0.2, 0.14, 0.15)
-    disk("linen", -20.92, back - 0.3, 1.06, 0.035, 0.155, 0.1)
+        kdisk("charcoal", x, back - 0.32, 0.86, 0.022, 0.15)
+        kdisk("anodized", x, back - 0.32, 0.882, 0.016, 0.085)
+    kdisk("porcelain", -20.92, back - 0.3, 0.86, 0.2, 0.14, 0.15)
+    kdisk("linen", -20.92, back - 0.3, 1.06, 0.035, 0.155, 0.1)
     for row in range(4):
         for col in range(18):
             x = -21.05 + col * 0.161
             if x + 0.153 > -18.16:
                 break
-            mbox("bath tile", x, x + 0.153, back - 0.012, back - 0.002, 0.88 + row * 0.16, 1.03 + row * 0.16)
-    mbox("kitchen doors", -21.06, -19.32, back - 0.36, back, 1.52, 2.30)
+            kbox("bath tile", x, x + 0.153, back - 0.012, back - 0.002, 0.88 + row * 0.16, 1.03 + row * 0.16)
+    kbox("kitchen doors", -21.06, -19.32, back - 0.36, back, 1.52, 2.30)
     for j in range(3):
         a = -21.04 + j * 0.575
-        mbox("cream", a, a + 0.56, back - 0.38, back - 0.36, 1.55, 2.27)
-        disk("umber", a + 0.48, back - 0.385, 1.6, 0.0, 0.02)
-    mbox("aluminium", -19.3, -18.16, back - 0.52, back, 1.62, 1.76)
-    mbox("aluminium", -19.1, -18.36, back - 0.3, back, 1.76, 2.30)
-    mbox("cream", -21.06, -19.32, back - 0.3, back, 1.30, 1.33)
+        kbox("cream", a, a + 0.56, back - 0.38, back - 0.36, 1.55, 2.27)
+        kdisk("umber", a + 0.48, back - 0.385, 1.6, 0.0, 0.02)
+    kbox("aluminium", -19.3, -18.16, back - 0.52, back, 1.62, 1.76)
+    kbox("aluminium", -19.1, -18.36, back - 0.3, back, 1.76, 2.30)
+    kbox("cream", -21.06, -19.32, back - 0.3, back, 1.30, 1.33)
     for j in range(4):
-        disk("porcelain", -20.7 + j * 0.13, back - 0.15, 1.33, 0.09, 0.05, 0.06)
+        kdisk("porcelain", -20.7 + j * 0.13, back - 0.15, 1.33, 0.09, 0.05, 0.06)
     g.group = "Katsuragi | dining light"
-    disk("aluminium", -20.0, 780.5, 3.40, 0.045, 0.33)
-    disk("entry light", -20.0, 780.5, 3.34, 0.06, 0.30, 0.327)
-    g.rod("rail", P(-20.0, 780.5, 3.445), P(-20.0, 780.5, height), 0.008)
-    # Moving-day cartons against the genkan's west wall, clear of the entry door block.
-    g.group = "Katsuragi | cartons"
-    for j, (dx, dz, width, depth) in enumerate(((0, 0, 0.30, 0.38), (0.012, 0.012, 0.28, 0.36), (0.02, 0.03, 0.25, 0.3))):
-        x = -27.31 + dx
-        zz = 777.12 + dz
-        z = -0.015 + j * 0.27
-        mbox("carton", x, x + width, zz, zz + depth, z, z + 0.265)
-        mbox("packing tape", x - 0.002, x + width + 0.002, zz + depth * 0.42, zz + depth * 0.58, z + 0.11, z + 0.268)
+    disk("aluminium", -29.0, 775.5, 3.40, 0.045, 0.33)
+    disk("entry light", -29.0, 775.5, 3.34, 0.06, 0.30, 0.327)
+    g.rod("rail", P(-29.0, 775.5, 3.445), P(-29.0, 775.5, height), 0.008)
+
+
+def katsuragi_joinery(g, mbox, disk, P, height):
+    """Built-in furniture of the joined flat. Fronts stand clear of each other by at least 2 mm so that no two faces
+    looking the same way share a plane."""
+
+    def face_box(mat, origin, along, inward, u0, u1, v0, v1, lo, hi):
+        # Box in a furniture frame: u along the front from origin, v from the front face into the piece.
+        pts = [(origin[0] + along[0] * u + inward[0] * v, origin[1] + along[1] * u + inward[1] * v) for u in (u0, u1) for v in (v0, v1)]
+        mbox(mat, min(q[0] for q in pts), max(q[0] for q in pts), min(q[1] for q in pts), max(q[1] for q in pts), lo, hi)
+
+    def closet(origin, along, inward, width, depth, leaves):
+        """Oshiire: a full-height carcass with fusuma below and the small upper (tenbukuro) doors above."""
+        face_box("cream", origin, along, inward, 0, width, 0, depth, 0, height)
+        for lo, hi, n in ((0.0, 1.84, leaves), (1.9, 2.33, leaves)):
+            w = width / n
+            for j in range(n):
+                a, b = j * w + 0.008, (j + 1) * w - 0.008
+                face_box("linen", origin, along, inward, a, b, -0.012, 0, lo + 0.02, hi - 0.02)
+                for c0, c1 in ((a, a + 0.025), (b - 0.025, b)):
+                    face_box("umber", origin, along, inward, c0, c1, -0.018, -0.012, lo + 0.02, hi - 0.02)
+                for z in (lo + 0.02, hi - 0.045):
+                    face_box("umber", origin, along, inward, a + 0.025, b - 0.025, -0.018, -0.012, z, z + 0.025)
+                pull = b - 0.1 if j % 2 == 0 else a + 0.05
+                mid = lo + (hi - lo) * 0.47
+                face_box("charcoal", origin, along, inward, pull, pull + 0.05, -0.016, -0.012, mid, mid + 0.08)
+        face_box("umber", origin, along, inward, 0, width, -0.02, 0, 1.84, 1.9)
+
+    def bookcase(origin, along, inward, width, depth, top, shelves, seed):
+        rng = Random(seed)
+        for a, b in ((0, 0.02), (width - 0.02, width)):
+            face_box("foyer oak", origin, along, inward, a, b, 0, depth, 0, top)
+        face_box("foyer oak", origin, along, inward, 0.02, width - 0.02, depth - 0.02, depth, 0, top)
+        levels = [top * j / shelves for j in range(shelves + 1)]
+        for j, level in enumerate(levels):
+            lo, hi = (0, 0.025) if j == 0 else ((top - 0.025, top) if j == shelves else (level - 0.012, level + 0.012))
+            face_box("foyer oak", origin, along, inward, 0.02, width - 0.02, 0, depth - 0.02, lo, hi)
+        books = ("indigo", "linen", "sage", "umber", "slate", "pale mint", "pink", "dove", "charcoal")
+        for j in range(shelves):
+            floor = 0.025 if j == 0 else levels[j] + 0.012
+            gap = levels[j + 1] - 0.012 - floor
+            u = 0.03
+            while u < width - 0.09:
+                w = rng.uniform(0.022, 0.05)
+                if rng.random() < 0.1:
+                    u += 0.06
+                    continue
+                face_box(rng.choice(books), origin, along, inward, u, u + w, 0.025, depth - 0.035, floor, floor + gap * rng.uniform(0.62, 0.86))
+                u += w + 0.003
+
+    # Shinji's western room, along the living-room wall from the corridor end: oshiire, cabinet, bookcase.
+    g.group = "Katsuragi | shinji closet"
+    closet((-21.245, 774.8), (0, -1), (-1, 0), 1.8, 0.595, 2)
+    g.group = "Katsuragi | shinji cabinet"
+    mbox("foyer oak", -21.835, -21.39, 772.55, 772.98, 0.0, 0.88)
+    mbox("table lacquer", -21.835, -21.37, 772.54, 772.99, 0.88, 0.91)
+    for z0, z1 in ((772.57, 772.755), (772.775, 772.96)):
+        mbox("umber", -21.39, -21.378, z0, z1, 0.05, 0.84)
+        mbox("brass", -21.378, -21.37, (z0 + z1) / 2 - 0.01, (z0 + z1) / 2 + 0.01, 0.62, 0.7)
+    mbox("charcoal", -21.68, -21.48, 772.63, 772.79, 0.91, 0.955)
+    mbox("anodized", -21.65, -21.51, 772.64, 772.66, 0.955, 0.96)
+    g.group = "Katsuragi | shinji bookcase"
+    bookcase((-21.485, 772.53), (0, -1), (-1, 0), 0.41, 0.355, 1.6, 4, 1101)
+
+    # Misato's room: oshiire and tokonoma along the kitchen wall, with the alcove at the party-wall corner.
+    g.group = "Katsuragi | misato closet"
+    closet((-32.5, 775.1), (1, 0), (0, 1), 2.33, 0.895, 2)
+    g.group = "Katsuragi | alcove"
+    mbox("umber", -32.6, -32.5, 775.08, 775.995, 0.0, 2.35)
+    mbox("table lacquer", -33.915, -32.6, 775.1, 775.14, 0.0, 0.125)
+    mbox("foyer oak", -33.915, -32.6, 775.14, 775.995, 0.0, 0.12)
+    mbox("foyer oak", -33.915, -32.6, 775.1, 775.16, 1.95, 2.1)
+    mbox("cream", -33.915, -32.5, 775.1, 775.995, 2.1, height)
+    # Plain hanging scroll with an ink-wash landscape, and a vase with a branch on the alcove floor.
+    sc = -33.2575
+    mbox("linen", sc - 0.265, sc + 0.265, 775.985, 775.995, 0.72, 1.96)
+    mbox("sage", sc - 0.205, sc + 0.205, 775.982, 775.985, 0.98, 1.72)
+    mbox("slate", sc - 0.205, sc + 0.205, 775.979, 775.982, 1.42, 1.6)
+    for up in (0.72, 1.96):
+        g.rod("umber", P(sc - 0.295, 775.982, up), P(sc + 0.295, 775.982, up), 0.011, sides=10)
+    g.rod("rail", P(sc, 775.988, 1.97), P(sc, 775.988, 2.08), 0.003, sides=6)
+    disk("porcelain", -33.62, 775.62, 0.12, 0.2, 0.055, 0.035)
+    g.rod("bark", P(-33.62, 775.62, 0.32), P(-33.44, 775.56, 0.74), 0.008, sides=6)
+    for t, (dx, dz) in enumerate(((0.05, 0.02), (-0.04, 0.03), (0.06, -0.03))):
+        x, z, up = -33.54 + dx, 775.59 + dz, 0.5 + t * 0.09
+        mbox("leaf middle", x - 0.035, x + 0.035, z - 0.012, z + 0.012, up, up + 0.05)
+    # A few empty cans by her futon.
+    g.group = "Katsuragi | misato cans"
+    for x, z in ((-32.25, 772.3), (-32.16, 772.42), (-32.3, 772.5)):
+        disk("aluminium", x, z, 0.0, 0.122, 0.033)
+
+    # Genkan: the getabako on the north wall, a key tray on top; the pipe space in the hall corner beside the step,
+    # its door facing the hall.
+    g.group = "Katsuragi | getabako"
+    mbox("foyer oak", -26.98, -26.0, 776.17, 776.56, 0.026, 0.95)
+    mbox("table lacquer", -26.99, -25.995, 776.165, 776.575, 0.95, 0.98)
+    for x0, x1 in ((-26.96, -26.5), (-26.48, -26.02)):
+        mbox("kitchen doors", x0, x1, 776.56, 776.572, 0.07, 0.92)
+        mbox("brass", (x0 + x1) / 2 - 0.015, (x0 + x1) / 2 + 0.015, 776.572, 776.58, 0.7, 0.78)
+    mbox("charcoal", -26.6, -26.36, 776.3, 776.46, 0.98, 0.995)
+    g.group = "Katsuragi | pipe space"
+    mbox("gallery wall", -25.88, -25.3, 777.42, 778.015, 0.0, height)
+    mbox("anodized", -25.82, -25.36, 777.408, 777.42, 0.08, 2.0)
+    mbox("aluminium", -25.42, -25.38, 777.398, 777.408, 1.0, 1.12)
+
+    # Asuka's room (the former storage room): desk and bookcase on the hall wall, a dresser with a mirror and a
+    # stereo on the end wall, a wardrobe, and the luggage that did not fit piled at the back.
+    g.group = "Katsuragi | asuka desk"
+    for a in (-21.8, -21.17):
+        for c in (776.42, 777.4):
+            mbox("charcoal", a, a + 0.04, c, c + 0.04, 0.0, 0.72)
+    mbox("cream", -21.835, -21.1, 776.4, 777.48, 0.72, 0.755)
+    mbox("pink", -21.8, -21.45, 776.46, 776.86, 0.42, 0.70)
+    mbox("book plum", -21.7, -21.36, 777.05, 777.3, 0.755, 0.79)
+    mbox("linen", -21.66, -21.4, 777.08, 777.27, 0.79, 0.80)
+    disk("anodized", -21.7, 776.55, 0.755, 0.02, 0.06)
+    g.rod("anodized", P(-21.7, 776.55, 0.775), P(-21.55, 776.62, 1.12), 0.012)
+    disk("pink", -21.55, 776.62, 1.06, 0.1, 0.075, 0.045)
+    g.group = "Katsuragi | asuka chair"
+    disk("charcoal", -20.8, 776.95, 0.0, 0.06, 0.24)
+    g.rod("aluminium", P(-20.8, 776.95, 0.06), P(-20.8, 776.95, 0.44), 0.025)
+    mbox("pink", -21.0, -20.6, 776.75, 777.15, 0.44, 0.50)
+    mbox("pink", -20.66, -20.6, 776.78, 777.12, 0.50, 0.88)
+    g.group = "Katsuragi | asuka bookcase"
+    bookcase((-21.525, 778.1), (0, 1), (-1, 0), 1.2, 0.31, 1.8, 5, 1301)
+    g.group = "Katsuragi | asuka wardrobe"
+    mbox("cream", -21.835, -21.24, 779.9, 781.1, 0.0, 2.05)
+    for z0, z1 in ((779.92, 780.49), (780.51, 781.08)):
+        mbox("kitchen doors", -21.24, -21.228, z0, z1, 0.06, 1.98)
+        mbox("brass", -21.228, -21.22, (z0 + z1) / 2 + (0.2 if z0 < 780.5 else -0.2) - 0.01,
+             (z0 + z1) / 2 + (0.2 if z0 < 780.5 else -0.2) + 0.01, 0.9, 1.1)
+    mbox("umber", -21.835, -21.22, 779.9, 781.1, 2.05, 2.08)
+    g.group = "Katsuragi | asuka dresser"
+    mbox("cream", -18.62, -18.205, 777.0, 778.1, 0.0, 0.78)
+    mbox("table lacquer", -18.635, -18.205, 776.99, 778.11, 0.78, 0.81)
+    for lo, hi in ((0.06, 0.36), (0.40, 0.74)):
+        mbox("kitchen doors", -18.632, -18.62, 777.03, 778.07, lo, hi)
+        mbox("brass", -18.64, -18.632, 777.5, 777.6, (lo + hi) / 2 - 0.01, (lo + hi) / 2 + 0.01)
+    mbox("umber", -18.3, -18.22, 777.15, 777.95, 0.81, 1.75)
+    mbox("glass teal", -18.312, -18.3, 777.2, 777.9, 0.86, 1.70)
+    for j, mat in enumerate(("pink", "linen", "book plum")):
+        disk(mat, -18.48, 777.25 + j * 0.1, 0.81, 0.07 + j * 0.02, 0.022)
+    g.group = "Katsuragi | asuka stereo"
+    mbox("charcoal", -18.6, -18.21, 778.4, 778.95, 0.0, 0.62)
+    mbox("anodized", -18.612, -18.6, 778.46, 778.89, 0.38, 0.58)
+    for z in (778.5, 778.78):
+        disk("slate", -18.62, z + 0.06, 0.12, 0.0, 0.07)
+    mbox("charcoal", -18.5, -18.25, 778.48, 778.62, 0.62, 0.95)
+    mbox("charcoal", -18.5, -18.25, 778.73, 778.87, 0.62, 0.95)
+    g.group = "Katsuragi | asuka luggage"
+    for j, (x, z, w, d, hh, mat) in enumerate((
+        (-21.8, 783.2, 0.6, 0.6, 0.48, "carton"),
+        (-21.78, 783.22, 0.55, 0.55, 0.42, "carton"),
+        (-21.15, 783.25, 0.5, 0.55, 0.45, "carton"),
+        (-20.55, 783.4, 0.75, 0.42, 0.62, "pink"),
+        (-19.7, 783.38, 0.62, 0.44, 0.58, "book plum"),
+        (-18.9, 783.2, 0.65, 0.6, 0.5, "carton"),
+        (-18.88, 783.22, 0.6, 0.55, 0.45, "carton"),
+    )):
+        lo = {1: 0.48, 6: 0.5}.get(j, 0.0)
+        if j in (1, 6):
+            x, z = x + 0.02, z + 0.02
+        mbox(mat, x, x + w, z, z + d, lo, lo + hh)
+        if mat == "carton":
+            mbox("packing tape", x + w * 0.43, x + w * 0.57, z - 0.002, z + d + 0.002, lo + 0.004, lo + hh + 0.002)
+        else:
+            mbox("charcoal", x + w * 0.4, x + w * 0.6, z - 0.02, z, lo + hh - 0.08, lo + hh - 0.04)
+    # A clothes rail with her dresses beside the luggage.
+    g.rod("aluminium", P(-21.6, 781.6, 0.0), P(-21.6, 781.6, 1.62), 0.014, sides=8)
+    g.rod("aluminium", P(-21.6, 782.85, 0.0), P(-21.6, 782.85, 1.62), 0.014, sides=8)
+    g.rod("aluminium", P(-21.6, 781.6, 1.6), P(-21.6, 782.85, 1.6), 0.014, sides=8)
+    for i, mat in enumerate(("pink", "linen", "book plum", "pale mint", "indigo")):
+        z = 781.75 + i * 0.23
+        mbox(mat, -21.74, -21.46, z, z + 0.08, 0.7 + (i % 2) * 0.25, 1.56)
+
+    # Ceiling lights: round shades in the living room, Shinji's room, Asuka's room, the corridor, the kitchen and the
+    # hall; a paper pendant in Misato's room.
+    g.group = "Katsuragi | ceiling lights"
+    for x, z in ((-27.4, 773.9), (-24.0, 774.0), (-20.1, 773.3), (-20.1, 779.0), (-20.1, 782.3), (-32.3, 777.1),
+                 (-23.8, 777.1), (-20.6, 775.5)):
+        disk("aluminium", x, z, height - 0.05, 0.045, 0.24)
+        disk("entry light", x, z, height - 0.11, 0.06, 0.22, 0.235)
+    g.rod("rail", P(-32.0, 773.6, 2.6), P(-32.0, 773.6, height), 0.006, sides=6)
+    mbox("linen", -32.24, -31.76, 773.36, 773.84, 2.36, 2.6)
+    mbox("entry light", -32.2, -31.8, 773.4, 773.8, 2.352, 2.36)
+    g.group = "Katsuragi | living beam"
+    mbox("cream", -25.95, -22.0, 776.0, 776.16, 2.3, height)
 
 
 def entrance_lettering(g):

@@ -327,8 +327,8 @@ public class GameEvents
         if (!fresh || geofront == null || player.isPassenger()) return;
         BlockPos home = BlockPos.containing(HOME_X, HOME_Y, HOME_Z);
         // The revised building and earlier saves have different floor heights.
-        if (geofront.getBlockState(new BlockPos(-26, 167, 773)).is(com.projectseele.registry.ModBlocks.APARTMENT_FUTON.get()))
-            home = new BlockPos(-25, 167, 775);
+        if (geofront.getBlockState(new BlockPos(-21, 167, 772)).is(com.projectseele.registry.ModBlocks.APARTMENT_FUTON.get()))
+            home = new BlockPos(-20, 167, 773);
         else if (geofront.getBlockState(new BlockPos(-24, 167, 775)).is(com.projectseele.registry.ModBlocks.APARTMENT_BED.get()))
             home = new BlockPos(-25, 167, 776);
         player.setRespawnPosition(geofront.dimension(), home, HOME_YAW, true, false);

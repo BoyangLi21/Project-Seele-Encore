@@ -25,6 +25,7 @@ ASSETS = ROOT / "src/main/resources/assets/projectseele"
 MODELS = ASSETS / "models/block/comfort17"
 DATA = ROOT / "src/main/resources/data/projectseele/geometry"
 from comfort17_landing import SHAFT
+import comfort17_coplanar
 
 SIZE = 8
 EPS = 1e-6
@@ -34,6 +35,10 @@ OPEN = {(x, y + dy, z) for x, y, z in DOORS for dy in (0, 1)}
 # closed leaf and stays visible once the door opens, so it is removed with the rest of the doorway.
 LEAF_AXIS = {(x, y + dy, z): 0 if side in ("east", "west") else 2 for (x, y, z), side, _ in doors() for dy in (0, 1)}
 SWAPPED = {"futon", "bed", "dining_table", "vanity", "tv", "low_table", "penpen", "shoes"}
+# Door cells and the lift shaft lose their faces in trim_doors, so solids there no longer hide anything.
+CLEARED = OPEN | set(
+    itertools.product(*(range(math.floor(SHAFT[0][i]), math.ceil(SHAFT[1][i])) for i in range(3)))
+)
 RESERVED = OPEN | {p for p, _, _ in fixtures()}
 for (x, y, z), kind, direction in ordinary_fixtures():
     RESERVED.add((x, y, z))
@@ -93,6 +98,11 @@ class GameGeometry(architecture.Geometry):
     def __init__(self):
         super().__init__()
         self.blocks = collections.defaultdict(set)
+        # Closed convex pieces in map coordinates: they hide buried faces and close gaps when overlaps are resolved.
+        self.solids = []
+        # Drawing order of every face, per group: between wide coplanar faces the later one is the finish on top.
+        self.sequence = collections.defaultdict(list)
+        self.drawn = 0
 
     def point(self, p):
         x, y, z = p
@@ -115,6 +125,15 @@ class GameGeometry(architecture.Geometry):
                 self.blocks[cell].add(lower + upper)
 
     def piece(self, verts, faces, mat, smooth=False):
+        self.draw(verts, faces, mat, smooth)
+        group = ("South " + self.group) if self.south else self.group
+        if group in self.parts:
+            numbers = self.sequence[group]
+            new = len(self.parts[group][1]) - len(numbers)
+            numbers.extend(range(self.drawn, self.drawn + new))
+            self.drawn += new
+
+    def draw(self, verts, faces, mat, smooth):
         if self.swapped():
             return
         if mat == "clear glass":
@@ -142,6 +161,9 @@ class GameGeometry(architecture.Geometry):
                 )
             return
         super().piece(verts, faces, mat, smooth)
+        solid = comfort17_coplanar.convex_solid([self.point(v) for v in verts], faces)
+        if solid:
+            self.solids.append(solid)
 
     def box(self, mat, x, y, z, X, Y, Z):
         if self.swapped():
@@ -194,7 +216,7 @@ class GameGeometry(architecture.Geometry):
                 self.solid(p[:3], p[3:])
 
 
-def trim_doors(g):
+def trim_doors(g, ranked=False):
     # Replace authored closed leaves with operable blocks on the grid. Expand frames up to that grid
     # only where two adjoining small rooms would otherwise share an opening wider than a single door.
     bytile = collections.defaultdict(list)
@@ -206,8 +228,10 @@ def trim_doors(g):
     tiles = collections.defaultdict(list)
     for group, (vs, fs, ms, _) in g.parts.items():
         pts = [xyz(*p) for p in vs]
-        for face, mat in zip(fs, ms):
+        sequence = g.sequence.get(group, ())
+        for number, (face, mat) in enumerate(zip(fs, ms)):
             poly = [pts[n] for n in face]
+            order = (comfort17_coplanar.width(poly), sequence[number] if number < len(sequence) else g.drawn + number)
             polys = (
                 [poly]
                 if len(poly) <= 4
@@ -244,8 +268,20 @@ def trim_doors(g):
                             if not clean or max(abs(a - b) for a, b in zip(clean[-1], q)) > EPS:
                                 clean.append(q)
                         if len(clean) > 2:
-                            tiles[tile].append((mat, clean))
+                            tiles[tile].append((mat, clean, order) if ranked else (mat, clean))
     return {k: v for k, v in tiles.items() if v}
+
+
+def resolve_overlaps(tiles, g):
+    """Remove z-fighting: where two same-facing faces lie on one plane or within 5 cm of it, drop the covered part
+    of the one behind; see comfort17_coplanar."""
+    items = [(poly, (tile, mat), order) for tile, faces in tiles.items() for mat, poly, order in faces]
+    out, stats = comfort17_coplanar.resolve(items, g.solids, CLEARED, [(p, side) for p, side, _ in doors()])
+    print("COMFORT17 OVERLAPS", dict(stats), flush=True)
+    result = collections.defaultdict(list)
+    for poly, (tile, mat) in out:
+        result[tile].append((mat, poly))
+    return dict(result)
 
 
 def chunk(tag, payload):
@@ -406,7 +442,7 @@ def run():
     (MODELS / "palette.mtl").write_text(
         "newmtl surface\nKa 0 0 0\nKd 1 1 1\nmap_Kd projectseele:block/comfort17_palette\n", "ascii"
     )
-    tiles = trim_doors(g)
+    tiles = resolve_overlaps(trim_doors(g, ranked=True), g)
     assert len(tiles) <= 511, len(tiles)
     models = {}
     anchors = {}

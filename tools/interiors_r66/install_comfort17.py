@@ -22,7 +22,7 @@ import ward102
 
 HERE = Path(__file__).resolve().parent
 STRUCT = "projectseele:comfort17_structure[tile={}]"
-BATCH = "b912_comfort17"  # 908 installed the building; 911 the 12-10 playability repair; 912 its second pass
+BATCH = "b915_comfort17"  # 908 the building; 911/912 the 12-10 repairs; 914 the joined Katsuragi flat; 915 its oven
 
 
 def clearance(p):
@@ -72,8 +72,10 @@ def building(p):
             p.futon(*pos, direction)
         else:
             p.prop(*pos, kind, direction)
-    # The fine model of the stove opens this working furnace beneath the hob on the back wall.
-    p.furnace(-19, 166, 783, "north")
+    # The fine model of the stove opens this working oven in the slab cell under the east burner. It draws nothing:
+    # a vanilla furnace there showed through the kitchen floor and hung below the ceiling of the flat underneath.
+    p.put(-34, 166, 777, "projectseele:comfort17_furnace[facing=north,lit=false]")
+    p.tags[-34, 166, 777] = {"id": "projectseele:comfort17_furnace", "snbt": "{}"}
     for pos in light_cells():
         if p.cells.get(pos, AIR) == AIR:
             p.put(*pos, m("light[level=11,waterlogged=false]"))

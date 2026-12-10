@@ -53,57 +53,59 @@ def furnish(g):
     def mvessel(mat, x, z, lo, profile):
         vessel(mat, ms(x), md(z), lo, profile)
 
-    # Utensil rail on the end wall beside the hob, a towel, stacked bowls and a lid on the worktop.
+    # Utensil rail on the wall beside the hob, a towel, stacked bowls and a lid on the worktop. Authored against the
+    # old back wall and mirrored onto the kitchen behind Misato's room (comfort17_mesh.KITCHEN_MIRROR/SHIFT).
+    def kx(x):
+        return -52.725 - x
+
+    def kz(z):
+        return z - 5.82
+
     g.group = "Katsuragi | kitchen utensils"
-    mrod("rail", -18.19, 782.75, 1.45, -18.19, 783.45, 1.45, 0.018)
+    mrod("rail", kx(-18.19), kz(782.75), 1.45, kx(-18.19), kz(783.45), 1.45, 0.018)
     for i in range(3):
-        z = 782.86 + i * 0.21
-        mrod("aluminium", -18.19, z, 1.44, -18.26, z, 1.13, 0.011)
+        z = kz(782.86 + i * 0.21)
+        mrod("aluminium", kx(-18.19), z, 1.44, kx(-18.26), z, 1.13, 0.011)
         if i == 0:
-            mrod("aluminium", -18.26, z, 1.09, -18.28, z, 1.15, 0.061, 0.052)
+            mrod("aluminium", kx(-18.26), z, 1.09, kx(-18.28), z, 1.15, 0.061, 0.052)
         else:
-            mb("rail", -18.3, -18.226, z - 0.047, z + 0.047, 1.01, 1.14)
-    mb("linen", -18.23, -18.166, 782.3, 782.54, 0.95, 1.35)
+            mb("rail", kx(-18.226), kx(-18.3), z - 0.047, z + 0.047, 1.01, 1.14)
+    mb("linen", kx(-18.166), kx(-18.23), kz(782.3), kz(782.54), 0.95, 1.35)
     for i in range(4):
-        mvessel("porcelain", -19.62, 783.56, 0.863 + i * 0.035, [(0, 0.067), (0.048, 0.130), (0.058, 0.126)])
-    mrod("charcoal", -20.92, 783.54, 1.096, -20.92, 783.54, 1.117, 0.045)
-    # Sideboard with the bottle collection against the bath-block wall, beside the dining table.
+        mvessel("porcelain", kx(-19.62), kz(783.56), 0.863 + i * 0.035, [(0, 0.067), (0.048, 0.130), (0.058, 0.126)])
+    mrod("charcoal", kx(-20.92), kz(783.54), 1.096, kx(-20.92), kz(783.54), 1.117, 0.045)
+    # Sideboard with the bottle collection against Misato's wall, across the kitchen from the worktop.
     g.group = "Katsuragi | drinks sideboard"
-    mb("foyer oak", -21.82, -21.38, 779.24, 780.44, 0.10, 0.84)
-    mb("table lacquer", -21.84, -21.36, 779.22, 780.46, 0.84, 0.90)
+    mb("foyer oak", -32.9, -31.7, 776.18, 776.5, 0.10, 0.84)
+    mb("table lacquer", -32.92, -31.68, 776.16, 776.52, 0.84, 0.90)
     for i in range(5):
         bottle(
-            ms(-21.6 + 0.07 * (i % 2)),
-            md(779.37 + i * 0.208),
+            ms(-32.77 + i * 0.208),
+            md(776.31 + 0.07 * (i % 2)),
             0.90,
             ("amber glass", "green glass", "amber glass")[i % 3],
         )
-    mb("cream", -21.38, -21.36, 779.32, 780.34, 0.31, 0.79)
+    mb("cream", -32.8, -31.8, 776.5, 776.52, 0.31, 0.79)
     # The dining fixture already carries original bowls, drink cans, chopsticks and a condiment tray.
-    # Misato's open closet on her room's west wall: a rail, hanging clothes of different lengths, two drawers.
+    # Misato's clothes rail on her room's end wall: a rail, hanging clothes of different lengths, two drawers.
     g.group = "Katsuragi | wardrobe and bedding"
-    mb("umber", -18.62, -18.21, 772.15, 773.7, 0.10, 2.28)
-    mb("foyer oak", -18.73, -18.62, 772.15, 773.7, 0.10, 0.50)
-    mrod("brass", -18.67, 772.22, 2.11, -18.67, 773.63, 2.11, 0.016)
+    mb("umber", -33.915, -33.505, 772.6, 773.95, 0.10, 2.28)
+    mb("foyer oak", -33.505, -33.395, 772.6, 773.95, 0.10, 0.50)
+    mrod("brass", -33.455, 772.67, 2.11, -33.455, 773.88, 2.11, 0.016)
     for i, mat in enumerate(("indigo", "linen", "book plum", "cream", "charcoal")):
-        z = 772.3 + i * 0.255
-        mrod("aluminium", -18.67, z, 2.08, -18.67, z, 2.15, 0.015)
-        mb(mat, -18.81, -18.54, z, z + 0.09, 1.05 + (i % 3) * 0.15, 2.03)
-    # Shinji's room: stacked moving cartons by the window, exercise books and a tape player on the desk.
+        z = 772.72 + i * 0.235
+        mrod("aluminium", -33.455, z, 2.08, -33.455, z, 2.15, 0.015)
+        mb(mat, -33.585, -33.315, z, z + 0.09, 1.05 + (i % 3) * 0.15, 2.03)
+    # Shinji's room: stacked moving cartons against the end wall, exercise books and a tape player on the desk.
     g.group = "Katsuragi | moving boxes"
-    for x, z, lo, size in ((-24.62, 772.2, 0.05, 0.54), (-24.6, 772.23, 0.52, 0.49)):
+    for x, z, lo, size in ((-18.76, 773.3, 0.0, 0.54), (-18.71, 773.33, 0.54 * 0.84, 0.49)):
         mb("carton", x, x + size, z, z + size * 0.72, lo, lo + size * 0.84)
         mb("packing tape", x + size * 0.4, x + size * 0.55, z - 0.002, z + size * 0.72 + 0.002, lo + 0.005, lo + size * 0.84 + 0.008)
-    book(ms(-25.36), md(772.3), 0.762, 0.34, 0.27, "book plum")
-    book(ms(-25.3), md(772.34), 0.807, 0.25, 0.21, "indigo")
-    mb("charcoal", -25.86, -25.65, 772.6, 772.78, 0.762, 0.82)
-    # Slippers at the genkan step, clear of the shoe cupboard.
+    book(ms(-18.56), md(772.27), 0.762, 0.34, 0.27, "book plum")
+    book(ms(-18.5), md(772.31), 0.807, 0.25, 0.21, "indigo")
+    mb("charcoal", -19.04, -18.83, 772.57, 772.75, 0.762, 0.82)
+    # House slippers on the hall floor at the genkan step, toes into the flat.
     g.group = "Katsuragi | genkan"
-    for x in (-25.9, -25.66):
-        mb("slipper", x, x + 0.1, 776.72, 776.97, 0.045, 0.095)
-        mb("linen", x, x + 0.1, 776.72, 776.82, 0.095, 0.114)
-    # Small framed landscape above the vanity, on her room's hall-side wall.
-    g.group = "Katsuragi | bedroom picture"
-    mb("umber", -19.88, -19.12, 775.97, 776.0, 1.66, 2.16)
-    mb("slate", -19.83, -19.17, 775.962, 775.97, 1.71, 2.10)
-    mb("sage", -19.826, -19.174, 775.955, 775.962, 1.714, 1.83)
+    for z in (776.66, 776.83):
+        mb("slipper", -25.86, -25.61, z, z + 0.1, -0.01, 0.04)
+        mb("linen", -25.71, -25.61, z, z + 0.1, 0.04, 0.058)
