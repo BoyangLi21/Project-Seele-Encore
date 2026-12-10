@@ -37,6 +37,8 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
     }
 
     public static final EnumProperty<Kind> KIND = EnumProperty.create("kind", Kind.class);
+    /** The ward 102 visitor seat model stands this far back from its cell centre (joinery.py, owner 12-10). */
+    public static final double VISITOR_SEAT_BACK = 0.375;
     private final VoxelShape[][] shapes = new VoxelShape[Kind.values().length][4];
 
     public ResidentialFixture(Properties properties) {
@@ -63,7 +65,7 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
             case WARD_PANEL, WARD_PANEL_SEAM, WARD_PANEL_CROSS -> Shapes.block();
             case WARD_DIFFUSER -> box(0,12,0,16,16,16);
             case WARD_LOCKER -> box(1,0,3,15,29,15);
-            case WARD_JUG_TABLE -> box(2,0,2,14,12.5,14);
+            case WARD_JUG_TABLE -> box(8,0,2,16,12.5,14);
             case WARD_LIGHT_WALL, WARD_COVE, WARD_LINING -> box(0,0,14,16,16,16);
             case WARD_CORNER -> Shapes.or(box(0,0,14,16,16,16), box(14,0,0,16,16,14));
             case CURTAIN -> box(0,0,9.4,16,16,12);
@@ -78,7 +80,8 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
             case WARD_SERVICE, WARD_OUTLETS -> box(1,7,14.5,15,10,16);
             case REI_RAIL, WARD_BEDRAIL -> box(1,0,12,15,14,14);
             case FUTON_HEAD, FUTON_FOOT, CLUTTER, SHOES, BANDAGES, LAB_BANDAGES -> box(1,0,1,15,2.5,15);
-            case VANITY_CHAIR, VISITOR_SEAT, DINING_CHAIR, REI_CHAIR, WARD_STOOL -> box(3,0,3,13,7.5,13);
+            case VANITY_CHAIR, DINING_CHAIR, REI_CHAIR, WARD_STOOL -> box(3,0,3,13,7.5,13);
+            case VISITOR_SEAT -> box(3,0,3+16*VISITOR_SEAT_BACK,13,7.5,16);
             case LOW_TABLE, SUN_LOUNGER, WC, TUB, CARTONS -> box(1,0,1,15,6,15);
             case MEDICINE, FRIDGE, FREEZER_TOP, PEN_CABIN, WARDROBE -> box(.6,0,1,15.4,15.5,16);
             case BALCONY_POT -> box(5,0,5,11,7,11);
@@ -111,6 +114,11 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
                 if (!level.isClientSide) player.openMenu(menu);
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }
+        }
+        if (k==Kind.VISITOR_SEAT) {
+            Direction back=s.getValue(FACING).getOpposite();
+            return NervOfficeChairBlock.sit(level, pos, player, s.getValue(FACING).toYRot(), 0.035,
+                    back.getStepX()*VISITOR_SEAT_BACK, back.getStepZ()*VISITOR_SEAT_BACK);
         }
         if (isChair(s)) return NervOfficeChairBlock.sit(level, pos, player, s.getValue(FACING), 0.035);
         return InteractionResult.PASS;

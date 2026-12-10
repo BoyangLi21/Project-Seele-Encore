@@ -54,7 +54,7 @@ public final class SeeleNetwork
     // has no entity data slot for.
     // 108 adds the Comfort 17 / ward furnishing blocks and fixture kinds (residential_fixture, steel_cot, lab_cot, ...):
     // a 107 peer computes different block state ids, so every later block would show up as something else.
-    private static final String PROTOCOL_VERSION = "108";
+    private static final String PROTOCOL_VERSION = "109";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),

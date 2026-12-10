@@ -35,6 +35,10 @@ COLORS = {
     "rubber": "#61706d",
 }
 TAU = 2 * pi
+# Owner 12-10: the bed read narrow for the room and the chair and table touched it. Each long side of the bed moves out
+# by BED_WIDEN (1.38 -> 1.68 wide); the jug table and the visitor seat (joinery.py) stand 0.375 further from the bed.
+BED_WIDEN = 0.15
+TABLE_BACK = 0.375
 
 
 class Mesh:
@@ -264,6 +268,11 @@ def bed():
             a, b, c, d = vertex(i, j), vertex(i, j + 1), vertex(i + 1, j + 1), vertex(i + 1, j)
             for tri in [(a, b, c), (a, c, d)]:
                 m.face("hem" if j < 2 else "linen", tri)
+    # Move every vertex off the centre line outwards. Tubes and legs keep their section; the pillow keeps its width.
+    m.faces = [
+        (mat, pts if mat == "pillow" else pts + np.outer(np.sign(np.round(pts[:, 0] - 0.5, 9)), [BED_WIDEN, 0, 0]))
+        for mat, pts in m.faces
+    ]
     return m
 
 
@@ -364,6 +373,8 @@ def equipment(locker):
         )
         m.face("ceramic", [(0.371, 1.035, 0.46), (0.32, 1.07, 0.49), (0.362, 1.024, 0.536)])
         m.vase("ceramic", 0.634, 0.34, [(0.744, 0.038), (0.836, 0.046), (0.845, 0.044)])
+        # Placed facing west on the bed's north side, local +x is away from the bed.
+        m.faces = [(mat, pts + [TABLE_BACK, 0, 0]) for mat, pts in m.faces]
     return m
 
 

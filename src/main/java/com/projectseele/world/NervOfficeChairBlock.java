@@ -24,6 +24,11 @@ public final class NervOfficeChairBlock extends net.minecraft.world.level.block.
     /** R66: {@code yaw} is the way the sitter faces, for a seat that does not stand along the grid. */
     public static net.minecraft.world.InteractionResult sit(net.minecraft.world.level.Level level,BlockPos pos,net.minecraft.world.entity.player.Player player,float yaw,double height)
     {
+        return sit(level,pos,player,yaw,height,0,0);
+    }
+    /** A seat whose model stands off its cell centre by ({@code dx}, {@code dz}). */
+    public static net.minecraft.world.InteractionResult sit(net.minecraft.world.level.Level level,BlockPos pos,net.minecraft.world.entity.player.Player player,float yaw,double height,double dx,double dz)
+    {
         if(player.isSecondaryUseActive()||player.isPassenger())return net.minecraft.world.InteractionResult.PASS;
         if(!level.isClientSide)
         {
@@ -33,7 +38,7 @@ public final class NervOfficeChairBlock extends net.minecraft.world.level.block.
             var seat=com.projectseele.registry.ModEntities.NERV_COMMAND_SEAT.get().create(level);
             if(seat!=null)
             {
-                seat.addTag("seele_office_seat");seat.getPersistentData().putLong("OfficeChair",pos.asLong());seat.moveTo(pos.getX()+.5,pos.getY()+height,pos.getZ()+.5,yaw,0);level.addFreshEntity(seat);
+                seat.addTag("seele_office_seat");seat.getPersistentData().putLong("OfficeChair",pos.asLong());seat.moveTo(pos.getX()+.5+dx,pos.getY()+height,pos.getZ()+.5+dz,yaw,0);level.addFreshEntity(seat);
                 if(!player.startRiding(seat,true))seat.discard();
             }
         }

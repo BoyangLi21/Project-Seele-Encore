@@ -146,3 +146,6 @@ def kitchen(g,tube,cushion):
         tube([(x,5.97,10.85),(x,11.37,12.03)],.23,'hospital')
     cushion(8,6.83,8,4.31,3.67,.72,'scrub',.46)
     cushion(8,9.13,11.77,3.99,.37,2.93,'scrub',.43)
+    # Owner 12-10: the seat stands 6/16 back (+z, away from what it faces); ResidentialFixture.VISITOR_SEAT_BACK moves
+    # the sitter with it.
+    g.GEO['visitor_seat']=[(m,p+[0,0,6]) for m,p in g.GEO['visitor_seat']]
