@@ -10,6 +10,7 @@ projectseele-local-maps against the main client's. Writes <out>/verify_<date>.js
 """
 import argparse, hashlib, io, json, re, sys, zipfile
 from pathlib import Path
+from package_r60 import VERSION  # the packer names the zips and the receipt
 
 MAIN = Path('F:/eva/artifacts/r53_repair_20261015/client')
 JAR = 'mods/projectseele-0.1.0-all.jar'
@@ -65,8 +66,8 @@ def main():
     p.add_argument('--out', type=Path, default=Path('F:/eva/.claude/r63-pack-work'))
     a = p.parse_args()
     client_mods = {'mods/' + m.name: sha_file(m) for m in a.client_mod}
-    client_zip = a.delivery / f'Project_SEELE_Encore_R66_{a.date}_Client_PCL.zip'
-    server_zip = a.delivery / f'Project_SEELE_Encore_R66_{a.date}_Server.zip'
+    client_zip = a.delivery / f'Project_SEELE_Encore_{VERSION}_{a.date}_Client_PCL.zip'
+    server_zip = a.delivery / f'Project_SEELE_Encore_{VERSION}_{a.date}_Server.zip'
     out, fails = {}, []
     check = lambda ok, what: ok or fails.append(what)
 
@@ -78,7 +79,7 @@ def main():
     xaero_count = dict(surface=sum('/caves/' not in q for q in zips), caves=sum('/caves/' in q for q in zips))
     out['inputs'] = dict(lod=str(a.lod), lod_sha256=lod_sha, area=str(a.area), area_sha256=area_sha, xaero=str(a.xaero),
                          xaero_regions=xaero_count, main_jar_sha256=main_sha)
-    receipt = json.loads((a.delivery / f'R66_{a.date}_receipt.json').read_bytes())['main_jar']
+    receipt = json.loads((a.delivery / f'{VERSION}_{a.date}_receipt.json').read_bytes())['main_jar']
     want_sha, additions = receipt['sha256'], receipt.get('jar_additions') or {}
     if additions:
         check(receipt['base_jar']['sha256'] == main_sha, 'the main client jar changed since the pack was made')

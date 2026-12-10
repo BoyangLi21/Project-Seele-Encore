@@ -25,13 +25,14 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = 'R66'
+# Impact 1.0 (First Impact) is the first release the owner calls complete; the R numbering ended with R66.
+VERSION = 'Impact_1.0'
 NAME = 'EVANGELION_Encore_' + VERSION
 SHADER = 'SEELE_Local_Cavern_R53_Review_20261026.zip'
 SERVER_WORLD = 'SEELE_R53_WORLD'
 JIT = 'jit-recovery-r54.json'
 JVM = '-XX:+UnlockDiagnosticVMOptions -XX:CompilerDirectivesFile=' + JIT
-MOTD = '§b§lEVANGELION:Encore ' + VERSION + ' §r\n§6NERV！ §8| §aEVA！§8| §fSEELE!'
+MOTD = '§b§lEVANGELION:Encore §c§lImpact 1.0 §r§7First Impact\n§6NERV！ §8| §aEVA！§8| §fSEELE!'
 DH_MOD = 'mods/DistantHorizons-2.3.4-b-1.20.1-fabric-forge.jar'
 TRAFFICCRAFT = 'mods/trafficcraft-forge-1.20.1-1.1.3.jar'
 MTR = 'mods/MTR-forge-4.0.5+1.20.1.jar'
