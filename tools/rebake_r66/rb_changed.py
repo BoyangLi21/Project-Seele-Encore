@@ -15,7 +15,13 @@ SNAP = Path('D:/eva-r66-test/rebake/input/region')
 OUT = Path('D:/eva-r66-test/rebake/changed_chunks.json')
 
 BATCH_DIRS = [(763, FW / '763'), (764, FW / 'backup764/dimensions/projectseele/geofront/region'), (765, FW / '765'),
-              (766, FW / '766')] + [(int(p.name[1:4]), p) for p in sorted(FW.glob('b7[6-8][0-9]_*')) if not p.name.startswith('b778')]  # b778 backed up the entity file
+              (766, FW / '766')]
+for p in sorted(FW.glob('b[789][0-9][0-9]*_*')):  # b778 backed up the entity file; since 790 the writer's --out folder holds the backups
+    if p.is_dir() and not p.name.startswith('b778'):  # from 811 the formal write's backups are in out_formal
+        BATCH_DIRS.append((int(p.name[1:4]), p / 'out_formal' if (p / 'out_formal').is_dir() else p / 'out' if (p / 'out').is_dir() else p))
+# --since N: only batches N and later (everything before was baked and installed by an earlier run)
+SINCE = int(sys.argv[sys.argv.index('--since') + 1]) if '--since' in sys.argv else 0
+BATCH_DIRS = [b for b in BATCH_DIRS if b[0] >= SINCE]
 
 
 def main():
@@ -56,7 +62,7 @@ def main():
         for b in changed[c]:
             by_batch[b] += 1
     xs = [c[0] for c in chunks]; zs = [c[1] for c in chunks]
-    rep = dict(batch_dirs=sorted(p.name for p in FW.iterdir() if p.is_dir() and list(p.glob('r.*.mca'))), count=len(chunks), regions=sorted({f'r.{c[0] >> 5}.{c[1] >> 5}' for c in chunks}),
+    rep = dict(batch_dirs=sorted(p.name for p in FW.iterdir() if p.is_dir() and (list(p.glob('r.*.mca')) or list(p.glob('out/r.*.mca')) or list(p.glob('out_formal/r.*.mca')))), count=len(chunks), regions=sorted({f'r.{c[0] >> 5}.{c[1] >> 5}' for c in chunks}),
                chunk_bounds=[min(xs), min(zs), max(xs), max(zs)] if chunks else None,
                by_batch=dict(sorted(by_batch.items())),
                chunks=[[c[0], c[1], sorted(changed[c])] for c in chunks], seconds=round(time.time() - t0, 1))

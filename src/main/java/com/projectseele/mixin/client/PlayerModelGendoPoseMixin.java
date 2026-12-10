@@ -21,6 +21,11 @@ public abstract class PlayerModelGendoPoseMixin
             float limbSwing, float limbSwingAmount, float ageInTicks,
             float netHeadYaw, float headPitch, CallbackInfo callback)
     {
+        if (com.projectseele.client.AlpineRiderPoseR66.riding(entity))
+        {
+            com.projectseele.client.AlpineRiderPoseR66.limbs((PlayerModel<?>)(Object)this);
+            return;
+        }
         if (entity == net.minecraft.client.Minecraft.getInstance().player && com.projectseele.client.RailSeatsR65.seated())
         {
             PlayerModel<?> model = (PlayerModel<?>)(Object)this;

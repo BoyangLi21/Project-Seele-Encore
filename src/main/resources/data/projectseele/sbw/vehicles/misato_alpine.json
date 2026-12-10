@@ -126,7 +126,7 @@
       }
     }
   ],
-  "PassengerRenderScale": 0.85,
+  "PassengerRenderScale": 1.0,
   "EngineType": "Wheel",
   "EngineInfo": {
     "Buoyancy": 0,
@@ -137,7 +137,7 @@
     "MaxBackwardSpeedRate": 1.1,
     "Increment": 0.03,
     "Decrement": 0.012,
-    "SteeringSpeed": 0.08,
+    "SteeringSpeed": 0.12,
     "EngineSoundVolume": 0.6
   },
   "UpStep": 1.1,

@@ -63,6 +63,16 @@ public abstract class CameraMixin
         return true;
     }
 
+    /** Declared before the camera overrides below so a broadcast or capture camera still wins. */
+    @Inject(method = "setup", at = @At("TAIL"))
+    private void projectseele$alpineDriverEye(BlockGetter level, Entity subject, boolean detached, boolean mirrored,
+            float partialTick, CallbackInfo callback)
+    {
+        if (detached || !com.projectseele.client.AlpineRiderPoseR66.riding(subject)) return;
+        Vec3 eye = ((Camera) (Object) this).getPosition();
+        this.setPosition(eye.x, eye.y - com.projectseele.client.AlpineRiderPoseR66.EYE_DROP, eye.z);
+    }
+
     @Inject(method = "setup", at = @At("TAIL"))
     private void projectseele$smoothEntryPlugCamera(BlockGetter level,
             Entity subject, boolean detached, boolean mirrored,

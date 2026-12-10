@@ -245,6 +245,10 @@ def main():
             cache = Cache.open(lf, leaf=True) if lf else None
             if cache is not None:
                 model.learn(tiles, cache, g_old, rx, rz, changed)
+            else:
+                od = ROOT / 'input/xaero_outdated' / LAYERS[layer][1] / 'cache_1' / f'{rx}_{rz}.xwmc.outdated'
+                if od.exists():  # the live picture (see rb_snapshot); changed chunks are skipped
+                    model.learn(tiles, Cache.open(od, leaf=True), g_old, rx, rz, changed)
             changed_px = {}; n_tiles = 0
             floor_info = decoded_info.setdefault((rx, rz), {})
             for cx, cz in cl:

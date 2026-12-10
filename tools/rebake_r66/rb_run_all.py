@@ -4,8 +4,9 @@ import sys, time, json, subprocess
 from pathlib import Path
 ROOT = Path('D:/eva-r66-test/rebake'); PY = sys.executable; T = ROOT / 'tools'
 live = ['--allow-live'] if '--allow-live' in sys.argv else []
+since = sys.argv[sys.argv.index('--since'):][:2] if '--since' in sys.argv else []
 steps = [('snapshot regions', [T / 'rb_snapshot.py', 'regions'] + live),
-         ('changed chunks', [T / 'rb_changed.py']),
+         ('changed chunks', [T / 'rb_changed.py'] + since),
          ('snapshot neighbours', [T / 'rb_snapshot.py', 'neighbours'] + live),
          ('snapshot xaero', [T / 'rb_snapshot.py', 'xaero'] + live),
          ('snapshot dh rows', [T / 'rb_snapshot.py', 'dh'] + live),

@@ -24,7 +24,7 @@ def check():
     problems = []
     # a formal write after the snapshot (a new batch folder with pre-write backups) means the world moved on
     used = json.loads((ROOT / 'changed_chunks.json').read_text()).get('batch_dirs', [])
-    now = sorted(p.name for p in Path('D:/eva-r66-test/formal_writes').iterdir() if p.is_dir() and list(p.glob('r.*.mca')))
+    now = sorted(p.name for p in Path('D:/eva-r66-test/formal_writes').iterdir() if p.is_dir() and (list(p.glob('r.*.mca')) or list(p.glob('out/r.*.mca'))))
     for n in now:
         if n not in used:
             problems.append(f'formal batch written after the snapshot: {n}')

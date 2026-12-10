@@ -99,6 +99,7 @@
     "client.LevelRendererGeoFrontCloudsR65Mixin",
     "client.LargeStructureRenderMixin",
     "client.PlayerModelGendoPoseMixin",
+    "client.AlpineRiderLeanR66Mixin",
     "client.PlugPilotHeldItemR64Mixin",
     "client.MovingElevatorDisplayMixin",
     "client.CreateVirtualLightStarlightGuardMixin",

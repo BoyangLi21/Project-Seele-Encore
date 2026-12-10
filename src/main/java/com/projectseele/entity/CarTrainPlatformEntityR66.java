@@ -4,6 +4,7 @@ import com.projectseele.ProjectSeele;
 import com.projectseele.registry.ModSounds;
 import com.projectseele.world.CarTrainR66;
 import com.projectseele.world.CarTrainRouteR66;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -77,6 +78,10 @@ public final class CarTrainPlatformEntityR66 extends Entity
 
     /** A rider's place on the deck: deck-local lateral/up/along offsets and its yaw relative to the deck. */
     public record Seat(double lateral, double up, double along, float yaw) {}
+
+    // The live deck on each side, for Superb Warfare's terrain sampler (deckTerrainTop); a route has one.
+    private static volatile WeakReference<CarTrainPlatformEntityR66> serverDeck = new WeakReference<>(null);
+    private static volatile WeakReference<CarTrainPlatformEntityR66> clientDeck = new WeakReference<>(null);
 
     private int state = IDLE;
     private double fromS = Double.NaN;
@@ -207,6 +212,29 @@ public final class CarTrainPlatformEntityR66 extends Entity
         return new AABB(deck.minX - 1, deck.maxY - this.cullDepth, deck.minZ - 1, deck.maxX + 1, deck.maxY + 1.5, deck.maxZ + 1);
     }
 
+    /**
+     * Owner 12-10: a Superb Warfare car on the deck tilted and bounced, and kept the tilt when locked. Superb Warfare
+     * sets a car's pitch and roll from the block tops under its wheels (VehicleMotionUtils.sampleTerrainTop) and never
+     * looks at entities, so on the deck it read the station pit's rails 2 below on some wheels and nothing on the others
+     * and leaned the car towards 45 degrees, while its collision box rested on the deck: the tilted box dug into the
+     * deck and was pushed up again. Its sampler asks here (SbwTerrainBoxesR53Mixin): over the deck's collision box the
+     * deck top is terrain, so the wheels read the same flat floor that holds the car up.
+     *
+     * @param blocks the highest block top Superb Warfare found in the column, or null
+     * @return the higher of that and the deck top, when the deck top lies in the span it scans (y - down .. y + up)
+     */
+    public static Double deckTerrainTop(Level level, double x, double y, double z, double up, double down, Double blocks)
+    {
+        CarTrainPlatformEntityR66 deck = (level.isClientSide ? clientDeck : serverDeck).get();
+        if (deck == null || deck.isRemoved() || deck.level() != level || deck.pose == null) return blocks;
+        AABB box = deck.getBoundingBox();
+        if (x < box.minX || x > box.maxX || z < box.minZ || z > box.maxZ) return blocks;
+        double top = box.maxY;
+        // Superb Warfare scans whole blocks from floor(y - down) and keeps tops no higher than y + up.
+        if (top > y + up + 1e-6 || top < Math.floor(y - down)) return blocks;
+        return blocks != null && blocks >= top ? blocks : Double.valueOf(top);
+    }
+
     // ---------------------------------------------------------------- ticking
 
     @Override
@@ -249,6 +277,7 @@ public final class CarTrainPlatformEntityR66 extends Entity
         this.s = now;
         applyPose(route);
         if (Double.isNaN(this.prevS)) this.prevS = this.s;
+        if (clientDeck.get() != this) clientDeck = new WeakReference<>(this);
     }
 
     private void serverTick(ServerLevel level, CarTrainRouteR66 route)
@@ -268,6 +297,7 @@ public final class CarTrainPlatformEntityR66 extends Entity
             int nearer = this.distanceToSqr(a.x(), a.y(), a.z()) <= this.distanceToSqr(b.x(), b.y(), b.z()) ? 0 : 1;
             placeAtStation(route, nearer);
         }
+        if (serverDeck.get() != this) serverDeck = new WeakReference<>(this);
         this.fromS = Mth.clamp(this.fromS, 0, route.length());
         this.toS = Mth.clamp(this.toS, 0, route.length());
         this.prevS = Double.isNaN(this.s) ? tripS(route) : this.s;

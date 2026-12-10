@@ -59,7 +59,15 @@ def xaero_step():
         for layer in ('', 'caves/-2147483648/'):
             raw = 'cm$converted/' + ('caves/-2147483648/' if layer else '') + f'{rx}_{rz}.zip'
             cp(Path(raw)); cp(Path(layer + f'cache_1/{rx}_{rz}.xwmc'))
-            cp(Path(layer + f'cache_1/{rx}_{rz}.xwmc.outdated'), 'input/xaero_outdated')
+            # Since 12-08 his Xaero reads cm$converted and redraws leaf caches from the raw records itself, so leaf caches
+            # are not staged (the plain cache_1 path above finds nothing). The live leaf picture, current or outdated, is
+            # copied as the area-map source: rb_xbake colours the changed pixels on top of it for rb_atlas.
+            for n in (f'{rx}_{rz}.xwmc', f'{rx}_{rz}.xwmc.outdated'):
+                s_ = XLIVE / 'cm$converted' / layer / 'cache_1' / n
+                if s_.exists():
+                    t = ROOT / 'input/xaero_outdated' / layer / 'cache_1' / f'{rx}_{rz}.xwmc.outdated'
+                    t.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(s_, t); copied.append(str(s_.relative_to(XLIVE)))
+                    break
             for L in (1, 2, 3):
                 cp(Path(layer + f'cache/{L}/{rx >> L}_{rz >> L}.xwmc'))
     cp(Path('dimension_config.txt'))

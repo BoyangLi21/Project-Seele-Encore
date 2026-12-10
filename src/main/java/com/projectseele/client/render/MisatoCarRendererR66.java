@@ -48,6 +48,13 @@ public final class MisatoCarRendererR66 extends EntityRenderer<Entity>
         return TEXTURE;
     }
 
+    private static boolean lookingOutFromInside(Entity car)
+    {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        Entity viewer = minecraft.getCameraEntity();
+        return viewer != null && viewer.getVehicle() == car && minecraft.options.getCameraType().isFirstPerson();
+    }
+
     @Override
     public void render(Entity car, float entityYaw, float partial, PoseStack poses, MultiBufferSource buffers, int light)
     {
@@ -70,7 +77,11 @@ public final class MisatoCarRendererR66 extends EntityRenderer<Entity>
             poses.pushPose();
             poses.translate(0, BODY_LIFT, 0);
             LocalTriangleMeshLayer.renderStandalone(poses, buffers, BODY, TEXTURE, light, OverlayTexture.NO_OVERLAY);
-            LocalTriangleMeshLayer.renderStandaloneTranslucent(poses, buffers, GLASS, TEXTURE, light, OverlayTexture.NO_OVERLAY, 0.42F);
+            // Owner 12-10: from the driver's seat the far view and the GeoFront were missing behind the windscreen. Under the
+            // shader pack the far passes compare against depth, and translucent glass in front of the camera breaks that either
+            // way, so the glass is left out while this car's rider looks through it in first person.
+            if (!lookingOutFromInside(car))
+                LocalTriangleMeshLayer.renderStandaloneTranslucent(poses, buffers, GLASS, TEXTURE, light, OverlayTexture.NO_OVERLAY, 0.42F);
             poses.popPose();
             float left = 1.5F * Mth.lerp(partial, (float) leftWheelO.invoke(car), (float) leftWheel.invoke(car));
             float right = 1.5F * Mth.lerp(partial, (float) rightWheelO.invoke(car), (float) rightWheel.invoke(car));

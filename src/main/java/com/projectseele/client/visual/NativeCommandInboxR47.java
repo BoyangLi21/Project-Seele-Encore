@@ -76,6 +76,14 @@ public final class NativeCommandInboxR47
                     screenshot=Path.of(input.get("screenshot").getAsString());
                     require(screenshot.isAbsolute()&&screenshot.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".png"),"Absolute PNG screenshot file required");screenshot=screenshot.normalize();
                 }
+                if(input.has("camera"))
+                {
+                    // Test rig only: third-person views of a seated player.
+                    String camera=input.get("camera").getAsString();
+                    mc.options.setCameraType("back".equals(camera)?net.minecraft.client.CameraType.THIRD_PERSON_BACK
+                            :"front".equals(camera)?net.minecraft.client.CameraType.THIRD_PERSON_FRONT:net.minecraft.client.CameraType.FIRST_PERSON);
+                }
+                if(input.has("hide_gui"))mc.options.hideGui=input.get("hide_gui").getAsBoolean();
                 if(input.has("quit"))
                 {require(input.get("quit").isJsonPrimitive()&&input.getAsJsonPrimitive("quit").isBoolean(),"quit must be an explicit Boolean");requestedQuit=input.get("quit").getAsBoolean();}
             }
