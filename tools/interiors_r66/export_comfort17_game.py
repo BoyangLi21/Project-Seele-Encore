@@ -30,6 +30,9 @@ SIZE = 8
 EPS = 1e-6
 DOORS = {p for p, _, _ in doors()}
 OPEN = {(x, y + dy, z) for x, y, z in DOORS for dy in (0, 1)}
+# Axis of each doorway's leaf normal. A wall face lying on the cell boundary across that axis is coplanar with the
+# closed leaf and stays visible once the door opens, so it is removed with the rest of the doorway.
+LEAF_AXIS = {(x, y + dy, z): 0 if side in ("east", "west") else 2 for (x, y, z), side, _ in doors() for dy in (0, 1)}
 SWAPPED = {"futon", "bed", "dining_table", "vanity", "tv", "low_table", "penpen", "shoes"}
 RESERVED = OPEN | {p for p, _, _ in fixtures()}
 for (x, y, z), kind, direction in ordinary_fixtures():
@@ -225,6 +228,16 @@ def trim_doors(g):
                     for door in bytile[tile]:
                         if all(p[a] < door[a] + 1 - EPS and p[a + 3] > door[a] + EPS for a in range(3)):
                             fragments = [v for f in fragments for v in cut(f, door) if len(v) >= 3]
+                            continue
+                        n = LEAF_AXIS[door]
+                        if (
+                            p[n + 3] - p[n] < EPS
+                            and min(abs(p[n] - door[n]), abs(p[n] - door[n] - 1)) < EPS
+                            and all(p[a] < door[a] + 1 - EPS and p[a + 3] > door[a] + EPS for a in range(3) if a != n)
+                        ):
+                            lo = tuple(door[a] - (1e-3 if a == n else 0) for a in range(3))
+                            hi = tuple(door[a] + 1 + (1e-3 if a == n else 0) for a in range(3))
+                            fragments = [v for f in fragments for v in cut(f, lo, hi) if len(v) >= 3]
                     for f in fragments:
                         clean = []
                         for q in f:

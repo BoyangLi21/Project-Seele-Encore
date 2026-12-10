@@ -80,7 +80,7 @@ def fixtures():
         (-20, 775, "vanity", "north"),
         (-20, 774, "vanity_chair", "south"),
         (-22, 774, "low_table", "north"),
-        (-23, 772, "tv", "east"),
+        (-24, 774, "tv", "east"),  # against Shinji's wall, facing the low table
         (-22, 778, "pen_cabin", "north"),
         (-27, 776, "shoes", "east"),
     ):

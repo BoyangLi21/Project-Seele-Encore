@@ -1058,7 +1058,9 @@ def public_core(g):
             top = h + H / 2 + (i + 1) * step
             b("concrete", x, -17.94, h + H / 2 + i * step - 0.10, x + stride, -16.94, top)
             b("charcoal", x + 0.01, -17.92, top, x + 0.05, -16.96, top + 0.006)
-        b("concrete", -22.68, -19.06, h + H / 2 - 0.14, -21.36, -16.94, h + H / 2)
+        # The half landing runs to the end wall's inner face (map x -65.85); a shorter one left a 1.2 m slot beside it
+        # that dropped to the floor below.
+        b("concrete", -23.85, -19.06, h + H / 2 - 0.14, -21.36, -16.94, h + H / 2)
         b("gallery wall", -21.36, -18.06, h - 0.10, -18.04, -17.94, h + H)
         for y, z, zz in ((-18.10, h + 0.90, h + H / 2 + 0.90), (-17.90, h + H / 2 + 0.90, h + H + 0.90)):
             a, aa = (-18.10, -21.30) if z == h + 0.90 else (-21.30, -18.10)
@@ -1158,15 +1160,23 @@ def ground_lobby(g):
     b("soffit", c - 3.68, -0.42, 2.86, c + 3.68, 3.39, 2.90)
     for side in (-1, 1):
         a, A = sorted((c + side * 3.13, c + side * 3.26))
-        b("side plaster", a, -1.51, 0.031, A, -0.07, 2.87)
-    for a, A in ((-3.14, -1.31), (-1.30, -0.01), (0.01, 1.30), (1.31, 3.14)):
+        b("side plaster", a, -2.0, 0.031, A, -0.07, 2.87)
+    # Storefront in the plane of the two closed glass leaves (map blocks -42 and -41, z 768; each leaf fills
+    # z 0.81..1.0 of its block). The door bay is exactly those two blocks, with only a head rail and a transom.
+    fy, fY = -2.0, -1.80
+    for a, A in ((-3.14, -1.0), (1.0, 3.14)):
         for xx in (a, A - 0.040):
-            b("anodized", c + xx, -1.39, 0.041, c + xx + 0.040, -1.29, 2.73)
+            b("anodized", c + xx, fy, 0.041, c + xx + 0.040, fY, 2.745)
         for zz in (0.055, 2.39, 2.70):
-            b("anodized", c + a, -1.39, zz, c + A, -1.29, zz + 0.045)
-        lobby_glass(g, c + a + 0.04, c + A - 0.04, -1.345, 0.11, 2.70)
-    b("brass", c - 2.71, -1.26, 2.74, c + 2.71, -1.19, 2.80)
-    b("mat floor", c - 1.60, -2.44, 0.038, c + 1.60, -1.57, 0.056)
+            b("anodized", c + a, fy, zz, c + A, fY, zz + 0.045)
+        lobby_glass(g, c + a + 0.04, c + A - 0.04, (fy + fY) / 2, 0.11, 2.70)
+    for zz in (2.055, 2.70):
+        b("anodized", c - 1.0, fy, zz, c + 1.0, fY, zz + 0.045)
+    lobby_glass(g, c - 1.0, c + 1.0, (fy + fY) / 2, 2.10, 2.70)
+    b("anodized", c - 3.14, fy, 2.745, c + 3.14, fY, 2.86)
+    b("soffit", c - 3.13, fY, 2.86, c + 3.13, -0.07, 2.90)
+    b("brass", c - 2.71, fY, 2.74, c + 2.71, fY + 0.07, 2.80)
+    b("mat floor", c - 1.60, -2.90, 0.038, c + 1.60, -2.05, 0.056)
     g.profile(
         "sidewalk", c - 3.30, c + 3.30, [(-0.07, -0.099), (3.83, -0.099), (3.83, -0.087), (-0.07, 0.037)]
     )

@@ -22,7 +22,7 @@ import ward102
 
 HERE = Path(__file__).resolve().parent
 STRUCT = "projectseele:comfort17_structure[tile={}]"
-BATCH = "b911_comfort17"  # 908 installed the building; 911 is the 12-10 playability repair
+BATCH = "b912_comfort17"  # 908 installed the building; 911 the 12-10 playability repair; 912 its second pass
 
 
 def clearance(p):
