@@ -27,6 +27,49 @@ public final class UNTransportRenderer extends EntityRenderer<UNTransportEntity>
         var mesh=RIGID_PARTS.computeIfAbsent(source,part->{var values=part.vertices();for(int i=0;i<values.length;i+=6)for(int j=3;j<6;j++)values[i+j]/=255.;return RigidMachineryPartR44.trianglesNormalizedR52(values).withTexture(PAINT);});
         mesh.draw(poses,buffers,light);
     }
+    /**
+     * The airframe as drawn since R66 (mesh/eva_transport_r66.json, tools/build_eva_transport_r66.py): a flying wing
+     * with four lift fans where the rotors turn, in the NERV or the UN colours. The mechanics still use
+     * un_transport_body and its rotors; the new airframe stays inside that body's box.
+     */
+    private static final Map<String,RigidMachineryPartR44> AIRFRAME_R66=new HashMap<>();
+    private static com.google.gson.JsonObject airframeSourceR66;
+    private static boolean airframeFailedR66;
+    /** The airframe's source, or null if it could not be read (said once in the log; the old body is drawn then). */
+    private static com.google.gson.JsonObject airframeSourceR66()
+    {
+        if(airframeSourceR66==null&&!airframeFailedR66)
+        {
+            try(var reader=net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(new ResourceLocation("projectseele","mesh/eva_transport_r66.json")).orElseThrow().openAsReader())
+            {
+                var root=JsonParser.parseReader(reader).getAsJsonObject();
+                if(root.get("stride").getAsInt()!=5||!root.getAsJsonObject("parts").has("body")||!root.getAsJsonObject("parts").has("fan")
+                        ||!root.getAsJsonObject("palettes").has("nerv")||!root.getAsJsonObject("palettes").has("un")||!root.has("marking"))
+                    throw new IllegalStateException("unexpected layout");
+                airframeSourceR66=root;
+            }
+            catch(Exception error){airframeFailedR66=true;com.projectseele.ProjectSeele.LOGGER.error("R66 transport airframe mesh could not be read; the old airframe is drawn",error);}
+        }
+        return airframeSourceR66;
+    }
+    /** Draws a part of the R66 airframe; false if its source is missing (the caller draws the old part). */
+    private static boolean drawAirframeR66(String part,boolean nerv,PoseStack poses,MultiBufferSource buffers,int light)
+    {
+        var root=airframeSourceR66();if(root==null)return false;
+        var mesh=AIRFRAME_R66.computeIfAbsent(part+(nerv?"/nerv":"/un"),key->
+        {
+            var palette=root.getAsJsonObject("palettes").getAsJsonArray(nerv?"nerv":"un");
+            var a=root.getAsJsonObject("parts").getAsJsonArray(part);double[] values=new double[a.size()/5*6];
+            for(int i=0,o=0;i+4<a.size();i+=5)
+            {
+                var colour=palette.get(a.get(i+3).getAsInt()).getAsJsonArray();double shade=a.get(i+4).getAsDouble();
+                for(int k=0;k<3;k++)values[o++]=a.get(i+k).getAsDouble();
+                for(int k=0;k<3;k++)values[o++]=Math.min(1,colour.get(k).getAsDouble()/255*shade);
+            }
+            return RigidMachineryPartR44.trianglesNormalizedR52(values).withTexture(PAINT);
+        });
+        mesh.draw(poses,buffers,light);return true;
+    }
     private static int draw(String name,PoseStack poses,MultiBufferSource buffers,int light)
     {return draw(name,poses,buffers,light,0);}
     private static float hoistY(float y,float extension){return y-extension*net.minecraft.util.Mth.clamp((-11-y)/21,0,1);}
@@ -164,14 +207,19 @@ public final class UNTransportRenderer extends EntityRenderer<UNTransportEntity>
         var texture=getTextureLocation(entity);
         if(texture!=null)
         {
+            // On the outer face of each fin (the mesh says where), the right way round from either side; on the
+            // old hull's sides if the old airframe is drawn.
+            var source=airframeSourceR66();var mark=source==null?null:source.getAsJsonObject("marking");
+            float mx=mark==null?12.04F:mark.get("x").getAsFloat(),y0=mark==null?-3:mark.get("y0").getAsFloat(),y1=mark==null?4:mark.get("y1").getAsFloat(),
+                    z0=mark==null?-8:mark.get("z0").getAsFloat(),z1=mark==null?5:mark.get("z1").getAsFloat();
             var out=buffers.getBuffer(RenderType.entityCutoutNoCull(texture));var m=poses.last().pose();var n=poses.last().normal();
             for(int side:new int[]{-1,1})
             {
-                float x=side*12.04F;
-                out.vertex(m,x,4,-8).color(255,255,255,255).uv(0,0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n,side,0,0).endVertex();
-                out.vertex(m,x,4,5).color(255,255,255,255).uv(1,0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n,side,0,0).endVertex();
-                out.vertex(m,x,-3,5).color(255,255,255,255).uv(1,1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n,side,0,0).endVertex();
-                out.vertex(m,x,-3,-8).color(255,255,255,255).uv(0,1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n,side,0,0).endVertex();
+                float x=side*mx,left=side<0?0:1,right=1-left;
+                out.vertex(m,x,y1,z0).color(255,255,255,255).uv(left,0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n,side,0,0).endVertex();
+                out.vertex(m,x,y1,z1).color(255,255,255,255).uv(right,0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n,side,0,0).endVertex();
+                out.vertex(m,x,y0,z1).color(255,255,255,255).uv(right,1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n,side,0,0).endVertex();
+                out.vertex(m,x,y0,z0).color(255,255,255,255).uv(left,1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n,side,0,0).endVertex();
             }
         }
     }
@@ -185,13 +233,14 @@ public final class UNTransportRenderer extends EntityRenderer<UNTransportEntity>
             var frame=com.projectseele.world.NervAircraftFrameR52.frame(entity,partial);var wanted=frame.plane().translation();
             poses.translate(wanted.x-dispatcher.x,wanted.y-dispatcher.y,wanted.z-dispatcher.z);poses.mulPose(frame.plane().rotation());
             var geometry=com.projectseele.world.NervAircraftFrameR52.renderGeometry(entity);
-            drawRigid(geometry.originalBody(),poses,buffers,light);
+            if(!drawAirframeR66("body",entity.isNerv(),poses,buffers,light))drawRigid(geometry.originalBody(),poses,buffers,light);
             double rotorClock=com.projectseele.world.NervAircraftFrameR52.renderRotorClock(entity,partial);
             for(int rotor=0;rotor<4;rotor++)
             {
                 var local=geometry.rotorLocalFrame(rotor,rotorClock);var offset=local.translation();
                 poses.pushPose();poses.translate(offset.x,offset.y,offset.z);poses.mulPose(local.rotation());
-                drawRigid(geometry.originalRotor(rotor),poses,buffers,light);poses.popPose();
+                if(!drawAirframeR66("fan",entity.isNerv(),poses,buffers,light))drawRigid(geometry.originalRotor(rotor),poses,buffers,light);
+                poses.popPose();
             }
             var out=buffers.getBuffer(RenderType.entityCutoutNoCull(PAINT));var m=poses.last().pose();var normal=poses.last().normal();
             for(var part:com.projectseele.world.NervAircraftFrameR52.renderCradleParts(entity,partial))
@@ -236,13 +285,14 @@ public final class UNTransportRenderer extends EntityRenderer<UNTransportEntity>
             }
             poses.popPose();return;
         }
-        draw("un_transport_body",poses,buffers,light);
+        if(!drawAirframeR66("body",entity.isNerv(),poses,buffers,light))draw("un_transport_body",poses,buffers,light);
         cradle(entity,partial,poses,buffers,light);
         int i=0;
         for(int[] rotor:new int[][]{{-29,-11},{29,-11},{-49,9},{49,9}})
         {
             poses.pushPose();poses.translate(rotor[0],4.8,rotor[1]);poses.mulPose(Axis.YP.rotationDegrees(((entity.level().getGameTime()%3600)+partial)*47*(i%2==0?1:-1)));
-            draw("un_transport_rotor_"+i++,poses,buffers,light);poses.popPose();
+            if(!drawAirframeR66("fan",entity.isNerv(),poses,buffers,light))draw("un_transport_rotor_"+i,poses,buffers,light);
+            i++;poses.popPose();
         }
         identity(entity,poses,buffers,light);
         poses.popPose();super.render(entity,yaw,partial,poses,buffers,light);

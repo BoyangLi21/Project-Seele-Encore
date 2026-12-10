@@ -18,11 +18,7 @@ public final class NervTravelDirectoryR52
 {
     public static final String FILE = "r52/travel.json";
     public static final String SCHEMA = "projectseele.r52.travel-directory.v1";
-    public record Arrival(String key,String label,String component,String entryId,Vec3 position,float yaw,float pitch)
-    {
-        public Arrival(String key,String label,String component,String entryId,Vec3 position,float yaw)
-        {this(key,label,component,entryId,position,yaw,0);}
-    }
+    public record Arrival(String key,String label,String component,String entryId,Vec3 position,float yaw,float pitch) {}
     public record Document(long epoch,String directoryFingerprint,List<Arrival> arrivals)
     {
         public Arrival arrival(String key)

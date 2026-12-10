@@ -1,0 +1,1 @@
+{"multipart":[{"when":{"facing":"south"},"apply":{"model":"projectseele:block/deck/commander_mid"}},{"when":{"facing":"west"},"apply":{"model":"projectseele:block/deck/commander_mid","y":90}},{"when":{"facing":"north"},"apply":{"model":"projectseele:block/deck/commander_mid","y":180}},{"when":{"facing":"east"},"apply":{"model":"projectseele:block/deck/commander_mid","y":270}}]}

@@ -105,11 +105,14 @@ resources/
 | 钻头伤害/持续/冷却 | 4×每10t / 80t / 300t | `ramiel.drillDamage` / `drillCooldownTicks` |
 | **EVA初号机血量** | 300（抗两枪120，第三枪死） | `eva_unit01.maxHealth` |
 | **EVA近战** | 拳20 / 粒子刀60，**接触中和拉米尔AT Field** | 常量（`EvaUnit01Entity`） |
+| 剑（2026-12-01 加大） | 轻90 / 重120（再乘机体近战倍率，二号机×1.2 = 108/144；此前用刀的60/80，二号机72/96） | `eva_combat.swordLightDamage` / `swordHeavyDamage` |
+| EVA 内部电池（2026-12-02 定） | 固定 5 分钟：每 tick 扣 1，满电 6000，跑、打、AT 力场、开枪都不额外耗电（此前按动作加权，最多每 tick 5，全力战斗 1 分钟） | `eva_power.capacityTicks` |
 | **EVA AT Field** | 值池200、普通伤害免疫、使徒伤害耗池溢出入血、5s后回复0.4/t | 常量；G键开关 |
 | **狙击炮蓄力/射程/冷却** | 60t / 512 / 200t（EVA武器，R键切换，蓄力时定身） | `positron_cannon.*` |
 | 狙击炮命中露核核心 | **210（两枪毙命，已计护甲减免）** | `positron_cannon.coreDamage`；命中壳=`mobDamage` 40；命中点爆炸半径 4 |
 | EVA重砸（右键，非炮模式） | 拳35/刀80，9格AOE，3s冷却 | 常量；炮模式右键=蓄力 |
 | 体型 | 拉米尔 12×12 / EVA 24 格（2026-07 用户拍板 ×2） | hitbox+渲染常量 |
+| 阳电子炮/N2 弹坑（2026-12-03 定） | **关**：只伤命中范围内的单位，不再炸地形（此前阳电子炮每发半径 64 深 32，N2 半径 192 深 96） | `strategic_explosions.carveCraters`（半径/深度仍是 `terrainRadius`/`craterDepth`） |
 | 步枪伤害/冷却/射程 | 16 / 25t / 96（对使徒被 AT Field 全弹开） | `positron_rifle.*` |
 | 警报总开关/音量 | true / 0.30（R65 前 0.45） | `ramiel.alarmEnabled`（音量为常量 `AlarmSoundInstance.VOLUME`；露天用城市版、室内按所在空间混响） |
 | 客户端特效强度/警报红屏 | 1.0 / true | `screen_effects.*` |

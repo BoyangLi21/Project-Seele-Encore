@@ -22,8 +22,8 @@ final class EvaActionFoleyR61
     private static final WeakIdentityMap<EvaUnit01Entity,Long> DASH_AT=new WeakIdentityMap<>();
     private static final WeakIdentityMap<EvaUnit01Entity,Integer> CANNON=new WeakIdentityMap<>();
     private static final WeakIdentityMap<EvaUnit01Entity,boolean[]> PLANTS=new WeakIdentityMap<>();
-    /** Length of beam_charge at pitch 1 (ticks), to fit it to the cannon's own charge time. */
-    private static final float CHARGE_CLIP_TICKS=52;
+    /** Length of cannon_charge at pitch 1 (ticks, 3.0 s), to fit it to the cannon's own charge time. */
+    private static final float CHARGE_CLIP_TICKS=60;
 
     private static Vec3 chest(EvaUnit01Entity e){return e.position().add(0,e.getBbHeight()*.57,0);}
     private static boolean crossed(float before,float now,float at){return before<at&&now>=at;}
@@ -137,13 +137,13 @@ final class EvaActionFoleyR61
         if(before==0&&now>0)
         {
             Vec3 at=chest(e);
-            level.playSound(null,at.x,at.y,at.z,ModSounds.BEAM_CHARGE.get(),SoundSource.PLAYERS,1.6F,Mth.clamp(CHARGE_CLIP_TICKS/full,.5F,2F));
+            level.playSound(null,at.x,at.y,at.z,ModSounds.CANNON_CHARGE.get(),SoundSource.PLAYERS,1.6F,Mth.clamp(CHARGE_CLIP_TICKS/full,.5F,2F));
         }
         else if(now>=full&&before<full&&e.getPilotEntity()!=null)
             EvaMovementSounds.play(e,e.getPilotCameraSeatPosition(e.getPilotEntity()),ModSounds.EVA_COCKPIT_CONFIRM.get(),.5F,1.2F);
         else if(now==0&&before<full)
         {
-            var stop=new ClientboundStopSoundPacket(ModSounds.BEAM_CHARGE.getId(),SoundSource.PLAYERS);
+            var stop=new ClientboundStopSoundPacket(ModSounds.CANNON_CHARGE.getId(),SoundSource.PLAYERS);
             for(var player:level.players())if(player.distanceToSqr(e)<128*128)player.connection.send(stop);
         }
     }

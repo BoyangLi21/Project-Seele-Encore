@@ -24,7 +24,7 @@ public final class EvaPoseSignalClock
      * as before.
      */
     public EvaPoseSignalClock extrapolating(){extrapolate=true;return this;}
-    public void snap(float value){snapAt(value,System.nanoTime());}
+    public void snap(float value){snapAt(value,net.minecraft.Util.getNanos());}
     void snapAt(float value,long now){from=to=raw=value;start=lastAccepted=now;window=minimumWindow;initialized=true;rate=0;}
     public float sample(long now)
     {
@@ -40,11 +40,11 @@ public final class EvaPoseSignalClock
     }
     public void accept(float value,boolean cyclic,boolean restartOnBackward)
     {
-        acceptAt(value,cyclic,restartOnBackward,System.nanoTime());
+        acceptAt(value,cyclic,restartOnBackward,net.minecraft.Util.getNanos());
     }
     /** Apply one complete metadata snapshot, after both source and phase updates. */
     public void acceptAction(Object source,float value,boolean phaseUpdated)
-    {acceptActionAt(source,value,phaseUpdated,System.nanoTime());}
+    {acceptActionAt(source,value,phaseUpdated,net.minecraft.Util.getNanos());}
     void acceptActionAt(Object source,float value,boolean phaseUpdated,long now)
     {
         if(!initialized||!java.util.Objects.equals(actionSourceR52,source))

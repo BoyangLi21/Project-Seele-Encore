@@ -63,7 +63,7 @@ final class RamielSourceModelR53
             for (var resource : manifest.getAsJsonObject("resources").entrySet())
             {
                 require(!resource.getKey().contains("..") && !resource.getKey().startsWith("/"), "Relative Ramiel resource required");
-                try (var stream = RamielSourceModelR53.class.getResourceAsStream(ROOT + resource.getKey()))
+                try (var stream = com.projectseele.mesh.MeshAssets.classpathStream(RamielSourceModelR53.class, ROOT + resource.getKey()))
                 {
                     require(stream != null, "Selected Ramiel resource missing");
                     byte[] bytes = stream.readAllBytes();

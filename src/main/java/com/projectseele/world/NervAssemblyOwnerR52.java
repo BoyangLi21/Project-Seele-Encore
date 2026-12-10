@@ -148,18 +148,18 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
             if(!fixed(level,p.gantry().supports()))return commissioningHoldR52("unit_"+p.variant()+"/gantry_support",firstFixedMismatchR52(level,p.gantry().supports()));
             if(!fixed(level,p.crane().frameCells()))return commissioningHoldR52("unit_"+p.variant()+"/crane_frame",firstFixedMismatchR52(level,p.crane().frameCells()));
 
-            if(!(level.getEntity(p.eva()) instanceof EvaUnit01Entity))return commissioningHoldR52("unit_"+p.variant()+"/original_eva","uuid="+p.eva()+" expected_pos="+p.bay().translation()+" current="+level.getEntity(p.eva()));
+            if(!(level.getEntity(p.eva()) instanceof EvaUnit01Entity)&&!evaLostR66(level,p))return commissioningHoldR52("unit_"+p.variant()+"/original_eva","uuid="+p.eva()+" expected_pos="+p.bay().translation()+" current="+level.getEntity(p.eva()));
             if(!(level.getEntity(p.plug()) instanceof EntryPlugCarrierEntity)&&!EntryPlugDisposalR31.destroyed(level,p.plug()))return commissioningHoldR52("unit_"+p.variant()+"/original_capsule","uuid="+p.plug()+" expected_frame="+p.dock()+" current="+level.getEntity(p.plug()));
         }
         for(var g:gates.values())if(!NervR50CarrierModeR53.retiredPit(g.resource())&&!fixed(level,g.supports()))return commissioningHoldR52("gate/"+g.resource()+"/support",firstFixedMismatchR52(level,g.supports()));
         commissioningDiagnosticR52="actual_source_install/cage="+cageSourceSha;
         craneGeometry=preparedGeometryR52.crane();craneSweep=preparedGeometryR52.sweep();
-        for(var p:units.values()){var gantry=visual(level,p.gantry(),p.variant(),false,0);var hoist=visual(level,p.crane().visual(),p.variant(),true,p.crane().initialBottom());if(gantry==null)return commissioningHoldR52("unit_"+p.variant()+"/gantry_controller",visualDiagnosticR52(level,p,p.gantry(),false));if(hoist==null)return commissioningHoldR52("unit_"+p.variant()+"/crane_controller",visualDiagnosticR52(level,p,p.crane().visual(),true));gantry.configureDeclaredCollisionSourceR52(cageSourceSha);if(groundGuidesDeclared){var drive=serviceDriveSpecR52(level,p);if(drive==null||!NervServiceFootDriveR52.foundationsBear(level,drive))return commissioningHoldR52("unit_"+p.variant()+"/service_drive_foundations","declared_cells="+p.carrierSupport()+" actual_drive="+drive);var initialLead=new NervLegacyCarrierRideR52.LeadSampleR52(drive,0,0,level.getGameTime());var declaredFloors=p.carrierSupport().stream().map(FixedCell::at).collect(java.util.stream.Collectors.toSet());for(var foot:NervLegacyCarrierRideR52.leadFoundationPointsR52(initialLead)){var cell=BlockPos.containing(foot.add(0,-.001,0));if(!declaredFloors.contains(cell))return commissioningHoldR52("unit_"+p.variant()+"/lead_foundation_declaration","actual_source_foot="+foot+" required_cell="+cell+" declared="+declaredFloors);}if(!actualLeadFoundationsBearR52(level,initialLead))return commissioningHoldR52("unit_"+p.variant()+"/lead_finite_foundation","actual source .24m square feet lack complete native top-face support; declared="+p.carrierSupport());gantry.declareServiceFootDriveR52(drive);EvaMechanicalFrameR52.declareGroundGuidesR52((EvaUnit01Entity)level.getEntity(p.eva()));}EvaMechanicalFrameR52.declarePlantCarrierR52((EvaUnit01Entity)level.getEntity(p.eva()));if(!hoist.hasCraneReference()&&EntryPlugDisposalR31.destroyed(level,p.plug()))hoist.setCraneReferenceR52(p.dock());if(!hoist.hasCraneReference()){var capsule=(EntryPlugCarrierEntity)level.getEntity(p.plug());if(!pose(capsule.getCanonicalTransform(),p.dock())||capsule.isLockedToEva())return commissioningHoldR52("unit_"+p.variant()+"/crane_capsule_reference","uuid="+p.plug()+" expected_frame="+p.dock()+" current_frame="+capsule.getCanonicalTransform()+" locked_to_eva="+capsule.isLockedToEva());hoist.linkCranePlug(capsule);}if(!craneBearing(level,p,craneState(hoist),craneState(hoist)))return commissioningHoldR52("unit_"+p.variant()+"/actual_crane_bearing","uuid="+hoist.getUUID()+" state="+craneState(hoist)+" rail_axis="+p.crane().railAxis()+" support="+firstFixedMismatchR52(level,p.crane().frameCells())+" source="+cageSourceSha);}
+        for(var p:units.values()){var gantry=visual(level,p.gantry(),p.variant(),false,0);var hoist=visual(level,p.crane().visual(),p.variant(),true,p.crane().initialBottom());if(gantry==null)return commissioningHoldR52("unit_"+p.variant()+"/gantry_controller",visualDiagnosticR52(level,p,p.gantry(),false));if(hoist==null)return commissioningHoldR52("unit_"+p.variant()+"/crane_controller",visualDiagnosticR52(level,p,p.crane().visual(),true));gantry.configureDeclaredCollisionSourceR52(cageSourceSha);if(groundGuidesDeclared){var drive=serviceDriveSpecR52(level,p);if(drive==null||!NervServiceFootDriveR52.foundationsBear(level,drive))return commissioningHoldR52("unit_"+p.variant()+"/service_drive_foundations","declared_cells="+p.carrierSupport()+" actual_drive="+drive);var initialLead=new NervLegacyCarrierRideR52.LeadSampleR52(drive,0,0,level.getGameTime());var declaredFloors=p.carrierSupport().stream().map(FixedCell::at).collect(java.util.stream.Collectors.toSet());for(var foot:NervLegacyCarrierRideR52.leadFoundationPointsR52(initialLead)){var cell=BlockPos.containing(foot.add(0,-.001,0));if(!declaredFloors.contains(cell))return commissioningHoldR52("unit_"+p.variant()+"/lead_foundation_declaration","actual_source_foot="+foot+" required_cell="+cell+" declared="+declaredFloors);}if(!actualLeadFoundationsBearR52(level,initialLead))return commissioningHoldR52("unit_"+p.variant()+"/lead_finite_foundation","actual source .24m square feet lack complete native top-face support; declared="+p.carrierSupport());gantry.declareServiceFootDriveR52(drive);if(level.getEntity(p.eva()) instanceof EvaUnit01Entity guided)EvaMechanicalFrameR52.declareGroundGuidesR52(guided);}if(level.getEntity(p.eva()) instanceof EvaUnit01Entity planted)EvaMechanicalFrameR52.declarePlantCarrierR52(planted);if(!hoist.hasCraneReference()&&EntryPlugDisposalR31.destroyed(level,p.plug()))hoist.setCraneReferenceR52(p.dock());if(!hoist.hasCraneReference()){var capsule=(EntryPlugCarrierEntity)level.getEntity(p.plug());if(!pose(capsule.getCanonicalTransform(),p.dock())||capsule.isLockedToEva())return commissioningHoldR52("unit_"+p.variant()+"/crane_capsule_reference","uuid="+p.plug()+" expected_frame="+p.dock()+" current_frame="+capsule.getCanonicalTransform()+" locked_to_eva="+capsule.isLockedToEva());hoist.linkCranePlug(capsule);}if(!craneBearing(level,p,craneState(hoist),craneState(hoist)))return commissioningHoldR52("unit_"+p.variant()+"/actual_crane_bearing","uuid="+hoist.getUUID()+" state="+craneState(hoist)+" rail_axis="+p.crane().railAxis()+" support="+firstFixedMismatchR52(level,p.crane().frameCells())+" source="+cageSourceSha);}
         // Actual door controller commissioning remains explicit. An absent
         // visual or physical closed frame does not silently clear collision.
         for(var g:gates.values())if(!commissionDoor(level,g))return commissioningHoldR52("gate/"+g.resource()+"/actual_controller","uuid="+g.visual()+" expected_frame="+g.frame()+" actual="+level.getEntity(g.visual())+" supports="+firstFixedMismatchR52(level,g.supports())+" closed_cells="+firstClosedMismatchR52(level,g.collisionSteps())+" silo_spec="+g.siloHatch()+" hangar_spec="+g.hangarStack());
-        if(groundGuidesDeclared&&continuousGuidesR52){if(!NervOuterCarrierGuideR52.selected()||!NervUprightGuidewayR52.matchesDirectory(directory)||!NervUprightGuidewayR52.enabledForDirectoryR52(level,directory))return commissioningHoldR52("upright_captured_guides/actual_source_or_anchors","directory="+directory.fingerprint());for(var p:units.values())if(!commissionOriginalCarrierR52(level,p))return commissioningHoldR52("unit_"+p.variant()+"/original_continuous_carrier_controller","uuid="+carrierControllers.get(p.variant())+" original="+p.eva());}
-        else if(groundGuidesDeclared){if(!NervFixedFootGuidesR52.matchesDirectory(directory))return commissioningHoldR52("fixed_foot_guides/directory","directory="+directory.fingerprint());String anchor=NervFixedFootGuidesR52.firstMissingAnchor(level);if(!anchor.equals("MATCH"))return commissioningHoldR52("fixed_foot_guides/finite_anchor",anchor);for(var p:units.values())if(!commissionOriginalCarrierR52(level,p))return commissioningHoldR52("unit_"+p.variant()+"/original_carrier_controller","uuid="+carrierControllers.get(p.variant())+" original="+p.eva()+" actual="+level.getEntity(carrierControllers.get(p.variant())));NervFixedFootGuidesR52.enable(level,directory);if(!commissionStationsR52(level))return false;}
+        if(groundGuidesDeclared&&continuousGuidesR52){if(!NervOuterCarrierGuideR52.selected()||!NervUprightGuidewayR52.matchesDirectory(directory)||!NervUprightGuidewayR52.enabledForDirectoryR52(level,directory))return commissioningHoldR52("upright_captured_guides/actual_source_or_anchors","directory="+directory.fingerprint());for(var p:units.values())if(!evaLostR66(level,p)&&!commissionOriginalCarrierR52(level,p))return commissioningHoldR52("unit_"+p.variant()+"/original_continuous_carrier_controller","uuid="+carrierControllers.get(p.variant())+" original="+p.eva());}
+        else if(groundGuidesDeclared){if(!NervFixedFootGuidesR52.matchesDirectory(directory))return commissioningHoldR52("fixed_foot_guides/directory","directory="+directory.fingerprint());String anchor=NervFixedFootGuidesR52.firstMissingAnchor(level);if(!anchor.equals("MATCH"))return commissioningHoldR52("fixed_foot_guides/finite_anchor",anchor);for(var p:units.values())if(!evaLostR66(level,p)&&!commissionOriginalCarrierR52(level,p))return commissioningHoldR52("unit_"+p.variant()+"/original_carrier_controller","uuid="+carrierControllers.get(p.variant())+" original="+p.eva()+" actual="+level.getEntity(carrierControllers.get(p.variant())));NervFixedFootGuidesR52.enable(level,directory);if(!commissionStationsR52(level))return false;}
         commissioned=true;commissioningDiagnosticR52="commissioned";return true;
     }
     /** Restart reuses saved machines. Explicit added hatch layers are first
@@ -193,8 +193,73 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
     private boolean commissionStationsR52(ServerLevel l)throws java.io.IOException {if(!dockFoundationsR52.keySet().equals(canonicalTurnsR52()))return commissioningHoldR52("turn_station/declaration","required="+canonicalTurnsR52()+" actual="+dockFoundationsR52.keySet());for(String id:dockFoundationsR52.keySet()){var leg=directory.leg(id);int variant=-1;for(var route:directory.routes().values())if(route.legs().contains(id)){if(variant>=0&&variant!=route.variant())return false;variant=route.variant();}if(variant<0)return false;var spec=turnSpecR52(leg,NervOriginalCarrierR52.nominalBinding(variant));if(spec==null||!resources.containsKey(leg.support())||!fixed(l,resources.get(leg.support()))||!NervFootGuideStationR52.finiteFeetBear(l,spec))return commissioningHoldR52("turn_station/finite_foundation","leg="+id+" top="+dockFoundationsR52.get(id)+" support="+leg.support()+" actual="+(resources.containsKey(leg.support())?firstFixedMismatchR52(l,resources.get(leg.support())):"MISSING")+" finite_foot="+(spec==null?"SPEC_MISSING":NervFootGuideStationR52.firstMissingFootR52(l,spec)));var uuid=NervFootGuideStationR52.proposedIdentityR52(epoch,id);var existing=l.getEntity(uuid);if(existing!=null){if(!(existing instanceof NervCarrierPlatformEntity n)||NervFootGuideStationR52.controller(l,spec)!=n)return commissioningHoldR52("turn_station/existing_source","leg="+id+" uuid="+uuid+" actual="+existing);continue;}var e=ModEntities.NERV_CARRIER_PLATFORM.get().create(l);if(e==null)return false;e.setUUID(uuid);e.assignVariant(variant);var at=directory.node(leg.from()).footFrame();e.holdStatic(at.translation().x,at.translation().y,at.translation().z);e.configureDeclaredMachineFrameR52(at.rotation());e.getPersistentData().putLong("MachineEpochR52",epoch);e.getPersistentData().putString("MachineDirectoryR52",directory.fingerprint());if(!NervFootGuideStationR52.declareNewR52(e,spec)||NervFootGuideDockR52.proposeStation(l,e,NervFootGuideStationR52.view(e),NervFootGuideStationR52.currentPose(e),NervFootGuideStationR52.currentPose(e),Set.of(uuid))==null)return commissioningHoldR52("turn_station/source_clearance","leg="+id+" uuid="+uuid);if(!l.addFreshEntity(e))return false;}return true;}
     private boolean commissionOriginalCarrierR52(ServerLevel l,UnitPlant p)throws java.io.IOException {if(!NervMappedPlugMechanicsR52.selectedMachinery().selectedRunningDeckR52())return commissioningHoldR52("original_carrier/running_source_selection","running deck "+NervLegacyCarrierRideR52.DECK_SOURCE+" is not in the selected assembly sources");var id=carrierControllers.get(p.variant());if(id==null||!id.equals(NervOriginalCarrierR52.proposedIdentityR52(epoch,p.eva()))||!(l.getEntity(p.eva()) instanceof EvaUnit01Entity e))return false;var existing=l.getEntity(id);if(existing!=null){if(!(existing instanceof NervCarrierPlatformEntity n)||!NervOriginalCarrierR52.declared(n)||n.originalCarrierStateR52().getLong("Epoch")!=epoch||!n.originalCarrierStateR52().getUUID("OriginalEva").equals(e.getUUID()))return false;EvaMechanicalFrameR52.bindOriginalCarrierControllerR52(e,n);return true;}if(EvaMechanicalFrameR52.hasOriginalCarrierControllerR52(e))return false;var root=EvaMechanicalFrameR52.carrierFrameR52(e,1);float rise=e.carrierRiseProgress(1);if(!pose(root,p.bay())||rise!=0||!fixed(l,p.carrierSupport()))return false;var n=ModEntities.NERV_CARRIER_PLATFORM.get().create(l);if(n==null)return false;n.setUUID(id);n.assignVariant(p.variant());n.holdStatic(root.translation().x,root.translation().y,root.translation().z);n.configureDeclaredMachineFrameR52(root.rotation());n.getPersistentData().putLong("MachineEpochR52",epoch);n.getPersistentData().putString("MachineDirectoryR52",directory.fingerprint());if(!NervOriginalCarrierR52.declareNewR52(n,p.variant(),epoch,p.eva(),root,rise))return false;n.setBoundingBox(NervOriginalCarrierR52.boundsR52(n));if(!l.addFreshEntity(n))return false;EvaMechanicalFrameR52.bindOriginalCarrierControllerR52(e,n);return true;}
     private NervTurnStationRuntimeR52.Admission carrierActuatorAdmissionR52(ServerLevel l,Original o,CompoundTag data){var context=NervRouteRuntimeR52.flightContext(l);if(context==null)return null;var task=context.pool().groundTaskR52(o);if(task!=null){var route=directory.route(task.route());if(route==null)return null;var ids=directory.resources(route);return context.pool().resourcesHeldR52(task.task(),ids)?new NervTurnStationRuntimeR52.Admission(task.task(),ids,context.bindings(),context.pool()):null;}if(!data.hasUUID("FlightTaskR52"))return null;var flight=context.pool().queryFlight(data.getUUID("FlightTaskR52"));if(flight==null||!flight.original().equals(o)||flight.payloadTransferred())return null;var ids=new HashSet<>(flight.spaces());ids.addAll(flight.mechanisms());return context.pool().resourcesHeldR52(flight.task(),Set.copyOf(ids))?new NervTurnStationRuntimeR52.Admission(flight.task(),Set.copyOf(ids),context.bindings(),context.pool()):null;}
+    /** R66: the original plant actor (Unit, plug or pilot) this UUID names, or null. */
+    public record OriginalIdentityR66(String kind,int variant){}
+    public OriginalIdentityR66 originalIdentityR66(UUID id)
+    {
+        for(var p:units.values())
+        {
+            if(p.eva().equals(id))return new OriginalIdentityR66(DestroyedOriginalsR66.EVA,p.variant());
+            if(p.plug().equals(id))return new OriginalIdentityR66(DestroyedOriginalsR66.PLUG,p.variant());
+            if(p.npc().equals(id))return new OriginalIdentityR66(DestroyedOriginalsR66.PILOT,p.variant());
+        }
+        return null;
+    }
+    /** R66: the Unit is gone from the world on record. Commissioning skips it; the maintenance reset brings it back. */
+    private static boolean evaLostR66(ServerLevel l,UnitPlant p)
+    {return !(l.getEntity(p.eva()) instanceof EvaUnit01Entity)&&DestroyedOriginalsR66.destroyed(l,p.eva());}
+    /**
+     * R66: before the maintenance reset, bring back this unit's originals whose loss is on record: the Unit in its bay
+     * on its own carrier frame, the pilot at standby, with their own UUIDs. The plug comes back through
+     * maintenanceCapsuleR53. Nothing is created while the bay, the standby or the carrier frame is still loading.
+     */
+    private void restoreDestroyedOriginalsR66(ServerLevel l,UnitPlant p)
+    {
+        boolean unit=evaLostR66(l,p),person=l.getEntity(p.npc())==null&&DestroyedOriginalsR66.destroyed(l,p.npc());
+        if(!unit&&!person)return;
+        NervCarrierPlatformEntity frame=null;
+        if(unit)
+        {
+            var id=carrierControllers.get(p.variant());
+            frame=id!=null&&l.getEntity(id) instanceof NervCarrierPlatformEntity n&&NervOriginalCarrierR52.declared(n)
+                    &&n.originalCarrierStateR52().hasUUID("OriginalEva")&&n.originalCarrierStateR52().getUUID("OriginalEva").equals(p.eva())?n:null;
+            if(frame==null&&id!=null)
+            {
+                var saved=NervRouteRuntimeR52.installationStateR52(l);var chunk=saved==null?null:saved.installationActorChunks().get(id);
+                if(chunk!=null)DestroyedOriginalsR66.retain(l,new net.minecraft.world.level.ChunkPos(chunk));
+            }
+            if(!DestroyedOriginalsR66.retain(l,new net.minecraft.world.level.ChunkPos(BlockPos.containing(p.bay().translation())))||frame==null)
+                throw new IllegalStateException(DestroyedOriginalsR66.LOADING_REFUSAL);
+        }
+        if(person&&!DestroyedOriginalsR66.retain(l,new net.minecraft.world.level.ChunkPos(BlockPos.containing(p.standby()))))
+            throw new IllegalStateException(DestroyedOriginalsR66.LOADING_REFUSAL);
+        if(unit)
+        {
+            EvaUnit01Entity eva=switch(p.variant()){case 0->ModEntities.EVA_UNIT00.get().create(l);case 2->ModEntities.EVA_UNIT02.get().create(l);default->ModEntities.EVA_UNIT01.get().create(l);};
+            if(eva==null)throw new IllegalStateException("原机体无法重建");
+            var at=p.bay().translation();float heading=180-yaw(p.bay());
+            eva.setUUID(p.eva());eva.moveTo(at.x,at.y,at.z,heading,0);eva.setYBodyRot(heading);eva.setYHeadRot(heading);
+            eva.setPersistenceRequired();eva.setNoGravity(true);eva.setNervLogisticsLocked(true);
+            if(!l.addFreshEntity(eva))throw new IllegalStateException("原机体重建被拒绝");
+            // What commissioning declares on every original Unit; it skipped this one while it was lost.
+            if(groundGuidesDeclared)EvaMechanicalFrameR52.declareGroundGuidesR52(eva);
+            EvaMechanicalFrameR52.declarePlantCarrierR52(eva);EvaMechanicalFrameR52.bindOriginalCarrierControllerR52(eva,frame);
+            DestroyedOriginalsR66.restored(l,p.eva());
+            com.projectseele.ProjectSeele.LOGGER.info("R66 maintenance rebuilt destroyed original unit {} eva={} in its bay; carrier frame {}",p.variant(),p.eva(),frame.getUUID());
+        }
+        if(person)
+        {
+            var npc=ModEntities.TRAINING_PILOT.get().create(l);if(npc==null)throw new IllegalStateException("原驾驶员无法重建");
+            npc.setUUID(p.npc());npc.assignVariant(p.variant());npc.setPersistenceRequired();npc.setInvulnerable(true);
+            npc.moveTo(p.standby().x,p.standby().y,p.standby().z,0,0);
+            if(!l.addFreshEntity(npc))throw new IllegalStateException("原驾驶员重建被拒绝");
+            DestroyedOriginalsR66.restored(l,p.npc());
+            com.projectseele.ProjectSeele.LOGGER.info("R66 maintenance brought back destroyed original pilot of unit {} npc={} at standby",p.variant(),p.npc());
+        }
+    }
     public EvaUnit01Entity resetOriginalMaintenanceR53(ServerLevel l,int variant){
-        var p=units.get(variant);if(p==null||!(l.getEntity(p.eva()) instanceof EvaUnit01Entity eva)||!(l.getEntity(p.npc()) instanceof TrainingPilotEntity pilot))throw new IllegalStateException("原机体或驾驶员未加载");
+        var p=units.get(variant);if(p!=null)restoreDestroyedOriginalsR66(l,p);
+        if(p==null||!(l.getEntity(p.eva()) instanceof EvaUnit01Entity eva)||!(l.getEntity(p.npc()) instanceof TrainingPilotEntity pilot))throw new IllegalStateException("原机体或驾驶员未加载");
         if(!NervAirTransportRuntimeR52.abortForMaintenance(l,variant,eva.getUUID()))throw new IllegalStateException("原运输机尚未加载，复位请求等待原机到位");
         var capsule=maintenanceCapsuleR53(l,p);if(capsule==null)throw new IllegalStateException("原插入栓未加载且没有已销毁记录");
         var hardware=EvaMechanicalFrameR52.originalCarrierControllerR52(eva);if(hardware==null)throw new IllegalStateException("原架体尚未加载");
@@ -418,7 +483,7 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         var plant=units.get(eva.getUnitVariant());
         return plant!=null&&plant.eva().equals(eva.getUUID())&&eva.isNervLogisticsLocked()
                 &&eva.carrierRiseProgress(1)==0&&!EvaMechanicalFrameR52.flightCustody(eva)
-                &&pose(NervOwnerPlacementR52.actualRoot(eva),plant.bay())&&originalClampsBear(level,plant);
+                &&pose(NervOwnerPlacementR52.actualRoot(eva),plant.bay())&&parkedClampsBearR66(level,plant);
     }
     private static final String HULL_UNLOADED_R64="回库现场原机体未加载",BAY_UNLOADED_R64="回库承托区块尚未加载",LCL_UNLOADED_R64="回库液体区块尚未加载";
     /** The holds a parked readback gives while the hull, its bay or its liquid is not loaded yet (R64). */
@@ -431,7 +496,7 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         if(plant==null||eva==null)return HULL_UNLOADED_R64;
         if(!parkedBayBlocksLoadedR54(level,original))return BAY_UNLOADED_R64;
         if(!pose(NervOwnerPlacementR52.actualRoot(eva),plant.bay()))return "回库记录与原机实际位置不一致";
-        if(eva.carrierRiseProgress(1)!=0||!originalClampsBear(level,plant)
+        if(eva.carrierRiseProgress(1)!=0||!parkedClampsBearR66(level,plant)
                 ||!gateAtRest(level,servicePit(plant),false)||!gateAtRest(level,gates.get("bay_"+plant.variant()+"_front"),false))
             return "回库完成记录与实际承托或封口状态不一致";
         for(var layer:plant.lcl())for(var cell:layer)
@@ -461,7 +526,7 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
                 ||eva.isEntryPlugInserted()||eva.carrierRiseProgress(1)!=0
                 ||!pose(capsule.getCanonicalTransform(),plant.dock())
                 ||capsule.getInsertionStage()!=EntryPlugCarrierEntity.STAGE_OCCUPIED
-                ||!originalClampsBear(level,plant))return null;
+                ||!parkedClampsBearR66(level,plant))return null;
         var gantry=gantry(level,plant);var front=gates.get("bay_"+plant.variant()+"_front");
         if(gantry==null||gantry.lowerFrameProgressR52(1)!=0||!gateAtRest(level,servicePit(plant),false)
                 ||front==null||!declaredDoor(level,front)||!fixed(level,front.supports()))return null;
@@ -619,6 +684,32 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         }
         var to=new NervCranePoseR52.State(machine,next,null,false,eye,actual.rotation());if(!clearCrane(l,p,capsule,observed,to))return false;n.configurePlugCrane(p.variant(),next);n.moveControlled(machine.translation().x,machine.translation().y,machine.translation().z);n.setCraneReferenceR52(actual);n.linkCranePlug(age==36?capsule:null);return true;
     }
+    /**
+     * R66: a unit parked in a shallow bay is held by its shoulder housings, as the cages of the series hold the Unit by
+     * its shoulder pylons (owner 2026-12-05: "应该符合原作真的掐着eva的肩甲"). The tray still bears the Unit. The housings
+     * close once it stands parked in its bay (their shoes, TvPylonClampsR66, meet the pylons at the parked place, 0.96 m
+     * above the gantry) and let go at the start of the next preparation (Prepare.DRAIN retracts them before the pit,
+     * the carrier or anything else moves). -Dprojectseele.parkedShoulderGripR66=false keeps them open as before.
+     */
+    private static final boolean PARKED_GRIP_R66=!"false".equals(System.getProperty("projectseele.parkedShoulderGripR66"));
+    public void parkedShoulderGripR66(ServerLevel l,java.util.function.IntPredicate parked)
+    {
+        if(!commissioned||!PARKED_GRIP_R66)return;
+        for(var p:units.values())
+        {
+            if(!parked.test(p.variant())||!(l.getEntity(p.eva()) instanceof EvaUnit01Entity e)||!fixedCarrierBayR53(l,p))continue;
+            var g=gantry(l,p);
+            if(g==null||g.getRestraintProgress()>=1||!e.isNervLogisticsLocked()||e.carrierRiseProgress(1)!=0
+                    ||EvaMechanicalFrameR52.flightCustody(e)||!pose(NervOwnerPlacementR52.actualRoot(e),p.bay())||!traySupportBearsR53(l,p))continue;
+            var fleet=EvaFleetSavedData.get(l.getServer()).entry(p.variant());
+            if(fleet.isEmpty()||fleet.get().phase()!=EvaFleetSavedData.Phase.PARKED)continue;
+            float next=Math.min(1,g.getRestraintProgress()+1F/40);
+            if(NervPlantMotionR52.clearRestraints(l,p.variant(),p.gantry().frame(),g.getRestraintProgress(),next,Set.of(e.getUUID())))g.setRestraintProgress(next);
+        }
+    }
+    /** Parked readbacks: in a shallow bay the tray bears the Unit whether its shoulder housings hold it or not (R66). */
+    private boolean parkedClampsBearR66(ServerLevel l,UnitPlant p)
+    {return originalClampsBear(l,p)||PARKED_GRIP_R66&&gantry(l,p)!=null&&fixedCarrierBayR53(l,p)&&traySupportBearsR53(l,p);}
     /** R65: the approaches under way in cages at rest, by unit; nothing of it needs saving. */
     private final Map<Integer,CompoundTag> standbyHoistsR65=new HashMap<>();
     /**
@@ -1108,7 +1199,8 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         }
         var leaves=members.stream().sorted(Comparator.comparingDouble(g->g.frame().translation().y)).toList();
         double bank=directory.readyDistanceR53(route),end=directory.routeLength(route);
-        var speed=route.motionProfile().launch();
+        // The staged ascent runs on its phase clock; its harder stop reaches the top leaves sooner.
+        var speed=route.phased()?NervLaunchPhasesR53.ascentSpeed(route):route.motionProfile().launch();
         double step=speed.cruiseMps()/20;
         var profile=new NervMechanicalTravelR52.ContinuousProfile(bank,end,speed.cruiseMps(),speed.accelerationMps2(),speed.decelerationMps2());
         var start=directory.routeSlices(route,bank,bank,binding);
@@ -1473,7 +1565,11 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         if(open&&actual==0&&proposed>0)
         {
             var at=g.frame().translation();
-            l.playSound(null,at.x,at.y,at.z,com.projectseele.registry.ModSounds.FACILITY.get("facility_hydraulic").get(),net.minecraft.sounds.SoundSource.BLOCKS,4F,.8F);
+            // R66: the road hatch a launch leaves through splits and slides with the owner's hatch cue, once per
+            // opening: its first leaf plays it (the file has both leaves' end stops), its other layers stay quiet.
+            var leaves=launchGateLayersR54.values().stream().filter(group->group.contains(g)).findFirst().orElse(List.of(g));
+            if(surfaceOutletHatchR66(leaves.get(0))){if(leaves.get(0)==g)LaunchAudioR66.play(LaunchAudioR66.Cue.HATCH_SLIDE,l,null,at,null,null);}
+            else l.playSound(null,at.x,at.y,at.z,com.projectseele.registry.ModSounds.FACILITY.get("facility_hydraulic").get(),net.minecraft.sounds.SoundSource.BLOCKS,4F,.8F);
         }
         gateTicks.put(g.resource(),l.getGameTime());return gateLeafAtRestR54(l,g,open);
     }
@@ -1504,7 +1600,7 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         var carrier=NervOriginalCarrierR52.controller(level,original);
         return commissioned&&plant(original)!=null&&carrier!=null&&carrier.getUUID().equals(controller);
     }
-    @Override public boolean prepareEmptyCarrierGatesR52(ServerLevel l,Original o,UUID controller,Set<String> ids,CompoundTag data){if(!commissioned||plant(o)==null||NervOriginalCarrierR52.controller(l,o)==null||!NervOriginalCarrierR52.controller(l,o).getUUID().equals(controller))return false;var context=NervRouteRuntimeR52.flightContext(l);var transfer=data.getCompound("EmptyCarrierTransferR52");if(context==null||!transfer.hasUUID("Task"))return false;var lease=context.pool().queryHardware(transfer.getUUID("Task"));if(lease==null||!lease.controller().equals(controller)||lease.epoch()!=epoch||!lease.resources().containsAll(ids))return false;for(String id:ids)if(!gate(l,gates.get(id),true,Set.of(controller)))return false;{return true;}}
+    @Override public boolean prepareEmptyCarrierGatesR52(ServerLevel l,Original o,UUID controller,Set<String> ids,CompoundTag data){if(!commissioned||plant(o)==null||NervOriginalCarrierR52.controller(l,o)==null||!NervOriginalCarrierR52.controller(l,o).getUUID().equals(controller))return false;var context=NervRouteRuntimeR52.flightContext(l);var transfer=data.getCompound("EmptyCarrierTransferR52");if(context==null||!transfer.hasUUID("Task"))return false;var lease=context.pool().queryHardware(transfer.getUUID("Task"));if(lease==null||!lease.controller().equals(controller)||lease.epoch()!=epoch||!lease.resources().containsAll(ids))return false;return NervEmptyCarrierTransferR52.driveAllR66(ids,id->gate(l,gates.get(id),true,Set.of(controller)));}
     private boolean finishRouteStationsR52(ServerLevel l,Original o,CompoundTag data)throws java.io.IOException {var route=directory.route(data.getString("RouteR52"));var e=hull(l,o);var carrier=e==null?null:EvaMechanicalFrameR52.originalCarrierControllerR52(e);if(route==null||carrier==null)return false;boolean complete=true;var binding=finishingBinding(data);for(String id:route.legs()){var leg=directory.leg(id);if(leg.motion()!=Motion.FOOT_BEARING_TURN)continue;var spec=turnSpecR52(leg,binding);if(spec==null)return false;if(NervTurnStationRuntimeR52.idleComplete(l,spec))continue;var admission=turnAdmissionR52(l,o,data,leg,carrier.getUUID());if(admission==null)return false;if(!NervTurnStationRuntimeR52.idle(l,spec,admission))complete=false;}return complete;}
     @Override public Set<String> flightReceiverGates(ServerLevel l,String port)
     {var receiver=receivers.get(port);return commissioned&&receiver!=null?Set.copyOf(receiver.gates()):Set.of();}
@@ -1734,6 +1830,14 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         if((!pose(getFrame(data,"FinishRoot"),p.bay())))return hold(o,"original_bay_receiver_not_actual");
         var capsule=plug(l,o);var gantry=gantry(l,p);if(gantry==null)return false;
         if(phase==Finish.REFILL&&data.hasUUID("ServiceReadbackTaskR53"))gantry.setLclVisualLevel(data.getInt("FilledLayers"));
+        // A resumed parked service (NervRouteRuntimeR52.resumeParkedServiceR53) can find the R66 shoulder grip holding
+        // the Unit; the refill wants the shallow bay's housings open, so they let go first and the refill clock waits.
+        if(phase==Finish.REFILL&&fixedCarrierBayR53(l,p)&&gantry.getRestraintProgress()>0)
+        {
+            float next=Math.max(0,gantry.getRestraintProgress()-1F/40);
+            if(!NervPlantMotionR52.clearRestraints(l,p.variant(),p.gantry().frame(),gantry.getRestraintProgress(),next,own))return hold(o,"parked_shoulder_grip_retracting");
+            gantry.setRestraintProgress(next);return false;
+        }
         switch(phase)
         {
             case RECEIVE -> {if(!dryBay(l,p)||!gateAtRest(l,servicePit(p),true)||!carrierSupportReadyR53(l,e))return hold(o,"original_receiver_dry_pit_or_foot_bearing_changed");float closure=fixedCarrierBayR53(l,p)?0:Math.min(1,age/40F);if(!NervPlantMotionR52.clearRestraints(l,p.variant(),p.gantry().frame(),gantry.getRestraintProgress(),closure,own))return hold(o,"real_receiver_clamp_motion_blocked");gantry.setRestraintProgress(closure);if(age>=40&&originalClampsBear(l,p)){var carrier=EvaMechanicalFrameR52.originalCarrierControllerR52(e);try{if(carrier!=null&&!NervOriginalCarrierR52.setAttachedR52(l,carrier,e,false))return hold(o,"real_shoulder_support_to_empty_carrier_custody_rejected");}catch(java.io.IOException missing){return false;}data.putString("Finish",Finish.LOWER.name());data.putInt("FinishTicks",0);}}
@@ -1754,6 +1858,17 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
     {
         var routes=directory.routes().values().stream().filter(r->!r.recovery()&&r.port().equals(portId)).toList();if(routes.size()!=1)return null;var route=routes.get(0);var port=directory.ports().get(portId);if(port==null||!directory.leg(route.legs().get(route.legs().size()-1)).to().equals(port.node()))return null;
         String id="bank_"+route.bank()+"_surface_lane_"+route.lane();return receiverGates.contains(id)&&directory.leg(route.legs().get(route.legs().size()-1)).doors().contains(id)?id:null;
+    }
+    /** R66: a street hatch some deployment receiver's launch leaves through (as deploymentHatch picks it). */
+    private boolean surfaceOutletHatchR66(Gate g)
+    {
+        if(g.kind()!=GateKind.SILO)return false;
+        for(var receiver:receivers.values())
+        {
+            if(directory.schemaVersionR52()>=2?g.resource().equals(deploymentGateResourceR53(directory,receiver.port(),receiver.gates()))
+                    :receiver.gates().contains(g.resource())&&Math.abs(g.frame().translation().y-receiver.stoppedFrame().translation().y+3.98)<.002)return true;
+        }
+        return false;
     }
     private Gate deploymentHatch(Receiver receiver,RigidTransform stop)
     {
@@ -1860,7 +1975,14 @@ public final class NervAssemblyOwnerR52 implements AssemblyOwner,NervOriginalAct
         var proof=ballisticProof(l,o,e,data,hatch);if(proof==null)return hold(o,"actual_ballistic_payload_or_saved_landing_profile_changed");
         switch(phase)
         {
-            case RECEIVE -> {for(String id:receiver.gates())if(!gateAtRest(l,gates.get(id),true))return hold(o,"deployment_hatch_must_be_physically_open");if(!carrierSupportReadyR53(l,e)||((!EvaMechanicalFrameR52.beginControlledBallisticR53(e,o,proof))))return hold(o,"actual_full_payload_carrier_and_hatch_ballistic_sweep_blocked");data.putString("Finish",Finish.EJECT_LOWER.name());data.putInt("FinishTicks",0);}
+            case RECEIVE -> {
+                // R66: at a street exit the Unit stands clamped for a moment after the stop (LaunchSurfacingTimelineR66)
+                // before the jaws let go: the release is its own moment.
+                if(age<LaunchSurfacingTimelineR66.RELEASE_HOLD_TICKS&&LaunchSurfacingTimelineR66.streetExit(stop.translation().x,stop.translation().z)>=0)
+                {data.putInt("FinishTicks",age);return false;}
+                for(String id:receiver.gates())if(!gateAtRest(l,gates.get(id),true))return hold(o,"deployment_hatch_must_be_physically_open");if(!carrierSupportReadyR53(l,e)||((!EvaMechanicalFrameR52.beginControlledBallisticR53(e,o,proof))))return hold(o,"actual_full_payload_carrier_and_hatch_ballistic_sweep_blocked");data.putString("Finish",Finish.EJECT_LOWER.name());data.putInt("FinishTicks",0);
+                // R66: the rack's shoulder jaws let go here (EJECT_LOWER's first half), once per deployment.
+                LaunchAudioR66.play(LaunchAudioR66.Cue.RESTRAINT_RELEASE,l,e,LaunchAudioR66.shoulders(e),null,null);}
             case EJECT_LOWER -> {
                 float next=Math.max(0,1-age/(float)NervBallisticHandoffR52.CARRIER_TICKS);
                 // The jaws let go under an open hatch. Once the deck drops (the second half) the hatch closes with it.

@@ -43,7 +43,7 @@ public final class TvFacilityMeshes
     }
     public static void clearCache()
     {
-        Runnable release=()->{RigidMachineryGpuR44.clear();PARTS.clear();CARRIER_MOUNTS.clear();DECLARED_HATCH_PARTS.clear();DECLARED_STACK_PARTS.clear();attempted=false;pendingR65=null;R52FixedGuideRenderer.clearCache();EvaBayMachineryR33.clearCache();PlugGantryRenderer.clearCache();TripoMachineryR48.clearCache();TvShoulderRestraintsR44.clearCache();TvCageEnclosureR44.clearCache();LaunchChamberFinishR53.clear();};
+        Runnable release=()->{RigidMachineryGpuR44.clear();PARTS.clear();CARRIER_MOUNTS.clear();DECLARED_HATCH_PARTS.clear();DECLARED_STACK_PARTS.clear();attempted=false;pendingR65=null;R52FixedGuideRenderer.clearCache();EvaBayMachineryR33.clearCache();PlugGantryRenderer.clearCache();TripoMachineryR48.clearCache();TvShoulderRestraintsR44.clearCache();TvCageEnclosureR44.clearCache();TvPylonClampsR66.clearCache();LaunchChamberFinishR53.clear();};
         if(RenderSystem.isOnRenderThread())release.run();else RenderSystem.recordRenderCall(release::run);
     }
     /** Starts the background parse when a world is joined, long before the first launch draws the machinery (R65). */
@@ -203,6 +203,17 @@ public final class TvFacilityMeshes
         var baked=DECLARED_HATCH_PARTS.computeIfAbsent(spec,k->new HashMap<>());
         for(var piece:geometry.pieces(open))
         {
+            var mesh=baked.computeIfAbsent(piece.part().name(),name->{var a=new com.google.gson.JsonArray();for(double value:piece.part().vertices())a.add(value);return RigidMachineryPartR44.triangles(a);});
+            poses.pushPose();var p=piece.local().translation();poses.translate(p.x,p.y,p.z);poses.mulPose(piece.local().rotation());mesh.draw(poses,currentBuffers(),light);poses.popPose();
+        }
+    }
+    /** The fixed frame and bearing beams only: a street exit draws its own road plates and has no raised side cassettes (R66). */
+    public static void shaftHatchDeclaredFrame(PoseStack poses,int light,float open,SiloHatchMechanism.Spec spec,com.projectseele.world.NervSiloHatchGeometryR52 geometry)
+    {
+        var baked=DECLARED_HATCH_PARTS.computeIfAbsent(spec,k->new HashMap<>());
+        for(var piece:geometry.pieces(open))
+        {
+            if(piece.moving()||piece.part().name().startsWith("cassette"))continue;
             var mesh=baked.computeIfAbsent(piece.part().name(),name->{var a=new com.google.gson.JsonArray();for(double value:piece.part().vertices())a.add(value);return RigidMachineryPartR44.triangles(a);});
             poses.pushPose();var p=piece.local().translation();poses.translate(p.x,p.y,p.z);poses.mulPose(piece.local().rotation());mesh.draw(poses,currentBuffers(),light);poses.popPose();
         }

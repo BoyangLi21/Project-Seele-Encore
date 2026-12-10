@@ -44,6 +44,14 @@ public final class EntryPlugDisposalR31
         if(ledger(level).destroyed.remove(id)!=null)ledger(level).setDirty();
     }
 
+    /** R66: an original NERV plug left the world some other way (DestroyedOriginalsR66.removed); the reset re-creates it at its dock. */
+    public static void recordOriginalLossR66(ServerLevel level,UUID id,int variant,net.minecraft.core.BlockPos at)
+    {
+        CompoundTag receipt=new CompoundTag();receipt.putBoolean("IndependentUN",false);receipt.putInt("Variant",variant);
+        receipt.putLong("DestroyedAt",level.getGameTime());receipt.putLong("Position",at.asLong());receipt.putBoolean("OriginalLossR66",true);
+        var ledger=ledger(level);ledger.destroyed.put(id,receipt);ledger.setDirty();
+    }
+
     public static boolean replacementAuthorized(EvaPrototypeEntity eva)
     {
         var data=eva.getPersistentData();

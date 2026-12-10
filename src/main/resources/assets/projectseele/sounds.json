@@ -261,31 +261,6 @@
       }
     ]
   },
-  "eva_at_pressure": {
-    "subtitle": "subtitles.projectseele.eva_at_pressure",
-    "sounds": [
-      {
-        "name": "projectseele:eva_at_pressure_r65_0",
-        "attenuation_distance": 384,
-        "volume": 0.65
-      },
-      {
-        "name": "projectseele:eva_at_pressure_r65_1",
-        "attenuation_distance": 384,
-        "volume": 0.65
-      },
-      {
-        "name": "projectseele:eva_at_pressure_r65_2",
-        "attenuation_distance": 384,
-        "volume": 0.65
-      },
-      {
-        "name": "projectseele:eva_at_pressure_r65_3",
-        "attenuation_distance": 384,
-        "volume": 0.65
-      }
-    ]
-  },
   "eva_at_tear": {
     "subtitle": "subtitles.projectseele.eva_at_tear",
     "sounds": [
@@ -593,6 +568,64 @@
       {
         "name": "projectseele:staff_radio_ack",
         "attenuation_distance": 12
+      }
+    ]
+  },
+  "first_battle_snap": {
+    "subtitle": "subtitles.projectseele.first_battle_snap",
+    "sounds": [
+      {
+        "name": "projectseele:first_battle_snap",
+        "attenuation_distance": 384
+      }
+    ]
+  },
+  "first_battle_slam": {
+    "subtitle": "subtitles.projectseele.first_battle_slam",
+    "sounds": [
+      {
+        "name": "projectseele:first_battle_slam",
+        "attenuation_distance": 384
+      }
+    ]
+  },
+  "sachiel_core_surge": {
+    "subtitle": "subtitles.projectseele.sachiel_core_surge",
+    "sounds": [
+      {
+        "name": "projectseele:sachiel_core_surge",
+        "attenuation_distance": 384,
+        "stream": false
+      }
+    ]
+  },
+  "sachiel_cross_finale": {
+    "subtitle": "subtitles.projectseele.sachiel_cross_finale",
+    "sounds": [
+      {
+        "name": "projectseele:sachiel_cross_finale",
+        "attenuation_distance": 1280,
+        "stream": false
+      }
+    ]
+  },
+  "ramiel_cross_finale": {
+    "subtitle": "subtitles.projectseele.ramiel_cross_finale",
+    "sounds": [
+      {
+        "name": "projectseele:sachiel_cross_finale",
+        "attenuation_distance": 1280,
+        "stream": false
+      }
+    ]
+  },
+  "eva_last_roar": {
+    "subtitle": "subtitles.projectseele.eva_last_roar",
+    "sounds": [
+      {
+        "name": "projectseele:eva_last_roar_r66",
+        "attenuation_distance": 384,
+        "stream": false
       }
     ]
   },
@@ -1021,6 +1054,94 @@
       }
     ]
   },
+  "launch_catapult": {
+    "subtitle": "subtitles.projectseele.launch_catapult",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_catapult_b",
+        "volume": 1.0,
+        "attenuation_distance": 192,
+        "stream": false
+      }
+    ]
+  },
+  "launch_hatch_slide": {
+    "subtitle": "subtitles.projectseele.launch_hatch_slide",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_hatch_slide_c",
+        "volume": 0.85,
+        "attenuation_distance": 128,
+        "stream": false
+      }
+    ]
+  },
+  "launch_rail_extend": {
+    "subtitle": "subtitles.projectseele.launch_rail_extend",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_rail_extend_c",
+        "volume": 0.8,
+        "attenuation_distance": 112,
+        "stream": false
+      }
+    ]
+  },
+  "launch_rush": {
+    "subtitle": "subtitles.projectseele.launch_rush",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_rush_b",
+        "volume": 0.85,
+        "attenuation_distance": 128,
+        "stream": false
+      }
+    ]
+  },
+  "launch_stop": {
+    "subtitle": "subtitles.projectseele.launch_stop",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_stop_b",
+        "volume": 1.0,
+        "attenuation_distance": 192,
+        "stream": false
+      }
+    ]
+  },
+  "launch_restraint_release": {
+    "subtitle": "subtitles.projectseele.launch_restraint_release",
+    "sounds": [
+      {
+        "name": "projectseele:launch/launch_restraint_release_b",
+        "volume": 0.75,
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "at_deploy": {
+    "subtitle": "subtitles.projectseele.at_deploy",
+    "sounds": [
+      {
+        "name": "projectseele:at/eva_at_pressure_v5_c",
+        "volume": 0.85,
+        "attenuation_distance": 192,
+        "stream": false
+      }
+    ]
+  },
+  "at_heavy_hit": {
+    "subtitle": "subtitles.projectseele.at_heavy_hit",
+    "sounds": [
+      {
+        "name": "projectseele:at/eva_at_pressure_v5_b",
+        "volume": 0.85,
+        "attenuation_distance": 192,
+        "stream": false
+      }
+    ]
+  },
   "cannon_visor": {
     "subtitle": "subtitles.projectseele.cannon_visor",
     "sounds": [
@@ -1071,12 +1192,286 @@
       }
     ]
   },
+  "cannon_charge": {
+    "subtitle": "subtitles.projectseele.cannon_charge",
+    "sounds": [
+      {
+        "name": "projectseele:cannon_charge",
+        "attenuation_distance": 128,
+        "stream": false
+      }
+    ]
+  },
   "alarm_city": {
     "subtitle": "subtitles.projectseele.alarm",
     "sounds": [
       {
         "name": "projectseele:facility_alarm_city_r65b",
         "stream": false
+      }
+    ]
+  },
+  "prologue_impact_1": {
+    "subtitle": "subtitles.projectseele.prologue_impact",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_impact_1",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_impact_2": {
+    "subtitle": "subtitles.projectseele.prologue_impact",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_impact_2",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_impact_3": {
+    "subtitle": "subtitles.projectseele.prologue_impact",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_impact_3",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_craft_explosion": {
+    "subtitle": "subtitles.projectseele.prologue_craft_explosion",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_craft_explosion",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_crash": {
+    "subtitle": "subtitles.projectseele.prologue_crash",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_crash",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_n2_blast": {
+    "subtitle": "subtitles.projectseele.prologue_n2_blast",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_n2_blast",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_missile_launch": {
+    "subtitle": "subtitles.projectseele.prologue_missile_launch",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_missile_launch",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_gun_burst": {
+    "subtitle": "subtitles.projectseele.prologue_gun_burst",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_gun_burst",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_jet_pass": {
+    "subtitle": "subtitles.projectseele.prologue_jet_pass",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_jet_pass",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_light_lance": {
+    "subtitle": "subtitles.projectseele.prologue_light_lance",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_light_lance",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_step": {
+    "subtitle": "subtitles.projectseele.prologue_step",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_step",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "prologue_n2_rumble": {
+    "subtitle": "subtitles.projectseele.prologue_n2_rumble",
+    "sounds": [
+      {
+        "name": "projectseele:prologue_n2_rumble",
+        "attenuation_distance": 64,
+        "stream": true
+      }
+    ]
+  },
+  "deck_key": {
+    "subtitle": "subtitles.projectseele.deck_key",
+    "sounds": [
+      {
+        "name": "projectseele:deck_key_r66",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "deck_guard": {
+    "subtitle": "subtitles.projectseele.deck_guard",
+    "sounds": [
+      {
+        "name": "projectseele:deck_guard_r66",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "deck_lever": {
+    "subtitle": "subtitles.projectseele.deck_lever",
+    "sounds": [
+      {
+        "name": "projectseele:deck_lever_r66",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "magi_report_angel": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_angel",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_launch_0": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_launch_0",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_launch_1": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_launch_1",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_launch_2": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_launch_2",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_launch_no": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_launch_no",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_shot": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_shot",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_shot_wait": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_shot_wait",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_shot_no": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_shot_no",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_city_down": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_city_down",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "magi_report_city_up": {
+    "subtitle": "subtitles.projectseele.magi_report",
+    "sounds": [
+      {
+        "name": "projectseele:magi_report_city_up",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "city_lift_loop": {
+    "subtitle": "subtitles.projectseele.city_lift",
+    "sounds": [
+      {
+        "name": "projectseele:city_lift_loop_r66",
+        "attenuation_distance": 420
+      }
+    ]
+  },
+  "city_lift_unlock": {
+    "subtitle": "subtitles.projectseele.city_lift_unlock",
+    "sounds": [
+      {
+        "name": "projectseele:city_lift_unlock_r66",
+        "attenuation_distance": 420
+      }
+    ]
+  },
+  "city_lift_lock": {
+    "subtitle": "subtitles.projectseele.city_lift_lock",
+    "sounds": [
+      {
+        "name": "projectseele:city_lift_lock_r66",
+        "attenuation_distance": 420
       }
     ]
   }

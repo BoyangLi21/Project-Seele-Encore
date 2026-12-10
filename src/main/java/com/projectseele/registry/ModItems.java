@@ -24,6 +24,8 @@ public class ModItems
     public static final RegistryObject<Item> UN_SATELLITE_PHONE=ITEMS.register("un_satellite_phone",
             ()->new com.projectseele.item.UNSatellitePhoneItem(new Item.Properties().stacksTo(1)));
 
+    public static final RegistryObject<Item> MISATO_ALPINE = ITEMS.register("misato_alpine",
+            () -> new com.projectseele.item.MisatoCarItemR66(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> NERV_16_BOX = ITEMS.register("nerv_16_box",
             () -> new com.projectseele.item.Nerv16BoxItem(new Item.Properties().stacksTo(1)));
 
@@ -131,9 +133,6 @@ public class ModItems
     public static final RegistryObject<Item> CITY_PERSONNEL_DOOR=ITEMS.register("city_personnel_door",()->new BlockItem(ModBlocks.CITY_PERSONNEL_DOOR.get(),new Item.Properties()));
     public static final RegistryObject<Item> CITY_RAIN_PIPE=ITEMS.register("city_rain_pipe",()->new BlockItem(ModBlocks.CITY_RAIN_PIPE.get(),new Item.Properties()));
     public static final RegistryObject<Item> CITY_RAIN_GUTTER=ITEMS.register("city_rain_gutter",()->new BlockItem(ModBlocks.CITY_RAIN_GUTTER.get(),new Item.Properties()));
-    public static final RegistryObject<Item> BETA_CAPSULE =
-            ITEMS.register("beta_capsule",
-                    () -> new Item(new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<Item> GEOFRONT_SKYWEAVE = ITEMS.register(
             "geofront_skyweave",

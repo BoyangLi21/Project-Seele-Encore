@@ -250,7 +250,10 @@ public final class YashimaBlackoutR64
     public interface FarView
     {
         /** Every section is queued to be built again; false when this tree could not do it. */
-        boolean seele$relight();
+        default boolean seele$relight() { return seele$relight(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE); }
+
+        /** The sections over blocks x minX..maxX-1, z minZ..maxZ-1 are queued to be built again; false when this tree could not do it. */
+        boolean seele$relight(int minX, int minZ, int maxX, int maxZ);
     }
 
     private static final java.util.Set<FarView> FAR_VIEWS = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
@@ -275,6 +278,26 @@ public final class YashimaBlackoutR64
         for (FarView tree : trees) all &= tree.seele$relight();
         ProjectSeele.LOGGER.info("Yashima blackout: far view built again {} ({} trees)", all ? "section by section" : "all at once", trees.length);
         if (all) return;
+        clearAll();
+    }
+
+    /**
+     * Only the far-view sections over the given blocks (x minX..maxX-1, z minZ..maxZ-1) are built again, each keeping
+     * its old picture until the new one is ready (12-09, the Tokyo-3 towers: the whole far view took over a minute).
+     */
+    static void rebuildFarView(int minX, int minZ, int maxX, int maxZ)
+    {
+        FarView[] trees;
+        synchronized (FAR_VIEWS) { trees = FAR_VIEWS.toArray(new FarView[0]); }
+        boolean all = trees.length > 0;
+        for (FarView tree : trees) all &= tree.seele$relight(minX, minZ, maxX, maxZ);
+        ProjectSeele.LOGGER.info("Tokyo-3 far towers: far view over x {}..{} z {}..{} built again {} ({} trees)", minX, maxX, minZ, maxZ,
+                all ? "section by section" : "all at once", trees.length);
+        if (!all) clearAll();
+    }
+
+    private static void clearAll()
+    {
         try
         {
             Object proxy = Class.forName("com.seibel.distanthorizons.api.DhApi$Delayed").getField("renderProxy").get(null);

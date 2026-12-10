@@ -6,7 +6,10 @@ uniform mat4 pose, projection;
 uniform vec3 eye;
 uniform vec4 viewport;
 uniform float nativeRange, retraction[100], brightness[8];
-uniform bool haveLod;
+// R66: how dark the sky is (1 at night, 1 all through the Yashima night) and the alert's window darkness, per tower
+// as the surveyed shells' windows go and for windows of no tower by their own place.
+uniform float night, windows[100], windowDark;
+uniform bool haveLod, roofBeacons;
 uniform samplerBuffer terrainHeights;
 uniform ivec4 terrainBounds; // Origin X/Z, width and height in eight-block tiles.
 out vec4 tint;
@@ -37,7 +40,11 @@ bool clearSurveyRay(vec3 p) {
 void main() {
     int owner=int(light.z), face=int(light.y), kind=int(light.x);
     vec3 p=anchor;
-    float power=brightness[int(tower.z)];
+    float power=brightness[int(tower.z)]*night;
+    // The R66 flashing roof beacons replace these steady corner reds whenever they are drawn.
+    if(kind==3 && roofBeacons) power=0.0;
+    // An evacuated city: its windows go out in an Angel alert, its street lamps stay.
+    if(kind==1) power*=owner>=0?windows[owner]:1.-smoothstep(0.,1.,windowDark*2.-fract(dot(anchor.xz,vec2(.0613,.1171))));
     if(owner>=0) {
         float f=retraction[owner];
         p.y+=tower.y*f;

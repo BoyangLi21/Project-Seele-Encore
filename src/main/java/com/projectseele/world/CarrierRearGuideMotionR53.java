@@ -224,9 +224,10 @@ public final class CarrierRearGuideMotionR53
             if(!eva.isCarrierPowerConnected())return rejected("rear_lateral_power_not_bound_to_original_reel");
             var source=CarrierAssemblyR53.selected();if(source==null)return rejected("rear_lateral_actual_reel_missing");
             var reel=from.powerReelFrame(root,1,source.powerReel()).translation();
-            // The rack lead's rounded control polygon stays inside its endpoint
-            // hull plus the 2.2 m outlet; sag is clamped to .55 m and tube radius
-            // is .22 m. This encloses its whole rendered path and connector.
+            // The rack lead stays inside its endpoint hull plus the 2.2 m outlet;
+            // sag is clamped to .55 m and tube radius is .55 m (collar .85 m,
+            // UmbilicalCableGeometryR66.buildRack). This encloses its whole
+            // rendered path and connector.
             var cable=new AABB(eva.getUmbilicalMountPosition(),eva.getUmbilicalSocketPosition())
                 .minmax(new AABB(reel,reel)).inflate(3);
             for(int i=0;i<a.size();i++)if(NervTraversalPolicyR53.strict(level)&&!a.get(i).frame().equals(b.get(i).frame())

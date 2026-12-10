@@ -271,6 +271,7 @@ public class GameEvents
             ServerboundEvaVideoFramePacket.syncCaptureDemand(
                     event.getServer());
         }
+        com.projectseele.world.BattleMapDirectorR66.tick(event.getServer());
     }
 
     @SubscribeEvent

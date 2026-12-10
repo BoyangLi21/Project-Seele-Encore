@@ -65,8 +65,8 @@ def main():
     p.add_argument('--out', type=Path, default=Path('F:/eva/.claude/r63-pack-work'))
     a = p.parse_args()
     client_mods = {'mods/' + m.name: sha_file(m) for m in a.client_mod}
-    client_zip = a.delivery / f'Project_SEELE_Encore_R65_{a.date}_Client_PCL.zip'
-    server_zip = a.delivery / f'Project_SEELE_Encore_R65_{a.date}_Server.zip'
+    client_zip = a.delivery / f'Project_SEELE_Encore_R66_{a.date}_Client_PCL.zip'
+    server_zip = a.delivery / f'Project_SEELE_Encore_R66_{a.date}_Server.zip'
     out, fails = {}, []
     check = lambda ok, what: ok or fails.append(what)
 
@@ -78,7 +78,7 @@ def main():
     xaero_count = dict(surface=sum('/caves/' not in q for q in zips), caves=sum('/caves/' in q for q in zips))
     out['inputs'] = dict(lod=str(a.lod), lod_sha256=lod_sha, area=str(a.area), area_sha256=area_sha, xaero=str(a.xaero),
                          xaero_regions=xaero_count, main_jar_sha256=main_sha)
-    receipt = json.loads((a.delivery / f'R65_{a.date}_receipt.json').read_bytes())['main_jar']
+    receipt = json.loads((a.delivery / f'R66_{a.date}_receipt.json').read_bytes())['main_jar']
     want_sha, additions = receipt['sha256'], receipt.get('jar_additions') or {}
     if additions:
         check(receipt['base_jar']['sha256'] == main_sha, 'the main client jar changed since the pack was made')
@@ -153,7 +153,8 @@ def main():
                 check(not any(n.startswith('mods/xaero') and 'lib' not in n for n in names), 'Xaero map mod on the server')
                 check(not any(inner in names for inner in client_mods), 'a client-only mod is in the server pack')
                 local = MAIN / 'projectseele-local-maps'
-                want_maps = {('projectseele-local-maps/' + q.relative_to(local).as_posix()): sha_file(q) for q in local.rglob('*') if q.is_file()}
+                want_maps = {('projectseele-local-maps/' + q.relative_to(local).as_posix()): sha_file(q) for q in local.rglob('*')
+                             if q.is_file() and q.name != 'gendo_player.png'}  # the owner's own player skin stays home
                 have = {}
                 for n in names:
                     if n.startswith('projectseele-local-maps/') and not n.endswith('/'):

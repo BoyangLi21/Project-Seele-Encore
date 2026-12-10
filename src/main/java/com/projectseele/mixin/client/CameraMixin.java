@@ -3,9 +3,7 @@ package com.projectseele.mixin.client;
 import com.projectseele.entity.EntryPlugCarrierEntity;
 import com.projectseele.entity.EvaUnit01Entity;
 import com.projectseele.world.EvaPilotResolver;
-import com.projectseele.client.UltramanClientState;
 import com.projectseele.client.cockpit.PilotMountView;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -65,12 +63,44 @@ public abstract class CameraMixin
         return true;
     }
 
+    /** Declared before the camera overrides below so a broadcast or capture camera still wins. */
+    @Inject(method = "setup", at = @At("TAIL"))
+    private void projectseele$alpineDriverEye(BlockGetter level, Entity subject, boolean detached, boolean mirrored,
+            float partialTick, CallbackInfo callback)
+    {
+        if (detached || !com.projectseele.client.AlpineRiderPoseR66.riding(subject)) return;
+        Vec3 eye = ((Camera) (Object) this).getPosition();
+        this.setPosition(eye.x, eye.y - com.projectseele.client.AlpineRiderPoseR66.EYE_DROP, eye.z);
+    }
+
     @Inject(method = "setup", at = @At("TAIL"))
     private void projectseele$smoothEntryPlugCamera(BlockGetter level,
             Entity subject, boolean detached, boolean mirrored,
             float partialTick, CallbackInfo callback)
     {
+        // R66: the command room's news camera stands where the server's shot puts it, untouched by any pilot view.
+        var broadcast=com.projectseele.client.BattleMapClientR66.broadcastPose(partialTick);
+        if(broadcast!=null)
+        {
+            this.setPosition(broadcast.x(),broadcast.y(),broadcast.z());
+            this.setRotation(broadcast.yaw(),broadcast.pitch());
+            return;
+        }
+        // Lockstep capture: the shot's camera, in the frame's own pass only (not a feed pass inside it).
+        if(com.projectseele.cinema.CinemaClock.ACTIVE&&com.projectseele.client.EvaCommandFeedClient.captureTargetOverride()==null)
+        {
+            var shot=com.projectseele.client.cinema.CinemaDirector.cameraPose();
+            if(shot!=null)
+            {
+                this.setPosition(shot.x(),shot.y(),shot.z());
+                this.setRotation(shot.yaw(),shot.pitch());
+                PilotMountView.leave();
+                return;
+            }
+        }
         var directed=com.projectseele.client.FirstBattleClient.camera((Camera)(Object)this,partialTick);
+        // R66: the Sachiel UN prologue directs the camera when the first battle does not.
+        if(directed==null)directed=com.projectseele.client.SachielPrologueClientR66.camera((Camera)(Object)this,partialTick);
         boolean inPlug = !detached && subject.getVehicle() instanceof EntryPlugCarrierEntity;
         if (!inPlug || directed != null) PilotMountView.leave();
         if(directed!=null)
@@ -81,7 +111,7 @@ public abstract class CameraMixin
         EvaUnit01Entity controlled=EvaPilotResolver.controlTarget(subject);
         if(detached&&subject.getVehicle() instanceof EntryPlugCarrierEntity loose&&!loose.isLockedToEva())
         {
-            long now=System.nanoTime();double dt=Math.min(.1,Math.max(0,(now-projectseele$carrierFrame)/1e9));
+            long now=net.minecraft.Util.getNanos();double dt=Math.min(.1,Math.max(0,(now-projectseele$carrierFrame)/1e9));
             Vec3 eye=loose.getInterpolatedPilotEyePosition(partialTick);
             var frame=loose.getInterpolatedCanonicalTransform(partialTick);
             Camera camera=(Camera)(Object)this;
@@ -141,7 +171,7 @@ public abstract class CameraMixin
             // Both collision rays and orbit originate at the analytic optical
             // frame. Translating an already-clipped rider camera still shook
             // when the rider and EVA crossed a packet boundary separately.
-            long now=System.nanoTime();
+            long now=net.minecraft.Util.getNanos();
             double dt=Math.min(.1,Math.max(0,(now-projectseele$carrierFrame)/1e9));
             boolean mechanical=com.projectseele.entity.EvaMechanicalFrameR52.active(controlled);
             Vec3 base=mechanical?com.projectseele.entity.EvaMechanicalFrameR52.frame(controlled,partialTick).translation()
@@ -318,17 +348,6 @@ public abstract class CameraMixin
             // close enough that the Unit still fills the frame.
             return desired * (Minecraft.getInstance().options.getCameraType().isMirrored()
                     ? 22.0D : 11.6D);
-        }
-        if (subject instanceof AbstractClientPlayer player)
-        {
-            float scale = UltramanClientState.scale(player, 0.0F);
-            if (scale > 1.01F)
-            {
-                double multiplier = scale *
-                        (Minecraft.getInstance().options.getCameraType()
-                                .isMirrored() ? 0.55D : 0.42D);
-                return desired * Math.max(1.0D, multiplier);
-            }
         }
         return desired;
     }

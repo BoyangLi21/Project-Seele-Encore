@@ -42,8 +42,7 @@ public final class ArmamentStationCommands
     {
         return Commands.literal(name).executes(c->change(c,deploy))
                 .then(Commands.literal("rifle").executes(c->changePayload(c,deploy,4)))
-                .then(Commands.literal("sword").executes(c->changePayload(c,deploy,6)))
-                .then(Commands.literal("shield").executes(c->changePayload(c,deploy,7)));
+                .then(Commands.literal("sword").executes(c->changePayload(c,deploy,6)));
     }
 
     private static int changePayload(CommandContext<CommandSourceStack> context,boolean deploy,int payload)
@@ -69,8 +68,7 @@ public final class ArmamentStationCommands
                     station.blockPosition().toShortString()), false);
             return 1;
         }
-        Component cargo = Component.translatable(payload == 7 ? "message.projectseele.station.shield"
-                : payload == 6 ? "message.projectseele.station.sword" : "message.projectseele.station.rifle");
+        Component cargo = Component.translatable(payload == 6 ? "message.projectseele.station.sword" : "message.projectseele.station.rifle");
         context.getSource().sendSuccess(() -> Component.translatable(deploy
                 ? "message.projectseele.station.well_deploy" : "message.projectseele.station.well_recall",
                 cargo, station.blockPosition().toShortString()), false);

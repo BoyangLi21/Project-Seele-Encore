@@ -35,6 +35,8 @@ public final class SurfaceAngelAssaultR52
         {data.notice="远端仍有未归档的原使徒，不重复生成。";data.setDirty();return null;}
         Mob boss=data.active.equals("sachiel")?ModEntities.SACHIEL.get().create(level):ModEntities.SHAMSHEL.get().create(level);
         if(boss==null)return null;
+        // R66: it appears with its arms already let down for the street (SachielSqueezeR66), so it never reaches out there.
+        if(boss instanceof SachielEntity s)s.setSqueezedR66(true);
         boss.moveTo(site.spawn().x,site.spawn().y,site.spawn().z,site.yaw(),0);boss.yBodyRot=boss.yHeadRot=site.yaw();
         boss.setPersistenceRequired();boss.setNoAi(true);boss.addTag(tag);
         boss.getPersistentData().putLong("TvGenerationR45",data.generationR43);boss.getPersistentData().putUUID("TvOwnerR45",data.owner);
@@ -81,6 +83,8 @@ public final class SurfaceAngelAssaultR52
         if(site==null||plan==null||!data.encounterSiteR45.equals(plan.id())
                 ||!blocker.isEmpty())
         {if(boss!=null&&TvEncounterDirectorR45.owned(boss,data))hold(boss);String notice=blocker.isEmpty()?"原远端路线或地表装甲井安装状态改变，行动暂停。":blocker;if(!data.notice.equals(notice)){data.notice=notice;data.setDirty();}return boss;}
+        // R66: the UN prologue's actor walks the last stretch to this spawn; the real Angel appears when it ends.
+        if(data.angel==null&&SachielPrologueR66.running(level))return null;
         if(data.angel!=null)
         {
             if(data.lastPosition!=null)retain(level,Vec3.atCenterOf(data.lastPosition));
@@ -104,6 +108,7 @@ public final class SurfaceAngelAssaultR52
         if(defender!=null)
         {
             if(boss.getPersistentData().getBoolean("SurfaceArmorAttackR52"))cancelPlateAttack(boss);
+            if(boss instanceof SachielEntity s)s.setSqueezedR66(false);
             boss.setNoAi(false);boss.setTarget(defender);
             if(beginsCombatR53(data.phase,boss.distanceToSqr(defender),site.engagementRange()))
             {data.phase="combat";data.setDirty();}
@@ -120,6 +125,7 @@ public final class SurfaceAngelAssaultR52
         {
             Vec3 point=site.route().get(cursor);retain(level,point);
             if(!level.isPositionEntityTicking(BlockPos.containing(point)))return boss;
+            if(boss instanceof SachielEntity s)s.setSqueezedR66(true);
             Vec3 moved=marchStep(boss,point,site.speed());
             if(moved!=null)
             {
@@ -129,6 +135,7 @@ public final class SurfaceAngelAssaultR52
             }
             return boss;
         }
+        if(boss instanceof SachielEntity s)s.setSqueezedR66(false);
         var aim=NervArmorColumnR50.surfaceAimR52(level).orElse(null);if(aim==null)return boss;
         if(boss instanceof ShamshelEntity)
         {
@@ -165,6 +172,8 @@ public final class SurfaceAngelAssaultR52
                 var ray=level.clip(new net.minecraft.world.level.ClipContext(from,to,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,s));
                 Vec3 visibleEnd=ray.getLocation();
                 com.projectseele.network.SeeleNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->s),new com.projectseele.network.ClientboundCannonBeamPacket(from.x,from.y,from.z,visibleEnd.x,visibleEnd.y,visibleEnd.z));
+                // R66 phase F: the beam's drawn path cuts a plugged cable it crosses.
+                s.cableCutsR66().attack(level.getGameTime()).beam(level,"armour beam",from,visibleEnd,AngelCableCutsR66.CANNON_BEAM_RADIUS);
                 tag.putBoolean("SurfaceArmorBeamFiredR52",true);
                 if(NervArmorColumnR50.surfaceImpactR52(level,s,from,to,site.armorDamage()))tag.putBoolean("SurfaceArmorHitR52",true);
                 return;

@@ -16,8 +16,37 @@ public final class AtFieldFX
     /** Ticks between two field cues for hits one body's field turns away. */
     private static final int BLOCKED_GAP = 3;
     private static final WeakIdentityMap<Entity, Long> LAST_BLOCKED = new WeakIdentityMap<>();
+    /** R66: how many times each body's field has taken something, and when it last did (AtFieldAudioR66 reads both). */
+    private static final WeakIdentityMap<Entity, long[]> TOUCHES = new WeakIdentityMap<>();
 
     private AtFieldFX() {}
+
+    /** R66: this body's own field took something on this tick, drawn or not (a burst draws one cue every few ticks). */
+    public static void touched(Entity body)
+    {
+        long[] row = TOUCHES.computeIfAbsent(body, b -> new long[]{0, Long.MIN_VALUE});
+        row[0]++;
+        row[1] = body.level().getGameTime();
+    }
+
+    public static long touches(Entity body)
+    {
+        long[] row = TOUCHES.get(body);
+        return row == null ? 0 : row[0];
+    }
+
+    /** The game time this body's field last took something, or Long.MIN_VALUE. */
+    public static long lastTouched(Entity body)
+    {
+        long[] row = TOUCHES.get(body);
+        return row == null ? Long.MIN_VALUE : row[1];
+    }
+
+    public static void ripple(ServerLevel level, Entity body, Vec3 point, Vec3 normal)
+    {touched(body);ripple(level,point,normal);}
+
+    public static void ripple(ServerLevel level, Entity body, Vec3 point, Vec3 normal, float radius)
+    {touched(body);ripple(level,point,normal,radius);}
 
     public static void ripple(ServerLevel level, Vec3 point, Vec3 normal)
     {ripple(level,point,normal,10.5F);}
@@ -40,6 +69,7 @@ public final class AtFieldFX
         {
             return;
         }
+        touched(body);
         long now = level.getGameTime();
         Long last = LAST_BLOCKED.get(body);
         if (last != null && now >= last && now - last < BLOCKED_GAP)

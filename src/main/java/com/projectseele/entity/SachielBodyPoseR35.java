@@ -20,6 +20,7 @@ public final class SachielBodyPoseR35
             for(String n:pose.rig.keySet()){pose.rotations.get(n).slerp(strike.rotations.get(n),blend);pose.positions.get(n).lerp(strike.positions.get(n),blend);}pose.dirty();
         }
         else pose=SachielGameplayMotionR32.released(actor,pose,partial);
+        SachielSqueezeR66.pose(actor,pose,partial);
         SachielArmorBeamR52.pose(actor,pose,partial);
         if(CombatReactionsR36.active(actor))
         {pose=CombatReactionsR36.apply(actor,pose,partial);CombatBodyDynamics.normalize(actor,pose);com.projectseele.physics.AuthoredTerrainContactR45.apply(actor,pose,partial);return pose;}

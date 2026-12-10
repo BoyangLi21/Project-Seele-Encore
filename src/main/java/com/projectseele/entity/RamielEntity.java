@@ -46,7 +46,6 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
@@ -149,7 +148,6 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
     private static final double DRILL_RADIUS = 2.6D;
     private static final float DRILL_DESCENT_PER_TICK = 0.5F;
     private static final float DRILL_MAX_DEPTH = 32.0F;
-    private static final float DRILL_UNBREAKABLE_RESISTANCE = 1200.0F;
 
     private static final DustParticleOptions CHARGE_DUST =
             new DustParticleOptions(new Vector3f(1.0F, 0.35F, 0.45F), 2.0F);
@@ -158,6 +156,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
             this.getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
 
     private int beamCooldown = 60;
+    private final AngelCableCutsR66 beamCableCuts = new AngelCableCutsR66("Ramiel"), drillCableCuts = new AngelCableCutsR66("Ramiel");
     private long beamCooldownReadyAtR54;
     private long beamEndsAtR54;
     private int rippleCooldown;
@@ -166,7 +165,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
     {
         // A burst of catch-up ticks must not consume the spoken warning or
         // recovery interval. Simulation ticks also keep these paused in menus.
-        long remaining=readyAt==0?0:Math.max(0,readyAt-System.nanoTime());
+        long remaining=readyAt==0?0:Math.max(0,readyAt-net.minecraft.Util.getNanos());
         return Math.max(ticks,(int)((remaining+49_999_999L)/50_000_000L));
     }
 
@@ -303,7 +302,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
         if(tag.contains("BeamCooldownR54"))
         {
             this.beamCooldown=Mth.clamp(tag.getInt("BeamCooldownR54"),0,2400);
-            this.beamCooldownReadyAtR54=System.nanoTime()+this.beamCooldown*50_000_000L;
+            this.beamCooldownReadyAtR54=net.minecraft.Util.getNanos()+this.beamCooldown*50_000_000L;
         }
         this.entityData.set(DATA_MODEL_SCALE_R52,tag.contains("ModelScaleR52")?net.minecraft.util.Mth.clamp(tag.getFloat("ModelScaleR52"),1,16):1F);
         this.entityData.set(DATA_AT_ENERGY,
@@ -653,6 +652,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
 
     private void deflect(DamageSource source, float strength)
     {
+        AtFieldFX.touched(this);
         if (this.rippleCooldown > 0)
         {
             return;
@@ -743,10 +743,18 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
     @Override
     public void die(DamageSource source)
     {
+        boolean before = this.dead;
         super.die(source);
+        // A death called off by its event, or one already died, is no second blast.
+        if (before || !this.dead) return;
         if (this.level() instanceof ServerLevel serverLevel)
         {
-            CrossExplosionFX.spawn(serverLevel, this.position(), 2.8F);
+            // R66 (owner 2026-12-07): the blast and the great cross, for the whole dimension, the Yashima gunner included.
+            Vec3 core = this.beamOrigin();
+            double ground = CrossExplosionFX.ramiel(serverLevel, core);
+            com.projectseele.world.BattleMapDirectorR66.ramielFell(this, core, ground);
+            com.projectseele.ProjectSeele.LOGGER.info("R66RAMIELFINALE core={} ground={} scale={} by {}", core, ground,
+                    CrossExplosionFX.ramielScale(core.y - ground), source.getMsgId());
             if (source.getEntity() instanceof ServerPlayer slayer
                     && !this.hurtPlayers.contains(slayer.getUUID()))
             {
@@ -811,6 +819,8 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
         }
         else if (bodyHit != null && bodyHit.getEntity() instanceof LivingEntity victim)
         {
+            // R66: the beam on a Unit's field is the field's heavy hit (AtFieldAudioR66), heard once for the beam.
+            var field = com.projectseele.world.AtFieldAudioR66.probe(victim);
             com.projectseele.world.ShieldCoverR48.hurtDirect(victim, source,
                     SeeleConfig.BEAM_DAMAGE.get().floatValue(), from, impact, () ->
             {
@@ -820,20 +830,32 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
                 }
                 return victim.hurt(source, yashima ? Float.MAX_VALUE : SeeleConfig.BEAM_DAMAGE.get().floatValue());
             });
+            com.projectseele.world.AtFieldAudioR66.heavyContact(field, com.projectseele.world.AtFieldAudioR66.ramielBeam(this), impact);
         }
 
         // A stopped ray has no damaging explosion on the rear of the shield.
         // Yashima applies its explicit chassis hit only, never blast damage to
         // the protected plug/pilot. Ordinary unshielded beams retain their blast.
-        if (!stoppedByShield && !yashima && (terrain.complete()||bodyHit!=null||blockHit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK)) this.level().explode(this, end.x, end.y, end.z,
-                SeeleConfig.BEAM_EXPLOSION_RADIUS.get().floatValue(), Level.ExplosionInteraction.MOB);
+        boolean blast = !stoppedByShield && !yashima && (terrain.complete()||bodyHit!=null||blockHit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK);
+        // Owner 2026-12-01: an Angel never breaks the map. NONE keeps the blast's damage, knockback, sound and the
+        // client's large explosion (its packet explosion always draws the emitter); only the blocks stay.
+        if (blast) this.level().explode(this, end.x, end.y, end.z,
+                SeeleConfig.BEAM_EXPLOSION_RADIUS.get().floatValue(), Level.ExplosionInteraction.NONE);
+        // R66 phase F: the beam's path to where it ends, and its blast, cut a plugged cable they cross.
+        if (this.level() instanceof ServerLevel cableLevel)
+        {
+            var cuts = this.beamCableCuts.attack(cableLevel.getGameTime());
+            cuts.beam(cableLevel, "beam", from, end, AngelCableCutsR66.RAMIEL_BEAM_RADIUS);
+            double radius = SeeleConfig.BEAM_EXPLOSION_RADIUS.get();
+            if (blast) cuts.box(cableLevel, "beam blast", AABB.ofSize(end, radius * 2, radius * 2, radius * 2));
+        }
         // Yashima sustains a visible cutting beam; a nuclear flash and hundreds
         // of smoke particles would hide its sniping window and shield contact.
         this.entityData.set(DATA_BEAM_END, new Vector3f((float) end.x, (float) end.y, (float) end.z));
         int duration=yashima?YASHIMA_BEAM_TICKS_R54:BEAM_RENDER_TICKS;
         this.entityData.set(DATA_BEAM_DURATION_R54,duration);
         this.entityData.set(DATA_BEAM_TICKS,duration);
-        this.beamEndsAtR54=yashima?System.nanoTime()+duration*50_000_000L:0;
+        this.beamEndsAtR54=yashima?net.minecraft.Util.getNanos()+duration*50_000_000L:0;
         this.setExposed(true);
         com.projectseele.world.TvYashimaCombatCommsR54.onFire(this);
         if (this.level() instanceof ServerLevel serverLevel && !yashima
@@ -1096,7 +1118,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
             this.chargeTicks = yashima?SeeleConfig.YASHIMA_BEAM_CHARGE_TICKS.get():this.ramiel.isEnraged()
                     ? SeeleConfig.BEAM_CHARGE_TICKS_ENRAGED.get()
                     : SeeleConfig.BEAM_CHARGE_TICKS.get();
-            this.chargeReadyAtR54=yashima?System.nanoTime()+this.chargeTicks*50_000_000L:0;
+            this.chargeReadyAtR54=yashima?net.minecraft.Util.getNanos()+this.chargeTicks*50_000_000L:0;
             this.ramiel.setCharging(true);
             com.projectseele.world.TvYashimaCombatCommsR54.onCharge(this.ramiel,this.chargeTicks);
             this.ramiel.playSound(ModSounds.BEAM_CHARGE.get(), 3.0F,
@@ -1109,7 +1131,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
             this.ramiel.setCharging(false);
             boolean yashima=com.projectseele.world.ShieldCoverR48.yashima(this.ramiel);
             this.ramiel.beamCooldown = yashima?SeeleConfig.YASHIMA_BEAM_COOLDOWN_TICKS.get()+this.ramiel.getBeamTicks():SeeleConfig.BEAM_COOLDOWN_TICKS.get();
-            this.ramiel.beamCooldownReadyAtR54=yashima?System.nanoTime()+this.ramiel.beamCooldown*50_000_000L:0;
+            this.ramiel.beamCooldownReadyAtR54=yashima?net.minecraft.Util.getNanos()+this.ramiel.beamCooldown*50_000_000L:0;
             this.chargeReadyAtR54=0;
             com.projectseele.world.TvYashimaCombatCommsR54.onChargeCancelled(this.ramiel);
             // Cancelling charge cannot create or extend a firing window.
@@ -1148,8 +1170,8 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
 
     /**
      * Phase-two attack: park directly above the target, then bore straight
-     * down with a sustained damage column that chews through terrain (the
-     * Rebuild drill, inverted — Ramiel brings the drill to you).
+     * down with a sustained damage column (the Rebuild drill, inverted —
+     * Ramiel brings the drill to you). It grinds; it leaves the blocks.
      */
     static class DrillAttackGoal extends Goal
     {
@@ -1158,6 +1180,8 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
         private int approachTicks;
         private int drillTicks;
         private boolean drilling;
+        /** Counts the drills begun: each one is one attack for the cable cuts. */
+        private int drillCount;
         private Vec3 anchor = Vec3.ZERO;
 
         DrillAttackGoal(RamielEntity ramiel)
@@ -1244,6 +1268,7 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
                 if (horizontalSqr < 4.0D * 4.0D && this.ramiel.getY() > target.getY() + 12.0D)
                 {
                     this.drilling = true;
+                    this.drillCount++;
                     this.anchor = this.ramiel.position();
                     this.ramiel.entityData.set(DATA_DRILLING, true);
                 }
@@ -1270,12 +1295,14 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
 
             double coreY = this.ramiel.getY() + this.ramiel.getBbHeight() * 0.5D;
             double floorY = coreY - depth;
+            AABB column = new AABB(
+                    this.ramiel.getX() - DRILL_RADIUS, floorY, this.ramiel.getZ() - DRILL_RADIUS,
+                    this.ramiel.getX() + DRILL_RADIUS, coreY, this.ramiel.getZ() + DRILL_RADIUS);
+            // R66 phase F: the column grinds every tick it drills, so a plugged cable through it is cut then.
+            this.ramiel.drillCableCuts.attack(this.drillCount).box(serverLevel, "drill", column);
 
             if (this.drillTicks % DRILL_HIT_INTERVAL == 0)
             {
-                AABB column = new AABB(
-                        this.ramiel.getX() - DRILL_RADIUS, floorY, this.ramiel.getZ() - DRILL_RADIUS,
-                        this.ramiel.getX() + DRILL_RADIUS, coreY, this.ramiel.getZ() + DRILL_RADIUS);
                 for (LivingEntity victim : com.projectseele.physics.CombatEntityQueryR44.overlap(serverLevel,column,
                         e -> e != this.ramiel && e.isAlive()))
                 {
@@ -1284,9 +1311,9 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
                 }
             }
 
-            if (serverLevel.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING))
+            if (this.drillTicks % 4 == 0)
             {
-                this.carveLayer(serverLevel, floorY);
+                this.grindDust(serverLevel, floorY);
             }
 
             if (this.drillTicks % 8 == 0)
@@ -1296,32 +1323,19 @@ public class RamielEntity extends FlyingMob implements Enemy, Angel, com.project
             }
         }
 
-        /** Breaks one disc of blocks at the drill front, respecting a per-tick budget. */
-        private void carveLayer(ServerLevel level, double floorY)
+        /**
+         * Owner 2026-12-01: the drill no longer carves the ground (it broke a disc of blocks a tick under
+         * mobGriefing). The front throws the dust of whatever it grinds on instead, the look the breaking had.
+         */
+        private void grindDust(ServerLevel level, double floorY)
         {
-            int broken = 0;
             BlockPos center = BlockPos.containing(this.ramiel.getX(), floorY, this.ramiel.getZ());
-            int radius = (int) Math.ceil(DRILL_RADIUS);
-            for (int dx = -radius; dx <= radius && broken < 40; dx++)
-            {
-                for (int dz = -radius; dz <= radius && broken < 40; dz++)
-                {
-                    if (dx * dx + dz * dz > DRILL_RADIUS * DRILL_RADIUS)
-                    {
-                        continue;
-                    }
-                    BlockPos pos = center.offset(dx, 0, dz);
-                    BlockState state = level.getBlockState(pos);
-                    if (state.isAir()
-                            || state.getBlock().getExplosionResistance() >= DRILL_UNBREAKABLE_RESISTANCE
-                            || state.getDestroySpeed(level, pos) < 0.0F)
-                    {
-                        continue;
-                    }
-                    level.destroyBlock(pos, false, this.ramiel);
-                    broken++;
-                }
-            }
+            if (!level.hasChunkAt(center)) return;
+            BlockState state = level.getBlockState(center);
+            if (state.isAir()) return;
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, state),
+                    center.getX() + 0.5D, center.getY() + 1.0D, center.getZ() + 0.5D, 24,
+                    DRILL_RADIUS * 0.6D, 0.4D, DRILL_RADIUS * 0.6D, 0.2D);
         }
     }
 

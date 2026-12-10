@@ -25,12 +25,11 @@ public final class NervAirTransportStateR52 extends SavedData
             spaces=Set.copyOf(spaces);mechanisms=Set.copyOf(mechanisms);ownerData=ownerData.copy();
         }
         @Override public CompoundTag ownerData(){return ownerData.copy();}
-        public boolean hasStatusReport(){return ownerData.contains("ReportAtR53");}
-        public long lastStatusReportTime(){return ownerData.getLong("ReportAtR53");}
-        public String lastStatusReportNote(){return ownerData.getString("ReportNoteR53");}
-        /** Whether this task has already reported {@code note}. Reads the stored data in place: finished tasks stay in the save, and copying each one's data every tick to ask this was the largest steady cost of the server tick. */
-        public boolean statusReported(String note)
-        {return hasStatusReport()&&lastStatusReportNote().equals(note)||ownerData.getList("ReportSeenR54",Tag.TAG_STRING).contains(StringTag.valueOf(note));}
+        /** R66: the last moment of this flight told in the chat (TransportReportR66). Both reads take the stored data in place: copying each task's data every tick was once the largest steady cost of the server tick. */
+        public TransportReportR66.Moment reportMomentR66()
+        {int i=ownerData.getInt("ReportMomentR66");var all=TransportReportR66.Moment.values();return i>0&&i<all.length?all[i]:TransportReportR66.Moment.NONE;}
+        /** R66: whether a wait in these words was already put in the chat for this flight. */
+        public boolean reportSaidR66(String plain){return ownerData.getList("ReportSaidR66",Tag.TAG_STRING).contains(StringTag.valueOf(plain));}
         public boolean active(){return phase!=Phase.COMPLETE&&phase!=Phase.CANCELLED;}
         public Job update(int nextLeg,int nextAge,Phase nextPhase,boolean attached,boolean transferred,Set<String> newSpaces,Set<String> newMechanisms,CompoundTag data,String note)
         {return new Job(task,aircraft,original,kind,manifestFingerprint,itinerary,receiver,nextLeg,nextAge,nextPhase,nextPhase==Phase.HOLD?heldPhase:nextPhase,attached,transferred,cancelRequested,newSpaces,newMechanisms,data,note);}

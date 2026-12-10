@@ -15,6 +15,6 @@ public abstract class DhCitySkylineR66Mixin {
     @ModifyVariable(method="updateOrReplaceRenderDataViewColumnWithFullDataColumn",at=@At("HEAD"),argsOnly=true,ordinal=0,require=0)
     private static LongArrayList seele$cityGeometry(LongArrayList original,@Coerce Object level,@Coerce Object map,
             int worldX,int worldZ,@Coerce Object column,LongArrayList source) {
-        return CitySkylineR66.surveyColumn(level,worldX,worldZ,original);
+        return CitySkylineR66.surveyColumn(level,map,worldX,worldZ,original);
     }
 }

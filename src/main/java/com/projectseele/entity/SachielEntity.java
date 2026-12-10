@@ -41,6 +41,16 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> ARMOR_BEAM_AGE_R52=net.minecraft.network.syncher.SynchedEntityData.defineId(SachielEntity.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
     private static final net.minecraft.network.syncher.EntityDataAccessor<org.joml.Vector3f> ARMOR_BEAM_AIM_R52=net.minecraft.network.syncher.SynchedEntityData.defineId(SachielEntity.class,net.minecraft.network.syncher.EntityDataSerializers.VECTOR3);
     private final EvaPoseSignalClock armorBeamClockR52=new EvaPoseSignalClock();
+    /** R66: arms drawn in and box narrowed for the march down a street (SachielSqueezeR66). */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> SQUEEZE_R66=net.minecraft.network.syncher.SynchedEntityData.defineId(SachielEntity.class,net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    private boolean squeezedR66;private float squeezeR66,squeezeBeforeR66;
+    public boolean isSqueezedR66(){return squeezedR66;}
+    /** Server: fold or free the arms; the box changes with it on both sides. */
+    public void setSqueezedR66(boolean folded)
+    {if(level().isClientSide||folded==squeezedR66)return;squeezedR66=folded;entityData.set(SQUEEZE_R66,folded);refreshDimensions();}
+    public float squeezeWeightR66(float partial){return SachielSqueezeR66.weight(squeezeBeforeR66,squeezeR66,partial);}
+    @Override public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose)
+    {var full=super.getDimensions(pose);return squeezedR66?net.minecraft.world.entity.EntityDimensions.scalable(SachielSqueezeR66.FOLDED_WIDTH,full.height):full;}
     public boolean isArmorBeamR52(){return entityData.get(ARMOR_BEAM_AGE_R52)>=0;}
     public float armorBeamAgeR52(float partial){return level().isClientSide?armorBeamClockR52.sample(FirstBattleSignals.clientFrameTime()):entityData.get(ARMOR_BEAM_AGE_R52);}
     public Vec3 armorBeamAimR52(){return new Vec3(entityData.get(ARMOR_BEAM_AIM_R52));}
@@ -53,6 +63,13 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     private float committedStrikeYaw;
     private int strikeChoice,meleeRecovery;
     private float strikeAdvance;
+    /** R66 phase F: the strike's contact radius, and how far from the body a hand or arm lance can reach (shoulder 54 up, hand 26.5 out, lance 38 on). */
+    private static final double STRIKE_RADIUS=1.1,STRIKE_REACH=80;
+    private final AngelCableCutsR66 cableCuts=new AngelCableCutsR66("Sachiel");
+    /** The Angel's cable cuts, for the plate attack's armour beam (SurfaceAngelAssaultR52). */
+    public AngelCableCutsR66 cableCutsR66(){return cableCuts;}
+    private static String strikeName(int mode)
+    {return switch(mode){case SachielStrike.JAB->"jab";case SachielStrike.PILE->"arm lance";case SachielStrike.HOOK->"hook";case SachielStrike.OVERHEAD->"overhead";case SachielStrike.SHOVE->"shove";case SachielStrike.STOMP->"stomp";default->"strike";};}
     public boolean isStrikeActive(){return entityData.get(STRIKE_AGE)>=0;}
     public boolean isSelfDestructing(){return selfDestructTicks>=0;}
     public int strikeMode(){return entityData.get(STRIKE_MODE);}
@@ -61,7 +78,8 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     public CompoundTag strikeEntryR36(){return entityData.get(STRIKE_FROM);}
     public boolean strikeReadyR34(){return meleeRecovery<=0;}
     public boolean lastStrikeConnectedR36(){return strikeHit;}
-    @Override public void onSyncedDataUpdated(net.minecraft.network.syncher.EntityDataAccessor<?> key){super.onSyncedDataUpdated(key);if(key.equals(STRIKE_AGE)&&strikeClock!=null&&level().isClientSide)strikeClock.accept(entityData.get(STRIKE_AGE),false,true);if(key.equals(ARMOR_BEAM_AGE_R52)&&armorBeamClockR52!=null&&level().isClientSide)armorBeamClockR52.accept(entityData.get(ARMOR_BEAM_AGE_R52),false,true);}
+    @Override public void onSyncedDataUpdated(net.minecraft.network.syncher.EntityDataAccessor<?> key){super.onSyncedDataUpdated(key);if(key.equals(STRIKE_AGE)&&strikeClock!=null&&level().isClientSide)strikeClock.accept(entityData.get(STRIKE_AGE),false,true);if(key.equals(ARMOR_BEAM_AGE_R52)&&armorBeamClockR52!=null&&level().isClientSide)armorBeamClockR52.accept(entityData.get(ARMOR_BEAM_AGE_R52),false,true);
+        if(key.equals(SQUEEZE_R66)&&level().isClientSide&&squeezedR66!=entityData.get(SQUEEZE_R66)){squeezedR66=entityData.get(SQUEEZE_R66);refreshDimensions();}}
     @Override public boolean doHurtTarget(net.minecraft.world.entity.Entity entity)
     {
         if(!(entity instanceof LivingEntity living))return false;
@@ -206,17 +224,23 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
         }
         else if(step>0){double yaw=Math.toRadians(committedStrikeYaw);move(net.minecraft.world.entity.MoverType.SELF,new Vec3(-Math.sin(yaw)*step,0,Math.cos(yaw)*step));}
         if(age==SachielStrike.windup(mode))CombatFoleyR36.swing(this);
-        if(age>=(SachielGameplayMotionR32.ready()?SachielStrike.windup(mode):SachielStrike.contactStart(mode))&&age<=SachielStrike.contactEnd(mode)&&!strikeHit&&strikeTarget!=null&&strikeTarget.isAlive())
+        boolean strikeLive=age>=(SachielGameplayMotionR32.ready()?SachielStrike.windup(mode):SachielStrike.contactStart(mode))&&age<=SachielStrike.contactEnd(mode);
+        boolean striking=strikeLive&&!strikeHit&&strikeTarget!=null&&strikeTarget.isAlive();
+        // R66 phase F: the live hand or arm lance cuts a plugged cable it passes through, hit or miss, on a plate too.
+        ServerLevel cableLevel=strikeLive&&level() instanceof ServerLevel server&&AngelCableCutsR66.armed(server,getBoundingBox().inflate(STRIKE_REACH))?server:null;
+        if(striking||cableLevel!=null)
         {
-            for(int sample=0;sample<=4&&!strikeHit;sample++)
+            for(int sample=0;sample<=4&&(cableLevel!=null||!strikeHit);sample++)
             {
-            for(int hand=0;hand<(SachielStrike.bothHands(mode)?2:1)&&!strikeHit;hand++)
+            for(int hand=0;hand<(SachielStrike.bothHands(mode)?2:1)&&(cableLevel!=null||!strikeHit);hand++)
             {
             boolean left=SachielStrike.bothHands(mode)?hand==1:SachielStrike.strikingLeft(mode);
             float time=age-1+sample/4F;var f=SachielStrike.sample(this,time,1,left);
             var prior=SachielStrike.sample(this,time-.25F,1,left);
             Vec3 start=mode==SachielStrike.PILE?f.hand():prior.hand().subtract(f.direction().scale(1.4));Vec3 tip=mode==SachielStrike.PILE?f.tip():f.hand().add(f.direction().scale(1.4));
             var wall=level().clip(new net.minecraft.world.level.ClipContext(start,tip,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,this));
+            if(cableLevel!=null)cableCuts.attack(strikeChoice).beam(cableLevel,strikeName(mode),start,wall.getLocation(),STRIKE_RADIUS);
+            if(!striking||strikeHit)continue;
             var contact=com.projectseele.physics.CombatBodyContacts.clip(strikeTarget,start,wall.getLocation(),1.1);
             if(contact.isPresent())
             {
@@ -253,7 +277,7 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     @Override public boolean isFirstBattleEva(){return false;}
     public boolean isFirstBattleActive(){return FIRST_BATTLE.active(this);}
     public boolean hasUsedFirstBattle(){return firstBattleUsed;}
-    @Override protected void defineSynchedData(){super.defineSynchedData();FIRST_BATTLE.define(this.entityData);SachielTacticsR34.define(this.entityData);this.entityData.define(FIELD,900F);this.entityData.define(STRIKE_AGE,-1);this.entityData.define(STRIKE_MODE,0);this.entityData.define(STRIKE_AIM,new org.joml.Vector3f());this.entityData.define(STRIKE_FROM,new CompoundTag());this.entityData.define(ARMOR_BEAM_AGE_R52,-1);this.entityData.define(ARMOR_BEAM_AIM_R52,new org.joml.Vector3f());}
+    @Override protected void defineSynchedData(){super.defineSynchedData();FIRST_BATTLE.define(this.entityData);SachielTacticsR34.define(this.entityData);this.entityData.define(FIELD,900F);this.entityData.define(STRIKE_AGE,-1);this.entityData.define(STRIKE_MODE,0);this.entityData.define(STRIKE_AIM,new org.joml.Vector3f());this.entityData.define(STRIKE_FROM,new CompoundTag());this.entityData.define(ARMOR_BEAM_AGE_R52,-1);this.entityData.define(ARMOR_BEAM_AIM_R52,new org.joml.Vector3f());this.entityData.define(SQUEEZE_R66,false);}
     public void beginFirstBattle(FirstBattleSignals.Spec spec,int partner)
     {
         cancelArmorBeamR52();
@@ -280,6 +304,17 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     private float atField = AT_FIELD_MAX;
     private int spearCooldown = 45;
     private int selfDestructTicks = -1;
+    /** Ticks the self-destruct countdown may wait for a Unit busy with a blow or a fall, and how many it has waited. */
+    private static final int FINALE_HOLD=100;
+    private int finaleHoldR66;
+    /** Whether a piloted Unit near is mid-blow, staggered or falling, or Sachiel is falling: the finale may come after. */
+    private boolean finaleBusyR66()
+    {
+        if(com.projectseele.physics.CombatBodyDynamics.active(this)||CombatFeelR31.restrained(this))return true;
+        for(var eva:this.level().getEntitiesOfClass(EvaUnit01Entity.class,this.getBoundingBox().inflate(60,80,60),e->e.getPilotEntity()!=null))
+            if(com.projectseele.physics.CombatBodyDynamics.active(eva)||CombatFeelR31.restrained(eva)||EvaCombatR31.active(eva)||eva.hasLiveActionForRender(0))return true;
+        return false;
+    }
     private DamageSource selfDestructSource;
     private java.util.UUID selfDestructAttacker;
     private boolean resolvingSelfDestruct;
@@ -333,6 +368,9 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     public void tick()
     {
         super.tick();
+        squeezeBeforeR66=squeezeR66;squeezeR66=SachielSqueezeR66.approach(squeezeR66,squeezedR66);
+        // Folded only while the surface march drives it (AI off); anything else that moves it gets its arms back.
+        if(squeezedR66&&!level().isClientSide&&(!isNoAi()||isFirstBattleActive()||isDeadOrDying()))setSqueezedR66(false);
         if(isDeadOrDying()){if(!level().isClientSide)cancelArmorBeamR52();return;}
         if(isFirstBattleActive()){if(!level().isClientSide)cancelArmorBeamR52();return;}
         if(!this.level().isClientSide&&!firstBattleUsed&&this.getHealth()<=this.getMaxHealth()*.32F&&this.tickCount%5==0)
@@ -354,6 +392,14 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
         if (this.selfDestructTicks >= 0)
         {
             this.setDeltaMovement(Vec3.ZERO);
+            // R66 (the owner, 2026-12-02: the execution did not come again). The finale is still looked for every
+            // five ticks above; while a piloted Unit near is in the middle of a blow, staggered or falling, or
+            // Sachiel itself is falling, the countdown waits for it (FINALE_HOLD ticks at most), and in its last
+            // tick the scene is laid even among buildings (FirstBattleDirector.tryStart's last).
+            if(!firstBattleUsed&&finaleHoldR66<FINALE_HOLD&&finaleBusyR66()){finaleHoldR66++;return;}
+            if(this.selfDestructTicks==1&&!firstBattleUsed)
+                for(var eva:this.level().getEntitiesOfClass(EvaUnit01Entity.class,this.getBoundingBox().inflate(60,80,60),e->e.getPilotEntity()!=null))
+                    if(com.projectseele.event.FirstBattleDirector.tryStart(this,eva,false,true))return;
             if (--this.selfDestructTicks <= 0)
             {
                 selfDestruct();
@@ -421,7 +467,7 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
                 this.entityData.set(FIELD,this.atField);
                 if (this.level() instanceof ServerLevel server)
                 {
-                    AtFieldFX.ripple(server, this.getBoundingBox().getCenter(), eva.getForward());
+                    AtFieldFX.ripple(server, this, this.getBoundingBox().getCenter(), eva.getForward());
                 }
                 return true;
             }
@@ -521,7 +567,9 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
         CrossExplosionFX.spawn(server, center, 2.2F);
         SeeleNetwork.CHANNEL.send(PacketDistributor.DIMENSION.with(server::dimension),
                 new ClientboundNukeFxPacket(center.x, center.y, center.z, 3.2F, false));
-        server.explode(this, this.getX(), this.getY() + 4.0D, this.getZ(), 16.0F, ExplosionInteraction.MOB);
+        // Owner 2026-12-01: the self-destruct cratered the city. NONE keeps its damage, knockback, sound and the
+        // client's large explosion; the blocks stay.
+        server.explode(this, this.getX(), this.getY() + 4.0D, this.getZ(), 16.0F, ExplosionInteraction.NONE);
     }
 
     @Override
@@ -573,5 +621,23 @@ public class SachielEntity extends Monster implements Angel, GeoEntity, SiegeAnc
     public AnimatableInstanceCache getAnimatableInstanceCache()
     {
         return this.geoCache;
+    }
+
+    /** R66: the UN prologue's actor is sent to players by its stage, never by vanilla tracking. */
+    @Override
+    public boolean broadcastToPlayer(net.minecraft.server.level.ServerPlayer player)
+    {
+        return !getTags().contains(com.projectseele.world.SachielPrologueR66.TAG) && super.broadcastToPlayer(player);
+    }
+    /** R66: a giant standing dry is not read cell by cell for fluids each tick (FluidSectionPresenceR53.dry). */
+    @Override
+    protected boolean updateInWaterStateAndDoFluidPushing()
+    {
+        if(com.projectseele.physics.FluidSectionPresenceR53.dry(this.level(),this.getBoundingBox()))
+        {
+            this.fluidHeight.clear();this.forgeFluidTypeHeight.clear();this.wasTouchingWater=false;
+            return false;
+        }
+        return super.updateInWaterStateAndDoFluidPushing();
     }
 }

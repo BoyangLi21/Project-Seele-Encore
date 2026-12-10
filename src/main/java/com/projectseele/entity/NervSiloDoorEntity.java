@@ -142,6 +142,8 @@ public final class NervSiloDoorEntity extends Entity
             if(Math.abs(next-current)>1e-4F&&(current==0||current==1))
             {
                 if(isTvBulkhead())this.playSound(com.projectseele.registry.ModSounds.EVA_SERVO.get(),3.5F,.60F);
+                // R66: the road hatch opening is the owner's hatch cue; closing keeps the bulkhead motion.
+                else if(current==0)com.projectseele.world.LaunchAudioR66.play(com.projectseele.world.LaunchAudioR66.Cue.HATCH_SLIDE,serverLevel,null,this.position(),null,null);
                 else this.playSound(com.projectseele.registry.ModSounds.SURFACE_BULKHEAD_MOTION_R48.get(),1.3F,1);
             }
             if(next!=current&&(next==0||next==1))

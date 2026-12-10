@@ -41,6 +41,12 @@ public final class EvaBerserkMotionR34
     public static int duration(EvaUnit01Entity e){return switch(kind(e)){case 0->36;case 1->60;case 2->18;case 3->17;case 4->16;case 5->20;case 6->22;default->26;};}
     public static float mouth(EvaUnit01Entity e,float partial)
     {
+        // The last roar of the execution opens the jaw whether or not the Unit went into it berserk.
+        if(e.isFirstBattleActive())
+        {
+            float roar=FirstBattleClip.lastRoar(e.firstBattleSignals().time(e,partial));
+            if(roar>0)return roar;
+        }
         if(!e.isBerserk()&&!e.isFirstBattleActive())return 0;
         if(e.isFirstBattleActive()&&!e.isBerserk())return 0;
         if(silent(e))return 0;

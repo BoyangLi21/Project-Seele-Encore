@@ -17,7 +17,6 @@ import com.projectseele.client.render.NervSlidingDoorRenderer;
 import com.projectseele.client.render.NervLiftDoorRenderer;
 import com.projectseele.client.render.RamielRenderer;
 import com.projectseele.client.render.TrainingPilotRenderer;
-import com.projectseele.client.render.UltramanAvatarRenderer;
 import com.projectseele.client.render.LilithRenderer;
 import com.projectseele.client.render.ColossalHumanoidRenderer;
 import com.projectseele.client.render.HybridAddonRenderer;
@@ -47,6 +46,7 @@ public class ClientEvents
         event.enqueueWork(() ->
         {
             LocalPrivateShaderBootstrapR46.installAndSelect();
+            if (com.projectseele.cinema.CinemaClock.ACTIVE) com.projectseele.client.cinema.CinemaDirector.install();
             ItemBlockRenderTypes.setRenderLayer(ModFluids.LCL_SOURCE.get(),
                     RenderType.translucent());
             ItemBlockRenderTypes.setRenderLayer(ModFluids.FLOWING_LCL.get(),
@@ -66,6 +66,8 @@ public class ClientEvents
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event)
     {
         event.registerEntityRenderer(ModEntities.YASHIMA_CANNON_R52.get(),com.projectseele.client.render.YashimaCannonRendererR52::new);
+        if (ModEntities.MISATO_CAR_R66 != null)
+            event.registerEntityRenderer(ModEntities.MISATO_CAR_R66.get(), com.projectseele.client.render.MisatoCarRendererR66::new);
         event.registerBlockEntityRenderer(com.projectseele.registry.ModBlockEntities.DEAD_SEA_ARCHIVE.get(),com.projectseele.client.render.DeadSeaArchiveRendererR45::new);
         event.registerEntityRenderer(ModEntities.RAMIEL.get(), RamielRenderer::new);
         event.registerEntityRenderer(ModEntities.GAGHIEL.get(), com.projectseele.client.render.GaghielRendererR50::new);
@@ -102,12 +104,11 @@ public class ClientEvents
         event.registerEntityRenderer(ModEntities.NERV_HANGAR_DOOR.get(),
                 NervHangarDoorRenderer::new);
         event.registerEntityRenderer(ModEntities.UN_TRANSPORT.get(),com.projectseele.client.render.UNTransportRenderer::new);
+        event.registerEntityRenderer(ModEntities.CAR_TRAIN_R66.get(),com.projectseele.client.render.CarTrainRendererR66::new);
         event.registerEntityRenderer(ModEntities.NERV_SLIDING_DOOR.get(),
                 NervSlidingDoorRenderer::new);
         event.registerEntityRenderer(ModEntities.NERV_LIFT_DOOR.get(),
                 NervLiftDoorRenderer::new);
-        event.registerEntityRenderer(ModEntities.ULTRAMAN_AVATAR.get(),
-                UltramanAvatarRenderer::new);
         event.registerEntityRenderer(ModEntities.SACHIEL.get(), context -> new HybridAddonRenderer<>(context,
                 ColossalHumanoidRenderer.Style.SACHIEL, "sachiel", 5.0F));
         event.registerEntityRenderer(ModEntities.SHAMSHEL.get(),
@@ -155,6 +156,9 @@ public class ClientEvents
         event.registerAboveAll("nuclear_flash", EvaHud.NUCLEAR_FLASH);
         event.registerAboveAll("eva_command_feed_capture", EvaCommandFeedClient.CAPTURE_OVERLAY);
         event.registerAboveAll("first_battle",FirstBattleClient.OVERLAY);
+        event.registerAboveAll("sachiel_prologue_r66",SachielPrologueClientR66.OVERLAY);
+        // R66 command bridge: the name of the console key under the crosshair.
+        event.registerAboveAll("deck_key_r66",DeckHoverR66.OVERLAY);
     }
 
     @SubscribeEvent
@@ -168,10 +172,11 @@ public class ClientEvents
         event.register(Keybinds.TOGGLE_PRONE);
         event.register(Keybinds.CANCEL_LAUNCH);
         event.register(Keybinds.EJECT_CANCEL);
+        event.register(Keybinds.UMBILICAL);
+        event.register(Keybinds.LAUNCH_BOARD);
         event.register(Keybinds.COMMANDER_POSE);
         event.register(Keybinds.UN_EYE_LASER);
         event.register(Keybinds.UN_FLIGHT);
-        event.register(Keybinds.ULTRAMAN_TRANSFORM);
     }
 
     @SubscribeEvent

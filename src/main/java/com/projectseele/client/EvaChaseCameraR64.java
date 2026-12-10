@@ -81,7 +81,7 @@ public final class EvaChaseCameraR64
      */
     public static Vec3 place(EvaUnit01Entity e,Entity subject,float partial,float xRot,float yRot,double wanted)
     {
-        long now=System.nanoTime();
+        long now=net.minecraft.Util.getNanos();
         double dt=Math.min(.1,Math.max(0,(now-frame)/1e9));
         boolean fresh=unit!=e.getId()||now-frame>500_000_000L;
         unit=e.getId();frame=now;

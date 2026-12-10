@@ -37,6 +37,11 @@ public final class ServerboundEvaVideoFramePacket
             EvaVideoFrameTransport.MAX_CHUNK_BYTES;
     private static final int MIN_FRAME_INTERVAL_TICKS = 1;
     public static final int FEED_ACTIVE_TICKS = 60;
+    /**
+     * R66: the command room's live broadcast of the Angel travels as a fourth channel after the three Units' feeds,
+     * uploaded only by the client the battle-map director asked to draw it.
+     */
+    public static final int BROADCAST_CHANNEL = 3;
     private static final Map<UUID, Long> LAST_ACCEPTED_TICK = new HashMap<>();
     private static final Map<UUID, EvaVideoFrameTransport.Assembly>
             UPLOADS = new HashMap<>();
@@ -131,6 +136,17 @@ public final class ServerboundEvaVideoFramePacket
 
     private boolean canUpload(ServerPlayer sender)
     {
+        if (this.variant == BROADCAST_CHANNEL)
+        {
+            if (!SeeleConfig.videoFrameRelayEnabled()
+                    || !sender.serverLevel().dimension().equals(GeoFrontCommands.GEOFRONT)
+                    || !com.projectseele.world.BattleMapDirectorR66.acceptsBroadcastFrom(sender))
+            {
+                return false;
+            }
+            long previous = LAST_ACCEPTED_TICK.getOrDefault(sender.getUUID(), Long.MIN_VALUE / 2);
+            return sender.serverLevel().getGameTime() - previous >= MIN_FRAME_INTERVAL_TICKS;
+        }
         EvaUnit01Entity eva = EvaPilotResolver.controlTarget(sender);
         if (!SeeleConfig.liveCockpitVideoEnabled()
                 || !SeeleConfig.videoFrameRelayEnabled()
@@ -152,6 +168,11 @@ public final class ServerboundEvaVideoFramePacket
 
     private void relay(ServerPlayer sender, byte[] frame)
     {
+        if (this.variant == BROADCAST_CHANNEL)
+        {
+            relayBroadcast(sender, frame);
+            return;
+        }
         EvaUnit01Entity eva = EvaPilotResolver.controlTarget(sender);
         if (!SeeleConfig.liveCockpitVideoEnabled()
                 || !SeeleConfig.videoFrameRelayEnabled()
@@ -197,6 +218,26 @@ public final class ServerboundEvaVideoFramePacket
             ProjectSeele.LOGGER.info(
                     "NERV cockpit video uplink acquired: eva={} pilot={} viewers={}",
                     this.variant, sender.getGameProfile().getName(), viewers);
+        }
+    }
+
+    private static void relayBroadcast(ServerPlayer sender, byte[] frame)
+    {
+        ServerLevel level = sender.serverLevel();
+        if (!SeeleConfig.videoFrameRelayEnabled() || !level.dimension().equals(GeoFrontCommands.GEOFRONT)
+                || !com.projectseele.world.BattleMapDirectorR66.acceptsBroadcastFrom(sender) || !validFrame(frame))
+        {
+            return;
+        }
+        LAST_ACCEPTED_TICK.put(sender.getUUID(), level.getGameTime());
+        com.projectseele.world.BattleMapDirectorR66.broadcastFrameReceived(sender);
+        for (ServerPlayer viewer : level.players())
+        {
+            // The camera's own client already shows the frame it drew.
+            if (viewer != sender && isCommandViewer(level, viewer.position()))
+            {
+                ClientboundEvaVideoFramePacket.send(viewer, BROADCAST_CHANNEL, frame);
+            }
         }
     }
 
@@ -249,7 +290,8 @@ public final class ServerboundEvaVideoFramePacket
         {
             return;
         }
-        boolean viewers = level.players().stream().anyMatch(
+        // R66: the battle screens show the broadcast and the map instead, so no pilot reads back its view.
+        boolean viewers = !SeeleConfig.battleScreensEnabled() && level.players().stream().anyMatch(
                 viewer -> isCommandViewer(level, viewer.position())
                         && EvaPilotResolver.controlTarget(viewer) == null);
         for (ServerPlayer player : level.players())
@@ -286,7 +328,7 @@ public final class ServerboundEvaVideoFramePacket
         }
     }
 
-    private static boolean isCommandViewer(ServerLevel level, Vec3 position)
+    public static boolean isCommandViewer(ServerLevel level, Vec3 position)
     {
         if(com.projectseele.world.NervRouteRuntimeR52.claimed(level))
         {var frame=com.projectseele.world.NervHeadquartersFrameR52.frame(level);return frame!=null&&(frame.apply(legacyCommandArea()).contains(position)

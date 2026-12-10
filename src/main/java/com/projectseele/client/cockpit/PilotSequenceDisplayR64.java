@@ -26,11 +26,25 @@ public final class PilotSequenceDisplayR64
     private PilotSequenceDisplayR64() {}
 
     /** The capsule is on its way out of its Unit or already out of it: none of the insertion's steps is running. */
-    private static boolean leaving(EntryPlugCarrierEntity plug)
+    static boolean leaving(EntryPlugCarrierEntity plug)
     {
         int stage = plug.getInsertionStage();
         return stage == EntryPlugCarrierEntity.STAGE_EJECTING || stage == EntryPlugCarrierEntity.STAGE_FIELD_EJECTING
                 || stage == EntryPlugCarrierEntity.STAGE_FIELD_LANDED;
+    }
+
+    /**
+     * The step the wall names. On its way to the socket the capsule only says that it is being inserted; the lock,
+     * the LCL, the nerve connection and the synchronisation follow once it is seated, in the original's order.
+     */
+    static String stepKey(EntryPlugCarrierEntity plug, float progress)
+    {
+        boolean carried = plug != null && !plug.isLockedToEva() && progress <= PilotCockpitR64.STEP_INSERTED + .001F;
+        return carried ? "hud.projectseele.plug_inserting"
+                : progress < PilotCockpitR64.STEP_LCL ? "hud.projectseele.plug_lock"
+                : progress < PilotCockpitR64.STEP_NERVE ? "hud.projectseele.lcl_pressurize"
+                : progress < PilotCockpitR64.STEP_SYNC ? "hud.projectseele.a10_connect"
+                : "hud.projectseele.synch_start";
     }
 
     public static void render(Font font, GuiGraphics g, LocalPlayer player, float partial, int width, int height)
@@ -39,6 +53,10 @@ public final class PilotSequenceDisplayR64
         if (progress < 0) return;
         EntryPlugCarrierEntity plug = player.getVehicle() instanceof EntryPlugCarrierEntity carrier ? carrier : null;
         int top = Math.max(26, height / 5);
+        // R66: on the plug's display what the wall says is its sequence window (PlugDisplayR66); the bands stay
+        // here, unless the display's boot (PlugDisplayBootR66) is playing on the wall instead.
+        boolean onWall = PlugDisplayR66.replacesOverlays(net.minecraft.client.Minecraft.getInstance());
+        if (onWall && (plug != null && (plug.getCabinStage() == EntryPlugCarrierEntity.CABIN_SEALED_DARK || leaving(plug)) || PlugDisplayBootR66.driven())) return;
         if (plug != null && plug.getCabinStage() == EntryPlugCarrierEntity.CABIN_SEALED_DARK)
         {
             // Sealed and waiting for the order: the plug's own lamps, and the wall still dark.
@@ -58,7 +76,7 @@ public final class PilotSequenceDisplayR64
         {
             // The nerve connection: bands of colour climb the wall, wider, closer and quicker as it takes, then
             // thin out as the wall comes on. Soft-edged, and never more than a third opaque: the cabin shows through.
-            float take = Mth.clamp((progress - PilotCockpitR64.STEP_NERVE) / (PilotCockpitR64.STEP_SYNC - PilotCockpitR64.STEP_NERVE), 0, 1), time = (System.currentTimeMillis() % 100000L) / 1000F;
+            float take = Mth.clamp((progress - PilotCockpitR64.STEP_NERVE) / (PilotCockpitR64.STEP_SYNC - PilotCockpitR64.STEP_NERVE), 0, 1), time = (net.minecraft.Util.getMillis() % 100000L) / 1000F;
             int bands = 6 + Math.round(take * 8), half = 1 + Math.round(3 * take);
             for (int i = 0; i < bands; i++)
             {
@@ -81,14 +99,8 @@ public final class PilotSequenceDisplayR64
             int half = Math.round(open * open * height * .5F), alpha = Math.round(70 * (1 - open));
             if (alpha > 2) g.fill(0, height / 2 - half - 1, width, height / 2 + half + 1, alpha << 24 | 0xFFF1DC);
         }
-        // On its way to the socket the capsule only says that it is being inserted; the lock, the LCL, the nerve
-        // connection and the synchronisation follow once it is seated, in the original's order.
-        boolean carried = plug != null && !plug.isLockedToEva() && progress <= PilotCockpitR64.STEP_INSERTED + .001F;
-        String key = carried ? "hud.projectseele.plug_inserting"
-                : progress < PilotCockpitR64.STEP_LCL ? "hud.projectseele.plug_lock"
-                : progress < PilotCockpitR64.STEP_NERVE ? "hud.projectseele.lcl_pressurize"
-                : progress < PilotCockpitR64.STEP_SYNC ? "hud.projectseele.a10_connect"
-                : "hud.projectseele.synch_start";
+        if (onWall) return;
+        String key = stepKey(plug, progress);
         int textAlpha = Mth.clamp(Math.round(255 * fade), 0, 255);
         if (textAlpha < 12) return;
         g.drawCenteredString(font, Component.translatable(key).withStyle(ChatFormatting.BOLD), width / 2, top, textAlpha << 24 | ORANGE & 0xFFFFFF);

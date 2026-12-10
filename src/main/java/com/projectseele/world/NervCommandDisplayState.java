@@ -9,16 +9,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.network.PacketDistributor;
 
-/** Persistent operator-controlled visibility for the four S20 command screens. */
+/** Persistent operator-controlled visibility for the command room's screens. */
 public final class NervCommandDisplayState extends SavedData
 {
     /**
      * Three cockpit feeds, the lower tactical board, and the rear Tokyo-3
      * city wall.  The city wall is a server-side text display rather than a
-     * client raster, so it is switched by removing the entity.
+     * client raster, so it is switched by removing the entity.  The last one
+     * is the launch-route screen (CommandLaunchTrackClientR66).
      */
-    public static final int SCREEN_COUNT = 5;
+    public static final int SCREEN_COUNT = 6;
     public static final int CITY_SCREEN = 4;
+    public static final int ROUTE_SCREEN = 5;
     public static final int ALL_VISIBLE_MASK = (1 << SCREEN_COUNT) - 1;
 
     private static final String DATA_NAME =
@@ -27,8 +29,10 @@ public final class NervCommandDisplayState extends SavedData
      * Version 2 adds the city wall bit.  A version-1 mask has that bit clear,
      * which would silently blank a screen that was on before the update, so an
      * older payload is deliberately discarded and everything comes back lit.
+     * Version 3 adds the route screen: a version-2 mask keeps its bits and
+     * the new screen starts lit.
      */
-    private static final int DATA_VERSION = 2;
+    private static final int DATA_VERSION = 3;
 
     private int visibleMask = ALL_VISIBLE_MASK;
 
@@ -42,10 +46,12 @@ public final class NervCommandDisplayState extends SavedData
     public static NervCommandDisplayState load(CompoundTag tag)
     {
         NervCommandDisplayState state = new NervCommandDisplayState();
-        if (tag.getInt("Version") == DATA_VERSION)
+        int version = tag.getInt("Version");
+        if (version == DATA_VERSION || version == 2)
         {
             state.visibleMask = tag.getInt("VisibleMask")
-                    & ALL_VISIBLE_MASK;
+                    & ALL_VISIBLE_MASK
+                    | (version == 2 ? 1 << ROUTE_SCREEN : 0);
         }
         return state;
     }

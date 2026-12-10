@@ -62,6 +62,14 @@ public class RamielRenderer extends EntityRenderer<RamielEntity>
                        MultiBufferSource buffer, int packedLight)
     {
         float coreHeight = entity.getBbHeight() * 0.5F;
+        // R66: it goes white in the fireball of its own death and is gone once that covers it.
+        float burnt = entity.isAlive() ? 0 : com.projectseele.client.fx.SachielFinaleFxR66.swallowed(
+                entity.getPosition(partialTick).add(0, coreHeight, 0), coreHeight, partialTick);
+        if (burnt >= 1)
+        {
+            com.projectseele.client.EncounterObserverCacheR45.markNormalDrawn(entity);
+            return;
+        }
         float beamTicks = entity.getBeamTicks() - partialTick;
         // 1 while the beam is solid, easing to 0 across the afterglow window.
         float beamGlow = beamTicks <= 0.0F ? 0.0F
@@ -94,8 +102,10 @@ public class RamielRenderer extends EntityRenderer<RamielEntity>
         // Shell halves part vertically to bare the core (the sniping window).
         float expose = entity.getExposeProgress(partialTick);
         float halfGap = 3.75F * expose;
+        float kept = burntSize(burnt, expose);
+        poseStack.scale(kept, kept, kept);
 
-        if (!RamielSourceModelR53.draw(poseStack, buffer, expose, time, entity.isCharging(), packedLight, entity.struckFlashR63(partialTick)))
+        if (!RamielSourceModelR53.draw(poseStack, buffer, expose, time, entity.isCharging(), packedLight, Math.max(burnt, entity.struckFlashR63(partialTick))))
         {
             VertexConsumer body = buffer.getBuffer(RenderType.entityTranslucent(TEXTURE));
             float corePulse = entity.isCharging()
@@ -160,6 +170,12 @@ public class RamielRenderer extends EntityRenderer<RamielEntity>
         com.projectseele.client.EncounterObserverCacheR45.markNormalDrawn(entity);
     }
 
+    /** The open crystal's arms reach nearly twice as far as the closed body: they draw in, so that the fireball covers them too. */
+    private static float burntSize(float burnt, float expose)
+    {
+        return 1 - .45F * Mth.clamp(expose, 0, 1) * burnt * burnt;
+    }
+
     /** Starts parsing the optional private source model off the render thread. */
     public static void prewarmSourceModel()
     {
@@ -168,14 +184,15 @@ public class RamielRenderer extends EntityRenderer<RamielEntity>
 
     /** The same selected model, drawn from the real server UUID snapshot. No client entity is spawned. */
     public static void renderObservedR52(com.projectseele.network.ClientboundEncounterObserverPacket.Snapshot state,
-            float partial,long age,PoseStack poses,MultiBufferSource buffers)
+            float partial,long age,float burnt,PoseStack poses,MultiBufferSource buffers)
     {
         float scale=state.height()/15F,center=state.height()*.5F;
         boolean charging=(state.flags()&com.projectseele.network.ClientboundEncounterObserverPacket.CHARGING)!=0;
         boolean exposed=(charging&&age<20||state.beamTicks()>age)&&(state.flags()&com.projectseele.network.ClientboundEncounterObserverPacket.EXPOSED)!=0;
         float time=state.poseTick()+partial,gap=exposed?3.75F:0;
+        scale*=burntSize(burnt,exposed?1:0);
         poses.pushPose();poses.translate(0,center,0);poses.scale(scale,scale,scale);poses.mulPose(Axis.YP.rotationDegrees(time*.75F));
-        if (!RamielSourceModelR53.draw(poses,buffers,exposed?1:0,time,charging,LightTexture.pack(0,15),0F))
+        if (!RamielSourceModelR53.draw(poses,buffers,exposed?1:0,time,charging,LightTexture.pack(0,15),burnt))
         {
             var body=buffers.getBuffer(RenderType.entityTranslucent(TEXTURE));
             float core=(exposed?4F:2.6F)*(charging?1.1F+.3F*Mth.sin(time*.5F):.95F);

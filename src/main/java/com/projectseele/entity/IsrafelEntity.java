@@ -101,7 +101,7 @@ public class IsrafelEntity extends Monster implements Angel, GeoEntity
                 CombatFoleyR36.fieldBroken(this,fieldBefore,this.atField);
                 if (this.level() instanceof ServerLevel server)
                 {
-                    AtFieldFX.ripple(server, this.getBoundingBox().getCenter(), eva.getForward());
+                    AtFieldFX.ripple(server, this, this.getBoundingBox().getCenter(), eva.getForward());
                 }
                 return true;
             }
@@ -220,5 +220,16 @@ public class IsrafelEntity extends Monster implements Angel, GeoEntity
     public AnimatableInstanceCache getAnimatableInstanceCache()
     {
         return this.geoCache;
+    }
+    /** R66: a giant standing dry is not read cell by cell for fluids each tick (FluidSectionPresenceR53.dry). */
+    @Override
+    protected boolean updateInWaterStateAndDoFluidPushing()
+    {
+        if(com.projectseele.physics.FluidSectionPresenceR53.dry(this.level(),this.getBoundingBox()))
+        {
+            this.fluidHeight.clear();this.forgeFluidTypeHeight.clear();this.wasTouchingWater=false;
+            return false;
+        }
+        return super.updateInWaterStateAndDoFluidPushing();
     }
 }

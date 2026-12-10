@@ -67,12 +67,12 @@ public final class CameraKickR58
                     pitch * scale, roll * scale, fov * scale, decay, running, pitchSum, bend(pitchSum, MOST_PITCH), fovSum, bend(fovSum, MOST_FOV));
         }
         pitchAmount[slot] = pitch * scale; rollAmount[slot] = roll * scale; fovAmount[slot] = fov * scale; decayTicks[slot] = Math.max(1, decay);
-        startNanos[slot] = System.nanoTime();
+        startNanos[slot] = net.minecraft.Util.getNanos();
     }
 
     private static float age(int slot)
     {
-        return startNanos[slot] == Long.MIN_VALUE ? 1e6F : (System.nanoTime() - startNanos[slot]) / 50_000_000F;
+        return startNanos[slot] == Long.MIN_VALUE ? 1e6F : (net.minecraft.Util.getNanos() - startNanos[slot]) / 50_000_000F;
     }
 
     /** How much of a kick is left, 1 to 0. */

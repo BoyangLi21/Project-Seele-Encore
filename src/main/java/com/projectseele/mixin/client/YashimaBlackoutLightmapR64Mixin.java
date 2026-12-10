@@ -1,6 +1,8 @@
 package com.projectseele.mixin.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.projectseele.client.SurfaceDayNightClientR66;
+import com.projectseele.client.SurfaceDayNightR66;
 import com.projectseele.client.YashimaBlackoutR64;
 import net.minecraft.client.renderer.LightTexture;
 import org.spongepowered.asm.mixin.Final;
@@ -19,6 +21,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * lamp's light a place has, the less; where the sky does not reach, not at all. With the lamps of the city read
  * as out (YashimaBlackoutR64) the city is then dark, and the position's lamps stand in pools of light. A shader
  * pack does not use this map (it has its own night).
+ * <p>
+ * R66: every night on the surface is brought down the same way, as deep as the sky is dark
+ * (SurfaceDayNightClientR66.lightmapNight: nothing by day, in the cavern, or switched off), with the lamps still
+ * lit, so they stand in pools of light of their own. The blackout's depth wins where it is deeper.
  */
 @Mixin(LightTexture.class)
 public abstract class YashimaBlackoutLightmapR64Mixin
@@ -32,7 +38,7 @@ public abstract class YashimaBlackoutLightmapR64Mixin
     @Inject(method = "updateLightTexture", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/texture/DynamicTexture;upload()V"))
     private void seele$blackout(float partial, CallbackInfo info)
     {
-        float depth = YashimaBlackoutR64.depth();
+        float depth = SurfaceDayNightR66.lightmapDepth(YashimaBlackoutR64.depth(), SurfaceDayNightClientR66.lightmapNight());
         if (depth <= 0) return;
         // The map is 16 by 16: block light across, sky light down. Its last column (a lamp's full light) and its
         // first row (no sky) stay as they are.

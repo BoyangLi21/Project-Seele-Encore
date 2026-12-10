@@ -123,7 +123,8 @@ public final class NervRouteNativeR52 implements NativeAccess
         var sortie=original.mission().isEmpty()?null:TvCampaignSavedData.get(level).sorties.get(original.variant());
         boolean missionCrew=sortie!=null&&sortie.npc==(r instanceof TrainingPilotEntity)&&original.owner().equals(sortie.commander);
         var tag=eva.getPersistentData();if(!missionCrew&&tag.hasUUID("R32SortieCommander")&&!tag.getUUID("R32SortieCommander").equals(original.owner()))return false;
-        if(!transport&&AutoSortieR32.cancellationCurrentR45(tag.getBoolean("R32AutoCancelled"),tag.getString("R43AutoMission"),original.mission()))return false;
+        // A sortie called off by command still has to finish its preparation and come home.
+        if(!transport&&!ownerData.getBoolean(NervRouteRuntimeR52.PILOT_ABORT_R55)&&AutoSortieR32.cancellationCurrentR45(tag.getBoolean("R32AutoCancelled"),tag.getString("R43AutoMission"),original.mission()))return false;
         if(r instanceof TrainingPilotEntity pilot&&original.mission().isEmpty())
             return NervRouteRuntimeR52.manualOriginalNpcR60(level,directory,owner,original,eva,pilot);
         if(r instanceof TrainingPilotEntity)return AutoSortieR32.assignedPilotR45(level,original.variant(),r)

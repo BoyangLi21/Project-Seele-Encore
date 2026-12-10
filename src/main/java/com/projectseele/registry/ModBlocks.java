@@ -21,7 +21,7 @@ public final class ModBlocks
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(
             ForgeRegistries.BLOCKS, ProjectSeele.MODID);
     public static final RegistryObject<Block> SCHOOL_DESK = BLOCKS.register("school_desk",
-            () -> new com.projectseele.world.SchoolDeskBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS).noOcclusion()));
+            () -> new com.projectseele.world.SchoolDeskBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS).noOcclusion().noLootTable()));
     public static final RegistryObject<Block> COLLECTOR_STRUCTURE = BLOCKS.register("collector_structure",
             () -> new com.projectseele.world.CollectorStructureBlock());
     public static final RegistryObject<Block> DUMMY_TANK_FIGURE=BLOCKS.register("dummy_tank_figure",
@@ -126,7 +126,7 @@ public final class ModBlocks
     public static final RegistryObject<Block> STATION_DEPARTURE_BOARD=BLOCKS.register("station_departure_board",()->new com.projectseele.world.StationDepartureBoardBlock(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).strength(1.5F).noOcclusion()));
     public static final RegistryObject<Block> NERV_DIRECTION_PANEL=BLOCKS.register("nerv_direction_panel",()->new com.projectseele.world.StationDepartureBoardBlock(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).strength(1.5F).noOcclusion(),true));
     public static final RegistryObject<Block> REI_ROOM_FIXTURE = BLOCKS.register("rei_room_fixture",
-            () -> new com.projectseele.world.ReiRoomFixture(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).strength(1.5F).noOcclusion()));
+            () -> new com.projectseele.world.ReiRoomFixture(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).strength(1.5F).noOcclusion().noLootTable()));
     public static final RegistryObject<Block> PERIOD_FIXTURE=BLOCKS.register("period_fixture",()->new com.projectseele.world.PeriodFixtureBlock(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).strength(1.5F).noOcclusion()));
     public static final RegistryObject<Block> WALL_ARTWORK=BLOCKS.register("wall_artwork",()->new com.projectseele.world.WallArtworkBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SIGN).noOcclusion().noCollission().noLootTable()));
     public static final RegistryObject<Block> NERV_BRIEFING_TILE=BLOCKS.register("nerv_briefing_tile",()->new com.projectseele.world.NervBriefingTileBlock(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).lightLevel(s->6)));
@@ -232,6 +232,9 @@ public final class ModBlocks
             () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED), 2.5, 0.5, 15.5, 16));
 
     public static final RegistryObject<Block> STEEL_COT = BLOCKS.register("steel_cot",
+            () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED).dynamicShape(), 8.7, -5.5, 15.1, 24.6));
+    /** Rei's room on the Lilith level (owner 2026-12-10): the steel cot without the blood on its pillow and sheet. */
+    public static final RegistryObject<Block> LAB_COT = BLOCKS.register("lab_cot",
             () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED).dynamicShape(), 8.7, -5.5, 15.1, 24.6));
     public static final RegistryObject<Block> CLINICAL_BED = BLOCKS.register("clinical_bed",
             () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED).dynamicShape(), 11.50, -2.5, 18.5, 18.0));

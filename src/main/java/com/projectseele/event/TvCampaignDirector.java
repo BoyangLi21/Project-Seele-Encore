@@ -35,6 +35,15 @@ public final class TvCampaignDirector
         bar.setVisible(false);
     }
     private static final Map<ServerLevel, Integer> MISSING = new WeakHashMap<>();
+    /** R66: checks (every ten ticks) an ended mission's target was absent from its loaded last place. */
+    private static final Map<ServerLevel, Integer> CANCEL_ABSENT_R66 = new WeakHashMap<>();
+    public static final int CANCEL_ABSENT_CHECKS_R66 = 40;
+    /** One more check with the target absent; true once it has been absent from a loaded place long enough. */
+    public static <K> boolean targetGoneR66(boolean placeLoaded, Map<K, Integer> absent, K key)
+    {
+        if (!placeLoaded) { absent.remove(key); return false; }
+        return absent.merge(key, 1, Integer::sum) >= CANCEL_ABSENT_CHECKS_R66;
+    }
     private record Site(Vec3 hero, Vec3 angel, float yaw) {}
     private static final Map<ServerLevel, Optional<Site>> SITES = new WeakHashMap<>();
     private static Vec3 vector(com.google.gson.JsonArray a) { return new Vec3(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble()); }
@@ -85,7 +94,7 @@ public final class TvCampaignDirector
     {
         var level = level(player); if (level == null) return "ops.projectseele.campaign.operations_communications_are_unavailable_return_to_headquarters_and";
         var data = TvCampaignSavedData.get(level); var chapter = selected(player,data);
-        String constraint=SurfaceAngelPlanR52.handles(level,chapter.id())?SurfaceAngelPlanR52.startBlocker(level,chapter.id()):TvEncounterRulesR45.handles(chapter.id())?TvEncounterDirectorR45.startBlocker(level,chapter.id()):CityBattlefieldR29.obstruction(level);
+        String constraint=SurfaceAngelPlanR52.handles(level,chapter.id())?SurfaceAngelPlanR52.startBlocker(level,chapter.id()):TvEncounterRulesR45.handles(chapter.id())?TvEncounterDirectorR45.startBlocker(level,chapter.id()):"";
         String activity = data.active.isEmpty() ? "idle" : switch (data.phase)
         {
             case "alert", "approach", "combat", "combat_victory", "episode_archived", "cancel", "failure" -> data.phase;
@@ -194,6 +203,8 @@ public final class TvCampaignDirector
         data.rayPreloadCursorR45=data.missingTicksR45=0;
         data.encounterSiteR45=TvEncounterSitesR45.site(level,chapter.id()).map(TvEncounterSitesR45.Site::id).orElse("");
         data.encounterLayoutR45=TvEncounterSitesR45.site(level,chapter.id()).map(TvEncounterSitesR45.Site::fingerprint).orElse("");
+        // R66: every Sachiel start opens with the UN prologue (Enter skips it); it holds the alert and the spawn.
+        com.projectseele.world.SachielPrologueR66.start(level,data);
         if(SurfaceAngelPlanR52.handles(level,chapter.id())&&!SurfaceAngelAssaultR52.begun(level,data))
         {data.phase="failure";data.setDirty();return message(player,"ops.projectseele.campaign.contact_with_the_target_area_is_unavailable_end",false);}
         if(chapter.id().equals("ramiel")&&!TvYashimaDirectorR50.begin(level,data))
@@ -314,7 +325,7 @@ public final class TvCampaignDirector
         if (player != null)
         {
             message(player, data.notice, true);
-            NervStaffDialogue.say(player, "葛城美里 · 作战通信", "目标已确认消失。先别急着动，检查供电和机体状态，我们准备接你回来。");
+            NervStaffDialogue.say(player, "葛城美里 · 作战通信", "目标确认消失。原地待命，检查电源和机体状态，我们马上去接你。");
         }
         ProjectSeele.LOGGER.info("TV COMBAT VICTORY pending episode handover={} owner={} target={}", chapter, owner, angel);
     }
@@ -458,7 +469,19 @@ public final class TvCampaignDirector
                 if (entity != null && (entity.getTags().contains("seele_tv_shamshel_r24")
                         ||entity instanceof net.minecraft.world.entity.Mob mob&&TvEncounterDirectorR45.owned(mob,data))) entity.discard();
                 if(TvEncounterRulesR45.handles(data.active)&&entity==null)
-                {data.notice="正在结束这次行动，请等待战区确认。";continue;}
+                {
+                    // R66: the target is not where it was last seen, with that chunk and its entities loaded: nothing
+                    // is left to withdraw. On 12-01 Ramiel had left the world and the ended mission waited on it for good.
+                    var last=data.lastPosition==null?BlockPos.containing(site.angel):data.lastPosition;
+                    if(targetGoneR66(level.areEntitiesLoaded(ChunkPos.asLong(last)),CANCEL_ABSENT_R66,level))
+                    {
+                        CANCEL_ABSENT_R66.remove(level);
+                        com.projectseele.ProjectSeele.LOGGER.info("R66 ended mission {}: target {} is gone from its last place {}; mission closed",data.active,data.angel,last.toShortString());
+                        data.clear("任务已结束，可重新选择任务。");continue;
+                    }
+                    data.notice="正在结束这次行动，请等待战区确认。";continue;
+                }
+                CANCEL_ABSENT_R66.remove(level);
                 if(TvEncounterRulesR45.handles(data.active)&&entity!=null&&!(entity instanceof net.minecraft.world.entity.Mob m&&TvEncounterDirectorR45.owned(m,data)))
                 {data.notice="战区联络还没接通，行动暂时保持暂停。";continue;}
                 if (entity != null || !data.active.equals("shamshel")) { data.clear("任务已结束，可重新选择任务。"); MISSING.remove(level); }
@@ -490,8 +513,6 @@ public final class TvCampaignDirector
                 var eva = combatEvaR30(player);
                 double distance = (eva == null ? player.position() : eva.position()).distanceTo(site.hero);
                 bar.setName(Component.translatable("ops.projectseele.campaign.intercept_distance", OperationText.read(CityBattlefieldR29.name(level)), Math.round(distance))); bar.setProgress(1);
-                String blocked = CityBattlefieldR29.obstruction(level);
-                if (!blocked.isEmpty()) { bar.setName(OperationText.read(blocked)); continue; }
                 if (!TvSortiesR32.ready(eva) || distance > 90) continue;
                 load(level, BlockPos.containing(site.angel));
                 if(!level.isPositionEntityTicking(BlockPos.containing(site.angel)))continue;
@@ -556,6 +577,13 @@ public final class TvCampaignDirector
                 .then(Commands.literal("select").then(Commands.literal("sachiel").executes(c->select(c.getSource().getPlayerOrException(),"sachiel"))).then(Commands.literal("shamshel").executes(c->select(c.getSource().getPlayerOrException(),"shamshel")))
                     .then(Commands.literal("ramiel").executes(c->select(c.getSource().getPlayerOrException(),"ramiel"))).then(Commands.literal("gaghiel").executes(c->select(c.getSource().getPlayerOrException(),"gaghiel"))))
                 .then(Commands.literal("retry").executes(c->retry(c.getSource().getPlayerOrException())))
+                // R66: cut the Sachiel UN prologue short; an operator can let it play again at the next Sachiel start.
+                .then(Commands.literal("skip").executes(c->{var p=c.getSource().getPlayerOrException();var l=level(p);
+                    boolean skipped=l!=null&&com.projectseele.world.SachielPrologueR66.requestSkip(p,l);
+                    return message(p,skipped?"ops.projectseele.prologue.skipped":"ops.projectseele.prologue.not_running",skipped);}))
+                .then(Commands.literal("prologue").requires(s->s.hasPermission(2)).executes(c->{var p=c.getSource().getPlayerOrException();var l=level(p);
+                    if(l==null)return message(p,"ops.projectseele.campaign.this_world_has_no_configured_operation_area",false);
+                    var d=TvCampaignSavedData.get(l);d.sachielPrologueSeenR66=false;d.setDirty();return message(p,"ops.projectseele.prologue.reset",true);}))
                 .then(Commands.literal("cancel").executes(c -> cancel(c.getSource().getPlayerOrException())));
     }
     private TvCampaignDirector() {}

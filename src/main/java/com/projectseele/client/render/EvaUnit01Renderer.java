@@ -109,14 +109,14 @@ public class EvaUnit01Renderer extends GeoEntityRenderer<EvaUnit01Entity>
             RIFLE_MUZZLES.clear();
         }
         RIFLE_MUZZLES.put(entityId,
-                new MuzzleSample(position, System.nanoTime()));
+                new MuzzleSample(position, net.minecraft.Util.getNanos()));
     }
 
     public static Vec3 rifleMuzzleOrFallback(int entityId, Vec3 fallback)
     {
         MuzzleSample sample = RIFLE_MUZZLES.get(entityId);
         if (sample == null
-                || System.nanoTime() - sample.capturedNanos()
+                || net.minecraft.Util.getNanos() - sample.capturedNanos()
                 > MUZZLE_STALE_NANOS)
         {
             RIFLE_MUZZLES.remove(entityId);
@@ -377,6 +377,8 @@ public class EvaUnit01Renderer extends GeoEntityRenderer<EvaUnit01Entity>
     private static boolean isLocalPilotView(Minecraft minecraft,
                                              EvaUnit01Entity entity)
     {
+        // A capture's shot camera stands outside the unit even while the capture's player pilots it.
+        if(com.projectseele.client.cinema.CinemaDirector.shotCameraActive())return false;
         if(entity.isFirstBattleActive())return com.projectseele.client.FirstBattleClient.insideOptics(entity);
         return minecraft.options.getCameraType().isFirstPerson()
                 && minecraft.getCameraEntity() != null
@@ -605,13 +607,38 @@ public class EvaUnit01Renderer extends GeoEntityRenderer<EvaUnit01Entity>
                 ? UNIT02_WEAPONS_TEXTURE : COMMON_KNIFE_TEXTURE;
     }
 
+    /** R66: the mesh drawn on a weapon bone (lance, cannon, knife) for what the Unit holds now, or null (EvaArmWallR64). */
+    static ResourceLocation heldMeshR66(EvaUnit01Entity entity, String bone)
+    {
+        int weapon = entity.getWeapon();
+        return switch (bone)
+        {
+            case "knife" -> com.projectseele.entity.EvaWeaponHandlingR45.knifeVisible(entity, 0) ? knifeMeshResource(entity) : null;
+            case "cannon" -> weapon == EvaUnit01Entity.WEAPON_CANNON && !entity.hasFixedCannonR52() ? POSITRON_MESH
+                    : weapon == EvaUnit01Entity.WEAPON_RIFLE ? RIFLE_MESH : null;
+            case "lance" -> weapon == EvaUnit01Entity.WEAPON_LANCE ? lanceMeshResource(entity)
+                    : weapon == EvaUnit01Entity.WEAPON_SWORD_R45 && !entity.isExperimentalUnit() && entity.getUnitVariant() == 2
+                    ? new ResourceLocation(ProjectSeele.MODID, "mesh/eva02_longsword.mesh.json") : null;
+            default -> null;
+        };
+    }
+
     public static ResourceLocation lanceMeshResource(EvaUnit01Entity entity)
     {
         // Until Unit-02's dedicated weapon has its own reviewed stance, all
         // three pilotable EVAs use the same Longinus geometry and two-hand
         // spear contract.  The old rebuild sword occupied this socket like a
         // chest-mounted blade instead of a polearm.
-        return LONGINUS_MESH;
+        return lanceForkVariantR66("mesh/longinus_lance", LONGINUS_MESH, "lance");
+    }
+
+    /** R66: the owner's pick of the lance head's share (client lance.forkShare); the base mesh when the variant is missing. */
+    public static ResourceLocation lanceForkVariantR66(String base, ResourceLocation fallback, String part)
+    {
+        String share = com.projectseele.config.SeeleConfig.LANCE_FORK_SHARE.get();
+        if ("original".equals(share)) return fallback;
+        ResourceLocation variant = new ResourceLocation(ProjectSeele.MODID, base + "_f" + share + ".mesh.json");
+        return LocalTriangleMeshLayer.hasPart(variant, part) ? variant : fallback;
     }
 
     private static ResourceLocation lanceTextureResource(EvaUnit01Entity entity)

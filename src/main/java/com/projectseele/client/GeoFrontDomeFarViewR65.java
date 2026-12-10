@@ -24,16 +24,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.FoliageColor;
+import net.minecraft.world.level.GrassColor;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -59,6 +62,9 @@ import static org.lwjgl.opengl.GL30.*;
 import static org.lwjgl.opengl.GL31.*;
 import static org.lwjgl.opengl.GL33.*;
 import static org.lwjgl.opengl.GL13.GL_TEXTURE1;
+import static org.lwjgl.opengl.GL13.GL_TEXTURE2;
+import static org.lwjgl.opengl.GL12.GL_TEXTURE_3D;
+import static org.lwjgl.opengl.GL12.GL_TEXTURE_BINDING_3D;
 
 /**
  * R65: the GeoFront cavity's far view. Distant Horizons cannot hold the cavity: with the vertical quality the pack
@@ -73,7 +79,8 @@ import static org.lwjgl.opengl.GL13.GL_TEXTURE1;
  * into the fog colour with distance. Nearby terrain uses real chunks. Far faces overlap the fog transition
  * and contribute only at their actual projected depth. The geometry is resolved from a four-sample target
  * into the scene's opaque colour and depth. Glass and water then blend into this background. Under Oculus the destination is the shader
- * pack's colour buffer after its deferred lighting pass. Water takes the lake's colour from the pack.
+ * pack's colour buffer after its deferred lighting pass. The far lake is shaded as the pack
+ * shades the real one beside it (see CavernSunPack), or takes one colour under a pack without the R66 cavern sun.
  * Everything is plain GL with programs of its own: while a pack is in use, Oculus turns colour and depth
  * writes off whenever a mod's shader instance is applied, and swaps the vanilla shaders for the pack's programs.
  * <p>
@@ -91,6 +98,10 @@ public final class GeoFrontDomeFarViewR65
     /** Under a shader pack the far view is drawn after the pack's lighting; water takes the colour the pack gives the
      *  lake (measured on the Distant Horizons far view of the same lake from the same place). */
     private static final float[] SHADER_WATER = {27 / 255F, 36 / 255F, 47 / 255F};
+    /** R66 (12-07): under a pack with the cavern sun the far lake is shaded as the pack shades the real lake beside it
+     *  (farWater in geofront_dome_far.fsh), from deep water's own colour there. Until then it had one colour at every
+     *  hour and angle, (90, 114, 127). */
+    private static final float[] DEEP_WATER = {.2436F, .3403F, .4449F};
     /** One instance (16 bytes) per quad: u16 x, y, z (blocks from the cell origin, on the face plane), u16 extents,
      *  u8 face, u8 unused, u16 look (palette entry * 6 + face), u16 unused; the vertex shader makes the corners. */
     private static final int CELL = 128, BAND = 128, INSTANCE = 16, UPLOADS_PER_FRAME = 3;
@@ -115,9 +126,20 @@ public final class GeoFrontDomeFarViewR65
     private static int[] scales;
     private static final List<Cell> cells = new ArrayList<>();
     private static float originX, originY, originZ;
-    /** Each face stores its sprite bounds, tint/texture mode and mean opaque texel colour. */
+    /** Each face stores its sprite bounds, tint/texture mode, mean opaque texel colour and which biome tint it takes. */
     private static float[] looks;
     private static int lookBuffer, lookTexture, atlasSampler;
+    /** Floats a look, and the biome tints a face can take: none, the grass's, the foliage's. */
+    private static final int LOOK = 16, TINT_NONE = 0, TINT_GRASS = 1, TINT_FOLIAGE = 2;
+    /** The cavity's own biome: what stands wherever the mesh names none. */
+    private static final ResourceLocation FACILITY_BIOME = new ResourceLocation(ProjectSeele.MODID, "geofront_surface");
+    /** The mesh's biomes by column (null: a mesh without them), and each tint slot's colours for the shader. */
+    private static final int TINTS = FarViewBiomesR66.SLOTS;
+    private static FarViewBiomesR66 biomeColumns;
+    private static final float[] grassTints = new float[TINTS * 3], foliageTints = new float[TINTS * 3];
+    /** The level whose registry the slots' colours were read from: read again in another world. */
+    private static java.lang.ref.WeakReference<net.minecraft.client.multiplayer.ClientLevel> tintLevel = new java.lang.ref.WeakReference<>(null);
+    private static int biomeTexture;
     private static long totalQuads, vramBytes;
     private static int drawnCells;
     private static long drawnQuads;
@@ -126,6 +148,8 @@ public final class GeoFrontDomeFarViewR65
     private static Matrix4f pendingView, pendingProjection, sceneProjection;
     private static boolean pendingSurface;
     private static float[] pendingCamera, pendingFog;
+    /** The camera in the world, as the real chunk renderer has it this frame (the hand-over to it: NativeSectionsR66). */
+    private static double[] eye = new double[3];
     private static TextureTarget target;
     private static int screenVao, screenVbo, farProgram, blitProgram;
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
@@ -243,13 +267,13 @@ public final class GeoFrontDomeFarViewR65
                 // read and prepared off the render thread (about a second); Distant Horizons draws until it is ready
                 if (loading == null)
                 {
-                    var at = mc.gameRenderer.getMainCamera().getBlockPosition();
-                    int[] tints = {BiomeColors.getAverageFoliageColor(mc.level, at), BiomeColors.getAverageGrassColor(mc.level, at),
-                            BiomeColors.getAverageWaterColor(mc.level, at)};
+                    // each face takes the grass and foliage colours of the biome it stands in (FarViewBiomesR66),
+                    // and a biome's colours come from the registry: nothing is asked of the chunks round the camera
+                    var biomes = mc.level.registryAccess().registryOrThrow(Registries.BIOME);
                     loading = java.util.concurrent.CompletableFuture.runAsync(() -> {
                         try
                         {
-                            load(mc, tints);
+                            load(mc, biomes);
                         }
                         catch (IOException problem)
                         {
@@ -279,6 +303,8 @@ public final class GeoFrontDomeFarViewR65
             }
             active = true;
             float camX = (float) (camera.x - originX), camY = (float) (camera.y - originY), camZ = (float) (camera.z - originZ);
+            eye = new double[]{camera.x, camera.y, camera.z};
+            NativeSectionsR66.refresh(mc, camera.x, camera.y, camera.z);
             Matrix4f view = new Matrix4f(event.getPoseStack().last().pose()).translate(-camX, -camY, -camZ);
             // the frame's own projection (field of view, bobbing) with a depth range that reaches across the cavity
             sceneProjection = new Matrix4f(event.getProjectionMatrix());
@@ -365,7 +391,10 @@ public final class GeoFrontDomeFarViewR65
         glActiveTexture(GL_TEXTURE0);
         try
         {
-            if (target == null || target.width != main.width || target.height != main.height)
+            // Under a shader pack the world's colour is not held to 1 (a sunlit pale roof is 1.1 of its texture, a
+            // lamp 2 to 3), so the far view's own colour is kept in half floats there; eight bits otherwise.
+            boolean wide = com.projectseele.client.render.ShaderShadowPassR44.enabled();
+            if (target == null || target.width != main.width || target.height != main.height || wide != targetWide)
             {
                 if (target == null) target = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
                 else target.resize(main.width, main.height, Minecraft.ON_OSX);
@@ -373,21 +402,26 @@ public final class GeoFrontDomeFarViewR65
                 glBindTexture(GL_TEXTURE_2D, target.getDepthTextureId());
                 glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, main.width, main.height,
                         0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, 0L);
+                glBindTexture(GL_TEXTURE_2D, target.getColorTextureId());
+                glTexImage2D(GL_TEXTURE_2D, 0, wide ? GL_RGBA16F : GL_RGBA8, main.width, main.height,
+                        0, GL_RGBA, wide ? GL_FLOAT : GL_UNSIGNED_BYTE, 0L);
+                targetWide = wide;
             }
             if (blitProgram == 0) screenProgram();
             int sceneDepth = 0;
-            if (surface)
-            {
-                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
-                if (glGetFramebufferAttachmentParameteri(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
-                        GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE) != GL_TEXTURE) return;
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
+            if (glGetFramebufferAttachmentParameteri(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                    GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE) == GL_TEXTURE)
                 sceneDepth = glGetFramebufferAttachmentParameteri(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                         GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
+            if (surface)
+            {
+                if (sceneDepth == 0) return;
             }
             else
             {
                 if (farProgram == 0) cavernProgram();
-                ensureMultisample(main.width, main.height);
+                ensureMultisample(main.width, main.height, wide);
             }
             glColorMask(true, true, true, true);
             glDisable(GL_BLEND);
@@ -411,7 +445,7 @@ public final class GeoFrontDomeFarViewR65
             else
             {
                 glBindSampler(0, atlasSampler);
-                draw(mc, view, projection, camera, fog);
+                draw(mc, view, projection, camera, fog, sceneDepth);
                 glBindSampler(0, 0);
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, multisampleFbo);
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target.frameBufferId);
@@ -477,10 +511,11 @@ public final class GeoFrontDomeFarViewR65
     }
 
     private static int multisampleFbo, multisampleColour, multisampleDepth, multisampleWidth, multisampleHeight;
+    private static boolean multisampleWide, targetWide;
 
-    private static void ensureMultisample(int width, int height)
+    private static void ensureMultisample(int width, int height, boolean wide)
     {
-        if (multisampleFbo != 0 && width == multisampleWidth && height == multisampleHeight) return;
+        if (multisampleFbo != 0 && width == multisampleWidth && height == multisampleHeight && wide == multisampleWide) return;
         if (multisampleFbo != 0)
         {
             glDeleteFramebuffers(multisampleFbo);
@@ -491,7 +526,7 @@ public final class GeoFrontDomeFarViewR65
         int previous = glGetInteger(GL_RENDERBUFFER_BINDING);
         multisampleColour = glGenRenderbuffers();
         glBindRenderbuffer(GL_RENDERBUFFER, multisampleColour);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, width, height);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, wide ? GL_RGBA16F : GL_RGBA8, width, height);
         multisampleDepth = glGenRenderbuffers();
         glBindRenderbuffer(GL_RENDERBUFFER, multisampleDepth);
         glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT24, width, height);
@@ -503,27 +538,82 @@ public final class GeoFrontDomeFarViewR65
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) throw new IllegalStateException("multisample target incomplete");
         multisampleWidth = width;
         multisampleHeight = height;
-        ProjectSeele.LOGGER.info("GeoFront far view R65: {}x{} target with {} samples", width, height, samples);
+        multisampleWide = wide;
+        ProjectSeele.LOGGER.info("GeoFront far view R65: {}x{} target with {} samples, {}", width, height, samples,
+                wide ? "half-float colour" : "8-bit colour");
     }
 
-    private static void draw(Minecraft mc, Matrix4f view, Matrix4f projection, float[] camera, float[] fog)
+    private static void draw(Minecraft mc, Matrix4f view, Matrix4f projection, float[] camera, float[] fog, int sceneDepth)
     {
         float nearCut = mc.options.getEffectiveRenderDistance() * 16F * .55F;
+        boolean pack = com.projectseele.client.render.ShaderShadowPassR44.enabled();
         float light = (float) (double) SeeleConfig.GEOFRONT_FAR_LIGHT.get();
         glUseProgram(farProgram);
         glUniformMatrix4fv(glGetUniformLocation(farProgram, "ModelViewMat"), false, view.get(MATRIX));
         glUniformMatrix4fv(glGetUniformLocation(farProgram, "ProjMat"), false, projection.get(MATRIX));
         glUniform1f(glGetUniformLocation(farProgram, "Light"), light);
-        boolean pack = com.projectseele.client.render.ShaderShadowPassR44.enabled();
-        glUniform4f(glGetUniformLocation(farProgram, "Water"), SHADER_WATER[0], SHADER_WATER[1], SHADER_WATER[2], pack ? 1F : 0F);
+        // Under the pack with the cavern sun the faces take the pack's own light for an open cavity block
+        // (CavernLightR66); otherwise the fixed factors a side.
+        boolean cavern = pack && CavernSunPack.installed() && mc.level != null;
+        float[] water = cavern ? DEEP_WATER : SHADER_WATER;
+        glUniform1f(glGetUniformLocation(farProgram, "Lit"), cavern ? 1F : 0F);
+        if (cavern)
+        {
+            float partial = mc.getFrameTime();
+            var at = mc.gameRenderer.getMainCamera().getBlockPosition();
+            var falls = mc.level.getBiome(at).value().getPrecipitationAt(at);
+            float[] lit = CavernLightR66.of(mc.level.getTimeOfDay(partial), mc.level.getRainLevel(partial),
+                    (float) Math.max(0.0, Math.min(1.0, mc.options.gamma().get())), CavernSunPack.sunPathRotation(),
+                    falls == net.minecraft.world.level.biome.Biome.Precipitation.NONE ? 0 : falls == net.minecraft.world.level.biome.Biome.Precipitation.SNOW ? 2 : 1,
+                    CavernSunPack.interiorLight(), CavernLightR66.cavity(eye[0], eye[1], eye[2]));
+            glUniform3f(glGetUniformLocation(farProgram, "SunVector"), lit[CavernLightR66.VECTOR], lit[CavernLightR66.VECTOR + 1], lit[CavernLightR66.VECTOR + 2]);
+            glUniform3f(glGetUniformLocation(farProgram, "SunLight"), lit[CavernLightR66.SUN], lit[CavernLightR66.SUN + 1], lit[CavernLightR66.SUN + 2]);
+            glUniform3f(glGetUniformLocation(farProgram, "Bounce"), lit[CavernLightR66.BOUNCE], lit[CavernLightR66.BOUNCE + 1], lit[CavernLightR66.BOUNCE + 2]);
+            glUniform3f(glGetUniformLocation(farProgram, "MinLight"), lit[CavernLightR66.MINIMUM], lit[CavernLightR66.MINIMUM + 1], lit[CavernLightR66.MINIMUM + 2]);
+            glUniform2f(glGetUniformLocation(farProgram, "BlockCurve"), lit[CavernLightR66.CURVE], lit[CavernLightR66.CURVE + 1]);
+        }
+        glUniform4f(glGetUniformLocation(farProgram, "Water"), water[0], water[1], water[2], cavern ? CavernSunPack.stillWater() ? 3F : 2F : pack ? 1F : 0F);
+        glUniform1f(glGetUniformLocation(farProgram, "WaterTime"), cavern ? (mc.level.getGameTime() % 72000L + mc.getFrameTime()) / 20F : 0F);
         glUniform1f(glGetUniformLocation(farProgram, "FogStart"), mc.options.getEffectiveRenderDistance() * 16F);
         glUniform1f(glGetUniformLocation(farProgram, "FogEnd"), FOG_END);
         glUniform4f(glGetUniformLocation(farProgram, "FogColor"), fog[0], fog[1], fog[2], FOG_STRENGTH);
         glUniform3f(glGetUniformLocation(farProgram, "Camera"), camera[0], camera[1], camera[2]);
         glUniform1f(glGetUniformLocation(farProgram, "NearCut"), nearCut);
-        glUniform1f(glGetUniformLocation(farProgram, "NativeCore"), Math.max(16F, mc.options.getEffectiveRenderDistance() * 16F - 32F));
+        // The hand-over to the real chunks, section by section: Embeddium's reach is the render distance (its fog
+        // cut is off under a pack, and in the cavity the terrain fog ends past it: terrainFog).
+        int eyeX = (int) eye[0], eyeY = (int) eye[1], eyeZ = (int) eye[2];
+        glUniform3i(glGetUniformLocation(farProgram, "CameraBlock"), eyeX, eyeY, eyeZ);
+        glUniform3f(glGetUniformLocation(farProgram, "CameraFraction"), (float) (eye[0] - eyeX), (float) (eye[1] - eyeY), (float) (eye[2] - eyeZ));
+        glUniform3i(glGetUniformLocation(farProgram, "MeshOrigin"), (int) originX, (int) originY, (int) originZ);
+        glUniform3i(glGetUniformLocation(farProgram, "SectionOrigin"), NativeSectionsR66.originX(), NativeSectionsR66.originY(), NativeSectionsR66.originZ());
+        glUniform1f(glGetUniformLocation(farProgram, "NativeRange"), mc.options.getEffectiveRenderDistance() * 16F);
+        glUniform1f(glGetUniformLocation(farProgram, "NativeUp"), GeoFrontVerticalVisibilityR44.upwardReach());
         glUniform1i(glGetUniformLocation(farProgram, "Sampler0"), 0);
         glUniform1i(glGetUniformLocation(farProgram, "Looks"), 1);
+        glUniform1i(glGetUniformLocation(farProgram, "NativeSections"), 2);
+        if (mc.level != null && tintLevel.get() != mc.level)
+        {
+            biomeTints(mc.level);
+            tintLevel = new java.lang.ref.WeakReference<>(mc.level);
+        }
+        glUniform1i(glGetUniformLocation(farProgram, "BiomeColumns"), 3);
+        glUniform2i(glGetUniformLocation(farProgram, "BiomeOrigin"), biomeColumns == null ? 0 : biomeColumns.x0(), biomeColumns == null ? 0 : biomeColumns.z0());
+        glUniform3fv(glGetUniformLocation(farProgram, "GrassTints"), grassTints);
+        glUniform3fv(glGetUniformLocation(farProgram, "FoliageTints"), foliageTints);
+        glUniform1i(glGetUniformLocation(farProgram, "SceneDepth"), 4);
+        glActiveTexture(GL_TEXTURE4);
+        int depth = glGetInteger(GL_TEXTURE_BINDING_2D), sceneDepthSampler = glGetInteger(GL_SAMPLER_BINDING);
+        glBindTexture(GL_TEXTURE_2D, sceneDepth);
+        glBindSampler(4, 0);
+        glActiveTexture(GL_TEXTURE3);
+        int columns = glGetInteger(GL_TEXTURE_BINDING_2D), columnSampler = glGetInteger(GL_SAMPLER_BINDING);
+        glBindTexture(GL_TEXTURE_2D, biomeTexture);
+        glBindSampler(3, 0);
+        glActiveTexture(GL_TEXTURE2);
+        int sections = glGetInteger(GL_TEXTURE_BINDING_3D), sectionSampler = glGetInteger(GL_SAMPLER_BINDING);
+        glBindTexture(GL_TEXTURE_3D, NativeSectionsR66.texture());
+        glBindSampler(2, 0);
+        glActiveTexture(GL_TEXTURE0);
         int origin = glGetUniformLocation(farProgram, "CellOrigin");
         glBindTexture(GL_TEXTURE_2D, mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getId());
         glActiveTexture(GL_TEXTURE1);
@@ -551,9 +641,145 @@ public final class GeoFrontDomeFarViewR65
         }
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_BUFFER, buffer);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_3D, sections);
+        glBindSampler(2, sectionSampler);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, columns);
+        glBindSampler(3, columnSampler);
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, depth);
+        glBindSampler(4, sceneDepthSampler);
         glActiveTexture(GL_TEXTURE0);
         drawnCells = cellsDrawn;
         drawnQuads = quadsDrawn;
+    }
+
+    /**
+     * Whether the shader pack in use carries the R66 cavern sun (tools/shader_cavern_sun_r66.py). The pack and the jar
+     * are installed apart; the far faces follow whichever lighting the pack actually has. Read from the pack's file
+     * (Oculus' current pack name), again when the name or the file changes; a folder pack is read the same way.
+     */
+    static final class CavernSunPack
+    {
+        private static final String MEMBER = "shaders/lib/lighting/mainLighting.glsl", MARKER = "SEELE R66 cavern sun";
+        /** The pack keeps most of the sun off the cavity's water (tools/shader_cavern_water_r66.py). */
+        private static final String WATER_MARKER = "SEELE R66 cavern water";
+        private static boolean stillWater;
+        private static final java.util.regex.Pattern INTERIOR_DEFAULT = java.util.regex.Pattern.compile("#define\\s+SEELE_INTERIOR_LIGHT\\s+(\\d+)");
+        private static final java.util.regex.Pattern INTERIOR_CHOSEN = java.util.regex.Pattern.compile("(?m)^\\s*SEELE_INTERIOR_LIGHT\\s*=\\s*(\\d+)\\s*$");
+        private static String name;
+        private static long stamp, optionStamp, checkedAt, tiltCheckedAt;
+        private static boolean installed, unavailable;
+        private static float interior = 140F, tilt = -40F;
+
+        /** The pack's SEELE_INTERIOR_LIGHT in percent: its default, or the player's choice (the pack's .txt). */
+        static float interiorLight()
+        {
+            return interior;
+        }
+
+        /** The tilt of the sun's path the running pack declares, in degrees (-40 as shipped). */
+        static float sunPathRotation()
+        {
+            long now = net.minecraft.Util.getMillis();
+            if (unavailable || now - tiltCheckedAt < 2000L) return tilt;
+            tiltCheckedAt = now;
+            try
+            {
+                Object manager = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager").invoke(null);
+                Object pipeline = manager.getClass().getMethod("getPipelineNullable").invoke(manager);
+                if (pipeline != null)
+                    tilt = (Float) Class.forName("net.irisshaders.iris.pipeline.WorldRenderingPipeline").getMethod("getSunPathRotation").invoke(pipeline);
+            }
+            catch (ReflectiveOperationException | LinkageError | RuntimeException problem)
+            {
+                tiltCheckedAt = Long.MAX_VALUE - 4000L;
+                ProjectSeele.LOGGER.warn("GeoFront far view R65: cannot read the shader pack's sun path, taking {}: {}", tilt, problem.toString());
+            }
+            return tilt;
+        }
+
+        static boolean installed()
+        {
+            if (unavailable) return false;
+            long now = net.minecraft.Util.getMillis();
+            if (now - checkedAt < 2000L) return installed;
+            checkedAt = now;
+            try
+            {
+                Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+                String current = (String) iris.getMethod("getCurrentPackName").invoke(null);
+                java.nio.file.Path directory = (java.nio.file.Path) iris.getMethod("getShaderpacksDirectory").invoke(null);
+                if (current == null || directory == null) return installed = false;
+                java.nio.file.Path pack = directory.resolve(current), options = directory.resolve(current + ".txt");
+                long modified = java.nio.file.Files.exists(pack) ? java.nio.file.Files.getLastModifiedTime(pack).toMillis() : -1L;
+                long chosen = java.nio.file.Files.isRegularFile(options) ? java.nio.file.Files.getLastModifiedTime(options).toMillis() : -1L;
+                if (current.equals(name) && modified == stamp && chosen == optionStamp) return installed;
+                boolean samePack = current.equals(name) && modified == stamp;
+                name = current;
+                stamp = modified;
+                optionStamp = chosen;
+                float before = interior;
+                installed = read(pack);
+                if (chosen >= 0L)
+                {
+                    try
+                    {
+                        var choice = INTERIOR_CHOSEN.matcher(java.nio.file.Files.readString(options));
+                        if (choice.find()) interior = Float.parseFloat(choice.group(1));
+                    }
+                    catch (IOException busy)
+                    {
+                        // Oculus rewrites this file when an option changes: keep the last value and read again
+                        interior = before;
+                        optionStamp = Long.MIN_VALUE;
+                    }
+                }
+                if (!samePack || before != interior)
+                    ProjectSeele.LOGGER.info("GeoFront far view R65: shader pack {} {} the cavern sun, interior light {}%", current,
+                            installed ? "has" : "does not have", (int) interior);
+                return installed;
+            }
+            catch (ReflectiveOperationException | LinkageError | IOException | RuntimeException problem)
+            {
+                unavailable = true;
+                ProjectSeele.LOGGER.warn("GeoFront far view R65: cannot read the shader pack's cavern lighting: {}", problem.toString());
+                return installed = false;
+            }
+        }
+
+        private static boolean read(java.nio.file.Path pack) throws IOException
+        {
+            if (java.nio.file.Files.isDirectory(pack))
+            {
+                java.nio.file.Path file = pack.resolve(MEMBER);
+                return java.nio.file.Files.isRegularFile(file) && lighting(java.nio.file.Files.readString(file));
+            }
+            if (!java.nio.file.Files.isRegularFile(pack)) return false;
+            try (var zip = new java.util.zip.ZipFile(pack.toFile()))
+            {
+                var entry = zip.getEntry(MEMBER);
+                if (entry == null) return false;
+                try (InputStream in = zip.getInputStream(entry))
+                {
+                    return lighting(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                }
+            }
+        }
+
+        private static boolean lighting(String source)
+        {
+            var declared = INTERIOR_DEFAULT.matcher(source);
+            interior = declared.find() ? Float.parseFloat(declared.group(1)) : 140F;
+            stillWater = source.contains(WATER_MARKER);
+            return source.contains(MARKER);
+        }
+
+        static boolean stillWater()
+        {
+            return stillWater;
+        }
     }
 
     private static int wanted(float distance)
@@ -719,6 +945,38 @@ public final class GeoFrontDomeFarViewR65
         {
             MemoryUtil.memFree(table);
         }
+        // the biomes by column (one column of the facility biome for a mesh without them)
+        FarViewBiomesR66 columns = biomeColumns != null ? biomeColumns : FarViewBiomesR66.none();
+        java.nio.ShortBuffer texels = MemoryUtil.memAllocShort(columns.nx() * columns.nz() * 4);
+        int bound = glGetInteger(GL_TEXTURE_BINDING_2D);
+        int alignment = glGetInteger(GL_UNPACK_ALIGNMENT), row = glGetInteger(GL_UNPACK_ROW_LENGTH);
+        int skipPixels = glGetInteger(GL_UNPACK_SKIP_PIXELS), skipRows = glGetInteger(GL_UNPACK_SKIP_ROWS);
+        try
+        {
+            columns.texels(texels).flip();
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+            glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+            glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+            biomeTexture = glGenTextures();
+            glBindTexture(GL_TEXTURE_2D, biomeTexture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16I, columns.nx(), columns.nz(), 0, GL_RGBA_INTEGER, GL_SHORT, texels);
+        }
+        finally
+        {
+            glBindTexture(GL_TEXTURE_2D, bound);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, row);
+            glPixelStorei(GL_UNPACK_SKIP_PIXELS, skipPixels);
+            glPixelStorei(GL_UNPACK_SKIP_ROWS, skipRows);
+            MemoryUtil.memFree(texels);
+        }
     }
 
     private static void screenProgram() throws IOException
@@ -785,7 +1043,7 @@ public final class GeoFrontDomeFarViewR65
 
     // ------------------------------------------------------------------ loading
 
-    private static void load(Minecraft mc, int[] tints) throws IOException
+    private static void load(Minecraft mc, Registry<Biome> biomes) throws IOException
     {
         var resource = mc.getResourceManager().getResource(MESH);
         if (resource.isEmpty())
@@ -825,7 +1083,8 @@ public final class GeoFrontDomeFarViewR65
                 in.readFully(text);
                 palette.add(new String(text, StandardCharsets.UTF_8));
             }
-            resolve(mc, palette, tints);
+            // water is drawn flat in one colour, the facility biome's (every GeoFront biome has the same)
+            resolve(mc, palette, tints(biomes, FACILITY_BIOME)[2]);
             int tileCount = little(in, 4).getInt();
             Map<Long, Cell> byKey = new HashMap<>();
             totalQuads = 0;
@@ -890,6 +1149,7 @@ public final class GeoFrontDomeFarViewR65
                 if (c.minY > c.maxY) { c.minY = 0; c.maxY = 600; }
                 cells.add(c);
             }
+            biomeColumns = FarViewBiomesR66.read(in);
         }
         catch (EOFException truncated)
         {
@@ -897,6 +1157,41 @@ public final class GeoFrontDomeFarViewR65
         }
         ProjectSeele.LOGGER.info("GeoFront far view R65: {} cells, {} quads over {} scales, read in {} ms", cells.size(), totalQuads,
                 levelCount, (System.nanoTime() - began) / 1_000_000);
+    }
+
+    /**
+     * Each tint slot's grass and foliage colours from this level's biome registry (a world's datapack may set them, as
+     * tv_world_preview sets the facility biome's): the facility biome's first, then those of the mesh's biomes; a biome
+     * this game does not know takes the first.
+     */
+    private static void biomeTints(net.minecraft.client.multiplayer.ClientLevel level)
+    {
+        Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+        List<String> named = biomeColumns == null ? List.of() : biomeColumns.names();
+        StringBuilder listed = new StringBuilder();
+        for (int slot = 0; slot < TINTS; slot++)
+        {
+            ResourceLocation id = slot == 0 || slot > named.size() ? FACILITY_BIOME : ResourceLocation.tryParse(named.get(slot - 1));
+            int[] tint = tints(biomes, id != null && biomes.containsKey(id) ? id : FACILITY_BIOME);
+            for (int c = 0; c < 3; c++)
+            {
+                foliageTints[slot * 3 + c] = ((tint[0] >> (16 - 8 * c)) & 0xFF) / 255F;
+                grassTints[slot * 3 + c] = ((tint[1] >> (16 - 8 * c)) & 0xFF) / 255F;
+            }
+            if (slot <= named.size())
+                listed.append(slot == 0 ? "" : ", ").append(slot == 0 ? FACILITY_BIOME.toString() : named.get(slot - 1))
+                        .append(String.format(" grass %06x foliage %06x", tint[1] & 0xFFFFFF, tint[0] & 0xFFFFFF));
+        }
+        ProjectSeele.LOGGER.info("GeoFront far view R65: {}: {}",
+                biomeColumns == null ? "no biomes in this mesh, the facility biome's tints for all of it" : "tints by the mesh's biomes", listed);
+    }
+
+    /** {foliage, grass, water} of a biome as the game tints blocks in it; the game's defaults when it is not registered. */
+    private static int[] tints(Registry<Biome> biomes, ResourceLocation id)
+    {
+        Biome biome = biomes.get(id);
+        if (biome == null) return new int[]{FoliageColor.getDefaultColor(), GrassColor.getDefaultColor(), 0x3F76E4};
+        return new int[]{biome.getFoliageColor(), biome.getGrassColor(0, 0), biome.getWaterColor()};
     }
 
     private static ByteBuffer little(DataInputStream in, int length) throws IOException
@@ -913,11 +1208,10 @@ public final class GeoFrontDomeFarViewR65
      * its texture (mostly see-through sprites such as glass are drawn as their average colour instead: the far view
      * has nothing behind a window).
      */
-    private static void resolve(Minecraft mc, List<String> palette, int[] tints)
+    private static void resolve(Minecraft mc, List<String> palette, int water)
     {
         int n = palette.size();
-        looks = new float[n * 6 * 12];
-        int foliage = tints[0], grass = tints[1], water = tints[2];
+        looks = new float[n * 6 * LOOK];
         TextureAtlas atlas = (TextureAtlas) mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
         Map<ResourceLocation, int[]> sprites = new HashMap<>();
         RandomSource random = RandomSource.create(42L);
@@ -946,10 +1240,13 @@ public final class GeoFrontDomeFarViewR65
                     tinted = quad != null && quad.isTinted();
                 }
                 int[] look = sprites.computeIfAbsent(sprite.contents().name(), name -> look(mc, name));
-                int tint = !tinted ? 0xFFFFFF : block == Blocks.WATER ? water
-                        : block instanceof LeavesBlock || block == Blocks.VINE ? leafTint(block, foliage) : grass;
-                int base = (i * 6 + f) * 12;
-                // water is drawn flat (its own colour without a pack, the pack's lake colour under one: Water)
+                // spruce and birch leaves have a colour of their own; other leaves and the grass take their biome's
+                // where they stand, in the fragment shader
+                int kind = !tinted || block == Blocks.WATER || block == Blocks.SPRUCE_LEAVES || block == Blocks.BIRCH_LEAVES ? TINT_NONE
+                        : block instanceof LeavesBlock || block == Blocks.VINE ? TINT_FOLIAGE : TINT_GRASS;
+                int tint = !tinted || kind != TINT_NONE ? 0xFFFFFF : block == Blocks.WATER ? water : leafTint(block, 0xFFFFFF);
+                int base = (i * 6 + f) * LOOK;
+                // water has no texture here: its own colour without a pack, the pack's lake under one (Water)
                 boolean isWater = block == Blocks.WATER;
                 boolean textured = !isWater && look[0] >= 0 && look[1] == 0;
                 int rgb = textured ? tint : multiply(look[0] >= 0 ? look[0] : mapColour(block), tint);
@@ -965,6 +1262,12 @@ public final class GeoFrontDomeFarViewR65
                 looks[base + 8] = ((mean >> 16) & 0xFF) / 255F;
                 looks[base + 9] = ((mean >> 8) & 0xFF) / 255F;
                 looks[base + 10] = (mean & 0xFF) / 255F;
+                // 2 for the pack's leaves (block.properties 10009: the vanilla ones), which take direct sun by sky
+                // light alone; else the block's own light, 0 to 1: a lamp's faces are lit by it (Embeddium's flat
+                // light takes the greater of the neighbour's block light and the block's emission)
+                looks[base + 11] = block instanceof LeavesBlock && "minecraft".equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace()) ? 2F
+                        : state.getLightEmission() / 15F;
+                looks[base + 12] = kind;
             }
         }
     }

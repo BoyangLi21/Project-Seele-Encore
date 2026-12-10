@@ -509,6 +509,28 @@ tasks.register('verifySurfaceRepairReplay', JavaExec) {
     doFirst { workingDir.mkdirs() }
 }
 
+// Pack step, not part of the build: mesh JSON entries of a jar become binary twins.
+// gradlew convertMeshJar -PmeshJarIn=<in.jar> -PmeshJarOut=<out.jar>
+tasks.register('convertMeshJar', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.output
+    mainClass = 'com.projectseele.mesh.MeshJarConverter'
+    if (project.hasProperty('meshJarIn') && project.hasProperty('meshJarOut')) {
+        args project.property('meshJarIn'), project.property('meshJarOut')
+    }
+    maxHeapSize = '6G'
+}
+// Checks a converted jar against its source jar (bytes, every number, the mesh loader).
+tasks.register('auditMeshJar', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.projectseele.client.render.MeshBinaryJarAudit'
+    if (project.hasProperty('meshJarIn') && project.hasProperty('meshJarOut')) {
+        args project.property('meshJarIn'), project.property('meshJarOut')
+    }
+    maxHeapSize = '8G'
+}
+
 // Compile/prepare with ForgeGradle, then release the build JVM before playing.
 // Export only explicitly changed environment values, not the user's full env.
 ['Client', 'Server'].each { side ->

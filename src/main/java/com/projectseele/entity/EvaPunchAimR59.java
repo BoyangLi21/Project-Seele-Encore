@@ -16,6 +16,8 @@ final class EvaPunchAimR59
     private static final float MOST_DEGREES=12;
     /** Clip phase from contact that the fist stays out, then the share over which the turn goes. */
     private static final float HELD=.22F,LEAVING=.3F;
+    /** -Dprojectseele.punchAimHandR66=false: the fist further ahead, as before. */
+    private static final boolean BY_HAND_R66=!"false".equals(System.getProperty("projectseele.punchAimHandR66"));
 
     private EvaPunchAimR59(){}
 
@@ -31,7 +33,12 @@ final class EvaPunchAimR59
         var chest=body.matrix("torso_upper").transformPosition(new Vector3f(body.rig.get("torso_upper").pivot()));
         var left=fist(body,"l");
         var right=fist(body,"r");
-        var fist=left.z<right.z?left:right;
+        // R66: the fist of the hand this blow is thrown with. The one further ahead used to be taken: where one
+        // blow follows another the two fists pass each other, the choice went from one to the other and back
+        // frame by frame, and the chest was turned to and fro (measured at 30 frames a second, a cross out of a
+        // jab: 12 degrees one way and 10 back in two frames, while the clips' own blend went on evenly).
+        String side=BY_HAND_R66?EvaGameplayMotionR32.side(e,clip):"";
+        var fist=side.equals("l")?left:side.equals("r")?right:left.z<right.z?left:right;
         // Model forward is -z and the EVA's right +x: turn about the chest until the fist's x is zero.
         float x=fist.x-chest.x,forward=chest.z-fist.z,reach=Mth.sqrt(x*x+forward*forward);
         if(reach<1e-3F||Math.abs(chest.x)>=reach)return;

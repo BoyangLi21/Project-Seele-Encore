@@ -1,6 +1,7 @@
 package com.projectseele.client.render;
 
 import com.projectseele.ProjectSeele;
+import com.projectseele.client.CityBodiesR66;
 import com.projectseele.config.SeeleConfig;
 import com.projectseele.world.SbwIdlePause;
 import java.lang.invoke.MethodHandle;
@@ -15,7 +16,7 @@ import net.minecraft.world.phys.AABB;
  * The shadow pass draws every entity a second time. For a dropped item or a parked vehicle a hundred blocks away
  * that second drawing buys a shadow of a few pixels. Vanilla's own entity shadows stop at 16 blocks.
  *
- * Never left out: anything 12 blocks or more across (the Evangelions and the Angels), every entity of this mod
+ * Never left out: anything 12 blocks or more across (the Evangelions and the Angels; a far travelling tower is), every entity of this mod
  * (doors and platforms are small boxes that draw large), and entities that opt out of culling. Vehicles get the
  * longer of the two distances whatever their box. The distances are client settings, and 0 turns a rule off.
  */
@@ -23,6 +24,8 @@ public final class EntityShadowRange
 {
     /** Longest side of the culling box, in blocks: below SMALL the short distance applies, below LARGE the long one. */
     private static final double SMALL = 4, LARGE = 12;
+    /** A travelling Tokyo-3 tower farther than this from its nearest side: Create draws it block by block here. */
+    private static final double TOWER = 80;
     private static final MethodHandle SHADOW_PASS;
     private static final ClassValue<Boolean> OURS = new ClassValue<>()
     {
@@ -58,7 +61,7 @@ public final class EntityShadowRange
         if (entity.noCulling || OURS.get(entity.getClass())) return false;
         AABB box = entity.getBoundingBoxForCulling();
         double size = Math.max(box.maxX - box.minX, Math.max(box.maxY - box.minY, box.maxZ - box.minZ));
-        if (size >= LARGE) return false;
+        if (size >= LARGE) return CityBodiesR66.movingTower(entity) && beyond(box, cameraX, cameraZ, TOWER);
         // An aircraft's box is its cabin, a few blocks, under wings five times as wide: no vehicle counts as small.
         if (entity instanceof SbwIdlePause.Vehicle) size = Math.max(size, SMALL);
         double limit = size < SMALL ? SeeleConfig.SMALL_ENTITY_SHADOW_DISTANCE.get() : SeeleConfig.MEDIUM_ENTITY_SHADOW_DISTANCE.get();
@@ -75,6 +78,12 @@ public final class EntityShadowRange
                     (int) SMALL, SeeleConfig.SMALL_ENTITY_SHADOW_DISTANCE.get(), (int) LARGE, SeeleConfig.MEDIUM_ENTITY_SHADOW_DISTANCE.get());
         }
         return true;
+    }
+
+    private static boolean beyond(AABB box, double x, double z, double limit)
+    {
+        double dx = Math.max(0, Math.max(box.minX - x, x - box.maxX)), dz = Math.max(0, Math.max(box.minZ - z, z - box.maxZ));
+        return dx * dx + dz * dz > limit * limit;
     }
 
     /** Entities left out of shadow passes so far, for measurements. */

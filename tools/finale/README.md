@@ -1,6 +1,6 @@
 # 初号机动作离线制作工具
 
-`src/main/resources/assets/projectseele/motion/first_battle_r59.json` 由本目录生成，内容为原创手 K 动作（MIT），不含任何动捕或官方素材。
+`src/main/resources/assets/projectseele/motion/first_battle_r66.json` 由本目录生成，内容为原创手 K 动作（MIT），不含任何动捕或官方素材。
 
 ## 文件
 
@@ -12,7 +12,7 @@
 | `anim.py` | 关键帧通道（单调 Hermite；`flat` 缓入缓出、`fast` 发力、`linear`） |
 | `chor.py` | **编排本体**：各段关键姿势与双方接触（抓前臂、砸核心、推肩、抱背） |
 | `film.py` | 电影镜头（位置/目标/FOV/切镜） |
-| `export.py` | 导出游戏用 clip（30fps、460 tick、曲线、镜头、事件重映射、手型时间表） |
+| `export.py` | 导出游戏用 clip（30fps、522 tick、曲线、镜头、事件重映射、手型时间表） |
 | `qa.py` | 物理质检：穿地、落地脚滑动、关节单帧突变、够不到、极向量退化。开头先跑 `mesh_check.py` |
 | `mesh_check.py` | 比对离线工具读的网格、骨架和游戏 jar 里渲染器读的是否同一份（`SEELE_GAME_JAR` 指定 jar，默认复查客户端）；不一致退出码 1 |
 | `review.py` / `video.py` | 多视角接触表 / MP4 预览（需 `imageio-ffmpeg`） |
@@ -36,7 +36,7 @@ python run_retarget.py <bvh> bandai ../../src/main/resources/assets/projectseele
 python qa.py                                  # 先过质检
 python review.py out.png side,front34 8.0 9.2 # 关键帧多视角
 python video.py film.mp4 film                 # 电影镜头预览
-python export.py ../../src/main/resources/assets/projectseele/motion/first_battle_r59.json
+python export.py ../../src/main/resources/assets/projectseele/motion/first_battle_r66.json
 ```
 
 实机复审后用 `python replay.py <截图批次目录>` 看各段数值，再看接触表，确认无误才交付。

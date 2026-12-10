@@ -133,8 +133,8 @@ public final class StaffCommandBookR24
         NervStaffDialogue.reply(player, npc, operation.equals(StaffUndergroundChoiceR52.PREPARE_AND_DEPLOY)
                 ? "准备＋地下紧急部署已安排。驾驶员接入并完成准备，机体在发射井停稳待命后，再由承载板送出地下出口。"
                 :operation.equals("deploy")
-                ? "收到，司令。驾驶员接入后开始整备，机体抵达发射台以后，我再确认发射时机。"
-                : "收到，司令。我先确认机库状态，随后向您报告。");
+                ? "明白，司令。驾驶员接入后开始整备；机体上了发射台，我再向您确认发射时机。"
+                : "明白，司令。先查明机库状况，马上回报。");
         return 1;
     }
 
@@ -160,10 +160,13 @@ public final class StaffCommandBookR24
             ORDERS.get(player.serverLevel()).remove(job.actor);
             if (player.serverLevel().getEntity(job.actor) instanceof NervStaffEntity operator) operator.finishTask();
         }
+        java.util.List<EvaLogisticsDirector.ActionResult> track = java.util.List.of();
         if(NervStaffDialogue.authorized(player)&&StaffAuthorityR25.commandContact(npc))
-            AutoSortieR32.cancel(player,job==null?unit:job.unit);
+            track = AutoSortieR32.cancel(player,job==null?unit:job.unit);
         npc.finishTask();
-        NervStaffDialogue.reply(player, npc, "ops.projectseele.orders.further_button_operations_canceled_machinery_already_moving");
+        // The launch track answers for the Unit itself: it comes home, or the catapult has already taken it.
+        if (track.isEmpty()) NervStaffDialogue.reply(player, npc, "ops.projectseele.orders.further_button_operations_canceled_machinery_already_moving");
+        else for (var answer : track) NervStaffDialogue.reply(player, npc, answer.message());
         return 1;
     }
 

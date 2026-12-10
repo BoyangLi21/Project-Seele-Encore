@@ -175,6 +175,46 @@ public final class NervFlightProofR52
             initialWreckShapes=Set.copyOf(initial);wreckEgress=new NervRescueContactEgressR53(assembly,initialWreckShapes);
             pickupSupportCapturedR54=true;return true;
         }
+        /**
+         * R66: which of capturePickupSupportR54's conditions refuses now, in words for the log ("" when none does). Outside
+         * strict diagnostics that capture samples no support at all: its hold "完整支撑接触采样" meant one of these.
+         */
+        public String pickupSupportHoldR66(ServerLevel level,Entity aircraft,Frame stopped)
+        {
+            if(pickupSupportCapturedR54)return "";
+            if(stopped.rig().deployment()!=0)return "clamp jaws not stowed ("+stopped.rig().deployment()+")";
+            if(!(aircraft instanceof UNTransportEntity plane))return "aircraft not loaded";
+            if(!NervAirTransportManifestR52.same(stopped.plane(),NervAircraftFrameR52.actual(plane)))return "aircraft is not at its saved frame";
+            if(stopped.cargo()!=null&&!NervAirTransportManifestR52.same(stopped.cargo(),root))return "saved cargo frame is not the held Unit's";
+            if(!(level.getEntity(original.eva()) instanceof EvaUnit01Entity e))return "Unit not loaded";
+            if(!EvaMechanicalFrameR52.active(e))return current(level)?"":"Unit not held, and its place or pose changed since it was observed";
+            if(EvaMechanicalFrameR52.kind(e)!=kind)return "Unit held for another kind of carry";
+            if(!NervAirTransportManifestR52.same(EvaMechanicalFrameR52.frame(e,1),root))return "Unit's held frame is not the one the aircraft came for";
+            double drift=heldDriftR66(level);
+            if(drift*drift>=1e-10)return String.format(Locale.ROOT,"Unit stands %.4f m off its held frame (body %s, frame %s)",drift,e.position(),root.translation());
+            if(!shapeCurrent(level))return "Unit's held pose, hands or rack changed";
+            return NervTraversalPolicyR53.strict(level)?"strict diagnostics: chunks under the body not loaded":"";
+        }
+        /** R66: how far the held Unit's body stands from the frame this preview captured; NaN when it is not loaded. */
+        public double heldDriftR66(ServerLevel level)
+        {return level.getEntity(original.eva()) instanceof EvaUnit01Entity e?e.position().distanceTo(root.translation()):Double.NaN;}
+        /** R66: the held Unit back on this preview's frame (EvaMechanicalFrameR52.reseatHeldPickupR66). */
+        public boolean reseatHeldUnitR66(ServerLevel level,double most)
+        {
+            return level.getEntity(original.eva()) instanceof EvaUnit01Entity e&&EvaMechanicalFrameR52.flightCustody(e)
+                    &&EvaMechanicalFrameR52.kind(e)==kind&&EvaMechanicalFrameR52.reseatHeldPickupR66(e,root,most);
+        }
+        /** R66: whether solid blocks are under each sole at the held frame, for the log. */
+        public String feetSupportR66(ServerLevel level)
+        {
+            var feet=sample(root);var actor=level.getEntity(original.eva());var out=new StringBuilder();
+            for(var sole:List.of(feet.leftContact(),feet.rightContact()))
+            {
+                var box=new AABB(sole.x-.5,sole.y-.6,sole.z-.5,sole.x+.5,sole.y+.05,sole.z+.5);
+                out.append(out.length()==0?"left sole ":", right sole ").append(level.getBlockCollisions(actor,box).iterator().hasNext()?"on blocks":"over air");
+            }
+            return out.toString();
+        }
         public void saveContactsR53(CompoundTag data)
         {
             var tag=new CompoundTag();tag.putString("Source",sourceFingerprint());tag.put("Body",frozenBody.copy());tag.put("Hands",frozenHands.copy());
@@ -278,11 +318,17 @@ public final class NervFlightProofR52
             if(EvaMechanicalFrameR52.active(e))return EvaMechanicalFrameR52.kind(e)==kind&&e.position().distanceToSqr(root.translation())<1e-10&&NervAirTransportManifestR52.same(EvaMechanicalFrameR52.frame(e,1),root)&&shapeCurrent(l);
             return kind==Kind.HULL_ONLY_RECOVERY?hullPreview!=null&&hullPreview.matches(e,original):EvaMechanicalFrameR52.occupiedPreviewCurrent(e,original,occupied);
         }
-        public boolean shapeCurrent(ServerLevel level)
+        public boolean shapeCurrent(ServerLevel level){return shapeCurrentR66(level,true);}
+        /** R66: the same comparison leaving out the Unit's detached rack, which the empty-carrier prestage
+         * (NervEmptyCarrierTransferR52.prestageR66) raises while the Unit is still in the air. False while that rack
+         * is not loaded, so an unread rack never passes as unchanged. */
+        public boolean shapeExceptDetachedCarrierR66(ServerLevel level)
+        {return detachedCarrier&&level.getEntity(original.eva()) instanceof EvaUnit01Entity e&&EvaMechanicalFrameR52.originalCarrierControllerR52(e)!=null&&shapeCurrentR66(level,false);}
+        private boolean shapeCurrentR66(ServerLevel level,boolean rack)
         {
             if(!(level.getEntity(original.eva()) instanceof EvaUnit01Entity e)||!EvaMechanicalFrameR52.active(e))return current(level);
             boolean visible=NervMappedPlugMechanicsR52.actualCarrierVisibleR52(e);float release=e.getLaunchPhase()==EvaUnit01Entity.LAUNCH_CLEAR?EvaDorsalMechanism.smooth(1-(e.getLaunchTicks()-1)/18F):0;
-            return EvaMechanicalFrameR52.kind(e)==kind&&EvaMechanicalFrameR52.capturedGeometry(e).sourceFingerprint().equals(sourceFingerprint())&&EvaShutdownR30.encode(EvaMechanicalFrameR52.frozenLocalPose(e)).equals(frozenBody)&&EvaFrozenHandsR52.sameFrozen(EvaFrozenHandsR52.capture(e,1),frozenHands)&&visible==carrierVisible&&EvaMechanicalFrameR52.detachedCarrierR52(e)==detachedCarrier&&(!visible||e.carrierRiseProgress(1)==carrierRise&&release==carrierRelease&&e.recoveryRackR39()==recoveryRack&&EvaMechanicalFrameR52.carrierDeckTravelR52(e)==carrierDeckTravel&&(!detachedCarrier||NervAirTransportManifestR52.same(EvaMechanicalFrameR52.carrierFrameR52(e,1),carrierFrame)));
+            return EvaMechanicalFrameR52.kind(e)==kind&&EvaMechanicalFrameR52.capturedGeometry(e).sourceFingerprint().equals(sourceFingerprint())&&EvaShutdownR30.encode(EvaMechanicalFrameR52.frozenLocalPose(e)).equals(frozenBody)&&EvaFrozenHandsR52.sameFrozen(EvaFrozenHandsR52.capture(e,1),frozenHands)&&visible==carrierVisible&&EvaMechanicalFrameR52.detachedCarrierR52(e)==detachedCarrier&&(!visible||!rack&&detachedCarrier||e.carrierRiseProgress(1)==carrierRise&&release==carrierRelease&&e.recoveryRackR39()==recoveryRack&&EvaMechanicalFrameR52.carrierDeckTravelR52(e)==carrierDeckTravel&&(!detachedCarrier||NervAirTransportManifestR52.same(EvaMechanicalFrameR52.carrierFrameR52(e,1),carrierFrame)));
         }
         public FootSupportFrameR52.Sample sample(RigidTransform frame){return new FootSupportFrameR52.Sample(frame,frame.transformPoint(binding.leftFoot()),frame.transformPoint(binding.rightFoot()),frame.compose(binding.plugInEva()));}
         boolean cargoIntersects(RigidTransform from,RigidTransform to,AABB obstacle)

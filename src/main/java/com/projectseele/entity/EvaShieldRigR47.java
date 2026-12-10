@@ -21,7 +21,7 @@ public final class EvaShieldRigR47
     private static synchronized Surface surface()
     {
         if(surface!=null)return surface;
-        try(var stream=EvaShieldRigR47.class.getResourceAsStream("/assets/projectseele/mesh/yashima_shield.mesh.json"))
+        try(var stream=com.projectseele.mesh.MeshAssets.classpathStream(EvaShieldRigR47.class,"/assets/projectseele/mesh/yashima_shield.mesh.json"))
         {
             if(stream==null)throw new IllegalStateException("Shield mesh is absent");
             var root=JsonParser.parseString(new String(stream.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();

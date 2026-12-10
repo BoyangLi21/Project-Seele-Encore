@@ -50,7 +50,7 @@ public final class UNAirLiftR29
     {
         long nextReport;int serial,age,duration,total,loadCursor,missing,planeMissing,contactTicks;boolean touchdown;float landingYaw=Float.NaN;UUID owner,unit,plug,plane;Phase phase=Phase.PREPARE;
         Vec3 from=Vec3.ZERO,to=Vec3.ZERO,destination=Vec3.ZERO,pickup=Vec3.ZERO,planePosition=Vec3.ZERO,groundOffset=Vec3.ZERO;
-        boolean homebound,crew,cancel,carrying,rebase,paused,siteReady,groundOnly,tilting;String note="ops.projectseele.airlift.locating";CompletableFuture<?> loading;Vec3 waitAt;
+        boolean homebound,crew,cancel,carrying,rebase,paused,siteReady,groundOnly,tilting;String note="ops.projectseele.airlift.locating",reportedNote="";CompletableFuture<?> loading;Vec3 waitAt;
     }
     private static void put(CompoundTag tag,String key,Vec3 v){tag.putDouble(key+"X",v.x);tag.putDouble(key+"Y",v.y);tag.putDouble(key+"Z",v.z);}
     private static Vec3 read(CompoundTag tag,String key){return new Vec3(tag.getDouble(key+"X"),tag.getDouble(key+"Y"),tag.getDouble(key+"Z"));}
@@ -228,7 +228,9 @@ public final class UNAirLiftR29
         long now=System.currentTimeMillis();
         if(j.nextReport==0||j.nextReport>now+10000){j.nextReport=now+10000;return;}
         if(now<j.nextReport)return;
-        j.nextReport=now+10000;state(l).setDirty();
+        // R66: a note already told is not told again every ten seconds with the position.
+        if(j.note.equals(j.reportedNote))return;
+        j.nextReport=now+10000;j.reportedNote=j.note;state(l).setDirty();
         var p=l.getServer().getPlayerList().getPlayer(j.owner);
         Vec3 at=j.planePosition;
         if(j.plane==null){var known=UNRecoveryR22.lastKnownPosition(l,j.unit);if(known!=null)at=Vec3.atCenterOf(known);}

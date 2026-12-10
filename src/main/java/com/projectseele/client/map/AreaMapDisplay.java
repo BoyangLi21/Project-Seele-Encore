@@ -112,15 +112,15 @@ public final class AreaMapDisplay
     }
 
     /** At both insertion points Xaero has bound its terrain FBO and its pose is in whole world blocks. */
-    public static void worldTerrain(GuiGraphics graphics, AreaMapLayer layer, double cameraX, double cameraZ, boolean underground)
+    public static void worldTerrain(GuiGraphics graphics, AreaMapLayer layer, double cameraX, double cameraZ, boolean alone)
     {
         if (TRACE) lastFull = trace("world map", layer, lastFull);
         if (layer == null) return;
         var bounds = layer.bounds();
-        if (underground)
+        if (alone)
         {
             // This is Xaero's terrain-only framebuffer. Its controls, player arrow, waypoint and selection overlays
-            // are drawn afterwards. Below the city, the unused part of this floor has no surveyed surface imagery.
+            // are drawn afterwards. Nothing of Xaero's own tiles stays outside the picture.
             RenderSystem.clearColor(21 / 255f, 30 / 255f, 35 / 255f, 1);
             RenderSystem.clear(org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
             RenderSystem.clearColor(0, 0, 0, 1);

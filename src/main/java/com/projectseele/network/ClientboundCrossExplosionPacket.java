@@ -7,7 +7,11 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
-/** Tells clients to play a cross explosion at a position. */
+/**
+ * Tells clients to play a cross explosion at a position. R66: a negative scale is Ramiel's death, the blast and great
+ * cross of SachielFinaleFxR66: the position is the ground under it and the number, made positive, how many blocks over
+ * that its core broke. The bytes on the wire are the same as before.
+ */
 public class ClientboundCrossExplosionPacket
 {
     public final double x;
@@ -21,6 +25,21 @@ public class ClientboundCrossExplosionPacket
         this.y = y;
         this.z = z;
         this.scale = scale;
+    }
+
+    public static ClientboundCrossExplosionPacket ramiel(double x, double ground, double z, float coreHeight)
+    {
+        return new ClientboundCrossExplosionPacket(x, ground, z, -Math.max(1.0F, coreHeight));
+    }
+
+    public boolean isRamiel()
+    {
+        return this.scale < 0.0F;
+    }
+
+    public float coreHeight()
+    {
+        return -this.scale;
     }
 
     public ClientboundCrossExplosionPacket(FriendlyByteBuf buf)

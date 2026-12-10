@@ -60,4 +60,5 @@ def main():
  (OUT/'metrics.json').write_text(json.dumps(dict(voices=metrics,alarm_peak=float(abs(a).max()),alarm_rms=float(np.sqrt(np.mean(a*a))),alarm_duty_cycle=float(np.mean(abs(a)>.005)),pitch_sweep=False),indent=2))
  ffmpeg('-i',ASSET/'sounds/pa_prepare.ogg','-i',ASSET/'sounds/pa_lock.ogg','-i',target,'-filter_complex','[0:a]apad=pad_dur=0.5[a];[1:a]apad=pad_dur=0.5[b];[a][b][2:a]concat=n=3:v=0:a=1[out]','-map','[out]','-c:a','libmp3lame','-q:a',3,OUT/'new_PA_and_alarm_sample.mp3')
  print('Natural PA and fixed-pitch warning installed',len(sources),flush=True)
-if __name__=='__main__':main()
+if __name__=='__main__':
+ raise SystemExit('R21 asset writer retired: it would overwrite the Japanese facility PA (tools/build_facility_voice_r66.py) with Mandarin and the R65 siren. Owner 2026-12-04: every voice is Japanese.')

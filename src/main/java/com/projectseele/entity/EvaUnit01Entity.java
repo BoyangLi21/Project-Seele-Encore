@@ -134,12 +134,14 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public static final int WEAPON_SWORD_R45 = 6;
     public static final int WEAPON_SHIELD_R45 = 7;
     private static final int LAST_WEAPON_R45 = WEAPON_SHIELD_R45;
+    private static final String LONGINUS_FROM_LILITH_R66 = "R66LonginusFromLilith";
     public static final int ARMAMENT_MASK_FISTS = 1 << WEAPON_FISTS;
     public static final int ARMAMENT_MASK_KNIFE = 1 << WEAPON_KNIFE;
     public static final int ARMAMENT_MASK_RIFLE = 1 << WEAPON_RIFLE;
     public static final int ARMAMENT_MASK_N2 = 1 << WEAPON_N2;
     public static final int ARMAMENT_MASK_SWORD_R45 = 1 << WEAPON_SWORD_R45;
     public static final int ARMAMENT_MASK_SHIELD_R45 = 1 << WEAPON_SHIELD_R45;
+    /** The Lance of Longinus, once a Unit has drawn it out of Lilith (R66). */
     public static final int UNIT_00 = 0;
     public static final int UNIT_01 = 1;
     public static final int UNIT_02 = 2;
@@ -522,15 +524,18 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_POWERED_VISUAL_R46 =
             SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Boolean> DATA_POWER_CONNECTED =
-            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Boolean> DATA_UMBILICAL_SEVERED =
-            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Integer> DATA_POWER_ANCHOR_X =
+    // R66 umbilical (EvaUmbilicalR66): five fields in place of the five before them, so helpers' ids stay put.
+    static final EntityDataAccessor<Byte> DATA_UMBILICAL_STATE_R66 =
+            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.BYTE);
+    static final EntityDataAccessor<java.util.Optional<BlockPos>> DATA_UMBILICAL_SOCKET_R66 =
+            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
+    static final EntityDataAccessor<java.util.Optional<BlockPos>> DATA_UMBILICAL_HINT_R66 =
+            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
+    /** Cable paid out, in thousandths of its length. */
+    static final EntityDataAccessor<Integer> DATA_CABLE_USED_R66 =
             SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> DATA_POWER_ANCHOR_Y =
-            SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> DATA_POWER_ANCHOR_Z =
+    /** Energy spent over the last {@link UmbilicalRulesR66#DRAIN_WINDOW} ticks. */
+    static final EntityDataAccessor<Integer> DATA_POWER_DRAIN_R66 =
             SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> DATA_PILOT_SYNCHRONIZATION =
             SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.FLOAT);
@@ -733,6 +738,11 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     private int dogmaGripRequestR66 = Integer.MIN_VALUE;
     private long dogmaGripHintR66;
     int dogmaDirectionR66;
+    /** Ticks the chassis has stood at the end of a shaft climb, still held (0: not there). */
+    int dogmaSettleR66;
+    /** Server: where the chassis stood, and how it was turned, as it began to draw the lance (null: nowhere on record). */
+    Vec3 lanceDrawFromR66;
+    float lanceDrawYawR66;
     long dogmaInputUntilR66;
     private boolean clientVisualAirborne;
     private boolean clientVisualAscending;
@@ -756,7 +766,6 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     private BlockPos sortieDestinationBed;
     @Nullable
     private BlockPos sortieParkingBed;
-    private int powerCheckCooldown;
     private int berserkRecoveryTicks;
     private int berserkAttackCooldown;
     private int berserkTargetSearchCooldown;
@@ -771,12 +780,20 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public EvaUnit01Entity(EntityType<? extends EvaUnit01Entity> type, Level level)
     {
         super(type, level);
-        // One stride onto a ledge up to about two fifths of its height, as a
-        // person steps onto a bench. The front sole is set on the ledge and
-        // the drawn body rises onto it (EvaStepSmoothingR57); taller ledges
-        // are climbed with Space.
-        this.setMaxUpStep(20F);
+        // One stride onto a ledge up to a sixth of its height, as a person
+        // steps onto a stair. The front sole is set on the ledge and the drawn
+        // body rises onto it (EvaStepSmoothingR57); taller ledges are climbed
+        // with Space.
+        this.setMaxUpStep(STEP_UP-1F);
     }
+
+    /**
+     * What the body steps up in a stride (blocks): maxUpStep and the step attribute's one. R66 (the owner,
+     * 2026-12-03): 21 until then, and a Unit walking at a building of five storeys went up onto its roof; a wood
+     * does not need it (its trees are walked through, EvaObstacleCollision.tree). EvaFieldActionsR45 climbs
+     * from here up.
+     */
+    public static final float STEP_UP=10F;
 
     public static AttributeSupplier.Builder createAttributes()
     {
@@ -794,6 +811,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     {
         super.defineSynchedData();
         EvaDogmaClimbR66.define(this.entityData);
+        EvaLanceDrawR66.define(this.entityData);
         FIRST_BATTLE.define(this.entityData);
         EvaDorsalMechanism.define(this.entityData);
         EvaTerrainSupport.define(this.entityData);
@@ -867,11 +885,11 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.entityData.define(DATA_POWER_TICKS, 0);
         this.entityData.define(DATA_POWERED_VISUAL_R46, false);
         this.entityData.define(DATA_CARRIER_POWER_CONNECTED_R53, false);
-        this.entityData.define(DATA_POWER_CONNECTED, false);
-        this.entityData.define(DATA_UMBILICAL_SEVERED, false);
-        this.entityData.define(DATA_POWER_ANCHOR_X, 0);
-        this.entityData.define(DATA_POWER_ANCHOR_Y, 0);
-        this.entityData.define(DATA_POWER_ANCHOR_Z, 0);
+        this.entityData.define(DATA_UMBILICAL_STATE_R66, UmbilicalRulesR66.NONE);
+        this.entityData.define(DATA_UMBILICAL_SOCKET_R66, java.util.Optional.empty());
+        this.entityData.define(DATA_UMBILICAL_HINT_R66, java.util.Optional.empty());
+        this.entityData.define(DATA_CABLE_USED_R66, 0);
+        this.entityData.define(DATA_POWER_DRAIN_R66, UmbilicalRulesR66.DRAIN_WINDOW);
         this.entityData.define(DATA_PILOT_SYNCHRONIZATION, 40.0F);
         this.entityData.define(STORY_BASE, 41.3F);
         this.entityData.define(BERSERK_ENTRY_RATIO, 41.3F);
@@ -931,9 +949,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         tag.putInt("SeelePowerTicks", this.getPowerTicks());
         tag.putBoolean("SeeleBatterySession",this.batterySessionArmed);
         tag.putFloat("SeeleCarrierRise",this.entityData.get(DATA_CARRIER_RISE_R26));
-        tag.putBoolean("SeeleUmbilicalSevered", this.isUmbilicalSevered());
-        if (this.getUmbilicalAnchor() != null)
-            tag.putLong("SeeleUmbilicalAnchor", this.getUmbilicalAnchor().asLong());
+        this.umbilicalR66.save(tag);
         tag.putFloat("SeelePilotSynchronization", this.getPilotSynchronization());
         tag.putBoolean("SeeleBerserk", this.isBerserk());
         EvaBerserkMotionR34.save(this,tag);
@@ -1009,6 +1025,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         // Phase-one armament buildings issue only the TV Pallet Rifle.  Keep
         // built-in equipment unconditionally and preserve that one external
         // entitlement across a legitimate world/server reload.
+        // The lance drawn out of Lilith stays with the Unit that drew it.
         int restoredMask = intrinsicMask | (savedMask & ARMAMENT_MASK_RIFLE);
         if(tag.getInt("SeeleWeaponCustodyVersion")>=47&&!this.isExperimentalUnit())
         {
@@ -1016,6 +1033,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             if(this.getUnitVariant()==UNIT_00)restoredMask|=savedMask&ARMAMENT_MASK_SHIELD_R45;
         }
         restoredMask = com.projectseele.world.TvMissionEquipmentR45.restoreCannonMask(this,restoredMask);
+        // Only a lance drawn from Lilith survives a reload; older all-weapon lab masks never restore one.
+        if(this.getPersistentData().getBoolean(LONGINUS_FROM_LILITH_R66))restoredMask|=1<<WEAPON_LANCE;
         if ((restoredMask & (1 << savedWeapon)) == 0
                 || !EvaEquipmentResourcesR45.ready(this,savedWeapon))
         {
@@ -1039,8 +1058,6 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.entityData.set(DATA_POWER_TICKS, tag.contains("SeelePowerTicks")
                 ? Mth.clamp(tag.getInt("SeelePowerTicks"), 0, this.getPowerCapacityTicks())
                 : 0);
-        this.entityData.set(DATA_UMBILICAL_SEVERED,
-                tag.getBoolean("SeeleUmbilicalSevered"));
         this.entityData.set(DATA_PILOT_SYNCHRONIZATION,
                 tag.contains("SeelePilotSynchronization")
                         ? Mth.clamp(tag.getFloat("SeelePilotSynchronization"), 0.0F,
@@ -1065,10 +1082,12 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         entityData.set(SHOCK_END, now + Mth.clamp(tag.getInt("SyncShockLeft"), 0, 100));
         if (tag.contains("BerserkEntryRatio")) entityData.set(BERSERK_ENTRY_RATIO, tag.getFloat("BerserkEntryRatio"));
         if (level() instanceof ServerLevel server) updateStoryBase(server);
-        this.batterySessionArmed=tag.getBoolean("SeeleBatterySession");
+        // R66: the flag now means "the battery was set by a cage, a rack or the first boarding". Before R66 it fell
+        // with every exit, so an older save's charged battery counts as set and is not refilled on boarding.
+        this.batterySessionArmed=tag.getBoolean("SeeleBatterySession")
+                ||!tag.contains(UmbilicalRulesR66.TAG)&&this.getPowerTicks()>0;
         this.entityData.set(DATA_CARRIER_RISE_R26,tag.getFloat("SeeleCarrierRise"));
-        this.setUmbilicalAnchor(tag.contains("SeeleUmbilicalAnchor") && !this.isUmbilicalSevered()
-                ? BlockPos.of(tag.getLong("SeeleUmbilicalAnchor")) : null);
+        this.umbilicalR66.load(tag);
         ResourceLocation sortieLocation = tag.contains("SeeleSortieDimension")
                 ? ResourceLocation.tryParse(tag.getString("SeeleSortieDimension")) : null;
         this.sortieDestinationDimension = sortieLocation == null ? null
@@ -1269,6 +1288,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     private static final EntityDataAccessor<Long> RECOVERY_END = SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> SHOCK_END = SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.LONG);
     static final EntityDataAccessor<Boolean> DOGMA_GRIP_R66 = SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.BOOLEAN);
+    /** The game time (as an int) at which the Unit began to draw the lance out of Lilith, and that Lilith's entity id. */
+    static final EntityDataAccessor<Integer> LANCE_DRAW_START_R66 = SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Integer> LANCE_DRAW_LILITH_R66 = SynchedEntityData.defineId(EvaUnit01Entity.class, EntityDataSerializers.INT);
     private static final float LEGACY_SYNC = -2F;
     private float oldCarrierRiseR26;
     public void setRecoveryRackR39(boolean active){this.entityData.set(DATA_RECOVERY_RACK_R39,active);}
@@ -1285,7 +1307,22 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public boolean isUmbilicalConnected()
     {
         if (this.isExperimentalUnit()) return false;
-        return this.entityData.get(DATA_POWER_CONNECTED) || this.isCarrierPowerConnected();
+        return this.umbilicalStateR66() == UmbilicalRulesR66.CONNECTED || this.isCarrierPowerConnected();
+    }
+
+    private final EvaUmbilicalR66 umbilicalR66 = new EvaUmbilicalR66(this);
+
+    /** R66: the Unit's umbilical cable (plug, jettison, cuts, length, drain). */
+    public EvaUmbilicalR66 umbilicalR66() { return this.umbilicalR66; }
+
+    /** R66: none, connected, purged or cut ({@link UmbilicalRulesR66}); the rack's own lead is not counted. */
+    public byte umbilicalStateR66() { return this.entityData.get(DATA_UMBILICAL_STATE_R66); }
+
+    /** R66: seconds the battery lasts at the last three seconds' drain (at most the economy time). */
+    public float powerSecondsLeft()
+    {
+        return UmbilicalRulesR66.secondsLeft(this.getPowerTicks(),
+                this.entityData.get(DATA_POWER_DRAIN_R66) / (float) UmbilicalRulesR66.DRAIN_WINDOW);
     }
 
     public boolean isCarrierPowerConnected()
@@ -1319,9 +1356,10 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
     }
 
+    /** R66: the cable was cut. No longer lasting: any free socket takes it again. */
     public boolean isUmbilicalSevered()
     {
-        return this.entityData.get(DATA_UMBILICAL_SEVERED);
+        return this.umbilicalStateR66() == UmbilicalRulesR66.CUT;
     }
 
     /**
@@ -1369,9 +1407,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
         EvaShutdownR30.stored(this);
         com.projectseele.world.EquipmentVaultsR47.returnStoredR47(this);
-        this.setUmbilicalAnchor(null);
-        this.entityData.set(DATA_UMBILICAL_SEVERED, false);
+        this.umbilicalR66.release(UmbilicalRulesR66.NONE);
         this.entityData.set(DATA_POWER_TICKS, 0);
+        this.batterySessionArmed = false;
         this.entityData.set(DATA_ENTRY_PLUG_INSERTED, false);
         this.entityData.set(DATA_AT_ON, false);
         this.entityData.set(DATA_SPRINTING, false);
@@ -1389,16 +1427,12 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.setDeltaMovement(Vec3.ZERO);
     }
 
+    /** The socket the cable is in, or null (the rack's own lead has none). */
     @Nullable
     public BlockPos getUmbilicalAnchor()
     {
-        if (!this.entityData.get(DATA_POWER_CONNECTED))
-        {
-            return null;
-        }
-        return new BlockPos(this.entityData.get(DATA_POWER_ANCHOR_X),
-                this.entityData.get(DATA_POWER_ANCHOR_Y),
-                this.entityData.get(DATA_POWER_ANCHOR_Z));
+        return this.umbilicalStateR66() == UmbilicalRulesR66.CONNECTED
+                ? this.entityData.get(DATA_UMBILICAL_SOCKET_R66).orElse(null) : null;
     }
 
     public int getUnitVariant()
@@ -1526,6 +1560,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public float rifleCrouchBlend(float p){return rifleSignal(0,DATA_RIFLE_CROUCH,p);}
     public float rifleProneBlend(float p){return rifleSignal(1,DATA_RIFLE_PRONE,p);}
     public float rifleReadyBlend(float p){return rifleSignal(2,DATA_RIFLE_READY,p);}
+    /** The counters of light and of heavy attacks asked for, as every client has them (EvaLanceHoldR66 times its strikes by them). */
+    public int meleeSequenceR66(){return this.entityData.get(DATA_MELEE_SEQUENCE);}
+    public int smashSequenceR66(){return this.entityData.get(DATA_SMASH_SEQUENCE);}
     public float rifleRecoilBlend(float p){return rifleSignal(3,DATA_RIFLE_RECOIL,p);}
     public static final float RIFLE_READY_FOR_FIRE_R45=.9F;
     public float rifleHeldPoseReadinessR45(float partial)
@@ -1795,8 +1832,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     {
         if(this.level().isClientSide)return;
         this.refreshTvMissionEquipmentR45();
-        if(unit==0&&!com.projectseele.world.TvMissionEquipmentR45.shieldLoanAuthorizedR48(this)
-                &&!com.projectseele.world.EquipmentVaultsR47.physicalShieldLoanAuthorizedR48(this))
+        if(unit==0&&!com.projectseele.world.TvMissionEquipmentR45.shieldLoanAuthorizedR48(this))
         {
             this.entityData.set(DATA_ARMAMENT_MASK,this.getArmamentMask()&~ARMAMENT_MASK_SHIELD_R45);
             if(this.getWeapon()==WEAPON_SHIELD_R45)this.selectWeapon(WEAPON_FISTS);
@@ -1811,6 +1847,12 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         // lowered its chest behind a different, no-longer-selected shield rig.
         this.entityData.set(DATA_CROUCHING,false);this.entityData.set(DATA_PRONE,false);
         this.updatePoseDimensions();return true;
+    }
+
+    /** A scripted move owns the chassis: the shaft's wall, or the lance being drawn out of Lilith. */
+    private boolean heldByMoveR66()
+    {
+        return EvaDogmaClimbR66.active(this) || EvaLanceDrawR66.active(this);
     }
 
     /** Installs one server-authorized external weapon from a physical rack. */
@@ -1833,6 +1875,21 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         return true;
     }
 
+    /** The Lance of Longinus drawn from Lilith. The unit keeps it through reloads and hangar storage. */
+    public boolean installLonginusFromLilithR66()
+    {
+        int bit = 1 << WEAPON_LANCE;
+        if (this.level().isClientSide || (this.getArmamentMask() & bit) != 0
+                || !EvaEquipmentResourcesR45.ready(this, WEAPON_LANCE))
+        {
+            return false;
+        }
+        this.entityData.set(DATA_ARMAMENT_MASK, this.getArmamentMask() | bit);
+        this.getPersistentData().putBoolean(LONGINUS_FROM_LILITH_R66, true);
+        this.selectWeapon(WEAPON_LANCE);
+        return true;
+    }
+
     /** Isolated motion-lab loadout; never called by campaign logistics. */
     public void prepareForMotionLab()
     {
@@ -1843,18 +1900,11 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         int allWeapons = 0;
         for (int weapon = WEAPON_FISTS; weapon <= WEAPON_N2; weapon++)
         {
-            // Longinus/Unit-02 special currently share the withdrawn lance
-            // motion set. Keep that set out of human review until a replacement
-            // has passed visual approval.
-            if (weapon != WEAPON_LANCE)
-            {
-                allWeapons |= 1 << weapon;
-            }
+            allWeapons |= 1 << weapon;
         }
         this.entityData.set(DATA_ARMAMENT_MASK, allWeapons);
         this.entityData.set(DATA_POWER_TICKS, 72_000);
-        this.entityData.set(DATA_POWER_CONNECTED, false);
-        this.entityData.set(DATA_UMBILICAL_SEVERED, false);
+        this.umbilicalR66.release(UmbilicalRulesR66.NONE);
         this.entityData.set(DATA_ENTRY_PLUG_INSERTED, true);
         this.entityData.set(DATA_ACTIVATION_TICKS, 0);
         this.entityData.set(DATA_PILOT_SYNCHRONIZATION,
@@ -1872,7 +1922,6 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     {
         if (this.level().isClientSide
                 || !EvaEquipmentPolicyR45.allowed(weapon,this.getUnitVariant(),this.isExperimentalUnit())
-                || weapon == WEAPON_LANCE
                 || !EvaEquipmentResourcesR45.ready(this,weapon))
         {
             return false;
@@ -2090,7 +2139,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             this.entityData.set(DATA_NERV_LOGISTICS_LOCKED, locked);
             if (locked)
             {
-                this.setUmbilicalAnchor(null);
+                this.umbilicalR66.release(UmbilicalRulesR66.NONE);
                 /*
                  * The logistics flag is also the pre-launch pose contract.
                  * A recovered pilot can leave crouch/prone/aim values in the
@@ -2477,6 +2526,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
          * them locally; the retired shared-clock render override ignored the
          * packet stream and made the giant mesh visibly snap at phase points.
          */
+        // Drawing the lance out of Lilith, every client places the chassis itself (EvaLanceDrawR66.face).
+        if (EvaLanceDrawR66.active(this)) return;
         int steps = this.isNervLogisticsLocked() || this.isLaunchSequenceActive()
                 ? 2 : lerpSteps;
         // R64 (flow, "step"): through a kick's step in the body is carried by the row's clock (stepRootR64); the
@@ -2489,7 +2540,22 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             super.lerpTo(this.getX(), y, this.getZ(), yRot, xRot, steps, false);
             return;
         }
+        if (this.level().isClientSide && this.packetPlaybackR66())
+            this.packetPlaybackR66.accept(x, y, z, yRot, this.getX(), this.getY(), this.getZ(), this.getYRot(), net.minecraft.Util.getNanos());
+        else this.packetPlaybackR66.reset();
         super.lerpTo(x, y, z, yRot, xRot, steps, teleport);
+    }
+
+    /** R66: the server's ground movement played back tick for tick (EvaPacketPlaybackR66); every other case keeps vanilla's. */
+    private final EvaPacketPlaybackR66 packetPlaybackR66 = new EvaPacketPlaybackR66();
+    private final double[] packetPointR66 = new double[4];
+    private boolean packetPlaybackR66()
+    {
+        return EvaPacketPlaybackR66.ENABLED && EvaGameplayMotionR32.serverMovement(this) && !this.isControlledByLocalInstance()
+                && !this.stepRootActiveR64 && !this.isNervLogisticsLocked() && !this.isLaunchSequenceActive()
+                && !this.hasActiveCarrierMotion() && !this.isFirstBattleActive() && !EvaMechanicalFrameR52.active(this)
+                && !EvaLanceDrawR66.active(this) && !EvaDogmaClimbR66.active(this) && !this.heldByMoveR66()
+                && !com.projectseele.physics.CombatBodyDynamics.active(this);
     }
 
     private void beginCarrierMotion(Vec3 from, Vec3 to, int duration)
@@ -3433,10 +3499,11 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
         boolean on = !this.isAtFieldOn();
         if(on&&!this.raiseAtFieldR54())return;
-        if(!on){this.entityData.set(DATA_AT_ON,false);this.getPersistentData().remove("R54YashimaAtRecharge");}
+        if(!on){this.entityData.set(DATA_AT_ON,false);this.getPersistentData().remove("R54YashimaAtRecharge");
+            // R66, owner: switching the field off by hand is silent (it played the crystal hit).
+            com.projectseele.world.AtFieldAudioR66.switched(this,true,false);}
         pilot.displayClientMessage(Component.translatable(
                 on ? "msg.projectseele.at_field_on" : "msg.projectseele.at_field_off"), true);
-        if(!on)this.playSound(ModSounds.CRYSTAL_HIT.get(),2F,.5F);
     }
 
     public boolean raiseAtFieldR54()
@@ -3444,14 +3511,20 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         if(!(this.level() instanceof ServerLevel serverLevel)||this.isAtFieldOn()||this.isPilotControlLocked()
                 ||EvaShutdownR30.disabled(this)||!this.isPoweredOn()||this.getAtFieldEnergy()<AT_FIELD_MIN_TO_RAISE)return false;
         this.entityData.set(DATA_AT_ON,true);
-        serverLevel.playSound(null,this.getX(),this.getY()+this.getBbHeight()*.55D,this.getZ(),
-                ModSounds.EVA_AT_PRESSURE.get(),SoundSource.HOSTILE,2.5F,1F);
+        // R66, owner: switching the field on is its deploy cue, once (AtFieldAudioR66; a heavy hit in the same tick wins).
+        com.projectseele.world.AtFieldAudioR66.switched(this,false,true);
         {
-            Vec3 front = this.position().add(this.getForward().scale(Math.max(7.5D,this.getBbWidth()))).add(0.0D,this.getBbHeight()*.55D,0.0D);
+            Vec3 front = com.projectseele.world.AtFieldAudioR66.fieldPoint(this);
             AtFieldFX.ripple(serverLevel,front,this.getForward(),Math.max(10.5F,this.getBbHeight()*.58F));
         }
         com.projectseele.world.TvYashimaCombatCommsR54.onAtFieldRaised(this);
         return true;
+    }
+
+    /** The pilot holds the trigger (server side; MagiServerR66 only looks). */
+    public boolean chargingHeldR66()
+    {
+        return this.chargingHeld;
     }
 
     public void setChargingHeld(boolean held)
@@ -3562,8 +3635,23 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                     this.getStringUUID(), this.getWeapon(), animation);
         }
         if (liveKnife) return;
+        // R66: the lance's own thrust (EvaLanceHoldR66) lands when its point arrives, some ticks into the clip;
+        // the August thrust and every other light attack land as they are asked for.
+        if (lance && EvaLanceHoldR66.holds(this))
+        {
+            this.lanceThrustLandsR66 = EvaLanceHoldR66.contactTicks(EvaLanceHoldR66.THRUST);
+            if (this.getTags().contains("seele_motion_lab")) ProjectSeele.LOGGER.info("EVA motion-lab lance thrust begun: tick={} lands in {}", this.tickCount, this.lanceThrustLandsR66);
+            return;
+        }
+        this.landLightStrikeR66(pilot, lance, knife, prone);
+    }
+
+    /** What a light attack hits: the zone ahead of the Unit, as the attack is asked for (or, the lance's own thrust, as its point arrives). */
+    private void landLightStrikeR66(LivingEntity pilot, boolean lance, boolean knife, boolean prone)
+    {
         float baseDamage = lance ? MELEE_LANCE_DAMAGE : knife ? MELEE_KNIFE_DAMAGE : MELEE_FIST_DAMAGE;
         float damage = baseDamage * this.getMeleeMultiplier();
+        if (lance && !prone && this.strikeAlongLanceR66(pilot, EvaLanceHoldR66.THRUST, LANCE_THRUST_RADIUS_R66, damage, 1.1D)) return;
         Vec3 forward = this.getForward().multiply(1.0D, 0.0D, 1.0D).normalize();
         double strikeHeight = prone ? 3.2D : this.isPilotCrouching() ? 8.0D : 14.0D;
         double verticalRadius = prone ? 3.2D : this.isPilotCrouching() ? 6.0D : 10.0D;
@@ -3571,6 +3659,41 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 .add(0.0D, strikeHeight, 0.0D);
         AABB zone = new AABB(center, center).inflate(MELEE_RADIUS, verticalRadius, MELEE_RADIUS);
         this.strikeZone(pilot, zone, damage, 1.1D, center);
+    }
+
+    /** R66: ticks until the lance's own thrust, and its own sweep, land; -1 with none on its way. */
+    private int lanceThrustLandsR66 = -1, lanceSweepLandsR66 = -1;
+    /** Blocks around the shaft a lance strike reaches: the thrust's fork, and the sweep's shaft moving across. */
+    private static final double LANCE_THRUST_RADIUS_R66 = 4.0D, LANCE_SWEEP_RADIUS_R66 = 6.0D;
+
+    /**
+     * R66 (owner 2026-11-30, "改，沿枪身"): a lance strike by its own clips lands along the shaft as its clip has it at
+     * contact, front hand to point (the thrust reaches 57 blocks, where the lance is drawn), instead of the shared
+     * melee box 5-35 blocks ahead. False without the clips or held otherwise: the caller then uses the box.
+     */
+    private boolean strikeAlongLanceR66(LivingEntity pilot, String clip, double radius, float damage, double knockback)
+    {
+        if (!EvaLanceHoldR66.holds(this)) return false;
+        float[] row = EvaLanceHoldR66.contactRow(clip);
+        if (row == null) return false;
+        Vec3[] shaft = EvaLanceHoldR66.shaft(EvaRifleKinematics.world(this, 1F), row, EvaLanceDrawR66.HELD, EvaLanceDrawR66.GRIP);
+        if (this.getTags().contains("seele_motion_lab")) ProjectSeele.LOGGER.info("EVA lance {} along the shaft {} -> {}", clip, shaft[0], shaft[1]);
+        this.strikeSweepR32(pilot, shaft[0], shaft[1], radius, damage, knockback);
+        return true;
+    }
+
+    /** Server, once a tick: a strike of the lance by its own clips lands when its clip's point arrives. */
+    private void tickLanceStrikesR66()
+    {
+        if (this.level().isClientSide) return;
+        boolean thrust = this.lanceThrustLandsR66 >= 0 && this.lanceThrustLandsR66-- == 0;
+        boolean sweep = this.lanceSweepLandsR66 >= 0 && this.lanceSweepLandsR66-- == 0;
+        if (!thrust && !sweep) return;
+        LivingEntity pilot = this.getPilotEntity();
+        if (pilot == null || this.getWeapon() != WEAPON_LANCE || !this.isPoweredOn()) return;
+        if (this.getTags().contains("seele_motion_lab")) ProjectSeele.LOGGER.info("EVA motion-lab lance {} landed: tick={}", thrust ? "thrust" : "sweep", this.tickCount);
+        if (thrust) this.landLightStrikeR66(pilot, true, false, false);
+        if (sweep) this.resolveHeavyContact(pilot);
     }
 
     public boolean isKickMotionActive(float partialTick)
@@ -3790,6 +3913,13 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                         : this.isPilotCrouching() ? "crouch_smash" : "smash";
         if (liveKnife) return;
         this.triggerAnim("strike", animation);
+        // (R66: the lance's own sweep lands when its point comes across, as its thrust does.)
+        if (lance && EvaLanceHoldR66.holds(this))
+        {
+            this.lanceSweepLandsR66 = EvaLanceHoldR66.contactTicks(EvaLanceHoldR66.SWEEP);
+            if (this.getTags().contains("seele_motion_lab")) ProjectSeele.LOGGER.info("EVA motion-lab lance sweep begun: tick={} lands in {}", this.tickCount, this.lanceSweepLandsR66);
+            return;
+        }
         this.resolveHeavyContact(pilot);
     }
 
@@ -3800,7 +3930,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.queuedHeavy=true;this.queuedHeavyPilotR51=pilot.getUUID();this.queuedHeavyWeaponR51=this.getWeapon();
         this.queuedHeavyStanceR51=this.isPilotProne()?3:this.isPilotCrouching()?1:0;
         this.queuedHeavyUntilR51=this.level().getGameTime()+RECOVERY_INPUT_BUFFER_TICKS_R51;
-        this.queuedHeavyWallUntilR51=System.nanoTime()+400_000_000L;this.queuedHeavyStampR51=this.recoveryInputStampR51();
+        this.queuedHeavyWallUntilR51=net.minecraft.Util.getNanos()+400_000_000L;this.queuedHeavyStampR51=this.recoveryInputStampR51();
     }
     private boolean queuedHeavyValidR51(LivingEntity pilot)
     {
@@ -3813,7 +3943,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         return this.isAlive()&&this.isPoweredOn()&&pilot!=null&&pilot==this.getPilotEntity()&&pilot.getUUID().equals(owner)
                 &&this.getWeapon()==weapon&&this.level().getGameTime()<=until
                 &&(this.isPilotProne()?3:this.isPilotCrouching()?1:0)==stance
-                &&System.nanoTime()<=wallUntil&&this.recoveryInputStampR51().equals(stamp)
+                &&net.minecraft.Util.getNanos()<=wallUntil&&this.recoveryInputStampR51().equals(stamp)
                 &&!this.isPilotControlLocked()&&!CombatFeelR31.restrained(this);
     }
     private boolean queueLegacyRecoveryR51(LegacyRecoveryQueueR51 queue,LivingEntity pilot)
@@ -3824,7 +3954,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         int windowTicks=this.legacyRecoveryWindowTicksR52(queue);
         this.legacyRecoveryInputsR51.put(queue,new RecoveryStrikeInputR51(pilot.getUUID(),this.getWeapon(),
                 this.isPilotProne()?3:this.isPilotCrouching()?1:0,this.recoveryInputStampR51(),
-                this.level().getGameTime()+windowTicks,System.nanoTime()+windowTicks*50_000_000L));
+                this.level().getGameTime()+windowTicks,net.minecraft.Util.getNanos()+windowTicks*50_000_000L));
         if(windowTicks>RECOVERY_INPUT_BUFFER_TICKS_R51&&this.getTags().contains("seele_ordinary_motion_r52"))
             ProjectSeele.LOGGER.info("EVA knife recovery buffered: eva={} tick={} queue={} meleeCooldown={} smashCooldown={} window={} sequence={}",
                     this.getStringUUID(),this.level().getGameTime(),queue,this.meleeCooldown,this.smashCooldown,windowTicks,this.recoveryInputStampR51());
@@ -3881,7 +4011,48 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.queuedKickAfterHeavy = false;
         this.entityData.set(DATA_HEAVY_ACTIVE, false);
     }
+
+    // ---- R66: which blow a contact belongs to, for the A.T. Field's cue (AtFieldCueRulesR66) ----------------------
+    /** The blow whose contact is being resolved, by the action that began it, and its instance; null outside one. */
+    private com.projectseele.combat.AtFieldCueRulesR66.Blow strikeBlowR66;
+    private long strikeBlowIdR66;
+    private long knifeBeganAtR66;
+    /** The outermost caller names the blow: a frames-core row outranks the old core's knife it plays through. */
+    private <T> T strikingR66(com.projectseele.combat.AtFieldCueRulesR66.Blow blow,long id,java.util.function.Supplier<T> contact)
+    {
+        if(this.strikeBlowR66!=null)return contact.get();
+        this.strikeBlowR66=blow;this.strikeBlowIdR66=id;
+        try{return contact.get();}
+        finally{this.strikeBlowR66=null;this.strikeBlowIdR66=0;}
+    }
+    private void strikingR66(com.projectseele.combat.AtFieldCueRulesR66.Blow blow,long id,Runnable contact)
+    {this.strikingR66(blow,id,()->{contact.run();return null;});}
+    /** The heavy attack being resolved, or null for an ordinary blow. */
+    private com.projectseele.combat.AtFieldCueRulesR66.Attack strikeAttackR66()
+    {
+        var heavy=com.projectseele.combat.AtFieldCueRulesR66.heavy(this.strikeBlowR66);
+        return heavy==null?null:new com.projectseele.combat.AtFieldCueRulesR66.Attack(this.getUUID(),heavy,this.strikeBlowIdR66);
+    }
+    boolean rowContactR64(EvaMoveTableR64.Row row,LivingEntity pilot,boolean first)
+    {
+        return this.strikingR66(com.projectseele.combat.AtFieldCueRulesR66.row(row.kind(),this.combatR64().heavyPress()),
+                this.combatR64().serial(),()->this.rowContactBodyR66(row,pilot,first));
+    }
+    /** The old core's right-click blow: with the knife it is the knife's heavy strike; bare-handed and the lance are not heavy attacks. */
     private void resolveHeavyContact(LivingEntity pilot)
+    {
+        var blow=this.getWeapon()==WEAPON_KNIFE&&!this.isHeavyMotionActive()?com.projectseele.combat.AtFieldCueRulesR66.Blow.KNIFE_HEAVY
+                :this.getWeapon()==WEAPON_LANCE?com.projectseele.combat.AtFieldCueRulesR66.Blow.LANCE:com.projectseele.combat.AtFieldCueRulesR66.Blow.CROUCH_SMASH;
+        this.strikingR66(blow,this.entityData.get(DATA_SMASH_SEQUENCE),()->this.resolveHeavyContactBodyR66(pilot));
+    }
+    private void resolveSideKickContact(LivingEntity pilot)
+    {this.strikingR66(com.projectseele.combat.AtFieldCueRulesR66.Blow.KICK,this.entityData.get(DATA_KICK_SEQUENCE),()->this.resolveSideKickContactBodyR66(pilot));}
+    private boolean sideKickContactR60(LivingEntity pilot)
+    {return this.strikingR66(com.projectseele.combat.AtFieldCueRulesR66.Blow.KICK,this.entityData.get(DATA_KICK_SEQUENCE),()->this.sideKickContactBodyR66(pilot));}
+    private void resolveKnifeContact(LivingEntity pilot)
+    {this.strikingR66(com.projectseele.combat.AtFieldCueRulesR66.legacyKnife(this.knifeReverseMotion?1:0),this.knifeBeganAtR66,()->this.resolveKnifeContactBodyR66(pilot));}
+
+    private void resolveHeavyContactBodyR66(LivingEntity pilot)
     {
         if(EvaGameplayMotionR32.ready(this)&&this.isHeavyMotionActive())
         {
@@ -3891,6 +4062,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         boolean knife = this.getWeapon() == WEAPON_KNIFE, lance = this.getWeapon() == WEAPON_LANCE;
         float baseDamage = lance ? SMASH_LANCE_DAMAGE : knife ? SMASH_KNIFE_DAMAGE : SMASH_FIST_DAMAGE;
         float damage = baseDamage * this.getMeleeMultiplier();
+        if (lance && this.strikeAlongLanceR66(pilot, EvaLanceHoldR66.SWEEP, LANCE_SWEEP_RADIUS_R66, damage, 2.0D)) return;
         Vec3 forward = this.getForward().multiply(1.0D, 0.0D, 1.0D).normalize();
         Vec3 center = this.position().add(forward.scale(
                 MELEE_REACH + EvaScale.fromLegacy(1.0D)))
@@ -3988,7 +4160,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
     }
 
-    private void resolveSideKickContact(LivingEntity pilot)
+    private void resolveSideKickContactBodyR66(LivingEntity pilot)
     {
         if(EvaGameplayMotionR32.kickReady(this))
         {
@@ -4015,7 +4187,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
      * its full reach, and whatever the foot's height left out. Empty ticks stay quiet; the whiff
      * belongs to the authored contact below.
      */
-    private boolean sideKickContactR60(LivingEntity pilot)
+    private boolean sideKickContactBodyR66(LivingEntity pilot)
     {
         Vec3[] leg=EvaGameplayMotionR32.kickingLeg(this,EvaGameplayMotionR32.kickReady(this)?EvaGameplayMotionR32.side(this,"kick"):"l",1);
         Vec3 hip=leg[0],foot=leg[1],previous=this.kickPreviousFootR60==null?foot:this.kickPreviousFootR60;
@@ -4061,6 +4233,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         EvaGameplayMotionR32.beginAction(this);
         this.entityData.set(DATA_KNIFE_TYPE, kind);
         this.knifeKindR64=kind;
+        this.knifeBeganAtR66=this.level().getGameTime();
         this.entityData.set(DATA_LIVE_ACTION_PHASE, 0.0F);
         this.queuedKnifeInput = -1;
         this.knifeReverseMotion = reverse;
@@ -4092,7 +4265,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.knifeDurationAtStart = 0.0F;
     }
 
-    private void resolveKnifeContact(LivingEntity pilot)
+    private void resolveKnifeContactBodyR66(LivingEntity pilot)
     {
         boolean reverse = this.knifeReverseMotion;
         if(EvaGameplayMotionR32.knifeReady(this))
@@ -4261,7 +4434,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
      * meets none. The kick tests the whole leg against Angels (its longer reach must not catch a friendly Unit
      * standing beside it) and the foot's sweep against anything.
      */
-    boolean rowContactR64(EvaMoveTableR64.Row row,LivingEntity pilot,boolean first)
+    private boolean rowContactBodyR66(EvaMoveTableR64.Row row,LivingEntity pilot,boolean first)
     {
         float damage=row.damage()*this.getMeleeMultiplier();double radius=row.radius();
         if(row.kind()==EvaMoveTableR64.KICK)
@@ -4493,8 +4666,19 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
     }
 
+    /**
+     * R66: a Unit its mechanical owner holds (a rack, a rail, an aircraft's pickup) stands on that owner's frame. An attack
+     * still playing when the hold began went on moving the body: Unit-00, taken for its recovery flight 0.4 s after the kill
+     * while it fought at close quarters, ended 5 mm off its held frame, and the aircraft waited over it for good.
+     */
+    private boolean heldByMechanicalOwnerR66()
+    {
+        return EvaMechanicalFrameR52.active(this);
+    }
+
     private void moveAuthoredRootDelta(Vec3 local)
     {
+        if(this.heldByMechanicalOwnerR66())return;
         if(this.pilotMovementRequested&&EvaGameplayMotionR32.movementMayComposeR45(this))return;
         double blocksPerMetre = 112.0D * EvaScale.RENDER_SCALE / 16.0D;
         Vec3 forward = this.getForward().multiply(1.0D, 0.0D, 1.0D);
@@ -4534,7 +4718,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     int swordInputBufferTicksR45(){return MELEE_INPUT_BUFFER_TICKS;}
     boolean swordHeavyAvailableR45(){return this.smashCooldown==0;}
     void swordBeginHeavyCooldownR45(){this.smashCooldown=this.fastMeleeCooldownR43(SMASH_COOLDOWN_TICKS);}
-    float swordDamageR45(boolean heavy){return (heavy?SMASH_KNIFE_DAMAGE:MELEE_KNIFE_DAMAGE)*this.getMeleeMultiplier();}
+    float swordDamageR45(boolean heavy){return (heavy?SeeleConfig.EVA_SWORD_HEAVY_DAMAGE.get():SeeleConfig.EVA_SWORD_LIGHT_DAMAGE.get()).floatValue()*this.getMeleeMultiplier();}
     void swordContactSoundR45(Vec3 point){EvaMovementSounds.play(this,point,ModSounds.EVA_KNIFE_CUT.get(),3.8F,1);}
     float fieldActionProgressR45(float partial){return this.liveActionProgress(partial);}
     void fieldActionPhaseR45(float phase){this.entityData.set(DATA_LIVE_ACTION_PHASE,Mth.clamp(phase,0,1));}
@@ -4574,6 +4758,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     }
     void moveFieldRootR45(Vec3 local)
     {
+        if(this.heldByMechanicalOwnerR66())return;
         double scale=112.0D*EvaScale.RENDER_SCALE/16.0D;
         Vec3 forward=this.getForward().multiply(1,0,1);if(forward.lengthSqr()<1e-8)return;
         forward=forward.normalize();Vec3 right=new Vec3(forward.z,0,-forward.x);
@@ -4592,6 +4777,83 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
     }
 
+    /**
+     * R66 (the owner, 2026-12-02: standing by a building the legs cross, one up on it). The body steps up to
+     * STEP_UP blocks (21 then), and vanilla takes the step wherever the box touches higher ground: a 17-block box
+     * brushing a building of five storeys went up onto its roof by a block of its edge, the body hung over the
+     * street, one foot on the roof and the other reaching twenty blocks down to the road.
+     * The full step is taken only where something higher than a kerb stands under the middle of the body across
+     * its way (EDGE_CORE either side of its centre, the box's whole length along it); otherwise a move steps a
+     * kerb at most (EDGE_STEP) and the body goes along the building's side. Both sides of the connection ask the
+     * same, so the server's replay of the pilot's move takes the same step.
+     */
+    private static final float EDGE_STEP=2.6F;
+    private static final double EDGE_CORE=4.5;
+    private boolean edgeStepR66;
+    @Override public float getStepHeight()
+    {
+        float full=super.getStepHeight();
+        return this.edgeStepR66?Math.min(full,EDGE_STEP):full;
+    }
+    private boolean edgeOnlyStepR66(Vec3 motion)
+    {
+        if(motion.horizontalDistanceSqr()<1e-8||!this.onGround()&&motion.y<=0)return false;
+        float full=super.getStepHeight();
+        if(full<=EDGE_STEP)return false;
+        AABB box=this.getBoundingBox();double cx=(box.minX+box.maxX)/2+motion.x,cz=(box.minZ+box.maxZ)/2+motion.z;
+        double y0=box.minY+EDGE_STEP+.01,y1=box.minY+full+.01;
+        AABB core=Math.abs(motion.x)>=Math.abs(motion.z)
+                ?new AABB(Math.min(box.minX,box.minX+motion.x),y0,cz-EDGE_CORE,Math.max(box.maxX,box.maxX+motion.x),y1,cz+EDGE_CORE)
+                :new AABB(cx-EDGE_CORE,y0,Math.min(box.minZ,box.minZ+motion.z),cx+EDGE_CORE,y1,Math.max(box.maxZ,box.maxZ+motion.z));
+        return this.level().noCollision(this,core);
+    }
+
+    /**
+     * R66 (the owner, 2026-12-03: in the city the Unit often ends up stuck on a building). Vanilla stands a box on
+     * whatever is under any part of it: a Unit come down from a jump beside a tower with two blocks of its 17-block
+     * box over the roof stood on the roof's edge, the body hung over the street, a foot reaching fifty blocks down.
+     * A Unit with nothing under the middle of its body (PERCH_CORE either side of its centre) for PERCH_DROP blocks
+     * down, and held only by what is under one side of its box, slides off that side (PERCH_SLIDE blocks a tick at
+     * most, stepping no more than a kerb) and falls; it lands without harm. A slope, which is under the middle within
+     * the drop, and a gap bridged from both sides, hold it as before; so does a move made toward what holds it (a
+     * full step up a ledge has only the front of the box on it at first, a jump forward onto a roof comes down on
+     * its edge: the Unit goes on onto it). Made on the moving side's own move (SELF), so the pilot's side slides and
+     * the server replays where it went.
+     */
+    private static final double PERCH_CORE=2.5,PERCH_DROP=10,PERCH_SLIDE=1.2,PERCH_TOWARD=.02;
+    private void offTheEdgeR66(Vec3 motion)
+    {
+        if(!this.onGround()||this.isNervLogisticsLocked()||this.isLaunchSequenceActive()||this.isCrucified()||this.isFirstBattleActive()
+                ||this.isPilotProne()||this.hasActiveCarrierMotion()||EvaMechanicalFrameR52.serviceSourceHeldR52(this)||EvaMechanicalFrameR52.active(this)
+                ||EvaFieldActionsR45.active(this)||EvaDogmaClimbR66.active(this))return;
+        AABB box=this.getBoundingBox();double cx=(box.minX+box.maxX)/2,cz=(box.minZ+box.maxZ)/2;
+        if(!this.level().noCollision(this,new AABB(cx-PERCH_CORE,box.minY-PERCH_DROP,cz-PERCH_CORE,cx+PERCH_CORE,box.minY+.01,cz+PERCH_CORE)))return;
+        double x0=Double.MAX_VALUE,x1=-Double.MAX_VALUE,z0=Double.MAX_VALUE,z1=-Double.MAX_VALUE;
+        for(var shape:this.level().getBlockCollisions(this,new AABB(box.minX,box.minY-.1,box.minZ,box.maxX,box.minY+.01,box.maxZ)))
+        {
+            if(shape.isEmpty())continue;
+            AABB b=shape.bounds();
+            x0=Math.min(x0,Math.max(b.minX,box.minX));x1=Math.max(x1,Math.min(b.maxX,box.maxX));
+            z0=Math.min(z0,Math.max(b.minZ,box.minZ));z1=Math.max(z1,Math.min(b.maxZ,box.maxZ));
+        }
+        if(x0>x1)return;
+        // The shortest way out over one side; none when it is held on both sides of its middle.
+        double dx=0,dz=0,best=Double.MAX_VALUE;
+        if(x0>cx&&box.maxX-x0<best){best=box.maxX-x0;dx=-best;dz=0;}
+        if(x1<cx&&x1-box.minX<best){best=x1-box.minX;dx=best;dz=0;}
+        if(z0>cz&&box.maxZ-z0<best){best=box.maxZ-z0;dx=0;dz=-best;}
+        if(z1<cz&&z1-box.minZ<best){best=z1-box.minZ;dx=0;dz=best;}
+        if(best==Double.MAX_VALUE||(motion.x*dx+motion.z*dz)/best<-PERCH_TOWARD)return;
+        double scale=Math.min(best+.02,PERCH_SLIDE)/best;
+        this.edgeStepR66=true;
+        try{super.move(MoverType.SELF,new Vec3(dx*scale,0,dz*scale));}finally{this.edgeStepR66=false;}
+        if(PERCH_LOG&&this.tickCount%10==0)
+            ProjectSeele.LOGGER.info("R66PERCH unit {} held by one side at ({}, {}, {}): sliding {} blocks off ({}, {})",this.getUnitVariant(),
+                    Math.round(this.getX()*10)/10.0,Math.round(this.getY()*10)/10.0,Math.round(this.getZ()*10)/10.0,Math.round(best*10)/10.0,Math.signum(dx),Math.signum(dz));
+    }
+    /** -Dprojectseele.perchLogR66=true: a line each half second a Unit slides off a ledge. */
+    private static final boolean PERCH_LOG=Boolean.getBoolean("projectseele.perchLogR66");
+
     @Override public void move(MoverType type,Vec3 motion)
     {
         boolean retainedRoot=EvaMechanicalFrameR52.releasedHullRest(this);Vec3 actualRoot=retainedRoot?this.position():null;AABB before=retainedRoot?this.getBoundingBox():null;
@@ -4609,7 +4871,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         // walking up that slope and 46 running.)
         boolean served=!this.level().isClientSide;
         if(served&&type==MoverType.PLAYER&&motion.y>0&&this.replaySupportedR64)this.setOnGround(true);
-        super.move(type,motion);
+        this.edgeStepR66=edgeOnlyStepR66(motion);
+        try{super.move(type,motion);}finally{this.edgeStepR66=false;}
+        if(type==MoverType.SELF)this.offTheEdgeR66(motion);
         if(served)this.replaySupportedR64=this.onGround()||motion.y>=0&&!this.level().noCollision(this,this.getBoundingBox().move(0,-.05,0));
         if(retainedRoot)
         {
@@ -4841,6 +5105,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             if(!admission.allowsDamage())
             {anyHit|=admission.countsAsAcceptedContact();continue;}
             this.combatR64().meets(from,fxCenter,hitPoint);
+            var fieldProbe=com.projectseele.world.AtFieldAudioR66.probe(target);
             long actualStartedAt=this.ordinaryAcceptedTargetsR45.startedAt();boolean accepted=false,fieldAbsorbed=false;
             try
             {
@@ -4856,19 +5121,22 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 }
                 finally{if(ordinary)this.ordinaryAcceptedTargetsR45.finishAttempt(actualSequence,actualStartedAt,target.getUUID(),accepted||fieldAbsorbed);}
             }
+            // R66: a heavy blow (the right-click kick or knife strike) its field took is the field's cue, even fully
+            // absorbed; an ordinary blow on a field keeps its own contact sound and is not heard on the field.
+            boolean fieldCue=com.projectseele.world.AtFieldAudioR66.heavyContact(fieldProbe,this.strikeAttackR66(),hitPoint);
             if(!accepted&&!field&&!fieldAbsorbed)continue;
             this.combatR64().toldLanded(target,hitPoint,fxCenter,accepted&&!field&&!fieldAbsorbed);
             if(!anyHit)
             {
                 if(knife)EvaMovementSounds.play(this,hitPoint,ModSounds.EVA_KNIFE_CUT.get(),3.8F,1);
-                else if(target instanceof LivingEntity living)CombatFoleyR36.impact(this,living,hitPoint,field||fieldAbsorbed,this.isHeavyMotionActive());
+                else if(target instanceof LivingEntity living)CombatFoleyR36.impact(this,living,hitPoint,fieldCue,this.isHeavyMotionActive());
                 else EvaMovementSounds.play(this,hitPoint,ModSounds.EVA_LAND.get(),1.5F,1.08F);
             }
             if(!accepted){anyHit=true;continue;}
             if(target instanceof LivingEntity living)living.knockback(knockback, this.getX() - target.getX(), this.getZ() - target.getZ());
             anyHit = true;
             // Impact burst on the body actually struck.
-            if(field)com.projectseele.fx.AtFieldFX.ripple(serverLevel,fxCenter,this.getForward());
+            if(field)com.projectseele.fx.AtFieldFX.ripple(serverLevel,target,fxCenter,this.getForward());
         }
         if(!anyHit&&quietMiss)return false;
         // The swing arc itself: a fan of sweep across the strike front.
@@ -5476,9 +5744,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     public void disconnectForAirliftR32()
     {
         if(level().isClientSide)return;
-        this.setUmbilicalAnchor(null);
-        // This is a deliberate unplug, not cable damage. Reconnection is allowed after handoff.
-        this.powerCheckCooldown=20;
+        // R66: pickup takes the cable out without a word; set down, the Unit is fresh for a mission station's socket.
+        this.umbilicalR66.release(UmbilicalRulesR66.NONE);
+        this.umbilicalR66.disarmLaunch();
     }
 
     private void tickPowerSystem()
@@ -5488,23 +5756,23 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             return;
         }
         // Transport owns the captured inert pose. It neither consumes the
-        // onboard reserve nor reconnects a cable while the load is restrained.
+        // onboard reserve nor plugs a cable in while the load is restrained.
         if(EvaAirTransportR31.active(this)&&(!EvaMechanicalFrameR52.active(this)||EvaMechanicalFrameR52.flightCustody(this)))
         {
-            this.setUmbilicalAnchor(null);
+            this.umbilicalR66.release(UmbilicalRulesR66.NONE);
+            this.umbilicalR66.disarmLaunch();
             return;
         }
         if (this.isExperimentalUnit())
         {
-            this.setUmbilicalAnchor(null);
+            this.umbilicalR66.release(UmbilicalRulesR66.NONE);
             this.entityData.set(DATA_POWER_TICKS, this.getPowerCapacityTicks());
-            this.entityData.set(DATA_UMBILICAL_SEVERED, false);
             this.batterySessionArmed = this.isEntryPlugInserted() && this.getPilotEntity() != null;
             return;
         }
         if (this.isBerserk())
         {
-            this.setUmbilicalAnchor(null);
+            if (this.umbilicalStateR66() == UmbilicalRulesR66.CONNECTED) this.umbilicalR66.release(UmbilicalRulesR66.CUT);
             this.entityData.set(DATA_POWER_TICKS, 0);
             this.entityData.set(DATA_AT_ON, false);
             return;
@@ -5514,19 +5782,27 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 && this.getPilotEntity() != null;
         if (!controlCircuitClosed)
         {
-            this.batterySessionArmed = false;
-            this.setUmbilicalAnchor(null);
+            // R66: an empty Unit keeps its cable and what is left in its battery; only its own cage takes both back.
             if (this.isInsideActiveAssignedHangar(server))
             {
+                this.umbilicalR66.release(UmbilicalRulesR66.NONE);
                 this.entityData.set(DATA_POWER_TICKS, 0);
-                this.entityData.set(DATA_UMBILICAL_SEVERED, false);
+                this.batterySessionArmed = false;
             }
+            else if (this.umbilicalR66.maintain(server))
+            {
+                this.chargeFromCableR66();
+            }
+            this.umbilicalR66.drain(false);
             return;
         }
 
+        // R66: a battery no cage, rack or earlier boarding has set starts full; boarding again in the field keeps
+        // what is left, and a Unit at 0 stays at 0 until a cable or rack charges it.
         if (!this.batterySessionArmed)
         {
-            this.entityData.set(DATA_POWER_TICKS, this.getPowerCapacityTicks());
+            this.entityData.set(DATA_POWER_TICKS, UmbilicalRulesR66.boardingBattery(
+                    this.getPowerTicks(), this.getPowerCapacityTicks(), false));
             this.batterySessionArmed = true;
         }
         if(this.isCarrierPowerConnected())
@@ -5534,92 +5810,51 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             // The travelling rack has its own collector and short rear lead.
             // It never masquerades as a fixed block pylon or drags a cable
             // through the full shaft during ascent.
-            this.setUmbilicalAnchor(null);
+            this.umbilicalR66.release(UmbilicalRulesR66.NONE);
+            this.umbilicalR66.armLaunch();
             this.entityData.set(DATA_POWER_TICKS,Math.min(this.getPowerCapacityTicks(),
-                    this.getPowerTicks()+Math.max(1,Mth.ceil(this.getPowerCapacityTicks()/100F))));
-            this.entityData.set(DATA_UMBILICAL_SEVERED,false);
-            this.powerCheckCooldown=0;return;
+                    this.getPowerTicks()+UmbilicalRulesR66.rechargePerTick(this.getPowerCapacityTicks(),EvaUmbilicalR66.rechargeSeconds())));
+            return;
         }
         // The pilot cannot use the airframe while its mechanical owner still
         // holds it. Start spending the onboard reserve after actual release.
         if (this.isNervLogisticsLocked() && EvaMechanicalFrameR52.active(this))
         {
-            this.setUmbilicalAnchor(null);
+            this.umbilicalR66.release(UmbilicalRulesR66.NONE);
+            this.umbilicalR66.armLaunch();
             return;
         }
-        boolean marinePower = com.projectseele.world.TvMarineDirectorR50.marinePowerAllowed(this);
-        java.util.function.Predicate<BlockPos> allowedSocket = socket ->
-                com.projectseele.world.NervAirTransportRuntimeR52.sameOperatingRegion(
-                        server,this.position(),Vec3.atCenterOf(socket))
-                || marinePower && socket.getY() >= 32;
-        boolean surfacePower = (com.projectseele.world.NervAirTransportRuntimeR52.sameOperatingRegion(server,this.position(),this.position())
-                || marinePower)
-                && this.getLaunchPhase() != LAUNCH_ASCENT && !this.isNervLogisticsLocked();
-        int range = SeeleConfig.COMMON_SPEC.isLoaded()
-                ? SeeleConfig.UMBILICAL_RANGE.get() : 768;
-        BlockPos anchor = this.getUmbilicalAnchor();
-        anchor = com.projectseele.world.TvYashimaDirectorR50.missionPowerAnchor(this,anchor,range);
-        anchor = com.projectseele.world.TvMarineDirectorR50.missionPowerAnchor(this,anchor,range);
-        if (!surfacePower || anchor != null && !allowedSocket.test(anchor)) anchor=null;
-        if (anchor != null && this.position().distanceToSqr(Vec3.atCenterOf(anchor)) <= (double) range * range)
-            com.projectseele.world.EvaPowerLinkR25.retain(server, anchor);
-        boolean anchorValid = anchor != null
-                && server.hasChunkAt(anchor)
-                && server.getBlockEntity(anchor) instanceof UmbilicalPylonBlockEntity
-                && this.position().distanceToSqr(Vec3.atCenterOf(anchor))
-                <= (double) range * range;
-        boolean wasConnected = this.isUmbilicalConnected();
-        if (!anchorValid)
+        if (this.isLaunchSequenceActive() || this.isNervLogisticsLocked())
         {
-            anchor = null;
+            // No cable in the shaft or while locked; the battery runs. The launch exit may plug the Unit in once released.
+            this.umbilicalR66.release(UmbilicalRulesR66.NONE);
+            this.umbilicalR66.armLaunch();
         }
-        if (surfacePower && wasConnected && anchor == null
-                && !this.isNervLogisticsLocked())
+        else
         {
-            // A cable that was pulled past its limit or lost its socket does
-            // not silently reconnect on the next one-second pylon scan.
-            this.entityData.set(DATA_UMBILICAL_SEVERED, true);
-        }
-        if (surfacePower && anchor == null && !this.isUmbilicalSevered() && --this.powerCheckCooldown <= 0)
-        {
-            anchor = UmbilicalPylonBlockEntity.findNearest(
-                    server, this.position(), range,Integer.MIN_VALUE,allowedSocket);
-            this.powerCheckCooldown = 20;
+            boolean connected = this.umbilicalR66.maintain(server);
+            if (!connected)
+            {
+                // Automatic plugging (the launch exit) is held to the surface's operating regions, as before R66.
+                boolean surface = com.projectseele.world.NervAirTransportRuntimeR52.sameOperatingRegion(server,this.position(),this.position())
+                        || com.projectseele.world.TvMarineDirectorR50.marinePowerAllowed(this);
+                this.umbilicalR66.unplugged(server, surface);
+                connected = this.umbilicalStateR66() == UmbilicalRulesR66.CONNECTED;
+            }
+            if (connected)
+            {
+                this.chargeFromCableR66();
+                // The activity average keeps running, so the countdown is right the moment the cable goes.
+                this.umbilicalR66.drain(true);
+                return;
+            }
         }
 
         int oldPower = this.getPowerTicks();
-        this.setUmbilicalAnchor(anchor);
-        if (anchor != null)
+        int cost = this.umbilicalR66.drain(true);
+        if (oldPower > 0 && cost > 0)
         {
-            int capacity = this.getPowerCapacityTicks();
-            int chargePerTick = Math.max(1, Mth.ceil(capacity / 100.0F));
-            this.entityData.set(DATA_POWER_TICKS,
-                    Math.min(capacity, oldPower + chargePerTick));
-            if (this.tickCount % 20 == 0 && this.getHealth() < this.getMaxHealth())
-            {
-                double repair = SeeleConfig.COMMON_SPEC.isLoaded()
-                        ? SeeleConfig.UMBILICAL_REPAIR_PER_SECOND.get() : 1.0D;
-                if (repair > 0.0D)
-                {
-                    this.heal((float) repair);
-                }
-            }
-            if (!wasConnected && this.getControllingPassenger() instanceof ServerPlayer pilot)
-            {
-                pilot.displayClientMessage(Component.translatable(
-                        "msg.projectseele.power_connected"), true);
-            }
-            return;
-        }
-
-        if (wasConnected && this.getControllingPassenger() instanceof ServerPlayer pilot)
-        {
-            pilot.displayClientMessage(Component.translatable(
-                    "msg.projectseele.power_disconnected"), true);
-        }
-        if (oldPower > 0)
-        {
-            int nextPower = oldPower - 1;
+            int nextPower = Math.max(0, oldPower - cost);
             this.entityData.set(DATA_POWER_TICKS, nextPower);
             if (nextPower == 0)
             {
@@ -5635,6 +5870,23 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                             "msg.projectseele.power_depleted"), true);
                 }
                 this.playSound(SoundEvents.REDSTONE_TORCH_BURNOUT, 2.5F, 0.55F);
+            }
+        }
+    }
+
+    /** On the cable: the battery charges (empty to full in the configured seconds) and the hull mends. */
+    private void chargeFromCableR66()
+    {
+        int capacity = this.getPowerCapacityTicks();
+        this.entityData.set(DATA_POWER_TICKS, Math.min(capacity, this.getPowerTicks()
+                + UmbilicalRulesR66.rechargePerTick(capacity, EvaUmbilicalR66.rechargeSeconds())));
+        if (this.tickCount % 20 == 0 && this.getHealth() < this.getMaxHealth())
+        {
+            double repair = SeeleConfig.COMMON_SPEC.isLoaded()
+                    ? SeeleConfig.UMBILICAL_REPAIR_PER_SECOND.get() : 1.0D;
+            if (repair > 0.0D)
+            {
+                this.heal((float) repair);
             }
         }
     }
@@ -5816,7 +6068,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         entityData.set(BERSERK_ENTRY_RATIO, getSynchronizationRatio(0));
         entityData.set(BERSERK_TRANSITION, level().getGameTime());
         this.interruptCombatR31();EvaShutdownR30.clear(this);CombatFeelR31.clear(this);
-        this.setHealth(50);this.setUmbilicalAnchor(null);this.entityData.set(DATA_POWER_TICKS,0);
+        this.setHealth(50);this.umbilicalR66.release(this.umbilicalStateR66()==UmbilicalRulesR66.CONNECTED?UmbilicalRulesR66.CUT:this.umbilicalStateR66());this.entityData.set(DATA_POWER_TICKS,0);
         this.entityData.set(DATA_BERSERK, true);
         this.entityData.set(DATA_BERSERK_TICKS, duration);
         this.entityData.set(DATA_AT_ON, false);
@@ -5974,18 +6226,6 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 this.getStringUUID(), this.berserkRecoveryTicks);
     }
 
-    private void setUmbilicalAnchor(@Nullable BlockPos anchor)
-    {
-        boolean connected = anchor != null;
-        this.entityData.set(DATA_POWER_CONNECTED, connected);
-        if (connected)
-        {
-            this.entityData.set(DATA_POWER_ANCHOR_X, anchor.getX());
-            this.entityData.set(DATA_POWER_ANCHOR_Y, anchor.getY());
-            this.entityData.set(DATA_POWER_ANCHOR_Z, anchor.getZ());
-        }
-    }
-
     /** Equipment handoff locks driving input while its ordinary feet remain supported. */
     public boolean ordinaryStandingSupportLockedR52(){return this.isPilotControlLocked(false);}
     protected boolean isPilotControlLocked()
@@ -6005,6 +6245,19 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     private boolean hasStandingRoom()
     {
         return this.hasPoseRoom(NORMAL_HEIGHT);
+    }
+
+    /** What fills the standing box (blocks, collidable entities), for the transport wait log. */
+    public String standingBlockerR66()
+    {
+        double halfWidth=bodyCollisionWidthR30()*0.5D;
+        AABB box=new AABB(this.getX()-halfWidth,this.getY(),this.getZ()-halfWidth,this.getX()+halfWidth,this.getY()+NORMAL_HEIGHT,this.getZ()+halfWidth);
+        var found=new StringBuilder();int blocks=0;
+        for(var shape:this.level().getBlockCollisions(this,box))
+            if(!shape.isEmpty()&&blocks++<4){var b=shape.bounds();found.append(" block ").append(net.minecraft.util.Mth.floor(b.minX)).append(',').append(net.minecraft.util.Mth.floor(b.minY)).append(',').append(net.minecraft.util.Mth.floor(b.minZ));}
+        for(var e:this.level().getEntities(this,box,e->e.canBeCollidedWith()&&this.canCollideWith(e)))
+            found.append(" entity ").append(net.minecraft.world.entity.EntityType.getKey(e.getType())).append(' ').append(e.getUUID());
+        return "box "+box+" blocks="+blocks+found;
     }
 
     private boolean hasPoseRoom(double height)
@@ -6183,7 +6436,15 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     @Override
     public void aiStep()
     {
-        if (!this.level().isClientSide && EvaDogmaClimbR66.active(this)) EvaDogmaClimbR66.step(this);
+        if (EvaDogmaClimbR66.active(this))
+        {
+            if (this.level().isClientSide) EvaDogmaClimbR66.face(this); else EvaDogmaClimbR66.step(this);
+        }
+        else if (EvaLanceDrawR66.active(this))
+        {
+            if (this.level().isClientSide) EvaLanceDrawR66.face(this); else EvaLanceDrawR66.step(this);
+        }
+        else if (this.level().isClientSide) this.lanceDrawFromR66=null;
         if (!this.level().isClientSide && this.tickCount % 20 == 0 && this.tickCount >= this.dogmaGripHintR66
                 && EvaDogmaClimbR66.hint(this)) this.dogmaGripHintR66=this.tickCount+400;
         if(!this.level().isClientSide)this.expireLegacyRecoveryR51();
@@ -6239,6 +6500,19 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 && !this.hasActiveCarrierMotion();
         float preservedYaw = this.getYRot();
         float preservedPitch = this.getXRot();
+        if (this.level().isClientSide)
+        {
+            // In place of vanilla's step a third of the way to the newest packet (super.aiStep with lerpSteps > 0).
+            if (this.packetPlaybackR66.active() && this.packetPlaybackR66())
+            {
+                this.packetPlaybackR66.step(this.packetPointR66);
+                this.setPos(this.packetPointR66[0], this.packetPointR66[1], this.packetPointR66[2]);
+                this.setYRot((float) this.packetPointR66[3]);
+                this.setXRot((float) this.lerpXRot);
+                this.lerpSteps = 0;
+            }
+            else this.packetPlaybackR66.reset();
+        }
         super.aiStep();
         if (this.level().isClientSide) this.stepRootR64();
         EvaTerrainSupport.tick(this);
@@ -6436,6 +6710,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 this.entityData.set(DATA_KNIFE_TYPE, -1);
             }
         }
+        this.tickLanceStrikesR66();
         if (this.meleeCooldown > 0)
         {
             this.meleeCooldown--;
@@ -6997,6 +7272,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 return;
             }
             this.entityData.set(DATA_LAUNCH_TICKS, remainingTicks);
+            com.projectseele.world.LaunchAudioR66.legacyAscent(this, targetY);
             if (remainingTicks <= 0)
             {
                 this.setPos(this.launchBedPos.getX() + 0.5D, targetY,
@@ -7031,7 +7307,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                     pilot.displayClientMessage(Component.translatable(
                             "message.projectseele.launch_surface_clear"), true);
                 }
-                this.playSound(SoundEvents.PISTON_CONTRACT, 2.8F, 0.72F);
+                // R66: the owner's stop cue (it replaced the piston sound) as the rack halts at the deck.
+                com.projectseele.world.LaunchAudioR66.legacyStop(this);
                 if (this.level() instanceof ServerLevel serverLevel)
                 {
                     serverLevel.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ(),
@@ -7744,10 +8021,15 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         }
     }
 
+    /** R66: an operator's /kill or the N2 self-destruct: the only death that takes a canonical Unit out of the world. */
+    private boolean operatorKillR66;
+    private boolean nonFinitePositionLoggedR66;
+
     @Override
     public void die(DamageSource source)
     {
         if(!source.is(DamageTypes.GENERIC_KILL)){EvaShutdownR30.fail(this);return;}
+        this.operatorKillR66=true;
         EvaShutdownR30.clear(this);
         // /kill or lethal combat during ascent must not strand a carrier
         // layer inside the shaft or leave the surface aperture open.
@@ -7766,15 +8048,59 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         super.kill();
     }
 
+    /**
+     * R66: a canonical Unit at zero health lies where it fell, disabled, unless an operator killed it. Vanilla removes a
+     * body twenty ticks after its health reaches zero, and with it the plug and pilot inside; a scripted hit can bring
+     * health to zero without the wreck state (EvaShutdownR30.fail refuses during berserk).
+     */
+    @Override
+    protected void tickDeath()
+    {
+        if(!this.level().isClientSide&&!this.operatorKillR66&&com.projectseele.world.DestroyedOriginalsR66.canonicalUnit(this))
+        {
+            this.finishBerserk();
+            EvaShutdownR30.fail(this);
+            this.deathTime=0;
+            if(EvaShutdownR30.wreck(this))return;
+        }
+        super.tickDeath();
+    }
+
+    /** R66: a position that is not a number would file the Unit under chunk 0,0 and drop it from the loaded world. */
+    @Override
+    public void setPos(double x, double y, double z)
+    {
+        if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z))
+        {
+            if(!this.nonFinitePositionLoggedR66)
+                ProjectSeele.LOGGER.error("R66 refused a non-finite position for EVA {} ({}, {}, {}); it stays at {}",
+                        this.getUUID(),x,y,z,this.position(),new Throwable("non-finite position"));
+            this.nonFinitePositionLoggedR66=true;
+            return;
+        }
+        super.setPos(x,y,z);
+    }
+
     @Override
     public void remove(RemovalReason reason)
     {
+        if(!this.level().isClientSide)com.projectseele.world.DestroyedOriginalsR66.removed(this,reason);
         this.clearJumpRequestState();
+        // An unloaded Unit keeps its socket, as its cable physically does.
+        if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) this.umbilicalR66.removed();
         if (reason == RemovalReason.DISCARDED && this.isLaunchSequenceActive())
         {
             this.resetLaunchSequence();
         }
         super.remove(reason);
+    }
+
+    @Override
+    public void startSeenByPlayer(ServerPlayer player)
+    {
+        super.startSeenByPlayer(player);
+        // R66: the cable's path is not synchronized data; a new viewer is sent it once, then its changes.
+        this.umbilicalR66.seenBy(player);
     }
 
     /**
@@ -7845,10 +8171,10 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             entityData.set(SHOCK_END, level().getGameTime() + 100);
         if(accepted&&canEnterBerserk())this.beginBerserk();
         float actualHullDamage = Math.max(0.0F, healthBefore - this.getHealth());
-        if (accepted && actualHullDamage > 0.0F && !this.isNervLogisticsLocked()
-                && this.isUmbilicalConnected())
+        // R66: only a heavy hit, or one near the plug from behind, cuts the cable (UmbilicalRulesR66.severs).
+        if (accepted && actualHullDamage > 0.0F && !this.isNervLogisticsLocked())
         {
-            this.severUmbilicalFromDamage();
+            this.umbilicalR66.hullHit(source, actualHullDamage);
         }
         // Hull damage affects the airframe. Synchronization no longer copies
         // that damage into the protected cockpit occupant's vanilla health.
@@ -7866,14 +8192,18 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
                 &&com.projectseele.world.TvEncounterRulesR45.missionRamielAnchor(ramiel)!=null;
     }
 
+    private static com.projectseele.combat.AtFieldCueRulesR66.Attack ramielBeamR66(DamageSource source)
+    {return com.projectseele.world.AtFieldAudioR66.ramielBeam(source.getEntity());}
+
     /** Called only after the real shield surface intercepted one accepted mission shot. */
     public boolean receiveYashimaShieldHitR48(DamageSource source,boolean third)
     {
         if(!actualYashimaRayR48(source)||!EvaShieldRigR47.equipped(this)
-                ||!(com.projectseele.world.TvMissionEquipmentR45.shieldLoanAuthorizedR48(this)
-                   ||com.projectseele.world.EquipmentVaultsR47.physicalShieldLoanAuthorizedR48(this)))return false;
+                ||!com.projectseele.world.TvMissionEquipmentR45.shieldLoanAuthorizedR48(this))return false;
         float before=getHealth();
         boolean fieldRaised=isAtFieldOn()&&getAtFieldEnergy()>0;
+        // R66: Ramiel's beam on the shielding Unit's raised field is the field's heavy hit, once per beam.
+        if(fieldRaised)com.projectseele.world.AtFieldAudioR66.heavyContact(this,ramielBeamR66(source),com.projectseele.world.AtFieldAudioR66.fieldPoint(this),true);
         entityData.set(DATA_AT_ON,false);entityData.set(DATA_AT_ENERGY,0F);
         getPersistentData().remove("R48YashimaFieldBurnout");
         getPersistentData().putBoolean("R54YashimaAtRecharge",true);atRegenDelay=AT_FIELD_REGEN_DELAY;
@@ -7890,6 +8220,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     {
         if(!actualYashimaRayR48(source))return false;
         if(this.isBerserk())return true;
+        // R66: a raised field the beam burns through still takes its heavy hit first.
+        if(isAtFieldOn()&&getAtFieldEnergy()>0)com.projectseele.world.AtFieldAudioR66.heavyContact(this,ramielBeamR66(source),com.projectseele.world.AtFieldAudioR66.fieldPoint(this),true);
         entityData.set(DATA_AT_ON,false);entityData.set(DATA_AT_ENERGY,0F);
         getPersistentData().putBoolean("R48YashimaFieldBurnout",true);
         EvaShutdownR30.fail(this);
@@ -7897,27 +8229,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         return true;
     }
 
-    private void severUmbilicalFromDamage()
-    {
-        this.entityData.set(DATA_UMBILICAL_SEVERED, true);
-        this.setUmbilicalAnchor(null);
-        if (this.getControllingPassenger() instanceof ServerPlayer pilot)
-        {
-            pilot.displayClientMessage(Component.translatable(
-                    "msg.projectseele.power_cable_severed"), true);
-        }
-        this.playSound(SoundEvents.LIGHTNING_BOLT_IMPACT, 2.8F, 1.35F);
-        if (this.level() instanceof ServerLevel server)
-        {
-            Vec3 cableSocket = this.getUmbilicalSocketPosition();
-            server.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                    cableSocket.x, cableSocket.y, cableSocket.z, 28,
-                    1.2D, 1.4D, 1.2D, 0.16D);
-        }
-    }
-
     private void rippleAt(DamageSource source)
     {
+        AtFieldFX.touched(this);
         // Damage nobody dealt (a wall at the head, fire) is absorbed without showing the field.
         if (!(this.level() instanceof ServerLevel serverLevel) || source.getEntity() == null && source.getDirectEntity() == null)
         {
@@ -8172,7 +8486,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     @Override
     public boolean isControlledByLocalInstance()
     {
-        if (EvaDogmaClimbR66.active(this)) return !this.level().isClientSide;
+        if (this.heldByMoveR66()) return !this.level().isClientSide;
         if(this.fixedCannonOperatingR52())return !this.level().isClientSide;
         if(this.level().isClientSide&&EvaMechanicalFrameR52.active(this))return false;
         if(EvaMechanicalFrameR52.ballisticCustodyR52(this))return !this.level().isClientSide;
@@ -8189,7 +8503,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     @Override
     protected void tickRidden(Player player, Vec3 input)
     {
-        if (EvaDogmaClimbR66.active(this)) return;
+        if (this.heldByMoveR66()) return;
         if(this.level().isClientSide&&com.projectseele.physics.CombatBodyDynamics.ownsGroundAction(this))return;
         if (!this.level().isClientSide)
         {
@@ -8328,6 +8642,8 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         this.jumpBufferTicks = 0;
         this.groundedGraceTicks = 0;
         this.lastJumpRequestId = Integer.MIN_VALUE;
+        // Request ids are a counter of each client's own: the next pilot's could match the last grip's.
+        this.dogmaGripRequestR66 = Integer.MIN_VALUE;
         this.clientJumpImpulsePending = false;
         this.explicitJumpInProgress = false;
         this.explicitJumpObservedAirborne = false;
@@ -8369,6 +8685,12 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
         // Vanilla selects players using the entire giant bounding box, then
         // calls player.push(this). Empty space between a wreck's limbs must
         // not repel a crew member as though the whole box were solid.
+        // The pilot rides this Unit, and push() does nothing to a rider of the
+        // same vehicle: asked first, so the body is not posed and its hulls
+        // projected for nothing. On the pilot's client that was every tick, a
+        // millisecond and a half of each (R66 frame-time measurement,
+        // 2026-12-02: frames with a client tick were 5 ms slower).
+        if(other.isPassengerOfSameVehicle(this))return;
         if(other instanceof Player&&!com.projectseele.physics.CombatBodyContacts.overlap(this,other.getBoundingBox()))return;
         super.doPush(other);
     }
@@ -8402,7 +8724,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     @Override
     public void travel(Vec3 input)
     {
-        if (EvaDogmaClimbR66.active(this)) return;
+        if (this.heldByMoveR66()) return;
         if(CombatFeelR31.travel(this))return;
         if(!this.level().isClientSide&&this.getPilotEntity() instanceof TrainingPilotEntity
                 &&com.projectseele.world.NervPilotCombatR30.controls(this)&&this.autonomousInputAtR30!=Long.MIN_VALUE&&this.level().getGameTime()-this.autonomousInputAtR30<=2)
@@ -8538,6 +8860,9 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
     @Override
     protected Vec3 getRiddenInput(Player player, Vec3 input)
     {
+        // On the shaft's wall the keys climb. The stride they would have gathered is not kept for the moment the
+        // wall lets go: held forward up a whole wall, the Unit walked on by itself for half a second at the lip.
+        if (this.heldByMoveR66()) { this.riddenInputR58 = Vec3.ZERO; return Vec3.ZERO; }
         Vec3 wanted = this.pilotInputR58(player);
         if (wanted == null) { this.riddenInputR58 = Vec3.ZERO; return Vec3.ZERO; }
         if(this.leapStunR64>0)wanted=Vec3.ZERO;
@@ -8756,7 +9081,7 @@ public class EvaUnit01Entity extends PathfinderMob implements GeoEntity, FirstBa
             actionSignalClock.acceptAction(this.recoveryInputStampR51(),this.entityData.get(DATA_LIVE_ACTION_PHASE),phaseUpdated);
             // R64 (flow): the row's own clock is set by the same packet (a new row's clock is told with its first phase).
             if(phaseUpdated&&this.rowViewR64!=null&&values.stream().noneMatch(EvaRowClockR64::told))
-                this.rowViewR64.heard(this.entityData.get(DATA_LIVE_ACTION_PHASE),System.nanoTime()/5.0e7D);
+                this.rowViewR64.heard(this.entityData.get(DATA_LIVE_ACTION_PHASE),net.minecraft.Util.getNanos()/5.0e7D);
         }
     }
 

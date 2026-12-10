@@ -97,9 +97,17 @@ public final class EvaCombatHudR31
     {
         if(EvaShutdownR30.disabled(eva))return EvaShutdownR30.mode(eva)==EvaShutdownR30.POWER_LOCK?I18n.get("hud.projectseele.combat.power_lock"):I18n.get("hud.projectseele.combat.power_off");
         if(eva.isExperimentalUnit())return I18n.get("hud.projectseele.combat.power_nuclear");
-        if(eva.isUmbilicalConnected())return I18n.get("hud.projectseele.combat.power_external");
-        int seconds=Math.max(0,eva.getPowerTicks()/20);
-        return I18n.get("hud.projectseele.combat.power_internal", String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60));
+        // R66: the cable paid out while plugged; time left at the current drain and the cable's state while not.
+        if(eva.isCarrierPowerConnected())return I18n.get("hud.projectseele.combat.power_external");
+        if(eva.isUmbilicalConnected())return I18n.get("hud.projectseele.combat.power_external_cable",Math.round(eva.umbilicalR66().cableUsed()*100));
+        int seconds=(int)eva.powerSecondsLeft();
+        String time=String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+        return switch(eva.umbilicalStateR66())
+        {
+            case com.projectseele.entity.UmbilicalRulesR66.CUT -> I18n.get("hud.projectseele.combat.power_cut", time);
+            case com.projectseele.entity.UmbilicalRulesR66.PURGED -> I18n.get("hud.projectseele.combat.power_purged", time);
+            default -> I18n.get("hud.projectseele.combat.power_internal", time);
+        };
     }
 
     private static String actionHint(Minecraft mc,EvaUnit01Entity eva)

@@ -19,7 +19,6 @@ import com.projectseele.entity.MassProductionEvaEntity;
 import com.projectseele.entity.ShamshelEntity;
 import com.projectseele.entity.ZeruelEntity;
 import com.projectseele.entity.TrainingPilotEntity;
-import com.projectseele.entity.UltramanAvatarEntity;
 import com.projectseele.entity.IsrafelEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -31,12 +30,21 @@ public class ModEntities
 {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ProjectSeele.MODID);
+    /** Misato's Alpine A310, a Superb Warfare vehicle; null when Superb Warfare is not installed. */
+    public static final RegistryObject<EntityType<net.minecraft.world.entity.Entity>> MISATO_CAR_R66 = !com.projectseele.entity.MisatoCarR66.AVAILABLE ? null
+            : ENTITY_TYPES.register(com.projectseele.entity.MisatoCarR66.ID,
+            () -> EntityType.Builder.<net.minecraft.world.entity.Entity>of(com.projectseele.entity.MisatoCarR66::create, MobCategory.MISC)
+                    .sized(2.5F, 1.7F).clientTrackingRange(16).updateInterval(1).fireImmune().build(com.projectseele.entity.MisatoCarR66.ID));
     public static final RegistryObject<EntityType<com.projectseele.entity.YashimaCannonEntityR52>> YASHIMA_CANNON_R52=ENTITY_TYPES.register("yashima_cannon_r52",
             ()->EntityType.Builder.<com.projectseele.entity.YashimaCannonEntityR52>of(com.projectseele.entity.YashimaCannonEntityR52::new,MobCategory.MISC)
                     .sized(1,1).clientTrackingRange(64).updateInterval(1).fireImmune().build("yashima_cannon_r52"));
     public static final RegistryObject<EntityType<com.projectseele.entity.UNTransportEntity>> UN_TRANSPORT=ENTITY_TYPES.register("un_transport",
             ()->EntityType.Builder.<com.projectseele.entity.UNTransportEntity>of(com.projectseele.entity.UNTransportEntity::new,MobCategory.MISC)
                     .sized(8,8).clientTrackingRange(48).updateInterval(1).fireImmune().build("un_transport"));
+    // R66 car train: the deck rides on its own synced trip clock, so position packets can be sparse.
+    public static final RegistryObject<EntityType<com.projectseele.entity.CarTrainPlatformEntityR66>> CAR_TRAIN_R66=ENTITY_TYPES.register("car_train_r66",
+            ()->EntityType.Builder.<com.projectseele.entity.CarTrainPlatformEntityR66>of(com.projectseele.entity.CarTrainPlatformEntityR66::new,MobCategory.MISC)
+                    .sized(12,1.25F).clientTrackingRange(32).updateInterval(10).fireImmune().build("car_train_r66"));
 
     public static final RegistryObject<EntityType<RamielEntity>> RAMIEL = ENTITY_TYPES.register("ramiel",
             () -> EntityType.Builder.of(RamielEntity::new, MobCategory.MONSTER)
@@ -206,19 +214,6 @@ public class ModEntities
                             .updateInterval(1)
                             .setShouldReceiveVelocityUpdates(false)
                             .build("nerv_lift_door"));
-
-    public static final RegistryObject<EntityType<UltramanAvatarEntity>>
-            ULTRAMAN_AVATAR = ENTITY_TYPES.register(
-                    "ultraman_avatar",
-                    () -> EntityType.Builder.of(UltramanAvatarEntity::new,
-                                    MobCategory.MISC)
-                            .noSave()
-                            .sized(1.0F, 1.0F)
-                            .fireImmune()
-                            .clientTrackingRange(128)
-                            .updateInterval(1)
-                            .setShouldReceiveVelocityUpdates(false)
-                            .build("ultraman_avatar"));
 
     public static final RegistryObject<EntityType<TrainingPilotEntity>> TRAINING_PILOT =
             ENTITY_TYPES.register("training_pilot",

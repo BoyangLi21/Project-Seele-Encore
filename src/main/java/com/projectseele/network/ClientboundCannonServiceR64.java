@@ -15,7 +15,7 @@ import net.minecraftforge.network.NetworkEvent;
  * @param phase        the operation: 1 alert, 2 approach, 3 combat, 0 anything else
  * @param grid         how many of the position's three grid switches are closed
  * @param pylons       the position's power sockets are all there
- * @param umbilical    the Unit's cable is on one of them
+ * @param feed         the gun's feed from the position is live (R66: its own power; the Unit's cable plays no part)
  * @param permitted    the server admits a charge now
  * @param shots        shots fired in this operation
  * @param service      the service since the last shot, in ticks (the fuse is in at 100, the barrel cooled at 120)
@@ -24,7 +24,7 @@ import net.minecraftforge.network.NetworkEvent;
  * @param beam         ticks its beam still lasts, of {@code beamTotal}
  * @param notice       the last clause of the operation's notice (what holds the gun, or that it is clear)
  */
-public record ClientboundCannonServiceR64(int entity, int phase, int grid, boolean pylons, boolean umbilical, boolean permitted,
+public record ClientboundCannonServiceR64(int entity, int phase, int grid, boolean pylons, boolean feed, boolean permitted,
         int shots, int service, boolean reload, boolean coolant, int targetCharge, int targetChargeTotal, boolean exposed, int beam, int beamTotal,
         double coreX, double coreY, double coreZ, float coreRadius, String notice)
 {
@@ -45,7 +45,7 @@ public record ClientboundCannonServiceR64(int entity, int phase, int grid, boole
 
     public void encode(FriendlyByteBuf buffer)
     {
-        buffer.writeVarInt(entity); buffer.writeByte(phase); buffer.writeByte(grid); buffer.writeBoolean(pylons); buffer.writeBoolean(umbilical); buffer.writeBoolean(permitted);
+        buffer.writeVarInt(entity); buffer.writeByte(phase); buffer.writeByte(grid); buffer.writeBoolean(pylons); buffer.writeBoolean(feed); buffer.writeBoolean(permitted);
         buffer.writeVarInt(shots); buffer.writeVarInt(service); buffer.writeBoolean(reload); buffer.writeBoolean(coolant); buffer.writeVarInt(targetCharge);
         buffer.writeVarInt(targetChargeTotal); buffer.writeBoolean(exposed); buffer.writeVarInt(beam); buffer.writeVarInt(beamTotal);
         buffer.writeDouble(coreX); buffer.writeDouble(coreY); buffer.writeDouble(coreZ); buffer.writeFloat(coreRadius); buffer.writeUtf(notice, 96);

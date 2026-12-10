@@ -97,7 +97,7 @@ public final class SachielGameplayMotionR32
     public static EvaBodyPose.Sample locomotion(SachielEntity e,float partial)
     {
         if(!directed())return sample("guard",(e.tickCount+partial)%60/60);
-        var m=SachielTacticsR34.motion(e);float phase=SachielTacticsR34.phase(e,partial);
+        var m=SachielTacticsR34.motion(e,partial);float phase=SachielTacticsR34.phase(e,partial);
         var guard=sample("guard",(e.tickCount+partial)%60/60);
         var front=sample(m.z>=0?"advance":"retreat",phase);var side=sample(m.x>=0?"right":"left",phase);
         return blend(guard,blend(front,side,Math.abs(m.x)/Math.max(.001F,Math.abs(m.x)+Math.abs(m.z))),Mth.clamp(m.length()/.35F,0,1));

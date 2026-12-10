@@ -42,7 +42,7 @@ public final class RailSeatsR65
             yaw = yawField.getDouble(pose); pitch = pitchField.getDouble(pose);
         }
         catch (ReflectiveOperationException ex) { compatible = false; return; }
-        lastFrame = System.nanoTime();
+        lastFrame = net.minecraft.Util.getNanos();
         if (!seated && !changed) { localX = x; floor = y; localZ = z; }
         if (seated && mc.options.keyShift.isDown()) { seated = false; changed = true; }
     }
@@ -70,7 +70,7 @@ public final class RailSeatsR65
     public static boolean seated() { return seated && compatible && level == Minecraft.getInstance().level; }
     private static boolean recent()
     {
-        return compatible && level == Minecraft.getInstance().level && System.nanoTime() - lastFrame < 300_000_000L;
+        return compatible && level == Minecraft.getInstance().level && net.minecraft.Util.getNanos() - lastFrame < 300_000_000L;
     }
     public static double aisleX() { return Math.copySign(.38, seatX); }
     public static double floor() { return floor; }
@@ -78,7 +78,7 @@ public final class RailSeatsR65
     public static double seatZ() { return seatZ; }
     public static boolean changed() { return changed; }
     public static void sent() { changed = false; }
-    public static void leave() { vehicle = 0; compatible = seated = changed = false; }
+    public static void leave() { vehicle = 0; level = null; compatible = seated = changed = false; }
 
     @SubscribeEvent
     public static void use(InputEvent.InteractionKeyMappingTriggered event)

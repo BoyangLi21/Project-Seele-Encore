@@ -59,13 +59,17 @@ public final class StaffIntentR24
                 && text.matches(".*(?:通道|通路|门|門|GATE|PASSAGE).*"))
         {
             String order = text.replaceAll("[ ,，。！!]", "");
-            if (NEGATIVE.matcher(order).find() || QUESTION.matcher(order).find() || AMBIGUOUS.matcher(text).find()
-                    || order.matches(".*(?:不|没|未|無法|无法|然后|然後|NOT|NEVER|CANNOT|CAN’T|CAN'T).*"))
-                return new Intent(Kind.INVALID, "请明确下令开启或关闭莉莉丝层通道。", -1);
             boolean open = order.matches(".*(?:打开|开启|开放|开一下|开门|解锁|開啟|打開|開放|OPEN).*");
             boolean close = order.matches(".*(?:关闭|封闭|关上|关一下|关门|封锁|關閉|CLOSE|SHUT).*");
-            if (open == close) return new Intent(Kind.INVALID, "请明确下令开启或关闭莉莉丝层通道。", -1);
-            return new Intent(Kind.ACTION, open ? "dogma_open" : "dogma_close", -1);
+            // With no word of opening or closing it is not an order: "终端教条的门怎么走" is asking the way, and is
+            // answered below as it was before this branch.
+            if (open || close)
+            {
+                if (NEGATIVE.matcher(order).find() || QUESTION.matcher(order).find() || AMBIGUOUS.matcher(text).find()
+                        || order.matches(".*(?:不|没|未|無法|无法|然后|然後|NOT|NEVER|CANNOT|CAN’T|CAN'T).*") || open == close)
+                    return new Intent(Kind.INVALID, "请明确下令开启或关闭莉莉丝层通道。", -1);
+                return new Intent(Kind.ACTION, open ? "dogma_open" : "dogma_close", -1);
+            }
         }
         var units = UNIT.matcher(text);
         int unit = -1, count = 0;
@@ -84,7 +88,7 @@ public final class StaffIntentR24
         if (text.matches(".*(?:取消|停止|中止).*" ) || NEGATIVE.matcher(text).find() && operation)
             return new Intent(Kind.CANCEL, "cancel", unit);
         if (NEGATIVE.matcher(text).find())
-            return new Intent(Kind.INVALID, "收到，不执行动作。", unit);
+            return new Intent(Kind.INVALID, "明白，不予执行。", unit);
 
         if (text.matches(".*(?:城市|第三新东京市).*(?:升起|上升|降下|下降|沉降).*"))
         {

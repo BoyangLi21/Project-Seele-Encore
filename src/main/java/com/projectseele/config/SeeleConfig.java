@@ -13,6 +13,21 @@ public final class SeeleConfig
     public static final ForgeConfigSpec CLIENT_SPEC;
     public static final ForgeConfigSpec.BooleanValue GEOFRONT_FAR_VIEW;
     public static final ForgeConfigSpec.DoubleValue GEOFRONT_FAR_LIGHT;
+    // ----- R66 command room battle screens -----
+    public static final ForgeConfigSpec.BooleanValue BATTLE_SCREENS;
+    public static final ForgeConfigSpec.BooleanValue BATTLE_BROADCAST;
+    public static final ForgeConfigSpec.BooleanValue STAFF_CONSOLES;
+    public static final ForgeConfigSpec.BooleanValue RESERVE_CREW;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_RENDER;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_WITH_SHADERS;
+    public static final ForgeConfigSpec.IntValue BROADCAST_FPS;
+    public static final ForgeConfigSpec.IntValue BROADCAST_WIDTH;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_WINDOW_SIZE;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_SHADOWS;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_ASYNC_READBACK;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_ONLY_IN_VIEW;
+    public static final ForgeConfigSpec.IntValue BATTLE_MAP_FPS;
+    public static final ForgeConfigSpec.ConfigValue<String> LANCE_FORK_SHARE;
 
     // ----- common: performance rescue -----
     public static final ForgeConfigSpec.BooleanValue RESCUE_MODE;
@@ -63,6 +78,8 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.ConfigValue<String> EVA_COMBAT_FLOW;
     public static final ForgeConfigSpec.BooleanValue EVA_COMBAT_EVADE_STRING;
     public static final ForgeConfigSpec.BooleanValue EVA_COMBAT_RUN_CHARGE;
+    public static final ForgeConfigSpec.DoubleValue EVA_SWORD_LIGHT_DAMAGE;
+    public static final ForgeConfigSpec.DoubleValue EVA_SWORD_HEAVY_DAMAGE;
     public static final ForgeConfigSpec.DoubleValue EVA_RIFLE_DAMAGE;
     public static final ForgeConfigSpec.DoubleValue EVA_RIFLE_RANGE;
     public static final ForgeConfigSpec.IntValue EVA_RIFLE_INTERVAL_TICKS;
@@ -84,6 +101,7 @@ public final class SeeleConfig
     // ----- common: strategic explosions -----
     public static final ForgeConfigSpec.IntValue N2_ARM_TICKS;
     public static final ForgeConfigSpec.IntValue STRATEGIC_BLOCKS_PER_TICK;
+    public static final ForgeConfigSpec.BooleanValue STRATEGIC_CRATERS;
     // ----- common: LCL -----
     public static final ForgeConfigSpec.DoubleValue LCL_HEAL_AMOUNT;
     public static final ForgeConfigSpec.IntValue LCL_HEAL_INTERVAL_TICKS;
@@ -91,7 +109,12 @@ public final class SeeleConfig
 
     // ----- common: EVA power -----
     public static final ForgeConfigSpec.IntValue EVA_POWER_CAPACITY_TICKS;
-    public static final ForgeConfigSpec.IntValue UMBILICAL_RANGE;
+    public static final ForgeConfigSpec.IntValue UMBILICAL_CABLE_LENGTH;
+    public static final ForgeConfigSpec.IntValue UMBILICAL_PLUG_REACH;
+    public static final ForgeConfigSpec.BooleanValue UMBILICAL_AUTO_PLUG;
+    public static final ForgeConfigSpec.IntValue EVA_POWER_RECHARGE_SECONDS;
+    public static final ForgeConfigSpec.DoubleValue UMBILICAL_SEVER_HIT_FRACTION;
+    public static final ForgeConfigSpec.DoubleValue UMBILICAL_SEVER_REAR_HIT_FRACTION;
     public static final ForgeConfigSpec.DoubleValue UMBILICAL_REPAIR_PER_SECOND;
 
     // ----- common: EVA pilot synchronization -----
@@ -135,7 +158,14 @@ public final class SeeleConfig
     public static final ForgeConfigSpec.DoubleValue COCKPIT_LCL_TINT;
     public static final ForgeConfigSpec.BooleanValue COCKPIT_CHAT_PANEL;
     public static final ForgeConfigSpec.BooleanValue COCKPIT_CANNON_SIGHT;
+    public static final ForgeConfigSpec.BooleanValue COCKPIT_LAUNCH_BOARD;
     public static final ForgeConfigSpec.BooleanValue YASHIMA_BLACKOUT;
+    public static final ForgeConfigSpec.BooleanValue SURFACE_DAY_NIGHT;
+    public static final ForgeConfigSpec.BooleanValue FAR_TOWERS_FROM_DH;
+    public static final ForgeConfigSpec.BooleanValue CITY_SHELLS_THROUGH_DH;
+    public static final ForgeConfigSpec.BooleanValue MOVING_CONTRAPTION_SHADER_TERRAIN;
+    public static final ForgeConfigSpec.BooleanValue DIEGETIC_COCKPIT_HUD;
+    public static final ForgeConfigSpec.DoubleValue HANGAR_LCL_DENSITY;
 
     static
     {
@@ -333,6 +363,14 @@ public final class SeeleConfig
                 .comment("With the body flow, a light press out of a run is the shoulder charge.",
                         "Off by default: the press out of a run is a punch.")
                 .define("runCharge", false);
+        // Owner 2026-12-01: the sword should hurt more than the knife (it used the knife's 60 / 80).
+        EVA_SWORD_LIGHT_DAMAGE = common
+                .comment("Damage of a light sword cut, before the Unit's own melee multiplier (Unit-02 x1.2, Unit-00 x0.85).",
+                        "The knife's light cut is 60.")
+                .defineInRange("swordLightDamage", 90.0D, 1.0D, 10000.0D);
+        EVA_SWORD_HEAVY_DAMAGE = common
+                .comment("Damage of a heavy sword cut, before the Unit's own melee multiplier. The knife's heavy cut is 80.")
+                .defineInRange("swordHeavyDamage", 120.0D, 1.0D, 10000.0D);
         common.pop();
 
         common.push("eva_pallet_smg");
@@ -398,6 +436,10 @@ public final class SeeleConfig
         STRATEGIC_BLOCKS_PER_TICK = common
                 .comment("Global terrain-edit budget for staged cannon/N2 craters. Lower values reduce tick spikes.")
                 .defineInRange("blocksPerTick", 2048, 128, 20000);
+        STRATEGIC_CRATERS = common
+                .comment("Whether the positron cannon and the N2 carve craters into the terrain. Off since 2026-12-03 (owner):",
+                        "like the Angels' blasts since 12-01 they hurt what they hit and leave the map as it is.")
+                .define("carveCraters", false);
         common.pop();
 
         common.push("lcl");
@@ -414,11 +456,28 @@ public final class SeeleConfig
 
         common.push("eva_power");
         EVA_POWER_CAPACITY_TICKS = common
-                .comment("Internal EVA battery capacity after disconnecting from external power. 6000 ticks is five minutes.")
+                .comment("Internal EVA battery energy. One unit is spent every tick whatever the EVA does (owner 2026-12-02: the battery feeds the restraint armour; running, fighting and the A.T. Field cost nothing more), so 6000 is five minutes.")
                 .defineInRange("capacityTicks", 6000, 200, 72000);
-        UMBILICAL_RANGE = common
-                .comment("Maximum block distance from an EVA to a loaded umbilical power pylon.")
-                .defineInRange("umbilicalRange", 768, 4, 2048);
+        // R66: umbilicalRange (a straight line to any loaded pylon) is retired for the cable below.
+        UMBILICAL_CABLE_LENGTH = common
+                .comment("Umbilical cable length in blocks, measured along the path the EVA walked from its socket. Past it the plug pulls out; a warning comes at 85%.")
+                .defineInRange("cableLength", 256, 64, 1024);
+        UMBILICAL_PLUG_REACH = common
+                .comment("Horizontal blocks from the EVA within which the pilot's plug key (U) takes a free socket it can see.")
+                .defineInRange("plugReach", 24, 4, 64);
+        UMBILICAL_AUTO_PLUG = common
+                .comment("An unplugged EVA that walks up to (or stands by) a free socket in sight for 1 s plugs itself in; a run past does not. It reaches 40 blocks (the launch exit's), or plugReach if that is longer.",
+                        "Not for 30 s after the pilot jettisons with the plug key; never while carried, launching, on the rack, in custody, or in the Dogma climb or lance draw.")
+                .define("autoPlug", true);
+        EVA_POWER_RECHARGE_SECONDS = common
+                .comment("Seconds on the cable or the rack to charge the battery from empty to full.")
+                .defineInRange("rechargeSeconds", 5, 1, 120);
+        UMBILICAL_SEVER_HIT_FRACTION = common
+                .comment("One hull hit of this share of the EVA's maximum health cuts the cable.")
+                .defineInRange("severHitFraction", 0.25D, 0.01D, 1.0D);
+        UMBILICAL_SEVER_REAR_HIT_FRACTION = common
+                .comment("A hull hit of this share of maximum health cuts the cable when it lands within 8 blocks of the plug from behind (120 degrees).")
+                .defineInRange("severRearHitFraction", 0.08D, 0.01D, 1.0D);
         UMBILICAL_REPAIR_PER_SECOND = common
                 .comment("Hull health restored each second while connected to an umbilical pylon.")
                 .defineInRange("repairPerSecond", 1.0D, 0.0D, 20.0D);
@@ -497,6 +556,26 @@ public final class SeeleConfig
                 .define("mechanicalArm", true);
         common.pop();
 
+        common.push("command_room");
+        BATTLE_SCREENS = common
+                .comment("The NERV command room's main screen shows the wireframe battle map (every Angel and Unit, live) and the",
+                        "live broadcast of the Angel, in place of the three pilots' first-person feeds. Off: the three pilot feeds as before.")
+                .define("battleScreens", true);
+        BATTLE_BROADCAST = common
+                .comment("Ask one client that has the battle loaded (an operator whose view reaches it, anyone near it, a pilot last)",
+                        "to draw the Angel from a news camera 150-300 blocks away and send it to the command room. Off, or with nobody",
+                        "near the battle, that screen shows a plan of the battle map.")
+                .define("broadcast", true);
+        STAFF_CONSOLES = common
+                .comment("The command room's staff work their consoles during launches, recoveries and operations: they press a key as",
+                        "each phase begins, type, watch the screen and report. For show only: no press does anything, nothing waits for one.")
+                .define("staffConsoles", true);
+        RESERVE_CREW = common
+                .comment("Four extra operators stand at the reserve hall's keyless desks while a player is near it (nobody is posted",
+                        "there). They are never saved with the world. Needs staffConsoles.")
+                .define("reserveCrew", false);
+        common.pop();
+
         common.push("multiplayer");
         ALL_PLAYERS_AUTHORIZED = common
                 .comment("Treat every non-spectator player as NERV staff (doors, formation, equipment, launch).",
@@ -517,6 +596,27 @@ public final class SeeleConfig
         YASHIMA_BLACKOUT = client
                 .comment("The Yashima operation's night is a blackout: for as long as it lasts the surface is drawn without any block's light (lamps, lit windows), except round the gun's own position. Only this client's picture; the world is not changed.")
                 .define("yashimaBlackout", true);
+        SURFACE_DAY_NIGHT = client
+                .comment("The surface of the GeoFront dimension (Tokyo-3 and Hakone, the camera at y -128 or higher) follows the world's clock: dusk, a dark night with the city's lights and roof beacons, dawn. Off: fixed noon there as before. The GeoFront cavern keeps its fixed light either way. Only this client's picture; the world and its time are not changed.")
+                .define("surfaceDayNight", true);
+        FAR_TOWERS_FROM_DH = client
+                .comment("Tokyo-3's surveyed towers beyond the render distance are drawn by Distant Horizons from its own data, with the shader pack's light like the near towers, whenever the city is at rest. The flat-coloured skyline shells stand in only while towers move or are down, during an Angel alert, the Yashima night and its restore, and for a tower Distant Horizons last saw down. Off: the shells always stand in (R66 before 12-02).")
+                .define("farTowersFromDistantHorizons", true);
+        CITY_SHELLS_THROUGH_DH = client
+                .comment("Where a far Tokyo-3 tower is a stand-in shell (while towers move or are down, during an Angel alert, the Yashima night and its restore), Distant Horizons draws the shell as solid boxes in its own pass: lit, fogged and graded by the shader pack like DH's far buildings, hidden by the far terrain, sinking into its shaft. Off: the shells are drawn flat over the finished picture (R66 before 12-03). Needs Distant Horizons with generic rendering on; without it the flat shells stay.")
+                .define("cityShellsThroughDistantHorizons", true);
+        MOVING_CONTRAPTION_SHADER_TERRAIN = client
+                .comment("With a shader pack, a moving Create contraption (a Tokyo-3 tower while it sinks or rises) is drawn by the pack's own terrain programs, with its glass, the pack's block ids and the light inside the tower, like the same tower at rest. Off: Create's fallback for shader packs, which draws the whole tower as one moving block (cream walls, no glass, flat light). Only this client's picture.")
+                .define("movingContraptionsShaderTerrain", true);
+        DIEGETIC_COCKPIT_HUD = client
+                .comment("First person in the entry plug: the readouts (power, the Unit, comms, warnings, the eject question, the cabin sequence) are windows on the plug's display, in its frame of beams and irregular panes, with the aim drawn on the forward pane. Off: the flat overlays of R64/R65 on the screen, no frame.")
+                .define("diegeticCockpitHud", true);
+        HANGAR_LCL_DENSITY = client
+                .comment("How thick the LCL in the EVA cages looks: the higher, the deeper its orange and the sooner a submerged Unit is lost in it.",
+                        "Same unit as the LCL depth fog of the SEELE shader pack (tools/shader_lcl_water_r66.py --density): d blocks under the surface, 1 - 0.75 * exp(-0.075 * density * d) of the armour is hidden.",
+                        "Without a shader pack this sets both the colour and that depth law; with one, the colour, while the depth fog is the pack's own.",
+                        "5 = light, 8 = medium, 12 = thick. Only this client's picture.")
+                .defineInRange("hangarLclDensity", 8.0D, 1.0D, 24.0D);
         client.pop();
         client.push("shadows");
         SMALL_ENTITY_SHADOW_DISTANCE = client
@@ -556,6 +656,56 @@ public final class SeeleConfig
         COCKPIT_CANNON_SIGHT = client
                 .comment("First person in the plug: the positron cannon is aimed through the sight that comes down over the pilot (marks for the barrel, the charge and the target's core, the shot's figures, the gun's service). Off: the scope of R63.")
                 .define("cannonSight", true);
+        COCKPIT_LAUNCH_BOARD = client
+                .comment("First person in the plug: the launch board, an upright console at the right under the comms console: the three Units as points of their colours on their lines from the cage through the transfer to the launch shaft, and their states, while a Unit is launching or being recovered. Its key (I unless rebound) shows and hides it, and sets this.")
+                .define("launchBoard", true);
+        client.pop();
+
+        client.push("command_room");
+        BROADCAST_RENDER = client
+                .comment("When the server asks, this client draws the command room's live broadcast: one more view of the world",
+                        "from the news camera, a few times a second, at low resolution. Needs Embeddium; off, the server asks someone else.")
+                .define("broadcastRender", true);
+        BROADCAST_WITH_SHADERS = client
+                .comment("Also draw the broadcast while a shader pack is in use. Each broadcast frame then runs the whole shader pipeline",
+                        "(composites, and the shadow map with broadcastShadows) once more: with broadcastWindowSize on and broadcastShadows off",
+                        "a frame with a broadcast pass took about 17 ms longer than the others at 1920x1080 (R66 review rig, 2026-12-06).")
+                .define("broadcastWithShaders", true);
+        BROADCAST_FPS = client
+                .comment("Broadcast frames drawn per second when this client is the camera.")
+                .defineInRange("broadcastFps", 2, 1, 6);
+        BROADCAST_WIDTH = client
+                .comment("Broadcast frame width in pixels, rounded to 16; height is 16:9.")
+                .defineInRange("broadcastWidth", 640, 320, 960);
+        BROADCAST_WINDOW_SIZE = client
+                .comment("With a shader pack: draw each broadcast frame at the size of the game window and shrink it to broadcastWidth on the graphics card.",
+                        "A shader pack keeps one set of buffers at the window's size; a frame of any other size makes it resize all of",
+                        "them, and back again for the next frame (about 20 ms at 1920x1080). A window that is not 16:9 gives its middle 16:9.")
+                .define("broadcastWindowSize", true);
+        BROADCAST_SHADOWS = client
+                .comment("With a shader pack: also draw the pack's shadow map for each broadcast frame. Off, broadcast frames skip that pass",
+                        "and show no cast shadows (everything sunlit); the frames you play in keep theirs. Needs OpenGL 4.4, else ignored.",
+                        "These broadcast switches take effect when this file is saved, without a restart.")
+                .define("broadcastShadows", false);
+        BROADCAST_ASYNC_READBACK = client
+                .comment("Collect each broadcast frame from the graphics card one frame later instead of waiting for the card to finish it.")
+                .define("broadcastAsyncReadback", false);
+        BROADCAST_ONLY_IN_VIEW = client
+                .comment("Single player only: draw broadcast frames while the main screen is in view; out of view, one frame every",
+                        "four seconds keeps the broadcast with this client. On a server or a world opened to LAN every frame is drawn,",
+                        "since another player may be watching.")
+                .define("broadcastOnlyInView", true);
+        BATTLE_MAP_FPS = client
+                .comment("How often the command room's wireframe battle map is redrawn (on a background thread) while it is on screen.")
+                .defineInRange("mapFps", 4, 1, 10);
+        client.pop();
+
+        client.push("lance");
+        LANCE_FORK_SHARE = client
+                .comment("Share of the Lance of Longinus taken by its two-pronged head, held and in Lilith (owner's choice, R66):",
+                        "original (the model's own, 34%), 25 (the owner's pick, 2026-11-30), 20 or 15. The point, the butt and the length (68 blocks) stay; only the",
+                        "fork is shorter and the shaft longer. Changes show at once; a variant missing from the private pack falls back.")
+                .defineInList("forkShare", "25", java.util.List.of("original", "25", "20", "15"));
         client.pop();
 
         client.push("geofront_far_view");
@@ -589,6 +739,11 @@ public final class SeeleConfig
     public static boolean videoFrameRelayEnabled()
     {
         return !rescueMode() && VIDEO_FRAME_RELAY.get();
+    }
+
+    public static boolean battleScreensEnabled()
+    {
+        return !rescueMode() && BATTLE_SCREENS.get();
     }
 
     public static boolean dynamicTokyo3RetractionEnabled()

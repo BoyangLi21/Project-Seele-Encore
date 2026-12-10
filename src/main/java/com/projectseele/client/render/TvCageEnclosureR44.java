@@ -176,6 +176,8 @@ final class TvCageEnclosureR44
             poses.translate(move.x, move.y, move.z);
             PARTS.get(component.part).draw(poses, TvFacilityMeshes.currentBuffers(), light);
             poses.popPose();
+            if (component.motion.equals("translation_only_with_exact_facet_pad"))
+                TvPylonClampsR66.render(component.part, opening, move, poses, light);
         }
         return true;
     }

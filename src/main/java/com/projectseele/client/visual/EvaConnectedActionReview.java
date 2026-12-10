@@ -43,6 +43,37 @@ public final class EvaConnectedActionReview
     private static final boolean DASH=Boolean.getBoolean("projectseele.tourDashR57");
     private static final boolean STEPS=Boolean.getBoolean("projectseele.tourStepsR57");
     private static final boolean CLIMB=Boolean.getBoolean("projectseele.tourClimbR57");
+    /**
+     * -Dprojectseele.tourBuildingR66=true (tourEnd=400): a building 18 high along the left of the lane, its side a
+     * block clear of the standing box; the Unit walks ahead drifting into it (ticks 40 to 130), through four trees
+     * (oak and fancy oak, grown by their features), stands, then walks straight on (200 to 360) over a kerb 2 high,
+     * up a step 10 high across the lane (the body's whole step, EvaUnit01Entity.STEP_UP), and against a ledge 12
+     * higher on it, which stops it: there Space once (the step up, EvaFieldActionsR45). R66: the box going up onto
+     * a roof by its edge, the legs, a wood, the step lowered from 21 to 10 (the owner, 2026-12-03). R66BUILDINGTOUR
+     * lines say where it is every five ticks.
+     */
+    private static final boolean BUILDING_R66=Boolean.getBoolean("projectseele.tourBuildingR66");
+    private static double buildingZR66=Double.NaN;
+    private static int buildingJumpR66=-1;
+    /**
+     * -Dprojectseele.tourWallR66=true (tourEnd=900, with -Dprojectseele.armWallDiagR66=true): a street 21 blocks wide
+     * between two walls of glass 70 high, as Tokyo-3's between its towers (the box 17 wide has two blocks either
+     * side). With each of fists, knife, lance, rifle and positron cannon in turn the Unit walks along it, stands,
+     * turns to face the left-hand wall (east) two blocks off and stands, and with fists, knife and lance strikes it. R66
+     * (the owner, 2026-12-03): the arms and the weapon keep out of the walls, a blow stops at the wall with sparks.
+     */
+    private static final boolean WALL_R66=Boolean.getBoolean("projectseele.tourWallR66");
+    private static double wallZR66=Double.NaN;
+    /**
+     * -Dprojectseele.tourPerchR66=true (tourEnd=260, with -Dprojectseele.perchLogR66=true): a platform 20 high across
+     * the lane, 30 to 60 blocks ahead. The Unit walks onto it (the full step), across it, and stops once its middle is
+     * PERCH_PAST blocks past the far edge: held by its box's back edge over a drop of 20, it should slide off and
+     * land (R66, the owner, 2026-12-03: stuck on buildings). R66PERCHTOUR lines say where it is every five ticks.
+     */
+    private static final boolean PERCH_R66=Boolean.getBoolean("projectseele.tourPerchR66");
+    private static final int PERCH_NEAR=30,PERCH_FAR=60,PERCH_PAST=4;
+    private static double perchStartR66=Double.NaN;
+    private static boolean perchStoppedR66;
     private static final boolean JUMP=Boolean.getBoolean("projectseele.tourJumpR57");
     /** Weapon check (run with tourStart past the script, e.g. 2000): rifle, positron cannon standing and prone, Unit-02's sword. */
     private static final boolean WEAPONS=Boolean.getBoolean("projectseele.tourWeaponsR57");
@@ -103,6 +134,15 @@ public final class EvaConnectedActionReview
      * at step 10 or at -Dprojectseele.launchWatchCommandAt=<step>.
      */
     private static final String LAUNCH_WATCH_COMMAND=System.getProperty("projectseele.launchWatchCommand");
+    /**
+     * -Dprojectseele.launchWatchVisitR66=true: during a watch the player (a spectator in the facility copy) is taken
+     * behind the review camera's place, again every five seconds, so that the toured unit is loaded where it stands
+     * and the camera records it, a still every two seconds (the hangar's restraint from -Dprojectseele.reviewCamX/Y/Z).
+     * =near: only once the unit has come within 150 blocks of the player. A reset waits until the unit's hangar is
+     * loaded: launchWatchCommand takes the player there first and the visit begins when the reset has brought it home.
+     */
+    private static final String LAUNCH_WATCH_VISIT=System.getProperty("projectseele.launchWatchVisitR66");
+    private static int visitFrom=-1;
     private static int realStage,realStageAt,realFreeTicks;
     private static final int STRIKE_LEAD=20,STRIKE_CYCLE=140;
     /** Each case: air (1) or ground (0), blocks ahead of the body, blocks to its right, blocks up, the target. */
@@ -131,6 +171,12 @@ public final class EvaConnectedActionReview
     private static int settledTicks;
     /** Block x of the piloted unit's pad: the terrain tours build in its lane (Unit-01's is 0). */
     private static int lane=Integer.MIN_VALUE;
+    /** The perch tour: forward is let go for good once the Unit's middle is PERCH_PAST blocks past the platform's far edge. */
+    private static boolean perchStopR66(EvaUnit01Entity eva)
+    {
+        if(!Double.isNaN(perchStartR66)&&eva.getZ()>=Math.floor(perchStartR66)+PERCH_FAR+1+PERCH_PAST)perchStoppedR66=true;
+        return perchStoppedR66;
+    }
     private static int lane(EvaUnit01Entity eva){if(lane==Integer.MIN_VALUE)lane=(int)Math.floor(eva.getX());return lane;}
     private static Vec3 camPos, camAim, fxRamiel, fxFront, fxOrigin;
     private static EvaUnit01Entity fxUnit00;
@@ -244,7 +290,7 @@ public final class EvaConnectedActionReview
             // A tour that built terrain clears it two ticks before its end; the
             // server needs time to run those commands before the client stops,
             // or half a hill stays in the save and blocks every later tour.
-            if (tick >= TOUR_END + (HILL || STEEP_R64 || STREET_R64 || STEPS || CLIMB ? TERRAIN_GRACE : HOME_GRACE_R64)) finish(mc, "complete");
+            if (tick >= TOUR_END + (HILL || STEEP_R64 || STREET_R64 || STEPS || CLIMB || BUILDING_R66 || PERCH_R66 || WALL_R66 ? TERRAIN_GRACE : HOME_GRACE_R64)) finish(mc, "complete");
             return;
         }
         if (RIFLE)
@@ -347,6 +393,39 @@ public final class EvaConnectedActionReview
                 ||eva!=null&&!eva.isExperimentalUnit()&&eva.getUnitVariant()==UNIT_VARIANT;
     }
 
+    private static void watchVisitR66(Minecraft mc,Path world,int step)
+    {
+        var server=mc.getSingleplayerServer();
+        EvaUnit01Entity watched=null;
+        for(Entity entity:mc.level.entitiesForRendering())
+            if(entity instanceof EvaUnit01Entity unit&&!unit.isExperimentalUnit()&&unit.getUnitVariant()==UNIT_VARIANT)watched=unit;
+        if(visitFrom<0)
+        {
+            if(LAUNCH_WATCH_VISIT.equals("near")&&(watched==null||watched.distanceTo(mc.player)>150))return;
+            visitFrom=step;
+            ProjectSeele.LOGGER.info("Real launch review: visit from step {}",step);
+        }
+        if((step-visitFrom)%100==0)
+        {
+            var id=mc.player.getUUID();int variant=UNIT_VARIANT;
+            double x=1.3*Double.parseDouble(System.getProperty("projectseele.reviewCamX","60")),y=Double.parseDouble(System.getProperty("projectseele.reviewCamY","32")),
+                    z=1.3*Double.parseDouble(System.getProperty("projectseele.reviewCamZ","48"));
+            server.execute(()->
+            {
+                var level=server.getLevel(com.projectseele.world.FacilitySchemaV2.DIMENSION);
+                var unit=level==null?null:com.projectseele.world.EvaLogisticsDirector.canonicalUnit(level,variant);
+                var player=server.getPlayerList().getPlayer(id);
+                if(unit!=null&&player!=null)player.teleportTo(level,unit.getX()+x,unit.getY()+y,unit.getZ()+z,player.getYRot(),player.getXRot());
+            });
+        }
+        if(watched==null||step-visitFrom<20)return;
+        entityId=watched.getId();
+        positionCamera(mc,watched);
+        if(serverStart<0)serverStart=server.getTickCount();
+        tick=server.getTickCount()-serverStart;
+        openPoses(mc,world);
+    }
+
     private static void realStage(int stage,int step)
     {
         ProjectSeele.LOGGER.info("Real launch review: stage {} at step {}",stage,step);
@@ -403,6 +482,7 @@ public final class EvaConnectedActionReview
             // Nothing is asked of the facility: where the toured unit is and what holds it, every half second.
             if(LAUNCH_WATCH_RESET!=null&&step==10)link.sendCommand("seele eva reset "+LAUNCH_WATCH_RESET);
             if(LAUNCH_WATCH_COMMAND!=null&&step==Integer.getInteger("projectseele.launchWatchCommandAt",10))link.sendCommand(LAUNCH_WATCH_COMMAND);
+            if(LAUNCH_WATCH_VISIT!=null)watchVisitR66(mc,world,step);
             if(step%10==0)
             {
                 var server=mc.getSingleplayerServer();int variant=UNIT_VARIANT;String job=route.length()>90?route.substring(0,90):route;
@@ -410,7 +490,9 @@ public final class EvaConnectedActionReview
                 {
                     var level=server.getLevel(com.projectseele.world.FacilitySchemaV2.DIMENSION);
                     var unit=level==null?null:com.projectseele.world.EvaLogisticsDirector.canonicalUnit(level,variant);
-                    ProjectSeele.LOGGER.info("Real launch review: watch step={} unit={} job={}",step,unit==null?"not loaded"
+                    var gantry=unit==null?null:level.getEntitiesOfClass(com.projectseele.entity.NervCarrierPlatformEntity.class,unit.getBoundingBox().inflate(16),
+                            g->g.isRestraintGantry()&&g.getUnitVariant()==variant).stream().findFirst().orElse(null);
+                    ProjectSeele.LOGGER.info("Real launch review: watch step={} restraint={} unit={} job={}",step,gantry==null?"none":String.format("%.3f",gantry.getRestraintProgress()),unit==null?"not loaded"
                             :String.format("y %.2f vy %.2f ground %s noGravity %s locked %s frame %s riders %d under %s",unit.getY(),unit.getDeltaMovement().y,
                                     unit.onGround(),unit.isNoGravity(),unit.isNervLogisticsLocked(),com.projectseele.entity.EvaMechanicalFrameR52.active(unit),
                                     unit.getPassengers().size(),level.getBlockState(unit.blockPosition().below()).getBlock().getDescriptionId()),job);
@@ -632,6 +714,7 @@ public final class EvaConnectedActionReview
         if(LEAP_R64){leapR64(mc,eva);positionCamera(mc,eva);return;}
         if(HILL){hillR60(mc,lane(eva));positionCamera(mc,eva);return;}
         if(STEEP_R64){steepR64(mc,eva,lane(eva));positionCamera(mc,eva);return;}
+        if(WALL_R66){wallR66(mc,eva,lane(eva));positionCamera(mc,eva);return;}
         if(STREET_R64){streetR64(mc,eva,lane(eva));positionCamera(mc,eva);return;}
         if(STRIKE){strikeR60(mc,eva);positionCamera(mc,eva);return;}
         if(ATF){atFieldR63(mc,eva);positionCamera(mc,eva);return;}
@@ -649,22 +732,22 @@ public final class EvaConnectedActionReview
         if(ANSWER){answerR63(mc,eva);positionCamera(mc,eva);return;}
         if(STOMP){stompR63(mc,eva);positionCamera(mc,eva);return;}
         int t=tick+TOUR_START;
-        boolean move=CLIMB?t>=40&&t<104||t>=134&&t<166||t>=222&&t<236
+        boolean move=PERCH_R66?t>=40&&!perchStopR66(eva):BUILDING_R66?t>=40&&t<130||t>=200&&t<360:CLIMB?t>=40&&t<104||t>=134&&t<166||t>=222&&t<236
                 :t>=40&&t<Math.max(140,DASH_END+10)||t>=360&&t<420||t>=500&&t<580||t>=720&&t<800
                 ||t>=840&&t<900||t>=1000&&t<1060||t>=1270&&t<1330||t>=1470&&t<1530;
         mc.options.keyUp.setDown(move);mc.player.input.up=move;mc.player.input.forwardImpulse=move?1:0;mc.player.zza=move?1:0;mc.player.xxa=0;
         // Turn about between the bare-hand and rifle parts so the long walk
         // stays inside the open review ground, then back for the knife.
         // (A tour started part-way has room ahead and does not turn.)
-        mc.player.setYRot(TOUR_START==0&&t>=610&&t<1085?180:0);mc.player.setXRot(0);
+        mc.player.setYRot(BUILDING_R66?(t<150?-9:0):TOUR_START==0&&t>=610&&t<1085?180:0);mc.player.setXRot(0);
         // The ledge check walks onto the step, as a pilot usually does.
-        if(tourAt(70-DASH_LEAD)&&!CLIMB)send(ServerboundEvaControlPacket.ACTION_SPRINT_START);
+        if(tourAt(70-DASH_LEAD)&&!CLIMB&&!BUILDING_R66&&!PERCH_R66)send(ServerboundEvaControlPacket.ACTION_SPRINT_START);
         if(tourAt(20)&&DASH_WEAPON!=null)mc.player.connection.sendCommand(ARM+DASH_WEAPON);
         // Optional checks: a full sprint over the run, and kerbs on the walk.
         // The client re-syncs held sprint and dash to the real keys, so hold them.
         int sprintEnd=DASH?DASH_END:110;
         if(DASH)com.projectseele.client.Keybinds.EVA_DASH.setDown(t>=98-DASH_LEAD&&t<sprintEnd);
-        mc.options.keySprint.setDown(!CLIMB&&t>=70-DASH_LEAD&&t<sprintEnd);
+        mc.options.keySprint.setDown(!CLIMB&&!BUILDING_R66&&!PERCH_R66&&t>=70-DASH_LEAD&&t<sprintEnd);
         int x=lane(eva);
         if(STEPS&&at(1))
         {
@@ -682,6 +765,45 @@ public final class EvaConnectedActionReview
             for(int z=-13;z<=14;z+=10)mc.player.connection.sendCommand("fill "+(x-24)+" -10 "+z+" "+(x+24)+" 43 "+Math.min(14,z+9)+block);
         }
         if(CLIMB)mc.options.keyJump.setDown(t>=100&&t<104||t>=166&&t<170);
+        if(PERCH_R66&&(at(1)||at(TOUR_END-2)))
+        {
+            if(at(1))perchStartR66=eva.getZ();
+            int z0=(int)Math.floor(perchStartR66),y0=(int)Math.floor(eva.getY());
+            mc.player.connection.sendCommand("fill "+(x-24)+" "+y0+" "+(z0+PERCH_NEAR)+" "+(x+24)+" "+(y0+19)+" "+(z0+PERCH_FAR)+(at(1)?" minecraft:stone":" minecraft:air"));
+        }
+        if(PERCH_R66&&t>=40&&t%5==0&&!Double.isNaN(perchStartR66))
+            com.projectseele.ProjectSeele.LOGGER.info("R66PERCHTOUR t {} z {} (far edge at {}) y {} ground {} input {}",t,
+                    String.format(java.util.Locale.ROOT,"%.2f",eva.getZ()),(int)Math.floor(perchStartR66)+PERCH_FAR+1,
+                    String.format(java.util.Locale.ROOT,"%.2f",eva.getY()),eva.onGround(),move);
+        if(BUILDING_R66&&(at(1)||at(TOUR_END-2)))
+        {
+            String block=at(1)?" minecraft:stone":" minecraft:air";
+            // The building: from a block past the box's left side (lane + 8.5) outward, 22 high, along the walk.
+            mc.player.connection.sendCommand("fill "+(x+10)+" -60 -100 "+(x+24)+" -43 -30"+block);
+            // Further on across the lane: a kerb 2 high, a step 10 high (the body's whole step) and on it a ledge 12 higher.
+            mc.player.connection.sendCommand("fill "+(x-24)+" -60 -20 "+(x+24)+" -59 -17"+block);
+            mc.player.connection.sendCommand("fill "+(x-24)+" -60 6 "+(x+24)+" -51 40"+block);
+            mc.player.connection.sendCommand("fill "+(x-24)+" -50 18 "+(x+24)+" -39 40"+block);
+            if(at(1))for(String tree:new String[]{"oak "+(x-2)+" -60 -70","fancy_oak "+(x+3)+" -60 -55","oak "+(x-6)+" -60 -45","fancy_oak "+(x+1)+" -60 -32"})
+            {
+                String[] parts=tree.split(" ");
+                mc.player.connection.sendCommand("place feature minecraft:"+parts[0]+" "+parts[1]+" "+parts[2]+" "+parts[3]);
+            }
+            // In two halves along the walk: a fill takes at most 32768 blocks, and the whole wood is 45384.
+            else for(String tag:new String[]{"logs","leaves"})for(String z:new String[]{" -80 "," -50 "})
+                mc.player.connection.sendCommand("fill "+(x-14)+" -60"+z+(x+9)+" -30 "+(z.equals(" -80 ")?-51:-20)+" minecraft:air replace #minecraft:"+tag);
+        }
+        if(BUILDING_R66&&t>=40&&t%5==0)
+        {
+            // Stopped against the ledge on the step (its feet on the step, no headway in five ticks): Space, once.
+            if(buildingJumpR66<0&&t>=200&&move&&eva.getY()>-50.5&&eva.getY()<-49.5&&!Double.isNaN(buildingZR66)&&Math.abs(eva.getZ()-buildingZR66)<.3)
+                buildingJumpR66=t;
+            buildingZR66=eva.getZ();
+            com.projectseele.ProjectSeele.LOGGER.info("R66BUILDINGTOUR t {} z {} y {} ground {} input {} step {} climb {}",t,
+                    String.format(java.util.Locale.ROOT,"%.2f",eva.getZ()),String.format(java.util.Locale.ROOT,"%.2f",eva.getY()),eva.onGround(),move,
+                    String.format(java.util.Locale.ROOT,"%.1f",eva.getStepHeight()),com.projectseele.entity.EvaFieldActionsR45.active(eva));
+        }
+        if(BUILDING_R66)mc.options.keyJump.setDown(buildingJumpR66>=0&&t>=buildingJumpR66&&t<buildingJumpR66+3);
         // A plain jump, then one with the hammer and one with the kick.
         if(JUMP)mc.options.keyJump.setDown(t>=50&&t<53||t>=100&&t<103||t>=150&&t<153);
         // The jump leaves the ground after its squat (seven ticks).
@@ -694,11 +816,11 @@ public final class EvaConnectedActionReview
         }
         if(WEAPONS)weaponsR57(mc,tick);
         if(tourAt(sprintEnd))send(ServerboundEvaControlPacket.ACTION_SPRINT_STOP);
-        if(!CLIMB&&(tourAt(170)||tourAt(182)||!COMBO&&(tourAt(194)||tourAt(206))))send(ServerboundEvaControlPacket.ACTION_MELEE);
-        if(!CLIMB&&tourAt(240))send(ServerboundEvaControlPacket.ACTION_SMASH);
+        if(!CLIMB&&!BUILDING_R66&&!PERCH_R66&&(tourAt(170)||tourAt(182)||!COMBO&&(tourAt(194)||tourAt(206))))send(ServerboundEvaControlPacket.ACTION_MELEE);
+        if(!CLIMB&&!BUILDING_R66&&!PERCH_R66&&tourAt(240))send(ServerboundEvaControlPacket.ACTION_SMASH);
         // Optional chain check: the heavy pressed during the punch string.
         if(COMBO&&tourAt(193))send(ServerboundEvaControlPacket.ACTION_SMASH);
-        if(!CLIMB&&tourAt(290))send(ServerboundEvaControlPacket.ACTION_STOMP);
+        if(!CLIMB&&!BUILDING_R66&&!PERCH_R66&&tourAt(290))send(ServerboundEvaControlPacket.ACTION_STOMP);
         // The last crouch is with the knife drawn, after the unit has stood all the way up from prone
         // (the tour used to end fifty ticks into that rise). Runs that end at 1600 never reach it.
         if(tourAt(340)||tourAt(820)||tourAt(1650))send(ServerboundEvaControlPacket.ACTION_CROUCH_START);
@@ -797,6 +919,32 @@ public final class EvaConnectedActionReview
      * tourEnd=340 for a run (460 for a walk). The log carries R64STEEP lines: when it reached the top, when it
      * was dropped.
      */
+    private static void wallR66(Minecraft mc,EvaUnit01Entity eva,int x)
+    {
+        int t=tick;
+        if(at(1))wallZR66=eva.getZ();
+        int z0=(int)Math.floor(wallZR66);
+        if(at(1)||at(TOUR_END-2))
+        {
+            // The street's inside is x-10 to x+10: the unit's middle (x+0.5) is 10.5 from either wall.
+            String block=at(1)?" minecraft:glass":" minecraft:air";
+            for(int side:new int[]{-11,11})mc.player.connection.sendCommand("fill "+(x+side)+" -60 "+(z0-20)+" "+(x+side)+" 9 "+(z0+240)+block);
+        }
+        // Each weapon's part: armed at its start, walks from +40 to +70 (the turn back from the part before done,
+        // or it walks off askew toward a wall), faces the left-hand wall from +80 to +150.
+        String[] weapons={"fists","knife","lance","rifle","cannon"};
+        int part=Math.min(weapons.length-1,Math.max(0,(t-1)/180)),local=t-1-part*180;
+        if(local==0)mc.player.connection.sendCommand(ARM+weapons[part]);
+        boolean walk=local>=40&&local<70;
+        mc.options.keyUp.setDown(walk);mc.player.input.up=walk;mc.player.input.forwardImpulse=walk?1:0;mc.player.zza=walk?1:0;mc.player.xxa=0;
+        mc.options.keySprint.setDown(false);
+        mc.player.setYRot(local>=80&&local<150?-90:0);mc.player.setXRot(0);
+        if(part<=2&&(local==110||local==122||local==134))send(ServerboundEvaControlPacket.ACTION_MELEE);
+        if(t%5==0)com.projectseele.ProjectSeele.LOGGER.info("R66WALLTOUR t {} weapon {} local {} x {} z {} yaw {}",t,weapons[part],local,
+                String.format(java.util.Locale.ROOT,"%.2f",eva.getX()),String.format(java.util.Locale.ROOT,"%.2f",eva.getZ()),
+                String.format(java.util.Locale.ROOT,"%.0f",eva.getYRot()));
+    }
+
     private static final boolean STEEP_R64=Boolean.getBoolean("projectseele.tourSteepR64");
     private static final String STEEP_GAIT_R64=System.getProperty("projectseele.tourSteepGaitR64","run");
     private static final int STEEP_FOOT_R64=-60,STEEP_RISE_R64=130,STEEP_TOP_R64=40;
@@ -980,12 +1128,14 @@ public final class EvaConnectedActionReview
      */
     private static final boolean GAIT=Boolean.getBoolean("projectseele.tourGaitR64");
     private static final int GAIT_FAST_R64=Integer.getInteger("projectseele.tourGaitFastR64",30),GAIT_FAST_AT_R64=Integer.getInteger("projectseele.tourGaitFastAtR64",350);
+    /** -Dprojectseele.tourYawR66=<degrees>: the gait tour walks, runs and turns this much further round (to measure it in more than one facing). */
+    private static final float TOUR_YAW_R66=Float.parseFloat(System.getProperty("projectseele.tourYawR66","0"));
     private static void gaitR64(Minecraft mc)
     {
         int t=tick,at=GAIT_FAST_AT_R64;
         boolean walk=t>=30&&t<160,run=t>=200&&t<310,fast=t>=at&&t<at+GAIT_FAST_R64,move=walk||run||fast;
         mc.options.keyUp.setDown(move);mc.player.input.up=move;mc.player.input.forwardImpulse=move?1:0;mc.player.zza=move?1:0;mc.player.xxa=0;
-        mc.player.setYRot(t>=170&&t<320?180:at>350&&t>=320&&t<335?90:0);mc.player.setXRot(0);
+        mc.player.setYRot(TOUR_YAW_R66+(t>=170&&t<320?180:at>350&&t>=320&&t<335?90:0));mc.player.setXRot(0);
         // The client re-syncs held sprint and dash to the real keys, so hold them.
         mc.options.keySprint.setDown(run||fast);
         com.projectseele.client.Keybinds.EVA_DASH.setDown(t>=at+4&&t<at+GAIT_FAST_R64);
@@ -1361,19 +1511,31 @@ public final class EvaConnectedActionReview
      * two heavy presses 32 ticks apart (470, 502). A fresh target before each.
      */
     private static final boolean KNIFE_R64=Boolean.getBoolean("projectseele.tourKnifeR64");
+    /** -Dprojectseele.tourKnifeArmR66=sword (with tourUnit=unit02): the same presses with another weapon in hand. */
+    private static final String KNIFE_ARM_R66=System.getProperty("projectseele.tourKnifeArmR66","knife");
+    /** -Dprojectseele.tourKnifeAheadR66=a[,b,c,d,e]: how far ahead the still Sachiel stands (blocks), one figure for each of the five placements (the last repeats). */
+    private static final String[] KNIFE_AHEAD_R66=System.getProperty("projectseele.tourKnifeAheadR66","20").split(",");
+    private static double knifeAheadR66(int placement){return Double.parseDouble(KNIFE_AHEAD_R66[Math.min(placement,KNIFE_AHEAD_R66.length-1)].trim());}
     private static void knifeR64(Minecraft mc,EvaUnit01Entity eva)
     {
         mc.options.keyUp.setDown(false);mc.player.input.up=false;mc.player.input.forwardImpulse=0;mc.player.zza=0;mc.player.xxa=0;
         mc.player.setYRot(0);mc.player.setXRot(0);
-        if(at(6))mc.player.connection.sendCommand(ARM+"knife");
-        if(at(20)||at(120)||at(230)||at(340)||at(440))dummyR64(mc,eva,20,0);
+        if(at(6))mc.player.connection.sendCommand(ARM+KNIFE_ARM_R66);
+        // -Dprojectseele.tourCommandR66=<command>[;;<command>...]: sent once the weapon is in hand.
+        if(at(12))for(String command:System.getProperty("projectseele.tourCommandR66","").split(";;"))if(!command.isBlank())mc.player.connection.sendCommand(command.trim());
+        if(at(20)||at(120)||at(230)||at(340)||at(440))dummyR64(mc,eva,knifeAheadR66(tick<100?0:tick<200?1:tick<300?2:tick<400?3:4),0);
         if(at(60))lightR64();
         if(at(150)||at(160))lightR64();
         if(at(260)||at(270))lightR64();
         if(at(282))heavyR64();
-        if(at(370))heavyR64();
+        // -Dprojectseele.tourKnifeStringR66=true: the fourth placement takes three light presses in a string
+        // (thirteen ticks apart) instead of its heavy one.
+        if(Boolean.getBoolean("projectseele.tourKnifeStringR66")){if(at(370)||at(383)||at(396))lightR64();}
+        else if(at(370))heavyR64();
         if(at(470)||at(502))heavyR64();
         if(at(TOUR_END-14))removeTargetR63(mc,"sachiel");
+        // -Dprojectseele.tourCommandEndR66=<command>[;;<command>...]: sent as the tour ends (to clear what the first ones placed).
+        if(at(TOUR_END-12))for(String command:System.getProperty("projectseele.tourCommandEndR66","").split(";;"))if(!command.isBlank())mc.player.connection.sendCommand(command.trim());
         if(at(TOUR_END-10))mc.player.connection.sendCommand(ARM+"fists");
     }
 
@@ -1758,7 +1920,7 @@ public final class EvaConnectedActionReview
             camera.setInvisible(true);
             camera.setNoGravity(true);
         }
-        Vec3 target = eva.position().add(0, Double.parseDouble(System.getProperty("projectseele.reviewAimY","28")), 0);
+        Vec3 target = eva.position().add(Double.parseDouble(System.getProperty("projectseele.reviewAimX","0")), Double.parseDouble(System.getProperty("projectseele.reviewAimY","28")), Double.parseDouble(System.getProperty("projectseele.reviewAimZ","0")));
         Vec3 position = eva.position().add(RIFLE && eva.getUnitVariant() == 0 ? -60 : Double.parseDouble(System.getProperty("projectseele.reviewCamX","60")), Double.parseDouble(System.getProperty("projectseele.reviewCamY","32")), Double.parseDouble(System.getProperty("projectseele.reviewCamZ","48")));
         if ((FX || ATF) && camPos != null) { position = camPos; target = camAim; }
         // Close follow of the fists: -Dprojectseele.reviewTrackHand=<distance>.
@@ -1839,6 +2001,14 @@ public final class EvaConnectedActionReview
         JsonArray position = new JsonArray();
         position.add(drawn.x); position.add(drawn.y); position.add(drawn.z);
         row.add("drawnPosition", position);
+        if (PILOT_VIEW_R63)
+        {
+            // R66 (review): where the pilot's camera stands and looks at this frame, for how evenly it follows its Unit.
+            var view = Minecraft.getInstance().gameRenderer.getMainCamera();
+            JsonArray seen = new JsonArray();
+            seen.add(view.getPosition().x); seen.add(view.getPosition().y); seen.add(view.getPosition().z); seen.add(view.getXRot()); seen.add(view.getYRot());
+            row.add("camera", seen);
+        }
         // How far below its entity the body is drawn this frame (zero or negative), and the entity at this frame.
         row.addProperty("stepOffset", com.projectseele.client.EvaStepSmoothingR57.offset(eva, partialTick));
         row.addProperty("entityY", eva.getPosition(partialTick).y);

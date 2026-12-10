@@ -1,0 +1,2085 @@
+{
+  "moments": {
+    "engage": {
+      "player": [
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.engage.player.0"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.engage.player.1"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.engage.player.2"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.engage.player.3"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.engage.player.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.engage.player.5"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.engage.player.6"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.shinji.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.shinji.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.shinji.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.shinji.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.shinji.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.shinji.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.engage.shinji.6"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.engage.shinji.7"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.engage.shinji.8"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.engage.shinji.9"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.rei.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.rei.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.rei.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.rei.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.rei.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.rei.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.engage.rei.6"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.engage.rei.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.engage.rei.8"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.engage.rei.9",
+          "power": "external"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.asuka.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.asuka.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.asuka.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.asuka.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.engage.asuka.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.engage.asuka.5"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.engage.asuka.6"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.engage.asuka.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.engage.asuka.8"
+        }
+      ]
+    },
+    "first_hit": {
+      "player": [
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.first_hit.player.0"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.first_hit.player.1"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.first_hit.player.2"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.first_hit.player.3"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.first_hit.player.4"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.first_hit.player.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "radio.projectseele.combat.hit"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.shinji.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.shinji.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.shinji.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.shinji.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.shinji.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.shinji.5"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.first_hit.shinji.6"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.first_hit.shinji.7"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.first_hit.shinji.8"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.first_hit.shinji.9"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.rei.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.rei.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.rei.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.rei.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.rei.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.first_hit.rei.5"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.first_hit.rei.6"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.first_hit.rei.7"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.asuka.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.asuka.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.asuka.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.asuka.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.first_hit.asuka.4"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.first_hit.asuka.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.first_hit.asuka.6"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.first_hit.asuka.7"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.first_hit.asuka.8"
+        }
+      ]
+    },
+    "field_broken": {
+      "player": [
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.field_broken.player.0"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.field_broken.player.1"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.field_broken.player.2"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.field_broken.player.3"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.field_broken.player.4"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.field_broken.player.5",
+          "power": "external"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.shinji.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.shinji.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.shinji.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.shinji.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.shinji.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.shinji.5"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.field_broken.shinji.6"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.field_broken.shinji.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.field_broken.shinji.8"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.field_broken.shinji.9"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.rei.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.rei.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.rei.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.rei.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.rei.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.field_broken.rei.5"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.field_broken.rei.6"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.field_broken.rei.7"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.field_broken.rei.8",
+          "power": "external"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.asuka.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.asuka.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.asuka.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.asuka.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.field_broken.asuka.4"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.field_broken.asuka.5"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.field_broken.asuka.6"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.field_broken.asuka.7"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.field_broken.asuka.8"
+        }
+      ]
+    },
+    "hit_taken": {
+      "player": [
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.hit_taken.player.0"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.hit_taken.player.1"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.hit_taken.player.2"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.hit_taken.player.3"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.hit_taken.player.4"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.hit_taken.player.5"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.hit_taken.player.6",
+          "power": "external"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "radio.projectseele.monitor.impact"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.shinji.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.shinji.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.shinji.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.shinji.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.shinji.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.shinji.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.hit_taken.shinji.6"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.hit_taken.shinji.7"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.hit_taken.shinji.8"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.hit_taken.shinji.9"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.rei.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.rei.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.rei.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.rei.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.rei.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.hit_taken.rei.5"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.hit_taken.rei.6"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.hit_taken.rei.7"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.hit_taken.rei.8",
+          "power": "external"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.asuka.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.asuka.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.asuka.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.asuka.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.asuka.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.hit_taken.asuka.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.hit_taken.asuka.6"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.hit_taken.asuka.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.hit_taken.asuka.8"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.hit_taken.asuka.9"
+        }
+      ]
+    },
+    "heavy_damage": {
+      "player": [
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.heavy_damage.player.0"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.heavy_damage.player.1"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.heavy_damage.player.2"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.heavy_damage.player.3"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.heavy_damage.player.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.heavy_damage.player.5"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.heavy_damage.player.6"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "radio.projectseele.monitor.damage_critical"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.shinji.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.shinji.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.shinji.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.shinji.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.shinji.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.shinji.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.heavy_damage.shinji.6"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.heavy_damage.shinji.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.heavy_damage.shinji.8"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.heavy_damage.shinji.9"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.rei.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.rei.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.rei.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.rei.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.rei.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.rei.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.heavy_damage.rei.6"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.heavy_damage.rei.7"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.heavy_damage.rei.8"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.heavy_damage.rei.9"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.heavy_damage.rei.10"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.asuka.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.asuka.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.asuka.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.asuka.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.asuka.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.heavy_damage.asuka.5"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.heavy_damage.asuka.6"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.heavy_damage.asuka.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.heavy_damage.asuka.8"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.heavy_damage.asuka.9"
+        }
+      ]
+    },
+    "power_low": {
+      "player": [
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.power_low.player.0"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.power_low.player.1"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.power_low.player.2"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.power_low.player.3"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.power_low.player.4"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.power_low.player.5"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.shinji.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.shinji.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.shinji.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.shinji.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.shinji.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.shinji.5"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.power_low.shinji.6"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.power_low.shinji.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.power_low.shinji.8"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.power_low.shinji.9"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.rei.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.rei.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.rei.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.rei.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.rei.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.power_low.rei.5"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.power_low.rei.6"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.power_low.rei.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.power_low.rei.8"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.asuka.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.asuka.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.asuka.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.asuka.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.asuka.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_low.asuka.5"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.power_low.asuka.6"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.power_low.asuka.7"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.power_low.asuka.8"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.power_low.asuka.9"
+        }
+      ]
+    },
+    "core_exposed": {
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.shinji.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.shinji.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.shinji.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.shinji.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.shinji.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.shinji.5"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.shinji.6"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.core_exposed.shinji.7"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.core_exposed.shinji.8"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.core_exposed.shinji.9"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.core_exposed.shinji.10"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.rei.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.rei.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.rei.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.rei.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.rei.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.core_exposed.rei.5"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.core_exposed.rei.6"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.core_exposed.rei.7"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.core_exposed.rei.8",
+          "power": "external"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.asuka.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.asuka.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.asuka.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.asuka.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.core_exposed.asuka.4"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.core_exposed.asuka.5"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.core_exposed.asuka.6"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.core_exposed.asuka.7"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.core_exposed.asuka.8"
+        }
+      ]
+    },
+    "target_down": {
+      "player": [
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.target_down.player.0"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.target_down.player.1"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.target_down.player.2"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.target_down.player.3"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.target_down.player.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.target_down.player.5"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.target_down.player.6"
+        },
+        {
+          "speaker": "misato",
+          "line": "radio.projectseele.combat.target_down"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.shinji.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.shinji.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.shinji.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.shinji.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.shinji.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.shinji.5"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.shinji.6"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.target_down.shinji.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.target_down.shinji.8"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.target_down.shinji.9"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.target_down.shinji.10"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.rei.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.rei.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.rei.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.rei.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.rei.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.target_down.rei.5"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.target_down.rei.6"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.target_down.rei.7"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.target_down.rei.8"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.asuka.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.asuka.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.asuka.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.asuka.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.asuka.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.target_down.asuka.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.target_down.asuka.6"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.target_down.asuka.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.target_down.asuka.8"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.target_down.asuka.9"
+        }
+      ]
+    },
+    "retreat": {
+      "player": [
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.retreat.player.0"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.retreat.player.1"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.retreat.player.2"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.retreat.player.3"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.retreat.player.4"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.retreat.player.5"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.retreat.player.6"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.shinji.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.shinji.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.shinji.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.shinji.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.shinji.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.shinji.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.retreat.shinji.6"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.retreat.shinji.7"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.retreat.shinji.8"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.retreat.shinji.9"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.rei.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.rei.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.rei.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.rei.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.rei.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.retreat.rei.5"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.retreat.rei.6"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.retreat.rei.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.retreat.rei.8"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.asuka.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.asuka.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.asuka.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.asuka.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.asuka.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.retreat.asuka.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.retreat.asuka.6"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.retreat.asuka.7"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.retreat.asuka.8"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.retreat.asuka.9"
+        }
+      ]
+    },
+    "ally_down": {
+      "player": [
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.ally_down.player.0"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.ally_down.player.1"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.ally_down.player.2"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.ally_down.player.3"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.ally_down.player.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.ally_down.player.5"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.shinji.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.shinji.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.shinji.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.shinji.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.shinji.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.shinji.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.ally_down.shinji.6"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.ally_down.shinji.7"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.ally_down.shinji.8"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.ally_down.shinji.9"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.rei.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.rei.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.rei.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.rei.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.rei.4"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.ally_down.rei.5"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.ally_down.rei.6"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.ally_down.rei.7"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.ally_down.rei.8"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.asuka.0"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.asuka.1"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.asuka.2"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.asuka.3"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.asuka.4"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.ally_down.asuka.5"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.ally_down.asuka.6"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.ally_down.asuka.7"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.ally_down.asuka.8"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.ally_down.asuka.9"
+        }
+      ]
+    },
+    "cable_cut": {
+      "player": [
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.cable_cut.player.0",
+          "power": "internal"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.cable_cut.player.1",
+          "power": "internal"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_cut.player.2",
+          "power": "internal"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.cable_cut.player.3",
+          "power": "internal"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.cable_cut.player.4",
+          "power": "internal"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_cut.player.5",
+          "power": "internal"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.shinji.0",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.shinji.1",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.shinji.2",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.shinji.3",
+          "power": "internal"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_cut.shinji.4",
+          "power": "internal"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.cable_cut.shinji.5",
+          "power": "internal"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.cable_cut.shinji.6",
+          "power": "internal"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.rei.0",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.rei.1",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.rei.2",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.rei.3",
+          "power": "internal"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_cut.rei.4",
+          "power": "internal"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.cable_cut.rei.5",
+          "power": "internal"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.cable_cut.rei.6",
+          "power": "internal"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.asuka.0",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.asuka.1",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.asuka.2",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_cut.asuka.3",
+          "power": "internal"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_cut.asuka.4",
+          "power": "internal"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.cable_cut.asuka.5",
+          "power": "internal"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.cable_cut.asuka.6",
+          "power": "internal"
+        }
+      ]
+    },
+    "cable_purged": {
+      "player": [
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.cable_purged.player.0",
+          "power": "internal"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.cable_purged.player.1",
+          "power": "internal"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.cable_purged.player.2",
+          "power": "internal"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.cable_purged.player.3",
+          "power": "internal"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_purged.player.4",
+          "power": "internal"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.shinji.0",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.shinji.1",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.shinji.2",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.shinji.3",
+          "power": "internal"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.cable_purged.shinji.4",
+          "power": "internal"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_purged.shinji.5",
+          "power": "internal"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.cable_purged.shinji.6",
+          "power": "internal"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.rei.0",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.rei.1",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.rei.2",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.rei.3",
+          "power": "internal"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.cable_purged.rei.4",
+          "power": "internal"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.cable_purged.rei.5",
+          "power": "internal"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_purged.rei.6",
+          "power": "internal"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.asuka.0",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.asuka.1",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.asuka.2",
+          "power": "internal"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_purged.asuka.3",
+          "power": "internal"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_purged.asuka.4",
+          "power": "internal"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.cable_purged.asuka.5",
+          "power": "internal"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.cable_purged.asuka.6",
+          "power": "internal"
+        }
+      ]
+    },
+    "power_restored": {
+      "player": [
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.power_restored.player.0",
+          "power": "external"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.power_restored.player.1",
+          "power": "external"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.power_restored.player.2",
+          "power": "external"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.power_restored.player.3",
+          "power": "external"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.power_restored.player.4",
+          "power": "external"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.shinji.0",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.shinji.1",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.shinji.2",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.shinji.3",
+          "power": "external"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.power_restored.shinji.4",
+          "power": "external"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.power_restored.shinji.5",
+          "power": "external"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.power_restored.shinji.6",
+          "power": "external"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.rei.0",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.rei.1",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.rei.2",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.rei.3",
+          "power": "external"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.power_restored.rei.4",
+          "power": "external"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.power_restored.rei.5",
+          "power": "external"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.power_restored.rei.6",
+          "power": "external"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.asuka.0",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.asuka.1",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.asuka.2",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.power_restored.asuka.3",
+          "power": "external"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.power_restored.asuka.4",
+          "power": "external"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.power_restored.asuka.5",
+          "power": "external"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.power_restored.asuka.6",
+          "power": "external"
+        }
+      ]
+    },
+    "cable_limit": {
+      "player": [
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.cable_limit.player.0",
+          "power": "external"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.cable_limit.player.1",
+          "power": "external"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.cable_limit.player.2",
+          "power": "external"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.cable_limit.player.3",
+          "power": "external"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_limit.player.4",
+          "power": "external"
+        }
+      ],
+      "shinji": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.shinji.0",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.shinji.1",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.shinji.2",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.shinji.3",
+          "power": "external"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.cable_limit.shinji.4",
+          "power": "external"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_limit.shinji.5",
+          "power": "external"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.cable_limit.shinji.6",
+          "power": "external"
+        }
+      ],
+      "rei": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.rei.0",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.rei.1",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.rei.2",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.rei.3",
+          "power": "external"
+        },
+        {
+          "speaker": "ritsuko",
+          "line": "combat.projectseele.cable_limit.rei.4",
+          "power": "external"
+        },
+        {
+          "speaker": "aoba",
+          "line": "combat.projectseele.cable_limit.rei.5",
+          "power": "external"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_limit.rei.6",
+          "power": "external"
+        }
+      ],
+      "asuka": [
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.asuka.0",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.asuka.1",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.asuka.2",
+          "power": "external"
+        },
+        {
+          "speaker": "pilot",
+          "line": "combat.projectseele.cable_limit.asuka.3",
+          "power": "external"
+        },
+        {
+          "speaker": "misato",
+          "line": "combat.projectseele.cable_limit.asuka.4",
+          "power": "external"
+        },
+        {
+          "speaker": "hyuga",
+          "line": "combat.projectseele.cable_limit.asuka.5",
+          "power": "external"
+        },
+        {
+          "speaker": "maya",
+          "line": "combat.projectseele.cable_limit.asuka.6",
+          "power": "external"
+        }
+      ]
+    }
+  }
+}

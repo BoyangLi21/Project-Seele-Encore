@@ -32,6 +32,8 @@ public final class StaffConversationScreen extends Screen
     private final Set<String> pageDenials=new LinkedHashSet<>();
     private int controlsScroll,controlsScrollMax;
     private boolean buildingControls;
+    /** R66: the talk topic asked last, kept lit so the reply below reads as its answer. */
+    private String askedTopic="";
 
     private StaffConversationScreen(ClientboundStaffConversationPacket view)
     {
@@ -115,9 +117,11 @@ public final class StaffConversationScreen extends Screen
                     {I18n.get("screen.projectseele.phone.entry_plug"), "plug"}, {I18n.get("screen.projectseele.phone.power_and_recovery"), "power"}, {I18n.get("screen.projectseele.phone.chat"), "chat"}};
             for (int i = 0; i < topics.length; i++)
             {
-                String request = "TOPIC:" + topics[i][1];
-                addButton(topics[i][0], x + 12 + (i % 3) * (column + 4), controlsY + ((deputy ? 1 : 0) + i / 3) * 22,
-                        column, () -> { if(request.equals("TOPIC:directions"))switchTab(3);send(request); }, "");
+                String topic = topics[i][1], request = "TOPIC:" + topic;
+                var button = addButton((topic.equals(askedTopic) ? "● " : "") + topics[i][0], x + 12 + (i % 3) * (column + 4),
+                        controlsY + ((deputy ? 1 : 0) + i / 3) * 22, column,
+                        () -> { askedTopic = topic; replyScroll = 0; if(topic.equals("directions"))switchTab(3); else rebuildWidgets(); send(request); }, "");
+                button.setTooltip(Tooltip.create(Component.literal(topics[i][0] + "\n" + I18n.get("screen.projectseele.phone.topic_hint." + topic))));
             }
 
         }
@@ -170,8 +174,7 @@ public final class StaffConversationScreen extends Screen
         else if(tab==10)
         {
             addButton(I18n.get("screen.projectseele.phone.deploy_nearest_rifle_silo"),x+12,controlsY,panelWidth-24,()->send("WEAPONS"),denial("weapons"));
-            addButton(I18n.get("screen.projectseele.phone.deploy_unit_00_shield_silo"),x+12,controlsY+22,panelWidth-24,()->send("WEAPONS:shield"),denial("weapons"));
-            addButton(I18n.get("screen.projectseele.phone.deploy_unit_02_sword_silo"),x+12,controlsY+44,panelWidth-24,()->send("WEAPONS:sword"),denial("weapons"));
+            addButton(I18n.get("screen.projectseele.phone.deploy_unit_02_sword_silo"),x+12,controlsY+22,panelWidth-24,()->send("WEAPONS:sword"),denial("weapons"));
         }
         else if(tab==2)
         {
@@ -307,7 +310,7 @@ public final class StaffConversationScreen extends Screen
     }
 
     /** An empty denial enables the control; otherwise it is greyed out and the denial says why. */
-    private void addButton(String title, int left, int top, int width, Runnable action, String denial)
+    private PhoneUiR54.Action addButton(String title, int left, int top, int width, Runnable action, String denial)
     {
         boolean selected=title.startsWith("● ");String label=selected?title.substring(2):title;
         var button = new PhoneUiR54.Action(left, top, width,20, label, action,PhoneUiR54.NERV,()->selected);
@@ -317,6 +320,7 @@ public final class StaffConversationScreen extends Screen
             controlRows.put(button,top);
             if(!denial.isEmpty())pageDenials.add(denial);
         }
+        return button;
     }
     private void addTab(String label,int target,int left,int width,Runnable action,String denial)
     {
@@ -393,7 +397,7 @@ public final class StaffConversationScreen extends Screen
     static String sortieRequest(String mission,int unit,boolean npc,String equipment)
     {
         String driver=npc?"npc":"human";
-        if(equipment.equals("special")&&(unit==0||unit==2))return "ARMEDSORTIE:"+unit+":"+driver;
+        if(equipment.equals("special")&&unit==2)return "ARMEDSORTIE:"+unit+":"+driver;
         return "CAMPAIGN:sortie:"+mission+":"+unit+":"+driver+":"+(equipment.equals("rifle")?"rifle":"melee");
     }
     private int parentTab()
@@ -507,13 +511,20 @@ public final class StaffConversationScreen extends Screen
         int bottom=controlsTop()-28;replyTop=y+99;
         PhoneUiR54.card(graphics,font,theme,x+8,y+78,panelWidth-16,bottom-(y+78)+4,
                 tab==2||tab==12?I18n.get("screen.projectseele.phone.mission_briefing"):I18n.get("screen.projectseele.phone.status_and_replies"),view.canCommand()?I18n.get("screen.projectseele.phone.command_access"):I18n.get("screen.projectseele.phone.talk_access"));
-        var transcript=new StringBuilder();
-        if(tab<2&&!view.units().isEmpty())transcript.append(I18n.get("screen.projectseele.phone.unit_status_n")).append(String.join("\n",view.units().stream().map(StaffConversationScreen::unitStatus).toList())).append("\n\n");
-        else if(tab==15&&view.participants().size()>unit)transcript.append(I18n.get("screen.projectseele.phone.current_formation_n")).append(participantText(view.participants().get(unit))).append("\n\n");
-        if(!view.order().isBlank())transcript.append(I18n.get("screen.projectseele.phone.current_orders_n")).append(view.order().equals("staff.projectseele.information_only") ? I18n.get(view.order(), denial(StaffAuthorityR25.COMMAND)) : orderText(view.order())).append("\n\n");
-        if(tab!=2&&tab!=12)transcript.append(I18n.get("screen.projectseele.phone.reply_n"));
-        transcript.append(StaffDialogueCatalogR24.replyComponent(view.reply()).getString());
-        replyScroll=PhoneUiR54.text(graphics,font,theme,transcript.toString(),x+16,replyTop,panelWidth-32,
+        // R66: on the talk pages the answer comes first; a status answer already lists the units, so the summary steps aside.
+        var transcript=Component.empty();
+        var reply=StaffDialogueCatalogR24.replyComponent(view.reply());
+        boolean talk=rootTab()==0,statusAnswer=view.reply().contains("ops.projectseele.phone_topic.status.");
+        if(talk)section(transcript,theme,"screen.projectseele.phone.reply_n",reply);
+        if(tab<2&&!view.units().isEmpty()&&!(talk&&statusAnswer))section(transcript,theme,"screen.projectseele.phone.unit_status_n",Component.literal(String.join("\n",view.units().stream().map(StaffConversationScreen::unitStatus).toList())));
+        else if(tab==15&&view.participants().size()>unit)section(transcript,theme,"screen.projectseele.phone.current_formation_n",Component.literal(participantText(view.participants().get(unit))));
+        if(!view.order().isBlank())section(transcript,theme,"screen.projectseele.phone.current_orders_n",Component.literal(view.order().equals("staff.projectseele.information_only") ? I18n.get(view.order(), denial(StaffAuthorityR25.COMMAND)) : orderText(view.order())));
+        if(!talk)
+        {
+            if(tab!=2&&tab!=12)section(transcript,theme,"screen.projectseele.phone.reply_n",reply);
+            else{if(!transcript.getSiblings().isEmpty())transcript.append("\n\n");transcript.append(reply);}
+        }
+        replyScroll=PhoneUiR54.text(graphics,font,theme,transcript,x+16,replyTop,panelWidth-32,
                 Math.max(0,bottom-replyTop),replyScroll);
         String section=switch(tab){case 0->I18n.get("screen.projectseele.phone.topics");case 1->I18n.get("screen.projectseele.phone.command_groups");case 2->I18n.get("screen.projectseele.phone.operations");case 3->I18n.get("screen.projectseele.phone.walking_directions");case 4->I18n.get("screen.projectseele.phone.contacts");case 5->I18n.get("screen.projectseele.phone.raise_or_lower_city");case 6->I18n.get("screen.projectseele.phone.transport_destination_x_y_z");case 7->I18n.get("screen.projectseele.phone.city_coordination_file");case 8->I18n.get("screen.projectseele.phone.prep_and_launch");case 9->I18n.get("screen.projectseele.phone.assign_pilots");case 10->I18n.get("screen.projectseele.phone.weapons_and_silos");case 12->I18n.get("screen.projectseele.phone.mission_and_sortie_crew");case 13->I18n.get("screen.projectseele.phone.read_and_share_records");case 14->I18n.get("screen.projectseele.phone.city_power_and_retesting");case 15->I18n.get("screen.projectseele.phone.units_and_confirmation");default->I18n.get("screen.projectseele.phone.actions");};
         String meta=pageDenials.isEmpty()?"":pageDenials.size()==1?I18n.get("screen.projectseele.phone.disabled")+pageDenials.iterator().next():I18n.get("screen.projectseele.phone.hover_over_a_disabled_action_for_details");
@@ -525,6 +536,13 @@ public final class StaffConversationScreen extends Screen
         graphics.fill(x+12,y+panelHeight-34,x+panelWidth-12,y+panelHeight-33,theme.border());
         if(parentTab()<0)graphics.drawString(font,I18n.get("screen.projectseele.phone.message_or_command_enter_to_send_inline"),x+13,y+panelHeight-49,theme.muted(),false);
         super.render(graphics, mouseX, mouseY, partial);
+    }
+    /** A heading in the accent colour, its body, and a blank line before the next one. */
+    private static void section(net.minecraft.network.chat.MutableComponent transcript,PhoneUiR54.Theme theme,String heading,Component body)
+    {
+        if(!transcript.getSiblings().isEmpty())transcript.append("\n\n");
+        transcript.append(Component.literal(I18n.get(heading)).withStyle(style->style.withColor(theme.accent()&0xFFFFFF)));
+        transcript.append(body);
     }
     @Override public void onClose() { send("CLOSE"); super.onClose(); }
     @Override public void removed()

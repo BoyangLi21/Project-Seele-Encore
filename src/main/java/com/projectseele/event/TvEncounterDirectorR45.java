@@ -65,7 +65,7 @@ public final class TvEncounterDirectorR45
         if (!cannon.rangesReady(shooter, Math.max(site.separation(), site.attackRange())))
             return "原初号机远程火控仍在校准中。";
         if (!TvYashimaStationR52.atPlatformR52(shooter))
-            return "初号机请保持原炮击阵地。";
+            return "初号机，守住指定的狙击位置。";
         if (boss.effectiveBeamRangeR45() < boss.getBoundingBox().getCenter().distanceTo(shooter.getEyePosition()))
             return "原目标火控仍在校准中。";
         return "";

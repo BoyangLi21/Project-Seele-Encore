@@ -65,12 +65,9 @@ public final class NervLaunchFeedbackR53
         if(burst)
         {
             feedback.putLong("BurstAt",now);
-            // Exaggerated on purpose: twice the reach, plus a deep blast and a rolling rumble layered under the release.
-            FacilityRouteAudioR53.mechanical(level,eva,soundPoint,ModSounds.LAUNCH_ELECTRIC_BURST_R53.get(),24F,2F,.82F);
-            FacilityRouteAudioR53.mechanical(level,eva,soundPoint,ModSounds.FACILITY.get("facility_hydraulic_launch").get(),24F,2F,.85F);
-            FacilityRouteAudioR53.mechanical(level,eva,soundPoint,ModSounds.FACILITY.get("facility_catapult").get(),20F,1.6F,.8F);
-            FacilityRouteAudioR53.mechanical(level,eva,soundPoint,net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,24F,2F,.55F);
-            FacilityRouteAudioR53.mechanical(level,eva,soundPoint,net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,24F,1.5F,.7F);
+            // R66: the owner's catapult cue alone (it replaced the electric burst, hydraulic launch, catapult, blast and thunder layers).
+            LaunchAudioR66.play(LaunchAudioR66.Cue.CATAPULT,level,eva,soundPoint,ownerData,task);
+            PlugCommsR66.event(eva,"launch");
         }
         // A single startup cloud remained behind the accelerating 60 m body.
         // Emit a short continuous pressure release at the measured moving heads,
@@ -88,7 +85,8 @@ public final class NervLaunchFeedbackR53
             return;
         }
         double strength = Math.min(1, speedMps / 100D);
-        if(now-feedback.getLong("LastFriction")>=14)
+        // R66: once the rush has begun the Unit is leaving the shaft, and the rush is its sound.
+        if(now-feedback.getLong("LastFriction")>=14&&!LaunchAudioR66.leftShaft(ownerData,task))
         {
             feedback.putLong("LastFriction",now);
             FacilityRouteAudioR53.mechanical(level,eva,soundPoint,ModSounds.LAUNCH_RAIL_FRICTION_R53.get(),

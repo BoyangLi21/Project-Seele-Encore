@@ -217,6 +217,14 @@ public final class EvaHud
         {
             return;
         }
+        // R66: on the plug's display every readout here is one of its windows (PlugDisplayR66) and the aim is on
+        // the forward pane. Only the wall going dark in the emergency stays on the screen.
+        if (com.projectseele.client.cockpit.PlugDisplayR66.replacesOverlays(minecraft))
+        {
+            if (com.projectseele.client.cockpit.PilotBerserkViewR64.active(eva))
+                com.projectseele.client.cockpit.PilotBerserkViewR64.blackout(guiGraphics, eva, partialTick, width, height);
+            return;
+        }
 
         if (!eva.isExperimentalUnit())
         {
@@ -255,7 +263,7 @@ public final class EvaHud
         guiGraphics.fill(width - m - 2, height - m - cLen, width - m, height - m, frame);
 
         // --- top-centre: synchronization follows the live airframe ---
-        float time = (System.currentTimeMillis() % 600000L) / 1000.0F;
+        float time = (net.minecraft.Util.getMillis() % 600000L) / 1000.0F;
         float synchro = eva.getSynchronizationRatio(partialTick);
         ChatFormatting synchroColour = synchro < 25.0F ? ChatFormatting.RED
                 : synchro >= 50.0F ? ChatFormatting.GREEN : ChatFormatting.GOLD;
@@ -275,7 +283,14 @@ public final class EvaHud
                 ux, m + 6, 0xFFB8A48D);
 
         int powerTicks = eva.getPowerTicks();
-        int powerSeconds = Math.max(0, powerTicks / 20);
+        // R66: time left at the current drain; the cable's state when it was jettisoned or cut.
+        int powerSeconds = (int) eva.powerSecondsLeft();
+        String batteryKey = switch (eva.umbilicalStateR66())
+        {
+            case com.projectseele.entity.UmbilicalRulesR66.CUT -> "hud.projectseele.power_battery_cut";
+            case com.projectseele.entity.UmbilicalRulesR66.PURGED -> "hud.projectseele.power_battery_purged";
+            default -> "hud.projectseele.power_battery";
+        };
         Component powerStatus = eva.isBerserk() ? Component.translatable("hud.projectseele.plug.autonomous").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
                 : com.projectseele.entity.EvaShutdownR30.disabled(eva)?Component.translatable(com.projectseele.entity.EvaShutdownR30.wreck(eva)?"hud.projectseele.plug.wreck":com.projectseele.entity.EvaShutdownR30.mode(eva)==1?"hud.projectseele.plug.lock":"hud.projectseele.plug.empty").withStyle(ChatFormatting.RED):eva.isExperimentalUnit() ? Component.translatable("hud.projectseele.plug.reactor") : eva.isUmbilicalConnected()
                 ? (powerTicks < eva.getPowerCapacityTicks()
@@ -288,7 +303,7 @@ public final class EvaHud
                 : eva.isPowerDepleted()
                     ? Component.translatable("hud.projectseele.power_depleted")
                         .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
-                    : Component.translatable("hud.projectseele.power_battery",
+                    : Component.translatable(batteryKey,
                             String.format("%d:%02d", powerSeconds / 60, powerSeconds % 60))
                         .withStyle(powerSeconds <= 60
                                 ? ChatFormatting.RED : ChatFormatting.GOLD);

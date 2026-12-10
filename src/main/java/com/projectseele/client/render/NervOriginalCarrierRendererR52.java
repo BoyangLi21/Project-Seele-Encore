@@ -23,6 +23,7 @@ final class NervOriginalCarrierRendererR52 {
     boolean outlet=NervR50CarrierModeR53.launchDeckDropR53(root,0)!=0;
     poses.translate(0,NervR50CarrierModeR53.launchDeckDropR53(root,rise),0);
     CarrierAssemblyRendererR53.draw(poses,buffers,light,outlet?1:rise,outlet?NervR50CarrierModeR53.launchJawReleaseR53(rise):0,0,e.getUnitVariant(),mounting);
+    LaunchStreetExitRendererR66.rackCaution(poses,buffers,light,outlet?1:rise,outlet?NervR50CarrierModeR53.launchJawReleaseR53(rise):0,mounting,e.level().getGameTime());
    poses.popPose();if(!mounting.supportOnly())CarrierRearGuideRendererR53.drawMoving(e,partial,poses,buffers,light,root,rise);return;
   }
   if(parked)

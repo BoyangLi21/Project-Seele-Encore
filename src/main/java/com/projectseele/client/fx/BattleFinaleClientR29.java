@@ -27,6 +27,7 @@ public final class BattleFinaleClientR29
 {
     private record Blast(Vec3 point,long started) {}
     private static final List<Blast> BLASTS=new ArrayList<>();
+    private static final boolean OLD_FINALE=Boolean.getBoolean("projectseele.finaleR29");
     private static ClientLevel world;
     public static int received;
     public static void accept(ClientboundBattleFinalePacket p)
@@ -34,6 +35,14 @@ public final class BattleFinaleClientR29
         var mc=Minecraft.getInstance();if(mc.level==null)return;
         if(world!=mc.level){BLASTS.clear();world=mc.level;}
         Vec3 point=new Vec3(p.x(),p.y(),p.z());received++;
+        // R66 (owner 2026-12-04): a nuclear blast under a great cross, SachielFinaleFxR66. R29's own cloud, the small
+        // fireball and the 286-block cross it stood under are not drawn with it: -Dprojectseele.finaleR29=true keeps them.
+        if(!OLD_FINALE)
+        {
+            SachielFinaleFxR66.start(mc.level,point);
+            mc.level.playLocalSound(p.x(),p.y()+25,p.z(),com.projectseele.registry.ModSounds.SACHIEL_CROSS_FINALE.get(),SoundSource.HOSTILE,6F,1F,false);
+            return;
+        }
         if(BLASTS.size()>=4)BLASTS.remove(0);
         BLASTS.add(new Blast(point,mc.level.getGameTime()));
         ClientFxManager.addNukeFx(new ClientboundNukeFxPacket(p.x(),p.y()+12,p.z(),4.8F,false),false);

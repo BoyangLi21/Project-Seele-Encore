@@ -148,7 +148,7 @@ public final class PlugCannonSightR64
         if (muzzle == null || muzzle.distanceToSqr(packet.x1, packet.y1, packet.z1) > 100) return false;
         flash = 1; ghost = 1; shotAge = 0;
         ghostX = NOW.boreX; ghostY = NOW.boreY;
-        stayUntil = System.nanoTime() + (long) (STAY * 1e9);
+        stayUntil = net.minecraft.Util.getNanos() + (long) (STAY * 1e9);
         ventAt = tickClock + 3; fuseAt = tickClock + 26;
         return true;
     }
@@ -183,7 +183,7 @@ public final class PlugCannonSightR64
         LocalPlayer player = mc.player;
         EvaUnit01Entity eva = player == null ? null : EvaPilotResolver.controlTarget(player);
         boolean cannon = enabled() && eva != null && eva.getWeapon() == EvaUnit01Entity.WEAPON_CANNON && mc.options.getCameraType().isFirstPerson();
-        wanted = cannon && (ClientForgeEvents.isCannonScopeActive(eva) || System.nanoTime() < stayUntil);
+        wanted = cannon && (ClientForgeEvents.isCannonScopeActive(eva) || net.minecraft.Util.getNanos() < stayUntil);
         down = Mth.clamp(down + (wanted ? dt : -dt) / TRAVEL, 0, 1);
         flash *= (float) Math.exp(-dt / .16F);
         ghost = Math.max(0, ghost - dt / 2.4F);
@@ -718,7 +718,7 @@ public final class PlugCannonSightR64
         g.fill(rx, y, rx + 1, y + 3 * 11 - 2, fade(AMBER, see * .7F));
         y += 11;
         lamp(font, g, "pylon", told.pylons(), rx, y, see, !roomRight); y += 11;
-        lamp(font, g, "cable", told.umbilical(), rx, y, see, !roomRight); y += 13;
+        lamp(font, g, "cable", told.feed(), rx, y, see, !roomRight); y += 13;
         int age = serviceAge();
         if (told.beam() - age > 0) cell(font, g, "foe_open", String.format(Locale.ROOT, "%.1f s", (told.beam() - age) / 20F), fade(GREEN, see), rx, y, see, !roomRight);
         else if (told.targetCharge() - age > 0)
@@ -759,7 +759,7 @@ public final class PlugCannonSightR64
         float fuse = 1, barrel = 1;
         if (served)
         {
-            boolean powered = told.grid() == 3 && told.pylons() && told.umbilical();
+            boolean powered = told.grid() == 3 && told.pylons() && told.feed();
             int ticks = Math.min(120, told.service() + (powered ? serviceAge() : 0));
             fuse = told.reload() ? 1 : Mth.clamp(ticks / 100F, 0, 1);
             barrel = told.coolant() ? 1 : Mth.clamp(ticks / 120F, 0, 1);

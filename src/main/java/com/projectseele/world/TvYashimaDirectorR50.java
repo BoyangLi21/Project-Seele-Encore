@@ -31,6 +31,8 @@ import net.minecraft.world.level.storage.LevelResource;
 public final class TvYashimaDirectorR50
 {
     private static final TicketType<ChunkPos> TICKET=TicketType.create("tv_yashima_r50",Comparator.comparingLong(ChunkPos::toLong),100);
+    /** The position's grid switches. */
+    static final int GRID_LINES_R66=3;
     private record Controls(List<BlockPos> grid,List<BlockPos> pylons,List<BlockPos> coverPylons,List<BlockPos> supply,Map<Integer,BlockPos> recovery,BlockPos coolant,BlockPos reload,int drillStepTicks) {}
     /**
      * R65: the sockets a unit at the position takes its power from. The shield bearer (Unit-00) has sockets of its
@@ -114,6 +116,7 @@ public final class TvYashimaDirectorR50
                 for(int unit=0;unit<=1;unit++)rack.commissionTvMissionSupplyR50(unit,receipt);
                 if(rack.payloadR47()==EvaUnit01Entity.WEAPON_SHIELD_R45)
                 {
+                    TvMissionEquipmentR45.restockSummitShieldR66(rack);
                     var data=TvCampaignSavedData.get(level);var cover=TvSortiesR32.assignedUnit(level,data,0);
                     if(cover!=null&&TvSortiesR32.readyAssigned(level,data.sorties.get(0))&&TvMissionEquipmentR45.operational(cover)
                             &&rack.position().subtract(cover.position()).horizontalDistance()<=96
@@ -179,12 +182,11 @@ public final class TvYashimaDirectorR50
         if(state.shots>0&&(!state.coolantReady||!state.reloadReady))
         {
             var shooter=TvSortiesR32.assignedUnit(level,data,1);var gun=TvYashimaStationR52.gun(level);
-            boolean powered=plan.grid().stream().allMatch(p->pressed(level,p,true))
-                    &&plan.pylons().stream().allMatch(p->level.hasChunkAt(p)&&level.getBlockEntity(p) instanceof UmbilicalPylonBlockEntity);
+            boolean powered=gunPowerBlocker(level,plan).isEmpty();
             // Service the same installed cannon and its recorded cargo; never create ammunition or refill a rack.
+            // R66: on the position's own power, whatever the shooter's cable does.
             if(powered&&gun!=null&&gun.loadedR52()&&gun.readyR52()&&shooter!=null
-                    &&TvMissionEquipmentR45.fixedCannonAuthorizedR52(shooter,gun)
-                    &&shooter.isUmbilicalConnected()&&plan.pylons().contains(shooter.getUmbilicalAnchor()))
+                    &&TvMissionEquipmentR45.fixedCannonAuthorizedR52(shooter,gun))
             {
                 state.serviceTicksR53=Math.min(120,state.serviceTicksR53+elapsed);
                 if(state.serviceTicksR53>=100)state.reloadReady=true;
@@ -193,6 +195,25 @@ public final class TvYashimaDirectorR50
             }
         }
         if(changed)state.setDirty();
+    }
+    /**
+     * R66 (owner 2026-12-02, "eva的脐带电源应该和阳电子炮没什么关系才对"): what the gun's own power lacks, "" when it
+     * has it. The gun draws on the national grid through the position: its three switches closed and its sockets
+     * standing. The shooter's umbilical and battery are no part of it. Until 12-02 the shooter's cable also had to be
+     * in one of the gun's sockets, and the launch exit had already plugged Unit-01 into the exit socket 23 blocks from
+     * its landing, which a station never moves: the Unit stood at the gun on external power and the gun never charged.
+     */
+    static String gunPowerBlocker(int switchesClosed,int switches,boolean socketsStanding)
+    {
+        if(switchesClosed<switches)return "全国电网三路汇流尚未全部接通，请开启阵地实际供电开关。";
+        if(!socketsStanding)return "阵地实际供电插座离线，请检修线路。";
+        return "";
+    }
+    private static String gunPowerBlocker(ServerLevel level,Controls plan)
+    {
+        int closed=(int)plan.grid().stream().filter(p->pressed(level,p,true)).count();
+        boolean sockets=plan.pylons().stream().allMatch(p->level.hasChunkAt(p)&&level.getBlockEntity(p) instanceof UmbilicalPylonBlockEntity);
+        return gunPowerBlocker(closed,plan.grid().size(),sockets);
     }
     public static String cannonBlocker(EvaUnit01Entity eva)
     {
@@ -206,29 +227,34 @@ public final class TvYashimaDirectorR50
         var plan=controls(level);var state=TvYashimaSavedDataR50.get(level);
         if(plan==null||!state.matches(data))return "炮务设备与原作战绑定正在恢复。";
         if(!TvYashimaFirelineR53.ready(level,data))return "炮击线路正在加载实际地形，请稍候。";
-        if(plan.grid().stream().anyMatch(p->!pressed(level,p,true)))return "全国电网三路汇流尚未全部接通，请开启阵地实际供电开关。";
-        if(plan.pylons().stream().anyMatch(p->!level.hasChunkAt(p)||!(level.getBlockEntity(p) instanceof UmbilicalPylonBlockEntity)))
-            return "阵地实际供电插座离线，请检修线路。";
-        if(!eva.isUmbilicalConnected()||eva.getUmbilicalAnchor()==null||!plan.pylons().contains(eva.getUmbilicalAnchor()))
-            return "初号机尚未连接阵地实际外部电源，内置电池不能给屋岛炮充能。";
+        String power=gunPowerBlocker(level,plan);if(!power.isEmpty())return power;
         services(level,data,plan);
         if(!state.coolantReady)return "炮管自动冷却中，也可操作阵地冷却按钮。";
         if(!state.reloadReady)return "原炮装填机构运行中，也可操作阵地装填按钮。";
         return "";
     }
-    /** The regular reel connects to an actual installed local socket on arrival. */
-    public static BlockPos missionPowerAnchor(EvaUnit01Entity eva,BlockPos current,int range)
+    /**
+     * R66: the installed sockets of the Unit's own station (socketsR65) while the operation holds it within 90 blocks
+     * of its role position; empty otherwise. From anywhere there the pilot's plug key reaches them, so a cut at the
+     * position is mended by plugging in again (before R66 it locked the cannon until recovery).
+     */
+    public static List<BlockPos> stationSocketsR66(EvaUnit01Entity eva)
     {
-        if(!(eva.level() instanceof ServerLevel level)||!TvMissionEquipmentR45.operational(eva))return current;
+        if(!(eva.level() instanceof ServerLevel level)||!TvMissionEquipmentR45.operational(eva))return List.of();
         var data=TvCampaignSavedData.get(level);var site=TvEncounterSitesR45.site(level,"ramiel").orElse(null);var plan=controls(level);
         var role=site==null?null:eva.getUnitVariant()==0?site.cover():TvYashimaStationR52.operatorPositionR52(level);
         if(site==null||plan==null||!data.active.equals("ramiel")||data.targetDeathConfirmedR45
-                ||!java.util.Set.of("approach","combat").contains(data.phase)||eva.isUmbilicalSevered()
-                ||role==null||eva.position().distanceTo(role)>90)return current;
-        return socketsR65(eva.getUnitVariant(),plan.pylons(),plan.coverPylons()).stream().filter(p->level.hasChunkAt(p)&&level.getBlockEntity(p) instanceof UmbilicalPylonBlockEntity
-                &&eva.position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(p))<=(double)range*range)
-                .min(Comparator.comparingDouble(p->eva.position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(p)))).orElse(current);
+                ||!java.util.Set.of("approach","combat").contains(data.phase)
+                ||role==null||eva.position().distanceTo(role)>90)return List.of();
+        return socketsR65(eva.getUnitVariant(),plan.pylons(),plan.coverPylons()).stream()
+                .filter(p->level.hasChunkAt(p)&&level.getBlockEntity(p) instanceof UmbilicalPylonBlockEntity).toList();
     }
+    /** R66: the station plugs in the gunner once it takes the gun, every other Unit at its role position. */
+    static boolean stationAutoPlugR66(int unitVariant,boolean operatingGun){return unitVariant!=1||operatingGun;}
+    public static boolean stationAutoPlugR66(EvaUnit01Entity eva){return stationAutoPlugR66(eva.getUnitVariant(),eva.fixedCannonOperatingR52());}
+    /** R66: of a station's sockets the nearest free one. Asked only while unplugged: a plugged Unit is never moved. */
+    public static <T> T stationChoiceR66(List<T> sockets,java.util.function.Predicate<T> free,java.util.function.ToDoubleFunction<T> distanceSqr)
+    {return sockets.stream().filter(free).min(Comparator.comparingDouble(distanceSqr)).orElse(null);}
     public static void cannonFired(EvaUnit01Entity eva)
     {
         if(!(eva.level() instanceof ServerLevel level))return;
@@ -240,16 +266,17 @@ public final class TvYashimaDirectorR50
     }
     /**
      * R64: the power that reaches the gun, read for the shooter's sight (CannonSightSyncR64): how many of the three
-     * grid switches are closed, whether the sockets are all there (1 or 0), whether the Unit's cable is on one of
-     * them (1 or 0). Null where the position has no fixtures. Nothing is decided here.
+     * grid switches are closed, whether the sockets are all there (1 or 0), whether the gun's feed from them is live
+     * (1 or 0; R66: the gun's own, see gunPowerBlocker, no longer the shooter's cable). Null where the position has
+     * no fixtures. Nothing is decided here.
      */
     public static int[] powerR64(ServerLevel level,EvaUnit01Entity eva)
     {
         var plan=controls(level);if(plan==null)return null;
         int grid=(int)plan.grid().stream().filter(p->pressed(level,p,true)).count();
         boolean pylons=plan.pylons().stream().allMatch(p->level.hasChunkAt(p)&&level.getBlockEntity(p) instanceof UmbilicalPylonBlockEntity);
-        boolean cable=eva.isUmbilicalConnected()&&eva.getUmbilicalAnchor()!=null&&plan.pylons().contains(eva.getUmbilicalAnchor());
-        return new int[]{grid,pylons?1:0,cable?1:0};
+        boolean feed=gunPowerBlocker(grid,plan.grid().size(),pylons).isEmpty();
+        return new int[]{grid,pylons?1:0,feed?1:0};
     }
     /** The actual fixed emplacement requires both original units and their real equipment. */
     private static String firstFireLockBlocker(ServerLevel level,TvCampaignSavedData data,TvEncounterSitesR45.Site site,EvaUnit01Entity shooter)

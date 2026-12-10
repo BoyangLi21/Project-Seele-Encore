@@ -37,6 +37,9 @@ public class ZeruelEntity extends Monster implements Angel, SiegeAnchorAware, so
     @Override public float getAtField(){return atField;}
     private int armCooldown = 28;
     private int beamCooldown = 90;
+    /** The eye beam's explosion power; its blast box for the cable cuts reaches as far each way. */
+    private static final float EYE_BLAST = 10.0F;
+    private final AngelCableCutsR66 cableCuts = new AngelCableCutsR66("Zeruel");
     private BlockPos siegeBeacon;
 
     public ZeruelEntity(EntityType<? extends ZeruelEntity> type, Level level)
@@ -112,6 +115,8 @@ public class ZeruelEntity extends Monster implements Angel, SiegeAnchorAware, so
         Vec3 center = this.position().add(0.0D, 12.0D, 0.0D).add(forward.scale(15.0D));
         AABB zone = new AABB(center, center).inflate(18.0D, 10.0D, 18.0D);
         CombatFoleyR36.angelSwing(this,center,2.2F,.66F);
+        // R66 phase F: the sweep's zone cuts a plugged cable lying in it.
+        if(this.level() instanceof ServerLevel server)this.cableCuts.attack(server.getGameTime()).box(server,"arm sweep",zone);
         for (LivingEntity victim : com.projectseele.physics.CombatEntityQueryR44.overlap(this.level(),zone,
                 e -> e != this && (e instanceof EvaUnit01Entity || e instanceof Player)))
         {
@@ -143,7 +148,12 @@ public class ZeruelEntity extends Monster implements Angel, SiegeAnchorAware, so
         SeeleNetwork.CHANNEL.send(PacketDistributor.DIMENSION.with(server::dimension),
                 new ClientboundNukeFxPacket(impact.x, impact.y, impact.z, 2.2F, true));
         if(hit!=null)hit.getEntity().hurt(this.damageSources().mobAttack(this),125.0F);
-        server.explode(this, impact.x, impact.y, impact.z, 10.0F, ExplosionInteraction.MOB);
+        // Owner 2026-12-01: an Angel never breaks the map; the blast keeps everything but the blocks.
+        server.explode(this, impact.x, impact.y, impact.z, EYE_BLAST, ExplosionInteraction.NONE);
+        // R66 phase F: the beam's path and its blast cut a plugged cable they cross.
+        var cuts=this.cableCuts.attack(server.getGameTime());
+        cuts.beam(server,"eye beam",from,impact,AngelCableCutsR66.CANNON_BEAM_RADIUS);
+        cuts.box(server,"eye beam blast",AABB.ofSize(impact,EYE_BLAST*2,EYE_BLAST*2,EYE_BLAST*2));
     }
 
     @Override
@@ -182,7 +192,7 @@ public class ZeruelEntity extends Monster implements Angel, SiegeAnchorAware, so
                 CombatFoleyR36.fieldBroken(this,fieldBefore,this.atField);
                 if (this.level() instanceof ServerLevel server)
                 {
-                    AtFieldFX.ripple(server, this.getBoundingBox().getCenter(), eva.getForward());
+                    AtFieldFX.ripple(server, this, this.getBoundingBox().getCenter(), eva.getForward());
                 }
                 return true;
             }
@@ -203,5 +213,16 @@ public class ZeruelEntity extends Monster implements Angel, SiegeAnchorAware, so
             CrossExplosionFX.spawn(server, this.position(), 2.4F);
         }
         super.die(source);
+    }
+    /** R66: a giant standing dry is not read cell by cell for fluids each tick (FluidSectionPresenceR53.dry). */
+    @Override
+    protected boolean updateInWaterStateAndDoFluidPushing()
+    {
+        if(com.projectseele.physics.FluidSectionPresenceR53.dry(this.level(),this.getBoundingBox()))
+        {
+            this.fluidHeight.clear();this.forgeFluidTypeHeight.clear();this.wasTouchingWater=false;
+            return false;
+        }
+        return super.updateInWaterStateAndDoFluidPushing();
     }
 }

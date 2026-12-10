@@ -61,6 +61,9 @@ public class HybridAddonRenderer<T extends LivingEntity & GeoEntity> extends Ent
     {
         if(entity instanceof com.projectseele.entity.SachielEntity angel&&angel.isFirstBattleActive()
                 &&angel.firstBattleSignals().time(angel,partialTick)>=18.65F)return;
+        // R66 prologue: the actor shows as a dark shape against its own fire while the N2 smoke opens.
+        if(entity instanceof com.projectseele.entity.SachielEntity)
+            packedLight=com.projectseele.client.SachielPrologueClientR66.actorLight(entity,partialTick,packedLight);
         if (LocalVisualAssetFingerprint.isStrictMode()
                 && "mass_production_eva".equals(this.assetName))
         {
@@ -96,6 +99,8 @@ public class HybridAddonRenderer<T extends LivingEntity & GeoEntity> extends Ent
     public boolean shouldRender(T entity, Frustum frustum, double cameraX,
                                 double cameraY, double cameraZ)
     {
+        // R66 prologue: nothing of the actor (body or shadow) inside the N2 smoke while it is solid.
+        if(entity instanceof com.projectseele.entity.SachielEntity&&com.projectseele.client.SachielPrologueClientR66.hides(entity))return false;
         if(entity instanceof com.projectseele.entity.Angel&&entity.shouldRender(cameraX,cameraY,cameraZ))
             return frustum.isVisible(entity.getBoundingBox().inflate(42,8,42));
         if (entity instanceof MassProductionEvaEntity

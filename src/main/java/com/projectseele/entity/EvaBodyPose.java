@@ -163,6 +163,25 @@ public final class EvaBodyPose
                         combatClips.put(variant,Map.copyOf(merged));
                     }
                 }
+                // R66: the Lance of Longinus' own stance, gaits and strikes (EvaLanceHoldR66), made from licensed
+                // captures: a private asset, never in the repository. Without it the lance is held as before.
+                if(variant<=2)try(var stream=EvaBodyPose.class.getResourceAsStream("/assets/projectseele/motion/"+EvaLanceHoldR66.FILE))
+                {
+                    if(stream!=null)
+                    {
+                        var file=JsonParser.parseReader(new java.io.InputStreamReader(stream,java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                        var merged=new HashMap<>(combatClips.getOrDefault(variant,Map.of()));
+                        var held=readCombatClipsR31(file,names);
+                        merged.putAll(held);
+                        combatClips.put(variant,Map.copyOf(merged));
+                        if(variant==1)
+                        {
+                            EvaLanceHoldR66.load(file);
+                            com.projectseele.ProjectSeele.LOGGER.info("Private lance hold clips loaded: {}",new java.util.TreeSet<>(held.keySet()));
+                        }
+                    }
+                    else if(variant==1)EvaLanceHoldR66.load(null);
+                }
                 if(variant<=2)
                 {
                     overlayClipR59(combatClips,variant,"rifle_stance","rifle_stance","eva_rifle_legs_r59.json");
@@ -354,6 +373,21 @@ public final class EvaBodyPose
         return Map.copyOf(result);
     }
     public static boolean combatCaptureReadyR31(EvaUnit01Entity e,String clip)
+    {if(data==null)reload();return data.combatClips().getOrDefault(rigKey(e),Map.of()).containsKey(clip);}
+    /**
+     * The lance's stance (EvaLanceHoldR66) on this Unit's rig, as it breathes now; null without its clips. For the
+     * draw out of Lilith, which ends in it while {@link #sample} still returns the draw.
+     */
+    public static Sample lanceStanceR66(EvaUnit01Entity entity,float partial)
+    {
+        if(data==null)reload();Data d=data;int variant=rigKey(entity);
+        var clips=d.combatClips().get(variant);
+        if(clips==null||!clips.containsKey(EvaLanceHoldR66.STANCE))return null;
+        double clock=((double)entity.level().getGameTime()+partial)/20.0;
+        return clip(d,variant,EvaLanceHoldR66.STANCE,(float)((clock/clips.get(EvaLanceHoldR66.STANCE).duration())%1.0));
+    }
+    /** Whether this Unit's rig has a clip by this name (EvaLanceHoldR66). */
+    public static boolean hasCombatClip(EvaUnit01Entity e,String clip)
     {if(data==null)reload();return data.combatClips().getOrDefault(rigKey(e),Map.of()).containsKey(clip);}
     public static List<net.minecraft.world.phys.AABB> carrierHulls(EvaUnit01Entity eva)
     {if(data==null)reload();return data.carrierHulls().getOrDefault(rigKey(eva),List.of());}
@@ -566,8 +600,20 @@ public final class EvaBodyPose
         var p=new Matrix4f(EvaRifleKinematics.world(eva,partial)).mul(body.matrix("head")).transformPosition(eyePoint(eva));return new net.minecraft.world.phys.Vec3(p.x,p.y,p.z);
     }
     private static Sample ordinaryClipBaseR52(Data d,int variant,float phase,float idlePhase,float move,float run,float crouch,float prone,float stance,float dash,boolean rifle,boolean rests)
+    {return ordinaryClipBaseR52(d,variant,phase,idlePhase,move,run,crouch,prone,stance,dash,rifle,rests,false,0,0);}
+
+    /**
+     * {@code lance}: the Unit holds the Lance of Longinus by its own clips (EvaLanceHoldR66): it stands in the
+     * lance's stance and walks and runs in the lance's gaits. {@code clock}: seconds, for that stance's own loop.
+     * {@code back}: how far the travel is walked backward (0 to 1).
+     */
+    private static Sample ordinaryClipBaseR52(Data d,int variant,float phase,float idlePhase,float move,float run,float crouch,float prone,float stance,float dash,boolean rifle,boolean rests,boolean lance,double clock,float back)
     {
-        var gait=mix(clip(d,variant,"walk",phase),clip(d,variant,"run",phase),run);
+        var gait=lance?mix(clip(d,variant,EvaLanceHoldR66.WALK,phase),clip(d,variant,EvaLanceHoldR66.RUN,phase),run)
+                :mix(clip(d,variant,"walk",phase),clip(d,variant,"run",phase),run);
+        // Backward the gait's phase runs down (EvaUnit01Entity). The lance has a walk backward of its own, laid in
+        // the file so that read the other way round its feet are down when the forward walk's are.
+        if(lance&&back>.001F)gait=mix(gait,clip(d,variant,EvaLanceHoldR66.BACK,1-phase),EvaPoseBlendR51.smooth(back)*(1-run));
 
         if(dash>0&&d.combatClips().getOrDefault(variant,Map.of()).containsKey("dash_run"))
             gait=mix(gait,clip(d,variant,"dash_run",phase),dash);
@@ -584,7 +630,9 @@ public final class EvaBodyPose
             float standing=1-Mth.clamp(stance,0,1);standing=standing*standing*(3-2*standing)*(1-move);
             if(standing>0)
             {
-                var idle=clip(d,variant,"idle",idlePhase);var reference=clip(d,variant,stanceClip,0);
+                var idle=lance?clip(d,variant,EvaLanceHoldR66.STANCE,(float)((clock/d.combatClips().get(variant).get(EvaLanceHoldR66.STANCE).duration())%1.0))
+                        :clip(d,variant,"idle",idlePhase);
+                var reference=clip(d,variant,stanceClip,0);
                 for(String name:body.rig.keySet())
                 {
                     var delta=new Quaternionf(idle.rotations.get(name)).mul(new Quaternionf(reference.rotations.get(name)).invert());
@@ -654,10 +702,63 @@ public final class EvaBodyPose
         EvaProneArmSupportR53.apply(variant,body,input.stance,input.terrain);return body;
     }
     public static Sample ordinaryReleaseTargetR52(EvaUnit01Entity e,float partial){return ordinaryReleaseTargetR52(e,ordinaryReleaseInputsR52(e,partial),e.level().getGameTime()+partial);}
+    /**
+     * R66: how far the launch rack's hard stop at a street exit sinks this Unit just now, as a share of its
+     * height (0 nearly always). The client's staging of the surfacing answers (LaunchSurfacingClientR66); on a
+     * server nothing does.
+     */
+    public static java.util.function.ToDoubleBiFunction<EvaUnit01Entity,Float> rackSettleR66=(unit,partial)->0;
+
     public static Sample sample(EvaUnit01Entity entity,float partial)
+    {
+        var pose=sampleStandingR66(entity,partial);
+        double sink=rackSettleR66.applyAsDouble(entity,partial);
+        return sink==0?pose:sunkR66(entity,pose,(float)sink);
+    }
+
+    /**
+     * The rack has stopped dead and the body has not: it sinks into its knees, comes back a little past where it
+     * stood and rests (LaunchSurfacingTimelineR66.settle). The pelvis goes down by that much, the feet stay on
+     * the rack's deck where they were and each leg is solved to them again, so the knees take it. (The stand-in
+     * for this squashed the whole drawn body by the same share.)
+     */
+    private static Sample sunkR66(EvaUnit01Entity entity,Sample stood,float sink)
+    {
+        var pose=copy(stood);
+        if(!pose.positions.containsKey("root")||!pose.rig.containsKey("foot_l")||!pose.rig.containsKey("foot_r"))return stood;
+        var profile=com.projectseele.physics.CombatBodyProfiles.get(entity);
+        String[] sides={"l","r"};
+        Vector3f[] ankles=new Vector3f[2];Quaternionf[] soles=new Quaternionf[2];
+        for(int i=0;i<2;i++)
+        {
+            var foot=pose.matrix("foot_"+sides[i]);
+            ankles[i]=foot.transformPosition(new Vector3f(pose.rig.get("foot_"+sides[i]).pivot()));
+            soles[i]=foot.getNormalizedRotation(new Quaternionf());
+        }
+        // The Unit stands twelve of the pose's units (five blocks each) tall.
+        pose.positions.get("root").y-=sink*12F;
+        pose.dirty();
+        for(int i=0;i<2;i++)com.projectseele.physics.AnatomicalLimbConstraints.reachFoot(pose,profile,sides[i],ankles[i],soles[i]);
+        preserveJointCentres(pose);
+        return pose;
+    }
+
+    private static Sample sampleStandingR66(EvaUnit01Entity entity,float partial)
     {
         if (EvaDogmaClimbR66.active(entity))
             return EvaDogmaClimbR66.pose(entity,neutralForTransportR32(entity),partial);
+        if (EvaLanceDrawR66.active(entity))
+        {
+            var drawn=EvaLanceDrawR66.pose(entity,neutralForTransportR32(entity),partial);
+            // Over its last ticks the draw gives way to the stance the lance is held in afterwards
+            // (EvaLanceRigR66.draw lays the hands and the lance on it). The body does so here too: what follows
+            // the pose from frame to frame (the joints' lag, the settle between owners) then has the stance by
+            // the time the draw ends. With the draw's own last pose it went on from that, and for a frame or two
+            // after the draw the body stood in it, the lance swung fifty degrees aside with the chest.
+            float handed=EvaLanceHoldR66.stance()==null?0:EvaLanceDrawR66.handover(entity,partial);
+            var stood=handed>0?lanceStanceR66(entity,partial):null;
+            return stood==null?drawn:mix(drawn,stood,handed);
+        }
         if(com.projectseele.physics.CombatBodyDynamics.active(entity))
         {
             var physical=com.projectseele.physics.CombatBodyDynamics.sample(entity,partial);
@@ -701,7 +802,27 @@ public final class EvaBodyPose
         float idlePhase=(float)((((double)entity.level().getGameTime()+partial)/20.0/idleClip.duration())%1.0);
         float move=entity.rifleMoveBlend(partial),run=entity.rifleRunBlend(partial),crouch=entity.rifleCrouchBlend(partial),prone=entity.rifleProneBlend(partial);prone=prone*prone*prone*(10+prone*(-15+6*prone));
         float dash=EvaSprintR50.blend(entity,partial);boolean supported=d.clips().containsKey("rifle_stance");float stance=entity.rifleStanceLevel(partial);
-        Sample body=ordinaryClipBaseR52(d,variant,phase,idlePhase,move,run,crouch,prone,stance,dash,entity.getWeapon()==EvaUnit01Entity.WEAPON_RIFLE||entity.fixedCannonOperatingR52(),EvaMotionModelR64.ground(entity));
+        boolean lanceHold=EvaLanceHoldR66.holds(entity);
+        Sample body=ordinaryClipBaseR52(d,variant,phase,idlePhase,move,run,crouch,prone,stance,dash,entity.getWeapon()==EvaUnit01Entity.WEAPON_RIFLE||entity.fixedCannonOperatingR52(),EvaMotionModelR64.ground(entity),
+                lanceHold,((double)entity.level().getGameTime()+partial)/20.0,lanceHold?EvaStrideHeadingR59.backward(entity,partial):0);
+        // A strike with the lance: the thrust or the sweep over the stance or the gait. Walking, the legs stay with
+        // the gait and the strike has the trunk and the arms.
+        var lanceStrike=lanceHold?EvaLanceHoldR66.strike(entity,partial):null;
+        if(lanceStrike!=null)
+        {
+            // (under it, a strike it cut short, for the few ticks that takes to give way)
+            var cut=EvaLanceHoldR66.giving(entity,partial);
+            var struck=mix(cut==null?body:mix(body,clip(d,variant,cut.clip(),cut.phase()),cut.weight()),clip(d,variant,lanceStrike.clip(),lanceStrike.phase()),lanceStrike.weight());
+            float legs=EvaPoseBlendR51.smooth(Mth.clamp(move,0,1));
+            if(legs>0)for(String name:struck.rig.keySet())
+            {
+                if(!(name.equals("root")||name.equals("torso_lower")||name.startsWith("leg_")||name.startsWith("shin_")||name.startsWith("ankle_")||name.startsWith("foot_")))continue;
+                struck.rotations.put(name,new Quaternionf(struck.rotations.get(name)).slerp(body.rotations.get(name),legs));
+                struck.positions.put(name,new Vector3f(struck.positions.get(name)).lerp(body.positions.get(name),legs));
+            }
+            struck.dirty();
+            body=struck;
+        }
         var capturedLocomotion=EvaCapturedLocomotionR44.sample(entity,variant,d.rigs().get(variant),partial);
         boolean capturedLocomotionOwns=capturedLocomotion!=null;
         if(capturedLocomotionOwns)body=capturedLocomotion;

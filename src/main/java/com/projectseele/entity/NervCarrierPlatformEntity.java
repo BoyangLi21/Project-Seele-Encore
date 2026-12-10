@@ -196,7 +196,7 @@ public final class NervCarrierPlatformEntity extends Entity
     public double mechanicalVisualFractionR54(String channel, long stamp)
     {
         if (!level().isClientSide) return 1;
-        long now = System.nanoTime();
+        long now = net.minecraft.Util.getNanos();
         var clock = clientMechanicalClocksR54.computeIfAbsent(channel, ignored -> new MechanicalVisualClockR54());
         clock.receive(stamp, now);
         return clock.fraction(now);
@@ -206,14 +206,14 @@ public final class NervCarrierPlatformEntity extends Entity
     {
         if (!level().isClientSide) return 1;
         var clock = clientMechanicalClocksR54.computeIfAbsent(channel, ignored -> new MechanicalVisualClockR54());
-        clock.receive(stamp, System.nanoTime());
+        clock.receive(stamp, net.minecraft.Util.getNanos());
         return clock.fraction(MechanicalVisualClockR54.presentationTime(level().getGameTime(), partial));
     }
 
     public float carrierVisualRiseR54(float target, float partial)
     {
         if (!level().isClientSide) return target;
-        clientCarrierRiseR54.receive(target, System.nanoTime());
+        clientCarrierRiseR54.receive(target, net.minecraft.Util.getNanos());
         long now = MechanicalVisualClockR54.presentationTime(level().getGameTime(), partial);
         return (float)clientCarrierRiseR54.sample(now);
     }
@@ -224,7 +224,7 @@ public final class NervCarrierPlatformEntity extends Entity
         super.onSyncedDataUpdated(key);
         if (!level().isClientSide || clientMechanicalClocksR54 == null) return;
         if (key.equals(DATA_LCL_LEVEL_MILLI))
-            clientLclLevelR54.receive(entityData.get(DATA_LCL_LEVEL_MILLI) / 1000F, System.nanoTime());
+            clientLclLevelR54.receive(entityData.get(DATA_LCL_LEVEL_MILLI) / 1000F, net.minecraft.Util.getNanos());
         if (key.equals(DATA_LOWER_FRAME_R52))
         {
             var state = entityData.get(DATA_LOWER_FRAME_R52);
@@ -232,7 +232,7 @@ public final class NervCarrierPlatformEntity extends Entity
             if (!carrier.isEmpty())
             {
                 mechanicalVisualFractionR54("carrier", carrier.getLong("At"));
-                clientCarrierRiseR54.receive(carrier.getFloat("Rise"), System.nanoTime());
+                clientCarrierRiseR54.receive(carrier.getFloat("Rise"), net.minecraft.Util.getNanos());
             }
             mechanicalVisualFractionR54("lower", state.getLong("At"));
             var drive = state.getCompound("FootDrive");
@@ -396,7 +396,7 @@ public final class NervCarrierPlatformEntity extends Entity
     {
         float target = entityData.get(DATA_LCL_LEVEL_MILLI) / 1000F;
         if (!level().isClientSide) return target;
-        clientLclLevelR54.receive(target, System.nanoTime());
+        clientLclLevelR54.receive(target, net.minecraft.Util.getNanos());
         long now = MechanicalVisualClockR54.presentationTime(level().getGameTime(), partialTick);
         return (float)clientLclLevelR54.sample(now);
     }

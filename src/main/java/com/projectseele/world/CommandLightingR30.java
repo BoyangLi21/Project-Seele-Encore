@@ -41,7 +41,14 @@ public final class CommandLightingR30
         var circuit=read(event.getServer());
         if(circuit.lamps.isEmpty()||!level.hasChunkAt(circuit.lever))return;
         var lever=level.getBlockState(circuit.lever);
-        if(!lever.is(Blocks.LEVER))return;
+        // R66: the rebuilt commander's desk has the room's switch. The circuit file may name it, or still name the cell
+        // of the lever that stood on the wall: then the switch is looked for on the desk.
+        if(!lever.is(Blocks.LEVER)&&!(lever.getBlock() instanceof DeckFittingsR66.LightSwitch))
+        {
+            var frame=NervRouteRuntimeR52.claimed(level)?NervHeadquartersFrameR52.frame(level):null;if(frame==null)return;
+            BlockPos desk=frame.apply(DeckLampsR66.LIGHTS);if(!level.hasChunkAt(desk))return;
+            lever=level.getBlockState(desk);if(!(lever.getBlock() instanceof DeckFittingsR66.LightSwitch))return;
+        }
         boolean on=lever.getValue(BlockStateProperties.POWERED);
         for(var pos:circuit.lamps)
         {

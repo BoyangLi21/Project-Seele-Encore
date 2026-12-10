@@ -840,9 +840,9 @@ public final class EvaHangarBuilder
     }
 
     /**
-     * Waterproof cage-side external-power socket. Its low mounting point keeps
-     * the rendered umbilical within the normal 32-block connection envelope
-     * while LCL rises around the restrained airframe.
+     * Waterproof cage-side external-power socket. A locked airframe in the cage
+     * charges from its rack instead (EvaUnit01Entity.isCarrierPowerConnected);
+     * since R66 this socket is one a free-standing Unit may plug into by hand.
      */
     public static BlockPos hangarPowerPylonPosition(BlockPos origin,
                                                      int variant)
@@ -864,8 +864,8 @@ public final class EvaHangarBuilder
     /**
      * Restores the single authored cage-side external-power socket without
      * rebuilding any hangar geometry.  S20 deliberately forbids the legacy
-     * structure builder, but the launch runtime still needs this one apparatus
-     * block so an occupied EVA can charge before the carrier leaves the cage.
+     * structure builder, but the launch runtime still restores this one
+     * apparatus block. The locked airframe itself charges from its rack.
      */
     public static boolean ensureRuntimePowerPylon(ServerLevel level,
                                                    BlockPos origin,

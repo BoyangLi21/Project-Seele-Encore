@@ -147,6 +147,9 @@ public final class FacilityPaR31
             case "pa_fault" -> 68;
             case "pa_door_open" -> 61;
             case "pa_combat_r31" -> 66;
+            // 1.60 / 1.60 / 2.66 s. TvMissionAlertR30 says the first two 35 ticks apart; a longer hold would drop the next.
+            case "pa_signal_r30", "pa_blue_r30" -> 35;
+            case "pa_alert_r30" -> 60;
             default -> 80;
         };
     }

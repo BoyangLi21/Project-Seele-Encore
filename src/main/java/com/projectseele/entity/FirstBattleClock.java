@@ -3,7 +3,7 @@ package com.projectseele.entity;
 /** Monotonic presentation clock with at most two ticks of network extrapolation. */
 final class FirstBattleClock
 {
-    private static final int[] CUES={372,432,460};
+    private static final int[] CUES={FirstBattleClip.DEATH_TICK,FirstBattleClip.RETURN_TICK,FirstBattleClip.DURATION_TICKS};
     private int age;
     private long confirmedAt,frameAt;
     private double display;

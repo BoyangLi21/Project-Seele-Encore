@@ -51,7 +51,9 @@ final class FacilityRouteAudioR53
         var mechanism=outletActuator?com.projectseele.entity.EvaMechanicalFrameR52.carrierFrameR52(eva,1).translation():position;
         var machine=mechanism.add(0,25,0);var speaker=mechanism.add(0,52,0);int variant=eva.getUnitVariant();
         boolean ascent=job.phase()==NervRouteRuntimeStateR52.Phase.DEPARTING&&motionStage.equals("ASCENT");
-        if((transfer||hydraulic)&&!ascent&&(changed||!sound.contains("R54MechanismSoundAt")||now<sound.getLong("R54MechanismSoundAt")||now-sound.getLong("R54MechanismSoundAt")>=40))
+        // R66: the jaws letting go at the outlet (EJECT_LOWER begins) is the restraint release cue's moment (NervAssemblyOwnerR52).
+        boolean restraintsLetGo=outletActuator&&changed&&data.getString("Finish").equals("EJECT_LOWER");
+        if((transfer||hydraulic)&&!ascent&&!restraintsLetGo&&(changed||!sound.contains("R54MechanismSoundAt")||now<sound.getLong("R54MechanismSoundAt")||now-sound.getLong("R54MechanismSoundAt")>=40))
         {
             sound.putLong("R54MechanismSoundAt",now);
             mechanical(level,eva,machine,com.projectseele.registry.ModSounds.FACILITY.get(transfer?"facility_rail_motion":"facility_hydraulic").get(),1.15F,transfer?.42F:.32F,1);
@@ -61,11 +63,9 @@ final class FacilityRouteAudioR53
         boolean receiverLocked=returnFinish&&data.getString("Finish").equals("LOWER");
         if(changed&&(receiverLocked||job.phase()==NervRouteRuntimeStateR52.Phase.PREPARING&&data.getString("Prepare").equals("SEAL")||job.phase()==NervRouteRuntimeStateR52.Phase.READY||job.phase()==NervRouteRuntimeStateR52.Phase.PARKED))
             mechanical(level,eva,machine,com.projectseele.registry.ModSounds.FACILITY.get("facility_lock").get(),1.4F,.5F,1);
+        // A route without phases departs here; a phased one is launched by its first committed step (NervLaunchFeedbackR53).
         if(changed&&job.phase()==NervRouteRuntimeStateR52.Phase.DEPARTING&&!ascent)
-        {
-            mechanical(level,eva,position.add(0,2,0),com.projectseele.registry.ModSounds.FACILITY.get("facility_hydraulic_launch").get(),1.8F,.7F,1);
-            mechanical(level,eva,machine,com.projectseele.registry.ModSounds.FACILITY.get("facility_catapult").get(),1,.55F,1);
-        }
+            LaunchAudioR66.play(LaunchAudioR66.Cue.CATAPULT,level,eva,position.add(0,2,0),data,job.snapshot().task());
         // ASCENT is selected before clearance succeeds and survives reloads;
         // only the route's first committed movement may announce its launch.
         String clip=job.phase()==NervRouteRuntimeStateR52.Phase.DEPARTING?(ascent?null:"pa_launch"):switch(job.phase())
@@ -107,13 +107,13 @@ final class FacilityRouteAudioR53
         var clock=COUNTDOWNS.get(eva);
         if(clock==null||!clock.task.equals(job.snapshot().task()))
         {clock=new Countdown(job.snapshot().task());COUNTDOWNS.put(eva,clock);}
-        int cue=clock.advance(System.nanoTime(),prepared);
+        int cue=clock.advance(net.minecraft.Util.getNanos(),prepared);
         if(cue<0)return false;
         data.putLong("PaCountdownAtR53",level.getGameTime());
         if(cue==0){data.putInt("PaCountdownTicksR53",60);COUNTDOWNS.remove(eva);return true;}
         if(cue==3)mechanical(level,eva,eva.position().add(0,2,0),com.projectseele.registry.ModSounds.FACILITY.get("facility_hydraulic_charge_r48").get(),2.4F,.9F,.9F);
         FacilityPaR31.announce(level,eva.position().add(0,52,0),"pa_"+cue);
-        clock.announcedAt=System.nanoTime();
+        clock.announcedAt=net.minecraft.Util.getNanos();
         data.putInt("PaCountdownTicksR53",(3-cue)*20+1);
         return false;
     }

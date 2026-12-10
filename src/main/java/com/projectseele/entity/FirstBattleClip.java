@@ -18,7 +18,11 @@ import java.util.*;
 /** One authored clock drives world roots, poses, sockets and shots. */
 public final class FirstBattleClip
 {
-    public static final int DURATION_TICKS=460,DEATH_TICK=372,RETURN_TICK=432;
+    /**
+     * R66: the far shot of the cross and Unit-01 getting up before it take 1.4 s more: the return and the end were 432
+     * and 460. Its last roar (owner 2026-12-07) takes another 1.7 s: they were 460 and 488.
+     */
+    public static final int DURATION_TICKS=522,DEATH_TICK=372,RETURN_TICK=494;
     /**
      * Share of the clip's root drop the Angel takes. The clip was written for a rig with its waist
      * 1.7 units higher: the shipped model's waist sits 5.65 units above its root against the rig's
@@ -29,7 +33,8 @@ public final class FirstBattleClip
     public record CameraPose(Vec3 position,Vec3 target,float fov) {}
     private record Role(String[] bones,Quaternionf[][] rotations,Vector3f[][] positions,Map<String,Vec3[]> curves) {}
     private record HandTrack(float[] times,String[] presets) {}
-    private record Data(float fps,Map<String,Role> roles,Vec3[] cameras,Vec3[] targets,float[] fov,Set<Integer> cuts,int landingTick,Map<Integer,Integer> eventTicks,float[] referenceSeconds,Map<String,HandTrack> hands) {}
+    private record Data(float fps,Map<String,Role> roles,Vec3[] cameras,Vec3[] targets,float[] fov,Set<Integer> cuts,int landingTick,Map<Integer,Integer> eventTicks,float[] referenceSeconds,Map<String,HandTrack> hands,
+                        Map<String,Float> beats,float[] blows,float[][] impacts,float[][] cameraFree) {}
     private static String loadedFingerprint="";
     private static final Data DATA=load();
     private static final Map<Integer,Boolean> HAND_OWNERS_R52=new HashMap<>();
@@ -47,7 +52,7 @@ public final class FirstBattleClip
             catch(Exception e){throw new IllegalStateException("Requested battle candidate could not load",e);}
         }
         // The bundled clip is original hand-keyed work (tools/finale); the old private capture adaptations are retired.
-        try(var stream=FirstBattleClip.class.getResourceAsStream("/assets/projectseele/motion/first_battle_r59.json"))
+        try(var stream=FirstBattleClip.class.getResourceAsStream("/assets/projectseele/motion/first_battle_r66.json"))
         {return read(stream,"R59 bundled");}
         catch(Exception e){ProjectSeele.LOGGER.error("First-battle clip rejected",e);return null;}
     }
@@ -89,7 +94,7 @@ public final class FirstBattleClip
                     }
                 }
                 Map<String,Vec3[]> curves=new HashMap<>();
-                for(String curve:List.of("root_blocks","eye_blocks","look_blocks","socket_blocks","socket_outward_blocks","socket_up_blocks","hand_l_blocks","hand_r_blocks","foot_l_blocks","foot_r_blocks","core_blocks","waist_blocks","rib_tip_blocks","rib_side_blocks"))
+                for(String curve:List.of("root_blocks","eye_blocks","look_blocks","socket_blocks","socket_outward_blocks","socket_up_blocks","hand_l_blocks","hand_r_blocks","foot_l_blocks","foot_r_blocks","elbow_l_blocks","core_blocks","waist_blocks","rib_tip_blocks","rib_side_blocks"))
                     if(role.has(curve))
                     {
                         Vec3[] rows=vectors(role.getAsJsonArray(curve));validateCurve(rows,count);curves.put(curve,rows);
@@ -121,14 +126,51 @@ public final class FirstBattleClip
                 for(int i=0;i<rows.size();i++){var row=rows.get(i).getAsJsonArray();times[i]=row.get(0).getAsFloat();presets[i]=row.get(1).getAsString();}
                 hands.put(entry.getKey(),new HandTrack(times,presets));
             }
-            return new Data(fps,Map.copyOf(roles),positions,targets,fov,Set.copyOf(cuts),landing,Map.copyOf(cues),reference,Map.copyOf(hands));
+            // R66: the moments the director's sounds and blows and the effects hang on, in clip seconds. A clip
+            // without them is the R59 choreography, whose moments these were.
+            Map<String,Float> beats=new HashMap<>(Map.of("catch",8F,"kick",9.2F,"slam",10.4F,"land",landing/20F,"death",DEATH_TICK/20F));
+            if(root.has("beats_r66"))root.getAsJsonObject("beats_r66").entrySet().forEach(e->beats.put(e.getKey(),e.getValue().getAsFloat()));
+            float[] blows=root.has("blows_r66")?floats(root.getAsJsonArray("blows_r66")):new float[]{12.75F,13.35F,14.15F,14.75F,15.35F,16.05F};
+            float[][] impacts=root.has("impacts_r66")?pairs(root.getAsJsonArray("impacts_r66")):new float[0][];
+            float[][] free=camera.has("free_r66")?pairs(camera.getAsJsonArray("free_r66")):new float[0][];
+            return new Data(fps,Map.copyOf(roles),positions,targets,fov,Set.copyOf(cuts),landing,Map.copyOf(cues),reference,Map.copyOf(hands),Map.copyOf(beats),blows,impacts,free);
     }
     private static void validateCurve(Vec3[] curve,int count)
     {
         if(curve.length!=count)throw new IllegalArgumentException("First-battle curve length mismatch");
         for(Vec3 point:curve)if(!Double.isFinite(point.x)||!Double.isFinite(point.y)||!Double.isFinite(point.z))throw new IllegalArgumentException("Invalid first-battle curve point");
     }
+    private static float[] floats(com.google.gson.JsonArray array){float[] out=new float[array.size()];for(int i=0;i<out.length;i++)out[i]=array.get(i).getAsFloat();return out;}
+    private static float[][] pairs(com.google.gson.JsonArray array){float[][] out=new float[array.size()][];for(int i=0;i<out.length;i++)out[i]=floats(array.get(i).getAsJsonArray());return out;}
     public static int eventTick(int original){return DATA==null?original:DATA.eventTicks.getOrDefault(original,original);}
+    /** A named moment of the clip in seconds (catch, snap, kick, slam, off, land, roar, wrap, step_l, death, last_roar, last_roar_end), or -1. */
+    public static float beat(String name){return DATA==null?-1:DATA.beats.getOrDefault(name,-1F);}
+    /** The same moment as the server tick it falls on, or -1. */
+    public static int beatTick(String name){float t=beat(name);return t<0?-1:Math.round(t*20);}
+    /** How far Unit-01's jaw is open in its last roar over the dead Angel, 0 to 1 (beats last_roar, last_roar_end). */
+    public static float lastRoar(float seconds){return roarJaw(seconds,beat("last_roar"),beat("last_roar_end"));}
+    static float roarJaw(float seconds,float from,float to)
+    {return from<0||to<=from?0:smooth((seconds-from+.1F)/.22F)*(1-smooth((seconds-to)/.35F));}
+    /** When each blow lands on the core, in seconds; the last one breaks it. */
+    public static float[] blows(){return DATA==null?new float[0]:DATA.blows;}
+    /** How many blows have landed on the core by this time. */
+    public static int blowsLanded(float seconds){int n=0;for(float blow:blows())if(seconds>=blow)n++;return n;}
+    /**
+     * How hard the picture is shaken at this time, 0 and up: each impact of the clip (impacts_r66: time, strength)
+     * rings for 0.4 s. FirstBattleClient turns it into a camera offset.
+     */
+    public static float shake(float seconds)
+    {
+        if(DATA==null)return 0;float total=0;
+        for(float[] impact:DATA.impacts){float age=seconds-impact[0];if(age>=0&&age<.4F)total+=impact[1]*(1-age/.4F)*(1-age/.4F);}
+        return total;
+    }
+    /** Whether the shot at this time may be pulled in by what stands in its way (a far shot): the scene is not placed by it. */
+    public static boolean cameraFree(float seconds)
+    {
+        if(DATA!=null)for(float[] span:DATA.cameraFree)if(seconds>=span[0]&&seconds<=span[1])return true;
+        return false;
+    }
     public static float referenceSeconds(float seconds)
     {if(DATA==null)return seconds;float frame=frame(seconds,DATA.referenceSeconds.length);int a=(int)frame,b=Math.min(a+1,DATA.referenceSeconds.length-1);return Mth.lerp(frame-a,DATA.referenceSeconds[a],DATA.referenceSeconds[b]);}
     private static void adaptDorsalCurves(JsonObject root,Map<String,Vec3[]> curves)

@@ -141,7 +141,6 @@ public final class FirstBattleMission
             if(data.missionAngel==null)
             {
                 bar.setName(Component.translatable("ops.projectseele.sachiel.distance", OperationText.read(CityBattlefieldR29.name(level)), Math.round(distance)));bar.setProgress(1);
-                String blocked=CityBattlefieldR29.obstruction(level);if(!blocked.isEmpty()){bar.setName(OperationText.read(blocked));continue;}
                 if(eva==null||eva.level()!=level||!com.projectseele.world.TvSortiesR32.ready(eva)||distance>90)continue;
                 loadTarget(level,BlockPos.containing(s.angel));SachielEntity angel=ModEntities.SACHIEL.get().create(level);if(angel==null)continue;
                 angel.moveTo(s.angel.x,s.angel.y,s.angel.z,s.yaw+180,0);angel.yBodyRot=angel.yHeadRot=s.yaw+180;angel.setPersistenceRequired();angel.addTag("seele_first_battle_mission");angel.addTag("seele_first_battle_replay");angel.setTarget(eva);

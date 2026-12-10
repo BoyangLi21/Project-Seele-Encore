@@ -74,7 +74,10 @@ public final class RamielDistantViewR52
         if((state.flags()&ClientboundEncounterObserverPacket.DRILLING)!=0&&state.drillDepth()>0)
             box=box.minmax(new AABB(state.position().add(-3,state.height()*.5-state.drillDepth()-3,-3),state.position().add(3,state.height()*.5,3)));
         if(state.beamTicks()>view.ageClientTicks())box=box.minmax(new AABB(state.position(),state.beamEnd()).inflate(10));
+        if(GeoFrontCavernSightR66.hides(camera.x,camera.y,camera.z,box))return;
         if(!event.getFrustum().isVisible(box))return;
+        float burnt=com.projectseele.client.fx.SachielFinaleFxR66.swallowed(state.position().add(0,state.height()*.5,0),state.height()*.5F,event.getPartialTick());
+        if(burnt>=1)return;
         var poses=event.getPoseStack();float fogStart=RenderSystem.getShaderFogStart(),fogEnd=RenderSystem.getShaderFogEnd();
         poses.pushPose();poses.translate(state.position().x-camera.x,state.position().y-camera.y,state.position().z-camera.z);
         try
@@ -85,7 +88,7 @@ public final class RamielDistantViewR52
             else{RenderSystem.setShaderFogStart(0);RenderSystem.setShaderFogEnd(distance/haze);}
             boolean terrainDepth = distance >= 128 && !GiantFarViewR61.usingTerrainDepth() && RamielTerrainDepthR64.begin(event.getProjectionMatrix());
             try {
-                RamielRenderer.renderObservedR52(state,event.getPartialTick(),view.ageClientTicks(),poses,BUFFERS);
+                RamielRenderer.renderObservedR52(state,event.getPartialTick(),view.ageClientTicks(),burnt,poses,BUFFERS);
                 BUFFERS.endBatch();
             } finally {
                 if (terrainDepth) RamielTerrainDepthR64.end();

@@ -104,7 +104,7 @@ public final class NervRootAssemblyInstallationR52
         if(!admission.admittedAll())return heldResultR52(level,"Original actor and foundation chunks loading in bounded batches; claim retained",request);
         NervRouteNativeR52.parseBindings(runtime.getAsJsonArray("bindings"),directory);
         for(var position:positions.values()){var chunk=new ChunkPos(BlockPos.containing(position));if(!level.areEntitiesLoaded(chunk.toLong()))return heldResultR52(level,"Declared original actor chunks still loading; no replacement controllers created",request);}
-        for(var actor:saved.installationActorChunks().entrySet())if(positions.containsKey(actor.getKey())&&level.getEntity(actor.getKey())==null&&!EntryPlugDisposalR31.destroyed(level,actor.getKey()))return heldResultR52(level,"Previously observed original actor still absent: "+actor.getKey(),request);
+        for(var actor:saved.installationActorChunks().entrySet())if(positions.containsKey(actor.getKey())&&level.getEntity(actor.getKey())==null&&!EntryPlugDisposalR31.destroyed(level,actor.getKey())&&!DestroyedOriginalsR66.destroyed(level,actor.getKey()))return heldResultR52(level,"Previously observed original actor still absent: "+actor.getKey(),request);
         NervRouteRuntimeR52.claimPending(level,directory.epoch(),directory.fingerprint());
         if(continuous)NervRouteRuntimeR52.installationStateR52(level).declareUprightGuideSourceR52(NervUprightGuidewayR52.sourceSha256());
         if(continuous){for(var chunk:NervUprightGuidewayR52.foundationChunks())if(level.getChunkSource().getChunkNow(chunk.x,chunk.z)==null)return heldResultR52(level,"Root upright guideway foundation tickets still loading; claim retained",request);NervUprightGuidewayR52.enable(level,directory);}

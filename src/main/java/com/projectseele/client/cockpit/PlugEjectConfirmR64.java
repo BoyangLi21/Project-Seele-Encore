@@ -53,6 +53,12 @@ public final class PlugEjectConfirmR64
         return left > 0;
     }
 
+    /** R66: how much of its time the warning still stands, 1..0. */
+    public static float remaining()
+    {
+        return Mth.clamp(left / (float) WINDOW, 0, 1);
+    }
+
     /**
      * The warning, as one of the plug's windows: a red-edged plate in the upper middle of the view, hazard bands
      * above and below, what the key will do in plain words, and the time it still stands. What the ejection costs
@@ -64,6 +70,8 @@ public final class PlugEjectConfirmR64
         if (left <= 0) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui || width < 160 || height < 100) return;
+        // R66: on the plug's display the warning is a window of its own (PlugDisplayR66).
+        if (PlugDisplayR66.replacesOverlays(mc)) return;
         Font font = mc.font;
         String title = I18n.get("hud.projectseele.eject.title");
         String[] cost = I18n.get("hud.projectseele.eject.cost").split("\n");
@@ -78,7 +86,7 @@ public final class PlugEjectConfirmR64
         g.fill(x, y, x + 1, y + h, RED); g.fill(x + w - 1, y, x + w, y + h, RED);
         bands(g, x + 1, y, w - 2); bands(g, x + 1, y + h - 5, w - 2);
         // The heading blinks twice a second, as the plug's alarms do; it is red in both beats.
-        boolean lit = (System.currentTimeMillis() / 250 & 1) == 0;
+        boolean lit = (net.minecraft.Util.getMillis() / 250 & 1) == 0;
         g.drawString(font, title, x + (w - font.width(title)) / 2, y + 10, lit ? 0xFFFF8A70 : RED, false);
         int line = y + 23;
         for (String row : cost) { fitted(g, font, row, x, line, w, MUTED); line += 10; }

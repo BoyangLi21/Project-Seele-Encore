@@ -1,0 +1,1 @@
+{"multipart":[{"when":{"facing":"south"},"apply":{"model":"projectseele:block/deck/rack_trunk"}},{"when":{"facing":"west"},"apply":{"model":"projectseele:block/deck/rack_trunk","y":90}},{"when":{"facing":"north"},"apply":{"model":"projectseele:block/deck/rack_trunk","y":180}},{"when":{"facing":"east"},"apply":{"model":"projectseele:block/deck/rack_trunk","y":270}}]}

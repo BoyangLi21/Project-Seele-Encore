@@ -57,7 +57,16 @@ public final class ClientFxManager
     private ClientFxManager() {}
 
     public static void addCrossExplosion(ClientboundCrossExplosionPacket packet)
-    {addCross(packet,false);}
+    {
+        // R66 (owner 2026-12-07): Ramiel dies in the blast and great cross of Sachiel's finale.
+        if(packet.isRamiel())
+        {
+            var level=Minecraft.getInstance().level;
+            if(level!=null)SachielFinaleFxR66.startRamiel(level,new Vec3(packet.x,packet.y,packet.z),packet.coreHeight());
+            return;
+        }
+        addCross(packet,false);
+    }
     public static void addDirectedBattleCross(ClientboundCrossExplosionPacket packet)
     {addCross(packet,true);}
     private static void addCross(ClientboundCrossExplosionPacket packet,boolean directedBattle)
@@ -185,6 +194,18 @@ public final class ClientFxManager
         nuclearFlashTicks = 0;
         nuclearFlashDuration = 0;
         nuclearFlashStrength = 0.0F;
+    }
+
+    /** The picture overexposed by a blast drawn elsewhere (SachielFinaleFxR66): strength 0..1 before FX intensity. */
+    public static void nuclearFlash(float strength, int duration)
+    {
+        strength = Mth.clamp(strength * fxIntensity(), 0.0F, 1.0F);
+        if (strength > 0.0F && (strength >= nuclearFlashStrength || nuclearFlashTicks <= 0))
+        {
+            nuclearFlashDuration = duration;
+            nuclearFlashTicks = duration;
+            nuclearFlashStrength = strength;
+        }
     }
 
     /** 0..1 optical overexposure for the GUI pass, including a short afterimage. */

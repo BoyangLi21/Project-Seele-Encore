@@ -58,14 +58,17 @@ public final class CockpitFeedbackClient
         if(linkHintOwed&&!eva.isActivationCinematicActive())
         {
             linkHintOwed=false;
-            mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.translatable("hud.projectseele.pilot_link_ready"),false);
+            var ready=net.minecraft.network.chat.Component.translatable("hud.projectseele.pilot_link_ready");
+            // R66: on the plug's display the hint is a line of its warnings window.
+            if(com.projectseele.client.cockpit.PlugDisplayR66.replacesOverlays(mc))com.projectseele.client.cockpit.PlugDisplayR66.notice(ready);
+            else mc.gui.setOverlayMessage(ready,false);
         }
         if(eva.isPoweredOn()&&(drive==null||drive.isStopped())){drive=new Drive(eva);mc.getSoundManager().play(drive);}
         if(eva.isFirstBattleActive())return;
         int stance=eva.isPilotProne()?2:eva.isPilotCrouching()?1:0;
         if(lastStance>=0&&stance!=lastStance)mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.EVA_SERVO.get(),1,.13F));lastStance=stance;
         if(warningCooldown>0)warningCooldown--;
-        boolean warning=eva.getHealth()<eva.getMaxHealth()*.3F||(!eva.isUmbilicalConnected()&&eva.getPowerTicks()<1200);
+        boolean warning=eva.getHealth()<eva.getMaxHealth()*.3F||(!eva.isUmbilicalConnected()&&eva.powerSecondsLeft()<60);
         if(warning&&warningCooldown==0){mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.EVA_COCKPIT_WARNING.get(),1,.20F));warningCooldown=160;}
     }
     @SubscribeEvent public static void fov(ViewportEvent.ComputeFov event)

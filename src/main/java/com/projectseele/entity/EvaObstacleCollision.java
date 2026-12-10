@@ -26,6 +26,66 @@ public final class EvaObstacleCollision
                 ||block instanceof com.projectseele.world.StreetFurnitureR65.Signal||block instanceof com.projectseele.world.StreetFurnitureR65.SignalPole;
     }
 
+    /**
+     * R66: a wood. A sixty-block Unit goes through trees as a man goes through tall grass (the owner, 2026-12-02:
+     * in thick woods the Unit could hardly walk, held by leaves and trunks): leaves at any height, and the logs of
+     * trees, which are a log that leaves stand beside or over (up its own column of logs, within TRUNK_MOST blocks).
+     * A building's logs, with no leaves on them, still stand. Nothing in the world is changed.
+     * <p>
+     * R66 (2026-12-04): a fancy oak's limbs run sideways out of its trunk to its leaves, with no leaves beside them
+     * and none up a column over them: a Unit walking through one stepped up ten blocks onto a limb, and from it onto
+     * the next. A log with leaves within LEAF_NEAR blocks every way, or beside a trunk's log, is the tree's too.
+     */
+    public static boolean tree(net.minecraft.world.level.BlockGetter level,BlockState state,BlockPos pos)
+    {
+        if(state.is(net.minecraft.tags.BlockTags.LEAVES))return true;
+        if(!state.is(net.minecraft.tags.BlockTags.LOGS))return false;
+        var known=TREES.get();
+        long now=System.nanoTime();
+        if(known.size()>8192||now-known.since>TREE_MEMORY_NANOS){known.clear();known.since=now;}
+        long key=pos.asLong();
+        Boolean seen=known.get(key);
+        if(seen!=null)return seen;
+        var at=new BlockPos.MutableBlockPos();
+        boolean trunk=trunk(level,pos,at);
+        for(int dx=-LEAF_NEAR;!trunk&&dx<=LEAF_NEAR;dx++)
+            for(int dy=-LEAF_NEAR;!trunk&&dy<=LEAF_NEAR;dy++)
+                for(int dz=-LEAF_NEAR;!trunk&&dz<=LEAF_NEAR;dz++)
+                    trunk=level.getBlockState(at.set(pos.getX()+dx,pos.getY()+dy,pos.getZ()+dz)).is(net.minecraft.tags.BlockTags.LEAVES);
+        var next=new BlockPos.MutableBlockPos();
+        for(int dx=-1;!trunk&&dx<=1;dx++)
+            for(int dy=-1;!trunk&&dy<=1;dy++)
+                for(int dz=-1;!trunk&&dz<=1;dz++)
+                {
+                    next.set(pos.getX()+dx,pos.getY()+dy,pos.getZ()+dz);
+                    trunk=(dx|dy|dz)!=0&&level.getBlockState(next).is(net.minecraft.tags.BlockTags.LOGS)&&trunk(level,next,at);
+                }
+        known.put(key,trunk);
+        return trunk;
+    }
+    /** A trunk's log: leaves beside it, or over it up its own column of logs. */
+    private static boolean trunk(net.minecraft.world.level.BlockGetter level,BlockPos pos,BlockPos.MutableBlockPos at)
+    {
+        for(Direction side:Direction.values())
+            if(level.getBlockState(at.setWithOffset(pos,side)).is(net.minecraft.tags.BlockTags.LEAVES))return true;
+        for(int up=1;up<=TRUNK_MOST;up++)
+        {
+            var above=level.getBlockState(at.set(pos.getX(),pos.getY()+up,pos.getZ()));
+            if(above.is(net.minecraft.tags.BlockTags.LEAVES))return true;
+            if(!above.is(net.minecraft.tags.BlockTags.LOGS))return false;
+        }
+        return false;
+    }
+    /** How far up its column of logs a trunk's leaves may be (blocks). */
+    private static final int TRUNK_MOST=16;
+    /** How near a limb's log its leaves are (blocks, every way). */
+    private static final int LEAF_NEAR=3;
+    /** How long what was found about a log is kept (a tree may be cut down). */
+    private static final long TREE_MEMORY_NANOS=5_000_000_000L;
+    private static final class Trees extends java.util.HashMap<Long,Boolean>{long since;}
+    /** Per thread: the client's and the server's collision both ask. */
+    private static final ThreadLocal<Trees> TREES=ThreadLocal.withInitial(Trees::new);
+
     public static boolean ignores(EvaUnit01Entity eva,BlockState state,BlockPos pos,VoxelShape shape)
     {
         if(shape.isEmpty()||eva.isNervLogisticsLocked()||eva.isLaunchSequenceActive())return false;
@@ -33,6 +93,7 @@ public final class EvaObstacleCollision
         // furniture used to pass only within the 1.75 band below, which moves with the feet: a Unit stepped onto a
         // pole, the pole went soft under it, then hard again, and it was held bouncing on the wires.
         if(thin(state)||com.projectseele.world.StreetPassR64.passes(eva.level(),pos,state))return true;
+        if(tree(eva.level(),state,pos))return true;
         Block block=state.getBlock();
         // These are structural walking surfaces or access-control barriers, even when thin.
         if(block instanceof SlabBlock||block instanceof StairBlock||block instanceof TrapDoorBlock||block instanceof DoorBlock

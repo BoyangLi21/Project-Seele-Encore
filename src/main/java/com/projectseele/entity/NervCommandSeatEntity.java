@@ -61,7 +61,8 @@ public final class NervCommandSeatEntity extends Entity
         {
             var pos=net.minecraft.core.BlockPos.of(this.getPersistentData().getLong("OfficeChair"));
             var chair=this.level().getBlockState(pos);
-            boolean valid=chair.getBlock() instanceof com.projectseele.world.NervOfficeChairBlock
+            // R66: the command bridge's low seats (DeckFittingsR66.Seat) seat a player the way an office chair does.
+            boolean valid=chair.getBlock() instanceof com.projectseele.world.NervOfficeChairBlock||chair.getBlock() instanceof com.projectseele.world.DeckFittingsR66.Seat
                     ||chair.getBlock() instanceof com.projectseele.world.PeriodFixtureBlock&&chair.getValue(com.projectseele.world.PeriodFixtureBlock.KIND)==com.projectseele.world.PeriodFixtureBlock.Kind.CAFE_STOOL;
             if(!this.isVehicle()||!valid)this.discard();
         }

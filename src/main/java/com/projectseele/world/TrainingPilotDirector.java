@@ -1297,7 +1297,8 @@ public final class TrainingPilotDirector
     }
     public static void tickFeeds(MinecraftServer server)
     {
-        if (!SeeleConfig.dummyPilotVideoEnabled()
+        // R66: with the battle screens on, no screen shows a pilot's view; the broadcast and the map replace it.
+        if (!SeeleConfig.dummyPilotVideoEnabled() || SeeleConfig.battleScreensEnabled()
                 || server.getTickCount() % FEED_INTERVAL_TICKS != 0)
         {
             return;

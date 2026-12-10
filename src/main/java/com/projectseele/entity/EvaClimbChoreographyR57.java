@@ -160,11 +160,40 @@ final class EvaClimbChoreographyR57
                 // wrist kept nearly a unit off it, the hand's own length.
                 var target=pose.matrix("hand_"+side).transformPosition(new Vector3f(pose.rig.get("hand_"+side).pivot())).lerp(path,from);
                 if(target.y<top)target.z=Math.max(target.z,face+.9F);
-                // The elbows point back and out, off the wall: pointed down and
-                // out, with the hand above the shoulder the elbow went forward
-                // three blocks into the wall.
-                var pole=new Vector3f(out*.6F,-.25F,1);
-                reach(pose,"arm_"+side,"forearm_"+side,"hand_"+side,target,pole,hands);
+                // The elbows point out to the sides and a little back and down,
+                // as an arm hangs from a ledge: the forearm then comes up to the
+                // wall with its palm towards it. The arm is solved on its elbow's
+                // hinge, its upper arm turned to put the elbow there (the shaft's
+                // wall climb solves its arms so). Swung there instead, the upper
+                // arm kept the keys' turn, the forearm came up bent against its
+                // hinge, and the body's joint limits folded the elbow over to the
+                // other side: forward, five blocks into the wall, the forearm
+                // turned the wrong way and the hand wrung round it by more than a
+                // right angle to lie on the top (the owner, 2026-12-02: the arms
+                // and hands still go wrong).
+                var pole=new Vector3f(out,-.3F,.35F);
+                var arm=new Quaternionf(pose.rotations.get("arm_"+side));var fore=new Quaternionf(pose.rotations.get("forearm_"+side));
+                var hand=new Quaternionf(pose.rotations.get("hand_"+side));var foreAt=new Vector3f(pose.positions.get("forearm_"+side));
+                AnatomicalLimbConstraints.reachHand(pose,CombatBodyProfiles.get(e),side,target,pole);
+                if(hands<1)
+                {
+                    pose.rotations.put("arm_"+side,arm.slerp(pose.rotations.get("arm_"+side),hands));
+                    pose.rotations.put("forearm_"+side,fore.slerp(pose.rotations.get("forearm_"+side),hands));
+                    pose.rotations.put("hand_"+side,hand.slerp(pose.rotations.get("hand_"+side),hands));
+                    pose.positions.put("forearm_"+side,foreAt.lerp(pose.positions.get("forearm_"+side),hands));
+                    pose.dirty();
+                }
+                // The hand itself (R66; the owner, 2026-11-30: the hands and arms look awkward on a climb). Left
+                // as the forearm's end it pointed wherever the forearm did: straight up past the edge as the
+                // body hung, and straight down into the top, on its fingertips, as the body pressed up. It is
+                // flat to the face with its fingers up as it slides up it, and laid on the top with its fingers
+                // ahead once it has the edge. (Where the arm is drawn the hand is kept within a wrist's reach of
+                // its forearm: EvaClimbHandsR66.)
+                float lead=side.equals("l")?-1:1;
+                var onFace=EvaDogmaClimbR66.palmTo(side,new Vector3f(-lead*.18F,1,0),new Vector3f(0,0,-1));
+                var onTop=EvaDogmaClimbR66.palmTo(side,new Vector3f(-lead*.12F,.05F,-1),new Vector3f(0,-1,0));
+                var keyed=pose.matrix("hand_"+side).getNormalizedRotation(new Quaternionf());
+                EvaDogmaClimbR66.turn(pose,"hand_"+side,keyed.slerp(onFace.slerp(onTop,over),hands));
             }
         }
         // The right foot follows its keys, knee up, kept out of the face below

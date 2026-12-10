@@ -30,7 +30,7 @@ public final class PlugPilotLimbLayerR64<T extends LivingEntity> extends RenderL
 {
     private static final float HALF = PilotSeatPoseR64.HALF_LIMB;
     /** Texture origins of the right arm, left arm, right leg, left leg, and of their second layers. */
-    private static final int[][] SKIN = {{40, 16}, {32, 48}, {0, 16}, {16, 48}}, OVER = {{40, 32}, {48, 48}, {0, 32}, {0, 48}};
+    static final int[][] SKIN = {{40, 16}, {32, 48}, {0, 16}, {16, 48}}, OVER = {{40, 32}, {48, 48}, {0, 32}, {0, 48}};
     /** [limb][upper or lower][skin or second layer] */
     private final ModelPart[][][] pieces = new ModelPart[4][2][2];
     /** The models whose renderer has this layer: only their own straight limbs are hidden while seated. */
@@ -91,7 +91,7 @@ public final class PlugPilotLimbLayerR64<T extends LivingEntity> extends RenderL
         poses.popPose();
     }
 
-    private static ModelPart piece(int u, int v, float width, float deformation)
+    static ModelPart piece(int u, int v, float width, float deformation)
     {
         MeshDefinition mesh = new MeshDefinition();
         mesh.getRoot().addOrReplaceChild("piece", CubeListBuilder.create().texOffs(u, v)

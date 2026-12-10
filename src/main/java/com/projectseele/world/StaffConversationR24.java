@@ -53,9 +53,18 @@ public final class StaffConversationR24
                 && EntryPlugDirector.canonical(player.serverLevel(), plug.getAssignedVariant()) == plug) return true;
         for (int unit = 0; unit < 3; unit++)
         {
-            BlockPos control = NervOperationsConsole.staffControl(player.serverLevel(), "prepare", unit);
+            BlockPos control = NervOperationsConsole.staffControlPlace(player.serverLevel(), unit);
             if (control != null && player.distanceToSqr(control.getX() + .5, control.getY(), control.getZ() + .5) < 100) return true;
         }
+        return false;
+    }
+
+    /** Some player has this staff member on the phone or the conversation screen. */
+    static boolean inConversation(NervStaffEntity npc)
+    {
+        if (npc.getServer() == null) return false;
+        for (Session session : SESSIONS.getOrDefault(npc.getServer(), Map.of()).values())
+            if (session.actor.equals(npc.getUUID())) return true;
         return false;
     }
 
@@ -206,7 +215,7 @@ public final class StaffConversationR24
                 String[] parts=request.split(":",-1);
                 if(parts.length!=3)throw new IllegalArgumentException();
                 int variant=Integer.parseInt(parts[1]);
-                if ((variant != 0 && variant != 2) || !Set.of("human", "npc").contains(parts[2]))
+                if (variant != 2 || !Set.of("human", "npc").contains(parts[2]))
                     throw new IllegalArgumentException();
                 session.pilotContact=-1;
                 var result=StaffOperationsR48.armedSortie(player,npc,variant,parts[2].equals("npc"));
@@ -234,15 +243,13 @@ public final class StaffConversationR24
             }
             send(player, npc, session, false); return;
         }
-        if(request.equals("WEAPONS:shield")||request.equals("WEAPONS:sword"))
+        if(request.equals("WEAPONS:sword"))
         {
             if(!NervStaffDialogue.authorized(player)||!StaffAuthorityR25.allows(npc,"weapons"))session.reply="ops.projectseele.staff.contact_combat_command_to_deploy_a_dedicated_weapons";
             else
             {
-                boolean shield=request.endsWith("shield");
-                int payload=shield?com.projectseele.entity.EvaUnit01Entity.WEAPON_SHIELD_R45:com.projectseele.entity.EvaUnit01Entity.WEAPON_SWORD_R45;
-                var station=EquipmentVaultsR47.recordedStationR47(player.serverLevel(),payload);
-                Component purpose = Component.translatable(shield ? "ops.projectseele.staff.shield_silo" : "ops.projectseele.staff.sword_silo");
+                var station=EquipmentVaultsR47.recordedStationR47(player.serverLevel(),com.projectseele.entity.EvaUnit01Entity.WEAPON_SWORD_R45);
+                Component purpose = Component.translatable("ops.projectseele.staff.sword_silo");
                 session.reply = station == null ? OperationText.format("ops.projectseele.staff.silo_offline", purpose)
                         : station.deploy() ? OperationText.format("ops.projectseele.staff.silo_rising", purpose, station.blockPosition().toShortString())
                         : OperationText.format(station.isReadyAndStocked() ? "ops.projectseele.staff.silo_ready"
@@ -333,7 +340,13 @@ public final class StaffConversationR24
     {
         EvaLogisticsDirector.loadControlTarget(player.serverLevel(),unit);
         var pilot=TrainingPilotDirector.existingPilotR45(player.serverLevel(),unit);
-        return StaffDialogueCatalogR24.pilotReply(unit, pilot == null ? "dialogue.projectseele.awaiting_channel" : PilotRadioR28.response(player,pilot,false));
+        if(pilot==null)return StaffDialogueCatalogR24.pilotReply(unit,"dialogue.projectseele.awaiting_channel");
+        // R66 (owner 12-05): "询问驾驶员状态" first says where the unit and its pilot are, then the pilot answers.
+        var status=EvaLogisticsDirector.status(player.serverLevel(),unit);
+        var answer=Component.translatable("ops.projectseele.phone_topic.pilot_status",OperationText.unit(unit),
+                NervStaffDialogue.phaseText(status.phase()),Component.translatable(PhoneTopicsR66.pilotStateKey(PilotRadioR28.topic(pilot))));
+        return OperationText.encode(answer.append("\n").append(StaffDialogueCatalogR24.replyComponent(
+                StaffDialogueCatalogR24.pilotReply(unit,PilotRadioR28.response(player,pilot,false)))));
     }
 
     public static int contact(ServerPlayer player, String name)

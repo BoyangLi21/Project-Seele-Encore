@@ -25,11 +25,16 @@ public final class NervStaffAccessoryLayer extends RenderLayer<NervStaffEntity, 
             "misato", hair("long", .22F, .13F, .34F),
             "ritsuko", hair("bob", .80F, .65F, .24F),
             "maya", hair("short", .24F, .14F, .08F),
-            "fuyutsuki", hair("receding", .68F, .70F, .68F));
+            "fuyutsuki", hair("receding", .68F, .70F, .68F),
+            // R66: the two operators of the bridge's corner desks, our own people (tools/build_staff_skins_r66.py)
+            "saegusa", hair("ponytail", .157F, .173F, .259F),
+            "kuga", hair("crop", .439F, .329F, .243F));
     private static final ModelPart CROSS = cross();
     private static final ModelPart FU_COAT = fuyutsukiCoat(false);
     private static final ModelPart FU_COLLAR = fuyutsukiCoat(true);
     private static final ModelPart FU_BROWS = fuyutsukiBrows();
+    private static final ModelPart HEADSET = headset(false);
+    private static final ModelPart HEADSET_MIC = headset(true);
 
     public NervStaffAccessoryLayer(RenderLayerParent<NervStaffEntity, PlayerModel<NervStaffEntity>> renderer)
     {
@@ -59,6 +64,16 @@ public final class NervStaffAccessoryLayer extends RenderLayer<NervStaffEntity, 
             }
             return new Hair(LayerDefinition.create(mesh,32,32).bakeRoot(),r,g,b);
         }
+        if (style.equals("crop"))
+        {
+            // Cut short and brushed up at the front: the sides down to the ears, the nape a little lower.
+            box(mesh,"top",-4.15F,-8.25F,-4.15F,8.3F,.9F,8.3F,0);
+            box(mesh,"tuft",-2.6F,-8.6F,-4.2F,5.2F,.45F,2.4F,0);
+            box(mesh,"nape",-4.15F,-7.5F,3.7F,8.3F,4,.5F,0);
+            box(mesh,"fringe",-3.9F,-7.5F,-4.25F,5.2F,1.4F,.4F,.05F);
+            for (int side : new int[] {-1,1}) box(mesh,"side"+side,side<0?-4.3F:3.8F,-7.5F,-3.2F,.5F,3.2F,7.3F,0);
+            return new Hair(LayerDefinition.create(mesh,32,32).bakeRoot(),r,g,b);
+        }
         box(mesh, "crown", -4.2F, -8.3F, -3.7F, 8.4F, 1.2F, 7.7F, 0);
         box(mesh, "back", -4.25F, -7.5F, 3.5F, 8.5F, 5.8F, .9F, 0);
         if (style.equals("long"))
@@ -71,6 +86,21 @@ public final class NervStaffAccessoryLayer extends RenderLayer<NervStaffEntity, 
             box(mesh, "back_length", -3.5F, -2, 3.7F, 7, 6, 1.1F, 0);
             box(mesh, "fringe_left", -4, -7.7F, -4.3F, 3.3F, 1.5F, .65F, -.08F);
             box(mesh, "fringe_right", .8F, -7.7F, -4.3F, 3.2F, 1.8F, .65F, .07F);
+        }
+        else if (style.equals("ponytail"))
+        {
+            // Drawn back and tied high: the ears covered, the fringe in three strands swept to one side, the tail
+            // in three steps down to the collar. ("back" takes the place of the common one: it ends higher.)
+            box(mesh, "back", -4.25F, -7.5F, 3.5F, 8.5F, 5.2F, .8F, 0);
+            box(mesh, "temple_left", -4.5F, -7.3F, -2.6F, .8F, 4.6F, 6.9F, 0);
+            box(mesh, "temple_right", 3.7F, -7.3F, -2.6F, .8F, 4.6F, 6.9F, 0);
+            box(mesh, "fringe_a", -4.1F, -7.8F, -4.25F, 2.6F, 2.5F, .5F, -.10F);
+            box(mesh, "fringe_b", -1.7F, -7.8F, -4.25F, 2.4F, 1.8F, .5F, -.06F);
+            box(mesh, "fringe_c", 1.2F, -7.8F, -4.25F, 2.9F, 1.2F, .5F, .10F);
+            box(mesh, "tie", -1.1F, -7.6F, 4.2F, 2.2F, 1.6F, 1, 0);
+            box(mesh, "tail_a", -1.2F, -7.9F, 5, 2.4F, 3, 1.5F, 0);
+            box(mesh, "tail_b", -1.05F, -5.2F, 5.5F, 2.1F, 3.2F, 1.3F, 0);
+            box(mesh, "tail_c", -.8F, -2.3F, 5.3F, 1.6F, 2.4F, 1.1F, 0);
         }
         else if (style.equals("bob"))
         {
@@ -115,6 +145,23 @@ public final class NervStaffAccessoryLayer extends RenderLayer<NervStaffEntity, 
         }
         return LayerDefinition.create(mesh,32,32).bakeRoot();
     }
+    /** Saegusa's headset (comms): a band over the crown, one ear cup, a boom to the corner of the mouth. */
+    private static ModelPart headset(boolean mic)
+    {
+        var mesh = new MeshDefinition();
+        if (mic) box(mesh, "mic", 4.3F, -3.85F, -4.8F, .9F, .5F, .5F, 0);
+        else
+        {
+            box(mesh, "band", -4.7F, -8.75F, -.5F, 9.4F, .4F, 1, 0);
+            box(mesh, "arm_left", 4.55F, -8.6F, -.3F, .35F, 3.4F, .6F, 0);
+            box(mesh, "arm_right", -4.9F, -8.6F, -.3F, .35F, 3, .6F, 0);
+            box(mesh, "cup", 4.6F, -5.6F, -1.3F, .7F, 2.4F, 2.4F, 0);
+            box(mesh, "pad", -5, -5.9F, -.6F, .5F, 1.2F, 1.2F, 0);
+            box(mesh, "boom", 4.8F, -3.75F, -4.4F, .3F, .3F, 3.3F, 0);
+        }
+        return LayerDefinition.create(mesh, 32, 32).bakeRoot();
+    }
+
     private static ModelPart fuyutsukiBrows()
     {
         var mesh=new MeshDefinition();
@@ -134,6 +181,11 @@ public final class NervStaffAccessoryLayer extends RenderLayer<NervStaffEntity, 
         getParentModel().head.translateAndRotate(poses);
         hair.mesh().render(poses, vertices, light, OverlayTexture.NO_OVERLAY, hair.red(), hair.green(), hair.blue(), 1);
         if(entity.skin().equals("fuyutsuki"))FU_BROWS.render(poses,vertices,light,OverlayTexture.NO_OVERLAY,.51F,.53F,.50F,1);
+        if (entity.skin().equals("saegusa"))
+        {
+            HEADSET.render(poses, vertices, light, OverlayTexture.NO_OVERLAY, .36F, .37F, .41F, 1);
+            HEADSET_MIC.render(poses, vertices, light, OverlayTexture.NO_OVERLAY, .64F, .66F, .68F, 1);
+        }
         poses.popPose();
         if(entity.skin().equals("fuyutsuki"))
         {

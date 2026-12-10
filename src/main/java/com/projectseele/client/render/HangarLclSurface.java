@@ -1,9 +1,11 @@
 package com.projectseele.client.render;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projectseele.client.HangarCoolantVisualR52.Tank;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -11,16 +13,32 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.level.block.Blocks;
 import org.joml.Vector3f;
 
-/** One two-sided, depth-tested interface. Neighbouring patches share both height and lighting samples. */
+/**
+ * One two-sided, depth-tested interface. Neighbouring patches share both height and lighting samples.
+ *
+ * R66: under a shader pack that gives LCL (or water) an id, the surface is instead the fluid's own top face, block
+ * by block, in the translucent block layer with the LCL still texture and the bay's tint, tagged with that id: the
+ * pack's water program then shades it as every other LCL and water face (reflections, refraction, waves, and the
+ * depth fog through which the submerged armour is seen). Without a pack the film below.
+ *
+ * R66 12-02: how thick the LCL looks is SeeleConfig hangarLclDensity, in the unit of the pack's LCL depth fog. It
+ * deepens the colour in both cases; without a pack the film also follows the pack's depth law.
+ */
 @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = "projectseele", value = net.minecraftforge.api.distmarker.Dist.CLIENT)
 public final class HangarLclSurface
 {
     private static final ResourceLocation WHITE = new ResourceLocation("minecraft", "textures/block/white_concrete.png");
     static final RenderType MATERIAL = RenderType.entityTranslucent(WHITE);
     private static final RenderType LIT_FILM = RenderType.entityTranslucentEmissive(WHITE);
-    private static final MultiBufferSource.BufferSource WATER = MultiBufferSource.immediate(new com.mojang.blaze3d.vertex.BufferBuilder(262144));
+    private static final BufferBuilder BUILDER = new BufferBuilder(262144);
+    private static final MultiBufferSource.BufferSource WATER = MultiBufferSource.immediate(BUILDER);
+    private static final ResourceLocation STILL = new ResourceLocation("projectseele", "block/lcl_still");
+    /** Bay columns and rows of the pack surface, one block each (HangarCoolantVisualR52.Bounds). */
+    private static final int COLUMNS = 39, ROWS = 53;
     private static final int X = 13, Z = 14;
     private static final class Point
     {
@@ -36,11 +54,14 @@ public final class HangarLclSurface
 
     private static final class Lighting
     {
-        int[][] grid = new int[Z + 1][X + 1];
+        final int[][] grid;
         int tick = -20, height = Integer.MIN_VALUE;
+        Lighting() { this(Z + 1, X + 1); }
+        Lighting(int rows, int columns) { grid = new int[rows][columns]; }
     }
 
     private static final java.util.Map<Tank, Lighting> lights = new java.util.WeakHashMap<>();
+    private static final java.util.Map<Tank, Lighting> blockLights = new java.util.WeakHashMap<>();
 
     @net.minecraftforge.eventbus.api.SubscribeEvent
     public static void renderLevel(net.minecraftforge.client.event.RenderLevelStageEvent event)
@@ -73,7 +94,17 @@ public final class HangarLclSurface
             }
             finally { poses.popPose(); }
         }
-        if (drew) buffers.endBatch();
+        if (drew)
+        {
+            if (shaders)
+            {
+                // Under Oculus this is the pack's water program. Embeddium draws terrain without it, so nothing has
+                // set its chunk offset; a stale one must not move the surface.
+                var program = GameRenderer.getRendertypeTranslucentShader();
+                if (program != null && program.CHUNK_OFFSET != null) program.CHUNK_OFFSET.set(0F, 0F, 0F);
+            }
+            buffers.endBatch();
+        }
     }
 
     private static void render(Tank tank, float partial, PoseStack poses, MultiBufferSource buffers)
@@ -91,7 +122,10 @@ public final class HangarLclSurface
         var world = new Vector3f();
         var at = new BlockPos.MutableBlockPos();
         boolean shaders = ShaderShadowPassR44.enabled();
+        double density = com.projectseele.config.SeeleConfig.HANGAR_LCL_DENSITY.get();
+        if (shaders && packSurface(tank, surface, y, eye, rotation, poses, buffers, density)) return;
         var out = buffers.getBuffer(shaders ? LIT_FILM : MATERIAL);
+        int top = tint(density, shaders ? .53 : .97), deep = tint(density, shaders ? .38 : .82);
         var lighting = lights.computeIfAbsent(tank, ignored -> new Lighting());
         int height = Mth.floor(surface + .4F);
         boolean relight = lighting.height != height || entity.tickCount - lighting.tick >= 10;
@@ -102,25 +136,39 @@ public final class HangarLclSurface
         }
         if (eye.y > y)
         {
-            // Weak extinction within the volume: the lower plates of the EVA are seen through more
-            // amber liquid than its shoulders. The same continuous height drives the lowest partial slice.
-            final float spacing = 2F;
+            // The pack's depth law under the surface's quarter: of what lies d blocks down, 1 - 0.75 exp(-k d) is
+            // hidden. Thin slices, each hiding an eighth so no band shows on the armour, drawn back to front; where
+            // less than 1.5% would still show, one opaque floor. A shallow fill shows the bay floor instead.
+            float extinction = (float)(.075 * density);
+            float spacing = (float)(-Math.log(.88) / extinction);
             float depth = surface - tank.bounds.floor();
-            for (int layer = Mth.ceil(depth / spacing) - 1; layer >= 0; layer--)
+            int slices = Mth.ceil(Math.min(depth, (float)(Math.log(.75 / .015) / extinction)) / spacing);
+            for (int layer = slices; layer >= 0; layer--)
             {
-                float thickness = Math.min(spacing, depth - layer * spacing);
-                float distance = (layer * spacing + thickness * .5F);
+                float distance;
+                int alpha;
+                if (layer == slices)
+                {
+                    distance = slices * spacing;
+                    if (distance > depth - .05F) continue;
+                    alpha = 255;
+                }
+                else
+                {
+                    float thickness = Math.min(spacing, depth - layer * spacing);
+                    distance = layer * spacing + thickness * .5F;
+                    alpha = Math.round(255 * (1 - (float)Math.exp(-extinction * thickness)));
+                }
                 float sliceY = y - distance;
-                int alpha = Math.round((shaders ? 9 : 12) * thickness / spacing);
                 int light = LevelRenderer.getLightColor(entity.level(), at.set(entity.getX(), entity.getY() + sliceY, entity.getZ()));
                 for (int iz = 0; iz < 3; iz++) for (int ix = 0; ix < 3; ix++)
                 {
                     float x0 = -19.5F + ix * 13, z0 = -26.5F + iz * (53F / 3);
                     float x1 = x0 + 13F, z1 = z0 + 53F / 3;
-                    volume(out, poses.last(), x0, sliceY, z1, alpha, light, shaders);
-                    volume(out, poses.last(), x1, sliceY, z1, alpha, light, shaders);
-                    volume(out, poses.last(), x1, sliceY, z0, alpha, light, shaders);
-                    volume(out, poses.last(), x0, sliceY, z0, alpha, light, shaders);
+                    volume(out, poses.last(), x0, sliceY, z1, deep, alpha, light);
+                    volume(out, poses.last(), x1, sliceY, z1, deep, alpha, light);
+                    volume(out, poses.last(), x1, sliceY, z0, deep, alpha, light);
+                    volume(out, poses.last(), x0, sliceY, z0, deep, alpha, light);
                 }
             }
         }
@@ -158,10 +206,10 @@ public final class HangarLclSurface
                             Math.max(11, net.minecraft.client.renderer.LightTexture.block(p.light)),
                             net.minecraft.client.renderer.LightTexture.sky(p.light));
                 }
-                p.red = (int)(shaders ? 121 + 60 * highlight : 224 + 25 * highlight);
-                p.green = (int)(shaders ? 70 + 43 * highlight : 127 + 67 * highlight);
-                p.blue = (int)(shaders ? 35 + 37 * highlight : 54 + 89 * highlight);
-                p.alpha = (int)(103 + 69 * reflect + 28 * highlight);
+                p.red = Math.min(255, (int)(((top >> 16) & 255) + (shaders ? 60 : 25) * highlight));
+                p.green = Math.min(255, (int)(((top >> 8) & 255) + (shaders ? 43 : 67) * highlight));
+                p.blue = Math.min(255, (int)((top & 255) + (shaders ? 37 : 89) * highlight));
+                p.alpha = (int)(64 + 69 * reflect + 28 * highlight);
                 if (iz != 0 && ix != 0)
                 {
                     vertex(out, poses.last(), row[ix - 1]); vertex(out, poses.last(), row[ix]);
@@ -171,9 +219,98 @@ public final class HangarLclSurface
         }
     }
 
-    private static void volume(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z, int alpha, int light, boolean shaders)
+    /**
+     * LCL as thick as {@code density} (hangarLclDensity), times {@code scale}, as 0xRRGGBB: absorbed blue first, then
+     * green, red barely, so it deepens from pale amber (5) through orange (8) to red-orange (12).
+     */
+    static int tint(double density, double scale)
     {
-        out.vertex(pose.pose(), x, y, z).color(shaders ? 71 : 185, shaders ? 34 : 89, shaders ? 16 : 37, alpha)
+        int red = (int)Math.round(255 * scale * Math.exp(-.012 * density));
+        int green = (int)Math.round(255 * scale * Math.exp(-.085 * density));
+        int blue = (int)Math.round(255 * scale * Math.exp(-.25 * density));
+        return Math.min(255, red) << 16 | Math.min(255, green) << 8 | Math.min(255, blue);
+    }
+
+    /** The pack's id for LCL, else for water; -1 if the pack names neither or Oculus cannot tag quads. */
+    private static int fluidId()
+    {
+        int id = ShaderFluidIdsR66.id(com.projectseele.registry.ModBlocks.LCL_BLOCK.get().defaultBlockState());
+        return id >= 0 ? id : ShaderFluidIdsR66.id(Blocks.WATER.defaultBlockState());
+    }
+
+    /** The surface for the pack's water program; false (nothing drawn) when the quads cannot carry a fluid id. */
+    private static boolean packSurface(Tank tank, float surface, float y, Vector3f eye, org.joml.Quaternionf rotation,
+                                       PoseStack poses, MultiBufferSource buffers, double density)
+    {
+        int id = fluidId();
+        if (id < 0) return false;
+        var entity = tank.gantry;
+        var lighting = blockLights.computeIfAbsent(tank, ignored -> new Lighting(ROWS, COLUMNS));
+        int height = Mth.floor(surface + .4F);
+        if (lighting.height != height || entity.tickCount - lighting.tick >= 10)
+        {
+            lighting.tick = entity.tickCount;
+            lighting.height = height;
+            var world = new Vector3f();
+            var at = new BlockPos.MutableBlockPos();
+            for (int iz = 0; iz < ROWS; iz++) for (int ix = 0; ix < COLUMNS; ix++)
+            {
+                // The air just over the surface: inside the liquid a sample sees only the fluid's own faint glow.
+                rotation.transform(world.set(ix - 19F, y + .4F, iz - 26F));
+                at.set(entity.getX() + world.x, entity.getY() + world.y, entity.getZ() + world.z);
+                lighting.grid[iz][ix] = LevelRenderer.getLightColor(entity.level(), at);
+            }
+        }
+        var out = buffers.getBuffer(RenderType.translucent());
+        if (!ShaderFluidIdsR66.begin(BUILDER, id)) return false;
+        try
+        {
+            var sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(STILL);
+            float u0 = sprite.getU0(), u1 = sprite.getU1(), v0 = sprite.getV0(), v1 = sprite.getV1();
+            // The pack's water material lifts the tint (sqrt1) before it shades: half as thick again lands it on the
+            // film's hue.
+            int tint = tint(1.5 * density, 1);
+            int red = (tint >> 16) & 255, green = (tint >> 8) & 255, blue = tint & 255;
+            // As a fluid's top face: the upper side, and the lower one only to an eye under the surface.
+            boolean below = eye.y < y;
+            var pose = poses.last();
+            for (int iz = 0; iz < ROWS; iz++) for (int ix = 0; ix < COLUMNS; ix++)
+            {
+                float x0 = ix - 19.5F, z0 = iz - 26.5F, x1 = x0 + 1, z1 = z0 + 1;
+                int light = lighting.grid[iz][ix];
+                if (!below)
+                {
+                    corner(out, pose, x0, y, z1, u0, v1, red, green, blue, light, 1);
+                    corner(out, pose, x1, y, z1, u1, v1, red, green, blue, light, 1);
+                    corner(out, pose, x1, y, z0, u1, v0, red, green, blue, light, 1);
+                    corner(out, pose, x0, y, z0, u0, v0, red, green, blue, light, 1);
+                }
+                else
+                {
+                    corner(out, pose, x0, y, z0, u0, v0, red, green, blue, light, -1);
+                    corner(out, pose, x1, y, z0, u1, v0, red, green, blue, light, -1);
+                    corner(out, pose, x1, y, z1, u1, v1, red, green, blue, light, -1);
+                    corner(out, pose, x0, y, z1, u0, v1, red, green, blue, light, -1);
+                }
+            }
+        }
+        finally
+        {
+            ShaderFluidIdsR66.end(BUILDER);
+        }
+        return true;
+    }
+
+    private static void corner(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z, float u, float v,
+                               int red, int green, int blue, int light, float ny)
+    {
+        out.vertex(pose.pose(), x, y, z).color(red, green, blue, 255).uv(u, v).uv2(light)
+                .normal(pose.normal(), 0, ny, 0).endVertex();
+    }
+
+    private static void volume(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z, int colour, int alpha, int light)
+    {
+        out.vertex(pose.pose(), x, y, z).color((colour >> 16) & 255, (colour >> 8) & 255, colour & 255, alpha)
                 .uv(.5F, .5F).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
                 .normal(pose.normal(), 0, 1, 0).endVertex();
     }

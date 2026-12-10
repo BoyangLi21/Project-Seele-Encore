@@ -166,6 +166,20 @@ public final class EvaPlantedGaitR64
      */
     private static final float TWIST_MOST=24;
     private static final double SWAY_EASE=.20;
+    /**
+     * R66, the owner (2026-12-05): "eva跨步这个尖，移动的时候会左右甩". The spike is the front of the pelvic shell, which
+     * is rigid on torso_lower (LocalTriangleMeshLayer.anchorPelvicShell). The walk and run clips turn the pelvis
+     * (root and torso_lower together) up to 8 degrees either way at every step and tip it 5 to 8 either way, and
+     * the chest turns back against it, so from the plug and against the chest the spike swept 25 to 43 degrees.
+     * This much of the pelvis' turn and sideways tilt about where they have been lately is taken out while the
+     * planted model walks it; the chest keeps its own turn (torso_upper takes the difference), the legs are solved
+     * to the same feet below, and the clip's pitch, the gait's lean and bank and the sway are left as they were.
+     * "Lately": followed through two lags of STEADY_LAG seconds, slow beside a step (0.4 to 0.5 s), so that a
+     * stance the clip holds (a side step, a turn of the hips that lasts) is kept. Faded in and out over STEADY_FADE,
+     * and out while a punch from a stand turns the hips. -Dprojectseele.pelvisSteadyR66=false: as before.
+     */
+    private static final boolean STEADY_R66=!"false".equals(System.getProperty("projectseele.pelvisSteadyR66"));
+    private static final float STEADY_SHARE=.85F,STEADY_LAG=.40F,STEADY_FADE=.15F;
     /** The trunk tips this many degrees for each block a second squared it gathers, and banks as much into a turn; at most. */
     private static final float LEAN_GAIN=.045F,LEAN_MOST=7F,BANK_GAIN=.05F,BANK_MOST=9F;
     private static final float LEAN_RATE=9F;
@@ -288,6 +302,8 @@ public final class EvaPlantedGaitR64
         /** R64: how much of a walk's going over its standing leg the body has (VAULT), eased. */
         double vault;
         float lean,leanRate,bank,bankRate;
+        /** R66: the pelvis' turn and tilt followed through two lags (radians; NaN until the first frame), and the share taken out now. */
+        float steadyYaw1=Float.NaN,steadyYaw2,steadyRoll1,steadyRoll2,steadyShare;
         double lastStep,dip,dipRate;long lastSound;
         /** R64: the rate of the pelvis' spring now (slower while a hard landing is taken up), and how far a squat lets the pelvis down. */
         double dipStiff=DIP_RATE,squat;
@@ -912,10 +928,20 @@ public final class EvaPlantedGaitR64
         {
             at[i]=Mth.lerp(i/(STATIONS-1D),-rig.heel()*.92,rig.toe()*.92);
             double best=Double.NaN;
-            for(double side:new double[]{-rig.sole()*.8,0,rig.sole()*.8})
+            // R66 (the owner, 2026-12-02: standing by a building the legs cross and one goes up onto it). Across
+            // the sole, ground under its edges counts only as high as a kerb over its middle: higher is the side
+            // of something standing beside the foot. Taken as ground, a building's roof under the outer edge of a
+            // sole beside it lifted the whole foot onto the roof, anything up to STEP_MOST (29 blocks) over the
+            // street the other foot stood on. Where the middle finds no ground (a wall), the lower edge is its measure.
+            double[] sides={-rig.sole()*.8,0,rig.sole()*.8},unders=new double[3];
+            double base=Double.NaN;
+            for(int k=0;k<3;k++)unders[k]=column(s,eva,x+hx*at[i]+lx*sides[k],z+hz*at[i]+lz*sides[k]);
+            if(Double.isFinite(unders[1]))base=unders[1];
+            else for(int k=0;k<3;k+=2)if(Double.isFinite(unders[k])&&!(base<=unders[k]))base=unders[k];
+            for(int k=0;k<3;k++)
             {
-                double px=x+hx*at[i]+lx*side,pz=z+hz*at[i]+lz*side,under=column(s,eva,px,pz);
-                if(!Double.isFinite(under))continue;
+                double px=x+hx*at[i]+lx*sides[k],pz=z+hz*at[i]+lz*sides[k],under=unders[k];
+                if(!Double.isFinite(under)||under>base+KERB_RISE)continue;
                 if(!(best>=under))best=under;
                 double middle=(Mth.floor(px)+.5-x)*hx+(Mth.floor(pz)+.5-z)*hz;
                 tops[blocks]=under;begins[blocks]=middle-span;ends[blocks++]=middle+span;
@@ -1093,6 +1119,43 @@ public final class EvaPlantedGaitR64
 
     private static GeoBone bone(BakedGeoModel model,String name){return model.getBone(name).orElse(null);}
 
+    /** R66: takes STEADY_SHARE of the pelvis' passing turn and sideways tilt out (see STEADY_SHARE). */
+    private static void steadyPelvis(State s,EvaUnit01Entity eva,BakedGeoModel model,float dt)
+    {
+        GeoBone root=bone(model,"root"),lower=bone(model,"torso_lower"),upper=bone(model,"torso_upper");
+        if(!STEADY_R66||root==null||lower==null||upper==null)return;
+        Quaternionf qRoot=local(root),qLower=local(lower),qUpper=local(upper);
+        float[] e=yawRollPitch(new Quaternionf(qRoot).mul(qLower));
+        if(Float.isNaN(s.steadyYaw1)){s.steadyYaw1=s.steadyYaw2=e[0];s.steadyRoll1=s.steadyRoll2=e[1];}
+        else if(dt>0)
+        {
+            float k=1-(float)Math.exp(-dt/STEADY_LAG);
+            s.steadyYaw1+=(e[0]-s.steadyYaw1)*k;s.steadyYaw2+=(s.steadyYaw1-s.steadyYaw2)*k;
+            s.steadyRoll1+=(e[1]-s.steadyRoll1)*k;s.steadyRoll2+=(s.steadyRoll1-s.steadyRoll2)*k;
+            float want=EvaGameplayMotionR32.activeSupportedPunchR64(eva)?0:STEADY_SHARE;
+            s.steadyShare+=(want-s.steadyShare)*(1-(float)Math.exp(-dt/STEADY_FADE));
+        }
+        float w=s.steadyShare;
+        if(w<1e-3F)return;
+        float yaw=e[0]-w*(e[0]-s.steadyYaw2),roll=e[1]-w*(e[1]-s.steadyRoll2);
+        var pelvis=new Quaternionf().rotationY(yaw).rotateZ(roll).rotateX(e[2]);
+        var newLower=new Quaternionf(qRoot).invert().mul(pelvis);
+        // The chest as it was: what torso_lower no longer turns, torso_upper does.
+        var newUpper=new Quaternionf(newLower).invert().mul(qLower).mul(qUpper);
+        EvaRigTransforms.rotate(lower,newLower.normalize());
+        EvaRigTransforms.rotate(upper,newUpper.normalize());
+    }
+
+    private static Quaternionf local(GeoBone b){return new Quaternionf().rotationZYX(b.getRotZ(),b.getRotY(),b.getRotX());}
+
+    /** q as a turn about up, then a tilt about the turned forward axis, then a pitch: Ry(yaw) Rz(roll) Rx(pitch). */
+    static float[] yawRollPitch(Quaternionf q)
+    {
+        var m=q.get(new org.joml.Matrix3f());
+        float roll=(float)Math.asin(Mth.clamp(m.m01,-1,1));
+        return new float[]{(float)Math.atan2(-m.m02,m.m00),roll,(float)Math.atan2(-m.m21,m.m11)};
+    }
+
     /** The rig's lengths as drawn; the sole from the unit's own mesh where it has one. */
     private static Rig measure(EvaUnit01Entity eva,GeoBone leg,GeoBone shin,GeoBone foot,Matrix4f root)
     {
@@ -1261,6 +1324,7 @@ public final class EvaPlantedGaitR64
         {
             // Taken over: the feet stand where the pose before this left them, and step under the body from there.
             s.live=true;s.running=false;s.phase=0;s.still=0;s.yawRate=0;s.lean=s.leanRate=s.bank=s.bankRate=0;s.sway=0;
+            s.steadyYaw1=Float.NaN;s.steadyShare=0;
             s.originX=root.m30();s.originZ=root.m32();s.dip=s.dipRate=0;s.startAge=99;
             s.vx=(eva.getX()-eva.xOld)*20;s.vz=(eva.getZ()-eva.zOld)*20;s.fast=s.slow=0;
             s.pace=Math.hypot(s.vx,s.vz);s.px=s.vx;s.pz=s.vz;s.trailFilled=0;s.rough=0;s.carried=0;
@@ -1307,6 +1371,7 @@ public final class EvaPlantedGaitR64
         s.applied=now;s.posed=now;
         float dt=fresh?s.dt:0;
 
+        steadyPelvis(s,eva,model,dt);
         // The trunk tips with what the body gathers and banks into its turn, about the hips.
         if(Math.abs(s.lean)>.02F||Math.abs(s.bank)>.02F)
         {

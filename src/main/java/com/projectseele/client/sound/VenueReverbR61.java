@@ -2,8 +2,11 @@ package com.projectseele.client.sound;
 
 import com.mojang.blaze3d.audio.Channel;
 import com.projectseele.ProjectSeele;
+import com.projectseele.client.FacilityFrameClientR52;
+import com.projectseele.client.map.CommandRoomR66;
 import com.projectseele.mixin.client.SoundChannelAccessorR61;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
@@ -79,6 +82,10 @@ public final class VenueReverbR61
     private static volatile Venue current = Venue.OPEN;
     /** The listener sees the sky: AlarmSoundInstance plays the open-city take. */
     private static volatile boolean outdoors;
+    /** The listener is in one of the two command rooms. */
+    private static volatile boolean commandRoom;
+    /** Owner, 2026-12-07: in the command rooms the alarm and the siren at half volume, always with the hall's echo. */
+    static final float COMMAND_ROOM_ALARM = .5F;
     private static int tick;
     private static long context;
     private static int slot;
@@ -101,6 +108,24 @@ public final class VenueReverbR61
     public static boolean outdoors()
     {
         return outdoors;
+    }
+
+    private static boolean inCommandRoom(ClientLevel level, Vec3 ear)
+    {
+        if (!"projectseele:geofront".equals(level.dimension().location().toString())) return false;
+        Vec3 local = ear.subtract(FacilityFrameClientR52.headquarters(level, Vec3.ZERO));
+        return CommandRoomR66.S20.contains(local.x, local.y, local.z) || CommandRoomR66.RESERVE.contains(ear.x, ear.y, ear.z);
+    }
+
+    static float alarmLevel()
+    {
+        return commandRoom ? COMMAND_ROOM_ALARM : 1F;
+    }
+
+    /** In a command room every spot sounds like the hall: the probe alone changed the echo from one step to the next. */
+    static Venue listenerVenue(Venue probed, boolean commandRoom)
+    {
+        return commandRoom ? Venue.HANGAR : probed;
     }
 
     private static int[][] directions()
@@ -154,9 +179,14 @@ public final class VenueReverbR61
     @SubscribeEvent
     public static void clientTick(TickEvent.ClientTickEvent event)
     {
-        if (event.phase != TickEvent.Phase.END || ++tick % 20 != 0) return;
+        if (event.phase != TickEvent.Phase.END) return;
         var minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
+        boolean room = inCommandRoom(minecraft.level, minecraft.gameRenderer.getMainCamera().getPosition());
+        boolean moved = room != commandRoom;
+        commandRoom = room;
+        // At the room's door the echo changes at once, not up to a second later.
+        if (++tick % 20 != 0 && !moved) return;
         var player = minecraft.player;
         Vec3 ear = minecraft.gameRenderer.getMainCamera().getPosition();
         var lengths = new float[DIRECTIONS.length];
@@ -169,7 +199,7 @@ public final class VenueReverbR61
         }
         boolean deep = ear.y < CAVERN_CEILING && "projectseele:geofront".equals(minecraft.level.dimension().location().toString());
         boolean sky = minecraft.level.canSeeSky(BlockPos.containing(ear));
-        current = classify(deep, sky, lengths, PROBE_RANGE);
+        current = listenerVenue(classify(deep, sky, lengths, PROBE_RANGE), room);
         // A street between towers can classify as a hangar; the alarm only asks whether the sky is overhead.
         outdoors = sky;
         // The looping alarm keeps its source: change the reverb it sends to when the listener walks into another space.
@@ -193,6 +223,16 @@ public final class VenueReverbR61
         if (!ready() || baked.resolve(Minecraft.getInstance().getSoundManager()) == null) return;
         var dry = new ResourceLocation(ProjectSeele.MODID, path.substring(BAKED_PREFIX.length(), path.length() - BAKED_SUFFIX.length()));
         event.setSound(new DryTake(baked, dry));
+    }
+
+    /** The facility siren in a command room: the same burst at half volume (its volume in sounds.json is 1). */
+    @SubscribeEvent
+    public static void quietSiren(PlaySoundEvent event)
+    {
+        var siren = event.getOriginalSound();
+        if (!commandRoom || !alarm(siren, "facility_siren") || siren.resolve(Minecraft.getInstance().getSoundManager()) == null) return;
+        event.setSound(new SimpleSoundInstance(siren.getLocation(), siren.getSource(), siren.getVolume() * COMMAND_ROOM_ALARM, siren.getPitch(),
+                SoundInstance.createUnseededRandom(), siren.isLooping(), siren.getDelay(), siren.getAttenuation(), siren.getX(), siren.getY(), siren.getZ(), siren.isRelative()));
     }
 
     @SubscribeEvent

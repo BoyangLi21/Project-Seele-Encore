@@ -44,6 +44,8 @@ public class ServerboundEvaControlPacket
     public static final int ACTION_DASH_STOP_R50=26;
     public static final int ACTION_FIXED_CANNON_R52=27;
     public static final int ACTION_DOGMA_CLIMB_INPUT=28;
+    /** R66 umbilical: request 0 plugs into the nearest free socket in reach, 1 jettisons the cable. */
+    public static final int ACTION_UMBILICAL_R66=29;
 
     public final int action;
     public final int requestId;
@@ -89,6 +91,7 @@ public class ServerboundEvaControlPacket
                 switch (this.action)
                 {
                     case ACTION_DOGMA_CLIMB_INPUT -> eva.setDogmaClimbInput(sender,this.requestId);
+                    case ACTION_UMBILICAL_R66 -> {if(this.requestId==0||this.requestId==1)eva.umbilicalR66().request(sender,this.requestId);}
                     case ACTION_CYCLE_WEAPON -> eva.cycleWeapon(sender);
                     case ACTION_TOGGLE_AT_FIELD -> eva.toggleAtField(sender);
                     case ACTION_MELEE -> eva.meleeAttack(sender);
@@ -127,7 +130,8 @@ public class ServerboundEvaControlPacket
                     case ACTION_UN_FLIGHT_INPUT -> {if(eva instanceof com.projectseele.entity.EvaPrototypeEntity un&&un.isUNFlying()&&requestId>=0&&requestId<=3)un.setFlightInput(requestId);}
                     case ACTION_TAKE_ARMAMENT ->
                     {
-                        if (eva.level() instanceof net.minecraft.server.level.ServerLevel level)
+                        if (eva.level() instanceof net.minecraft.server.level.ServerLevel level
+                                && !com.projectseele.entity.LilithEntity.drawSpearWithEva(sender, eva))
                         {
                             NervArmamentStationEntity.acquireNearest(
                                     level, sender, eva);

@@ -41,7 +41,7 @@ public final class NervPlantMotionR52
     {
         if(fixedColumnsR52!=null)return fixedColumnsR52;
         double[] values=null;List<double[]> boxes=null;int stride=-1;String frame=null;
-        try(var input=EvaOriginalMeshGeometryR52.class.getResourceAsStream("/assets/projectseele/mesh/tv_shoulder_shells_r44.json"))
+        try(var input=com.projectseele.mesh.MeshAssets.classpathStream(EvaOriginalMeshGeometryR52.class,"/assets/projectseele/mesh/tv_shoulder_shells_r44.json"))
         {if(input==null)throw new IOException("Actual rendered classpath asset absent: mesh/tv_shoulder_shells_r44.json");try(var reader=new JsonReader(new InputStreamReader(input,StandardCharsets.UTF_8)))
             {reader.setLenient(true);reader.beginObject();while(reader.hasNext())switch(reader.nextName())
                 {case "stride"->stride=reader.nextInt();case "frame"->frame=reader.nextString();case "parts"->values=lowerColumnVerticesR52(reader);case "collision_parts"->boxes=lowerColumnLastBoxesR52(reader);default->reader.skipValue();}

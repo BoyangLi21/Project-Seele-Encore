@@ -114,7 +114,8 @@ public final class StaffOperationsR48
     }
     public static EvaLogisticsDirector.ActionResult armedSortie(ServerPlayer caller,NervStaffEntity operator,int variant,boolean npcPilot)
     {
-        if(variant!=0&&variant!=2)return result(false,"携盾对应零号机，携剑对应二号机。");
+        // R66: the shield well is retired; Unit-00 takes its shield from the Yashima summit rack.
+        if(variant!=2)return result(false,"专用装备出击只有二号机携剑。");
         String blocked=callerBlocker(caller,operator,"campaign");
         if(!blocked.isEmpty()&&!ownAutomaticEquipmentOrder(caller,operator,variant))
             return result(false,blocked);
@@ -131,7 +132,7 @@ public final class StaffOperationsR48
             pilotId=pilot.getUUID();
         }
         blocked=targetBlocker(caller,eva,variant,pilotId,npcPilot);if(!blocked.isEmpty())return result(false,blocked);
-        int payload=variant==0?EvaUnit01Entity.WEAPON_SHIELD_R45:EvaUnit01Entity.WEAPON_SWORD_R45;
+        int payload=EvaUnit01Entity.WEAPON_SWORD_R45;
         var well=EquipmentVaultsR47.recordedStationR47(level,payload);
         if(well==null||!recorded(level,well,payload))return result(false,"对应的专用武器井尚未接通，请稍候再试。");
         UUID borrowed=loan(level,well);
@@ -154,7 +155,7 @@ public final class StaffOperationsR48
                 operator.getUUID(),well.getUUID(),mission,npcPilot,borrowed==null?"pending":"issued");
         saved.put(selection);
         if(borrowed==null&&!well.isReadyAndStocked())well.deploy();
-        Component equipment=Component.translatable(variant==0 ? "message.projectseele.station.shield" : "message.projectseele.station.sword");
+        Component equipment=Component.translatable("message.projectseele.station.sword");
         return result(true, borrowed!=null
                 ? OperationText.format("ops.projectseele.armament.retain", equipment)
                 : npcPilot ? OperationText.format("ops.projectseele.armament.npc_will_collect", equipment)
@@ -285,6 +286,8 @@ public final class StaffOperationsR48
             if(saved==null)continue;
             for(var selection:saved.selections())
             {
+                // A shield order from before R66 waits on a well that is gone.
+                if(selection.payload()==EvaUnit01Entity.WEAPON_SHIELD_R45){saved.remove(selection.variant());continue;}
                 var well=selectedWell(level,selection);if(well==null)continue;
                 UUID borrowed=loan(level,well);
                 boolean current=bindingCurrent(level,selection)

@@ -45,6 +45,22 @@ R10 负责人授权下载的九份 Battle Orchestra 模型与纹理仅放在 `ex
 | `sounds/cannon_sight_lock.ogg` | 三个瞄准标记重合的确认音 | 原创：`tools/build_cannon_sight_audio_r64.py` 固定种子数学合成（1568 Hz 和 2093 Hz 的四度双音，带慢颤），无采样、无原作旋律 |
 | `sounds/cannon_vent.ogg` | 开火后炮身冷却排气 | 原创：`tools/build_cannon_sight_audio_r64.py` 固定种子数学合成（阀门低频一响，随后是音高和响度一起下降的高频噪声），无采样 |
 | `sounds/cannon_fuse.ogg` | 熔断器弹出、推入 | 原创：`tools/build_cannon_sight_audio_r64.py` 固定种子数学合成（相隔 0.09 秒的两下低频撞击，各带一小段金属泛音），无采样 |
+| `sounds/cannon_charge.ogg` | 阳电子炮蓄力（手持炮和八岛固定炮位，此前借用拉米尔的 `beam_charge`） | R66 原创：`tools/build_cannon_charge_r66.py` 候选 A `transformer_yard` 固定种子数学合成（负责人 2026-11-30 选定：七组变压器接入、接触器闷响，50 Hz 电网哼声升到 66 Hz 并随铁芯饱和变厚，电弧从零星爆裂长到密集嘶响），无采样、无振铃/拨弦/槌击类音色；3.0 秒，默认 60 tick 蓄力时以原速播放 |
+| `sounds/prologue_impact_1.ogg`、`prologue_impact_2.ogg`、`prologue_impact_3.ogg` | 萨基尔联合国军序章：导弹、火箭弹打在 A.T. 力场上炸开（三个种子，游戏随机挑一个） | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（短促爆裂、胸腔闷响（85→36 Hz 短扫频）、中频爆体、碎屑噼啪、山谷回声），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_craft_explosion.ogg` | 序章：战斗机、炮艇、炮台被光枪击中爆炸 | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（双响爆炸、燃油火球轰鸣、金属碎片的噪声撞击声（无振铃）、低频滚动），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_crash.ogg` | 序章：残骸坠地 | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（沉重的地面撞击、碎石、燃烧噼啪），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_n2_blast.ogg` | 序章：N² 地雷（按冲击波到达镜头的时刻播放） | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（冲击波前沿、42→18 Hz 的次低频压力、持续轰鸣、群山回荡的滚雷、14 秒低频尾音），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_missile_launch.ogg` | 序章：导弹发射 | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（点火爆响、火箭发动机的轰鸣（频带下滑）），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_gun_burst.ogg` | 序章：双联高射炮九发连射 | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（每发一个高频爆裂加低频闷响），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_jet_pass.ogg` | 序章：战斗机编队掠过（声源跟着编队移动） | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（宽频轰鸣按多普勒下滑，涡轮啸声用窄带噪声而不是正弦），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_light_lance.ogg` | 序章：使徒的光枪 | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（上升的充能、放电爆裂、调幅噪声的嗡嗡嘶响（不是音调）），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_step.ogg` | 序章：使徒走路的脚步（客户端按步态落脚时刻播放，镜头越远越轻） | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（落脚前的低频压迫、45→20 Hz 短扫频的地面闷响、地壳震颤、路面碎裂的噪声、碎石滚落、山谷回声），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/prologue_n2_rumble.ogg` | 序章：N² 地雷的长轰鸣（与冲击波到达时的爆炸声叠放，26 秒） | R66 原创：`tools/build_prologue_audio_r66.py` 固定种子数学合成（次低频压力、慢调幅的低频滚动、群山间一阵阵回荡的闷雷、碎屑落下的噼啪、余波风声（带通噪声）），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/first_battle_snap.ogg` | 初战处决：水天使的小臂在初号机手里折断 | R66 原创：`tools/build_first_battle_audio_r66.py` 固定种子数学合成（相隔 50 毫秒的两声干裂、短促的低频闷响、纤维撕裂的噼啪、街道回声），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/first_battle_slam.ogg` | 初战处决：六十米的躯体砸在地面上，以及最重的几下打击 | R66 原创：`tools/build_first_battle_audio_r66.py` 固定种子数学合成（58→20 Hz 的地面撞击、重量感的低频、路面碎裂、扬尘、回声），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/sachiel_core_surge.ogg` | 初战结尾：水天使抱住初号机后、自爆前三秒体内的搏动和压力（3.3 秒） | R66 原创：`tools/build_first_battle_audio_r66.py` 固定种子数学合成（越来越密的低频搏动、逐渐涨起并开始嗡鸣的噪声带（幅度调制，不是音高）、高频灼烧声，3.1 秒处切断接爆炸），只用噪声、包络和极短的低频滑音，没有录音和采样，没有钟、竖琴、马林巴一类有音高的声音 |
+| `sounds/sachiel_cross_finale.ogg` | 初战结尾：水天使自爆，十字光柱冲天，冲击波滚过城市（17 秒）；同一文件也用于拉米尔之死（音效事件 `ramiel_cross_finale`） | R66 原创：`tools/build_first_battle_audio_r66.py` 固定种子数学合成（爆裂前沿、十字升起时向上扫的噪声带（幅度调制的嗡鸣，不是音高）、46→16 Hz 的压力、持续翻滚的轰鸣、城市和群山回荡的滚雷、碎片落地、余风），只用噪声、包络和极短的低频扫频闷响，无采样、无录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
+| `sounds/eva_last_roar_r66.ogg` | 初战结尾：十字前初号机起身后再咆哮一次（3.4 秒） | R66：`tools/build_first_battle_audio_r66.py` 固定种子生成。人声部分取自本模组已有的 `eva_berserk_performed_r40.ogg`（colorsCrimsonTears 的 CC0 表演呼吸声，见下文 R40 条目），放慢并降低到 0.8 倍，重做两次起伏的包络；胸腔低频、气声、颗粒和山谷回声为噪声合成。无影视录音、无原作音效和旋律，无振铃/拨弦/槌击类音色 |
 
 全部由脚本以固定随机种子生成，可复现；无采样、无原作旋律。许可随仓库 MIT。`tools/gen_sounds.ps1` 已在 c0ffbb9e 清理时移出工作树，取用见 git 历史；上表其余未标 R61 的文件仍由它生成。
 
@@ -61,6 +77,11 @@ R63（2026-11-10）负责人试听后重做蓄力、落点爆炸和钻击：`too
 | `textures/item/positron_rifle.png` | 32×32 | 原创：`tools/gen_textures.ps1` 程序绘制 |
 | `textures/item/core_fragment.png` | 32×32 | 同上 |
 | `textures/entity/ramiel.png` | 32×32 | 同上（渐变+棱面纹理） |
+| `textures/entity/car_train_r66.png` | 64×32 | 原创：`tools/gen_car_train_texture_r66.py` 用代码逐像素绘制（红色双人字箭头侧板、花纹钢板、白色底、灯罩、黄黑警示条），未使用任何图片素材；R66 车载列车平台用 |
+| `textures/entity/umbilical_cable_r66.png` | 1×16 | 原创：`tools/gen_umbilical_cable_texture_r66.py` 用代码逐像素写出（黑色橡胶、一道深色槽和槽后的浅色棱边，沿电缆每 1.5 格重复一次），未使用任何图片素材；R66 脐带电缆用 |
+| `textures/entity/launch_surfacing_r66.png` | 128×256 | 原创：`tools/gen_launch_surfacing_texture_r66.py` 用代码逐像素绘制（出地面复原用：路面沥青、红黑警示斜纹、导轨钢板和铆钉、白色发光区、竖排和横排的"CAUTION"字样、红色灯罩；字是脚本里自带的 5×7 点阵），未使用任何外部素材 |
+| `textures/entity/command_alarm_r66.png` | 512×1024 | 原创：`tools/gen_command_alarm_texture_r66.py` 绘制（指挥室使徒警报用：主屏两侧的两块警报屏各一层暗面和一层发光面、六角网格、红黑警示斜纹，墙上光带的红色滤光条和光晕，旋转警灯的钢支架、灯罩、光束和眩光）。"警報""第一種戦闘配置""EMERGENCY"几个字用 Noto Serif SC / Noto Sans SC 的 Black 字重渲染成像素后拉伸（SIL Open Font License 1.1，只保留渲染出的像素，不分发字体文件）；其余全部由脚本画出，未使用任何图片素材，未使用原作画面 |
+| `textures/gui/magi_glyphs_r66.png`（字形表 `magi_r66/glyphs.json`） | 2048×1024 | 原创：`tools/gen_magi_glyphs_r66.py` 生成（两个指挥室 MAGI 屏上的字）。汉字用 Noto Serif SC 的 Black 字重，英文和数字用 Noto Sans SC 的 Black 字重压窄后渲染成像素（SIL Open Font License 1.1，只保留渲染出的像素，不分发字体文件；样图里的 Bahnschrift 没有用）。圆环、刻度、边框和颜色由 `MagiFaceR66` 在游戏里画出，排版是本项目自己的设计，未使用原作画面 |
 | 资源包 `SEELE_GreenGrassSide.zip`：`minecraft:block/grass_block_side_overlay` 及其 `_n`、`_s`（R63r 起，负责人批准） | 128×128，LabPBR 1.3 | 原创：`tools/gen_green_grass_side.py` 程序生成（固定种子的可平铺噪声，亮度按 SEELE 地形包草顶面的平均值对齐，未复制任何像素），不含 Mojang 或其他资源包的贴图；随项目按 MIT 发布 |
 
 欢迎社区高清重绘（资源包可直接覆盖）。
@@ -77,7 +98,7 @@ R63（2026-11-10）负责人试听后重做蓄力、落点爆炸和钻击：`too
 | 初号机/零号机通用高振动粒子刀 | [Udon-San `Progressive Knife`](https://sketchfab.com/3d-models/progressive-knife-e104dbec8c904f9b840c29c4a7d5d770)，CC Attribution | 用户下载的 FBX/贴图；3,766 三角面；由 `make_downloaded_eva_accessories_pack.py` 转换到本机包并以反握插槽使用。源文件与转换 mesh 均不入库 |
 | 二号机专用粒子刀、双头刃剑与适配插入栓 | [Rainbow_Slakot `EVA-02 (rebuild version, not rigged)`](https://sketchfab.com/3d-models/eva-02-rebuild-version-not-rigged-4d715f56f7aa4f4cbed9703bc02a7171)，CC Attribution | **身体 mesh 明确排除**，只提取 1,032 三角刀、2,224 三角专武和插入栓模块；插入栓被缩放/换轴并补原创舱门以适配 Tiger 背部入口。仅本机评估，公开发行仍需署名及整体 EVA 二创合规复核 |
 | Rei Chikita / EUD 本地参考文件 | 用户手动下载 | 已被 `.gitignore` 的 `/*.jar` 规则拦截，永不提交。Rei Chikita 只作为 SmOd 缺失时的本机 fallback/参考；EUD 1.1.0 清单标注 **CC BY-NC 4.0**，含驾驶服、LCL、三枪与 EVA 遗迹结构，但无可驾驶 EVA 模型；公开改用前仍联系作者确认署名方式 |
-| 朗基努斯之枪本机附件（`tools/make_downloaded_eva_accessories_pack.py`） | EUD 1.1.0 的 Blockbench 方块模型与贴图 | 转换为 384 三角、独立 `longinus_lance` 附件，初号机/零号机使用双手前后握持；生成到本机资源包。公开发行前确认 EUD 作者署名，并遵守其清单所列 CC BY-NC 4.0 |
+| 朗基努斯之枪本机附件（`tools/make_downloaded_eva_accessories_pack.py`） | EUD 1.1.0 的 Blockbench 方块模型与贴图 | 转换为 384 三角、独立 `longinus_lance` 附件，初号机/零号机使用双手前后握持；生成到本机资源包。公开发行前确认 EUD 作者署名，并遵守其清单所列 CC BY-NC 4.0。**R66 起不再使用**：同名文件改由莉莉丝身上的枪生成（见下文 Lilith 条目的 R66 一项） |
 | 零号机本机头部模型（`tools/make_eud_eva00_pack.py`） | EUD 1.1.0 的 `eva00structure.nbt` 零号机头部雕塑 | 与 Project SEELE 原创可动画身体组合，仅本机测试；公开发行前确认 EUD 作者署名，并遵守 CC BY-NC 4.0 |
 | EVA-X / GeoFront 球体世界（用户下载的 `EVA.rar`） | Bilibili 分享存档；当前缺少可核验作者与再发布许可 | `prepare_local_map_assets.py` 只把该存档作为测量参考；新的 `SEELE_TOKYO3_REBUILT` 使用普通噪声地表与原创深埋球体。源文件、转换结构和存档全部 gitignored，作者身份与许可确认前绝不发布 |
 | `tokyo-3-type-skyscrapper1-converted.schem` | 用户手动下载的 Tokyo-3 高楼 schematic；作者/许可信息待登记 | 本机在东京-3 战区放置三座实例；结构和拼接存档均不提交。未获得授权时发布版使用原创回退楼群 |
@@ -121,7 +142,7 @@ source licence and is outside the repository's MIT code licence.
 | Pallet Rifle | [Oni Anniversary Edition community conversion](https://wiki.oni2.net/AE_talk%3ANew_weapons), provenance/redistribution permission not yet confirmed | Exact TV-style 167-vertex / 292-triangle OBJ and 1024x512 BMP are installed only under ignored external-assets/. tools/make_downloaded_pallet_rifle_pack.py is fingerprint-locked to that pair and emits a local-only runtime derivative. It must not ship until explicit author/licensor approval is recorded; the original 240-triangle MIT procedural rifle remains the distributable fallback. |
 | Ramiel (R53) | [doster114 `RAMIEL`](https://sketchfab.com/3d-models/ramiel-e77106d6ecb34d5bac49582ab969671d), CC Attribution 4.0 (published 2026-08-17; the page describes it as a scrapped game-jam model). Identified 2026-11-05: the user-supplied `ramiel.zip` / `RAMIEL.glb` (SHA-256 `5ad81b03501888165456d25afc7a09e30f180a92dfefc87f002ae74e74c6df1d`) is this download, confirmed by the user and by the page's 8,816-face count | `tools/import_ramiel_source_r53.py` keeps all 8,816 triangles (closed form 1,100, expanded form 7,716, core) in the private optional pack drawn by `RamielSourceModelR53`; the procedural octahedron remains the fallback when the pack is absent. CC BY permits public redistribution, so it may ship once the release credits name doster114 with the link and licence. |
 | Sachiel (R58) | [allanromanreyes `Sachiel`](https://sketchfab.com/3d-models/b2b9e4844351447bb267f705de8e3c27), CC Attribution-ShareAlike (page licence). The user supplied it 2026-11-05 as part of the Tigerar1 set (`sachiel.zip`, OBJ SHA-256 `de7f9ba74819f6c73bb852023d9c5323fc703acbba69b96568063467c5302531`, Blender 2.78 export, one 512x512 texture `m01_001.png`); the Sketchfab search shows the same 4,306-face mesh published by allanromanreyes, so credit goes to that page. Its texture/part naming (`m01_001`, `Untitled.NNN`) matches the other files of that set, which may themselves be game extracts; the user accepted that risk for now | `tools/import_sachiel_tigerar1_r58.py` keeps all 87 source pieces and their own proportions, fits the 17-bone Sachiel skeleton to them, swings the forearms forward into the rig's rest pose and binds pieces rigidly (joint-crossing pieces blend; 568 triangles split once at the joints, 6,010 in all). It replaces the Battle Orchestra extract in the private pack, and `angel_grip_r31.json` was re-measured on it. The first-battle wrap cache was built on the old mesh and is now refused by its fingerprint, so the self-destruct cling plays on ordinary skinning. ShareAlike: adapted mesh/texture must be shared under CC BY-SA with credit. |
-| Ultraman private avatar | User-supplied `ultraman-rig-updated.zip`; no licence or author metadata included | Local/private testing only. FBX contains a 54-bone Character Creator rig and 20,565 exported triangles. `tools/make_ultraman_avatar_pack.py` emits an ignored rigid-bone runtime derivative. Never publish or redistribute the source or derivative without provenance and permission. |
+| Ultraman private avatar (**removed 2026-12-06**) | User-supplied `ultraman-rig-updated.zip`; no licence or author metadata included | **Removed 2026-12-06 on the owner's order ("奥特曼那个彻底移除").** It had been local/private testing only (54-bone Character Creator rig, 20,565 exported triangles, converted by `tools/make_ultraman_avatar_pack.py` into an ignored rigid-bone derivative), yet its texture and model still shipped inside the public R65 pack jar. The avatar entity, Beta Capsule item, J-key transform, its two packets, lang keys and the converter are gone from the mod; no build may carry `ultraman_avatar` assets again. |
 
 
 ## Kiki260100 Lilith (evaluated 2026-07-19, release approved 2026-11-18)
@@ -161,12 +182,53 @@ below (release notes and the in-game credits/README of the pack):
   ends of the cross arms, which were raised to y -1227..-1222 to meet them.
   The sealing spear follows the story (`/seele lilith spear auto`): shown until
   the campaign completes episode 22 ("arael"), then hidden.
+- R66 adds two meshes derived from this model, both under the same CC BY 4.0
+  credit, both in the private asset pack only (never in Git; their headers say
+  `release_approved: false` until the owner has seen them in game):
+  - `mesh/longinus_lance.mesh.json` with `textures/entity/longinus_lance.png`:
+    the spear layer laid into the EVA's lance bone and scaled to the length a
+    Unit wields it at (68 blocks; Kiki's spear is 100.2 in the formal chamber),
+    made by `tools/make_longinus_lance.py <pack assets/projectseele> <output>`,
+    which also writes `mesh/lilith_spear_r66.mesh.json`: the spear where it
+    stands in Lilith, scaled the same way about its tip (owner 11-29: the spear
+    on her is as long as the lance in a Unit's hands). It is
+    the lance a Unit draws out of her (`EvaLanceDrawR66`), and it replaces the
+    EUD 1.1.0 lance accessory under the same file names (see the table above),
+    whose author had not been asked.
+  - `mesh/lilith_regrown.mesh.json`: her body with the mass of small legs
+    below the waist replaced by one pair of legs, modelled procedurally by
+    `tools/make_lilith_regrown.py`; everything above the cut is Kiki's mesh
+    vertex for vertex. Shown once the spear has been drawn out of her.
 
 `tools/make_tiger_eva_variants_pack.py` writes each EVA target incrementally
 and never clears the active resource pack. During development its `--output`
 must point at an ignored staging pack until the matching renderer and Visual
 Lab batch have passed. `tools/render_tiger_variant_rig_preview.py` provides
 deterministic four-view identity/stress checks without starting Minecraft.
+
+## Misato's car: boitaloran Renault Alpine A310 (added 2026-12-09)
+
+The owner chose this model on 2026-12-09 and asked for it to be painted blue and
+driven through Superb Warfare. It is CC BY 4.0, so every release that carries it
+shows this credit (release notes and the pack README):
+
+> "Renault Alpine A310" by boitaloran
+> (https://sketchfab.com/3d-models/renault-alpine-a310-97d7336f9d9d47b3b4f8d292e23d0d16),
+> licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+> Reduced, repainted blue and split into body, glass and wheel for Project SEELE.
+
+- Source: the user's download `renault-alpine-a310.zip` (FBX and textures).
+- The converter (kept with the work files on D:, Blender 5.1) drops the indicator,
+  window-winder, gear-knob and sill pieces, reduces the rest to 25,107 body and
+  633 glass triangles, replaces the tyres with a 932-triangle lathe wheel and bakes
+  colours into an 8-pixel palette (`textures/entity/misato_alpine.png`, paint
+  RGB 30,62,160). The meshes `mesh/misato_alpine_{body,glass,wheel}.mesh.json`
+  ship in the pack jar but stay out of Git (size); without them the car is
+  invisible but still drivable.
+- The item icon and the Superb Warfare HUD outline are drawn from the same mesh.
+- Driving, seats, damage and energy are Superb Warfare's own data vehicle
+  (`data/projectseele/sbw/vehicles/misato_alpine.json`); the engine and horn
+  sounds are Superb Warfare's pickup sounds, nothing new is added.
 
 ## Local Entry Plug evaluation (2026-07-26)
 
@@ -304,7 +366,7 @@ R20 视频取自实际 Minecraft 帧缓冲，按原时间剪辑，无生成或�
 
 轨道、液压、锁闭、弹射及固定音高双鸣警报由本项目合成，没有截取 TV 音轨。初版连续滑音警报已按负责人反馈更换为短促的 660 Hz 双鸣，压低峰值和高次谐波。
 
-中文播报为本项目原创文本，使用 Microsoft Xiaoxiao 神经语音生成，不模仿具体配音演员。生成工具为 [edge-tts](https://github.com/rany2/edge-tts)，声线资料见 [Microsoft Speech 语言支持](https://learn.microsoft.com/azure/ai-services/speech-service/language-support?tabs=tts)。语音预先导出为本地 OGG，游戏运行时不联网合成；文本、参数、文件校验值和时长见 `artifacts/world_repair_r21/audio_v2`。重新生成以 `refine_facility_audio_r21.py` 为准，旧的 Huihui 版本仅留作比较备份。
+中文播报为本项目原创文本，使用 Microsoft Xiaoxiao 神经语音生成，不模仿具体配音演员。生成工具为 [edge-tts](https://github.com/rany2/edge-tts)，声线资料见 [Microsoft Speech 语言支持](https://learn.microsoft.com/azure/ai-services/speech-service/language-support?tabs=tts)。语音预先导出为本地 OGG，游戏运行时不联网合成；文本、参数、文件校验值和时长见 `artifacts/world_repair_r21/audio_v2`。重新生成以 `refine_facility_audio_r21.py` 为准，旧的 Huihui 版本仅留作比较备份。（这批中文播报已被 R45／R66 日语设施广播取代，`refine_facility_audio_r21.py` 自 2026-12-04 起拒绝运行，免得把普通话写回。）
 
 12 块设施导向板复用本项目的金属显示板几何与游戏字体，在实际固定墙面上安装，按真实岔路给出目的地和换层方式。它们使用独立的导向数据模式；车站原有时刻板仍读取真实 MTR 运行信息。
 
@@ -348,7 +410,7 @@ Lux3D 原始网格、本地涂装与蒙皮处理、Pro 原始交付和 Blender �
 ## R30 设施、广播与 UN 模型
 
 - `nerv_sign_post`、室内灯具细部和机场候机区配置为本项目编写的原创几何与布局；固定灯具和可切换指挥室照明不依靠后期抬亮截图。
-- `pa_signal_r30.ogg`、`pa_blue_r30.ogg`、`pa_alert_r30.ogg` 使用原创短句和 Microsoft 标准普通话神经语音，通过既有 edge-tts 环境生成；未使用原剧录音或模仿原配音演员。生成器 `tools/build_mission_audio_r30.py`，本机来源、时长和散列在 `artifacts/facility_r30/mission_audio/sources.json`。
+- `pa_signal_r30.ogg`、`pa_blue_r30.ogg`、`pa_alert_r30.ogg`：2026-12-04 按负责人"语音一律日语、只改中文字幕"改为日语（「異常反応を探知。」「パターン青、使徒です。」「総員、第一種戦闘配置。」，1.60 / 1.60 / 2.66 s），声音与 R66 设施广播相同：Microsoft Edge 在线 TTS `ja-JP-NanamiNeural`（音高 −2 Hz，语速 −4%，「パターン青」一句为放进 1.68 s 预算用 +0%），经 edge-tts 7.3.1 合成，−18 LUFS、峰值 −2 dBFS，100 Hz–8.5 kHz 带通。原文为本项目自写短句，未使用原剧录音或模仿配音演员；中文字幕未改。R30 版是普通话（Xiaoyi／Xiaoxiao）。这三条事件 e93f851b（2026-09-23）到 2026-12-05 之间没有代码调用；2026-12-05 负责人定为使徒警报开场的设施广播，由 `TvMissionAlertR30` 随前三条报告依次播放（开始后 3.0 / 4.75 / 6.5 s，同一条设施广播路径），此时「総員、第一種戦闘配置」由 `pa_alert_r30` 说，不再接 `pa_combat_r31`；`pa_combat_r31` 只在萨基尔序章之后从第三条报告续播时使用。生成器 `tools/build_mission_audio_r30.py`（只需 numpy 和 soundfile，`--voice mei` 为离线 Open JTalk "Mei"），本机来源、时长和散列在 `artifacts/facility_r30/mission_audio/sources.json`。
 - UN 原始网格分别来自本轮既有 Lux3D 任务 `3672326`、`3672329`。本地工具保留比例与原 UV，重新分区、制作独立骨架、关节、手指、光学部件、铭记和背部喷口，并在 Blender 中烘焙新涂装；不是将原始生成结果直接作为成品。原件、编辑模型与检查记录留在本机私有工件目录。
 - 材质按 [shaderLABS LabPBR 1.3](https://shaderlabs.org/wiki/LabPBR_Material_Standard) 编码，配有 4K 基色、粗糙度/金属度、LabPBR 和受供电状态控制的发光资源。法线贴图采用平法线，曲面细节由实际几何及顶点法线提供，未把平图宣称为细节烘焙。
 - R30 的五个 ZIP 是用户现有文件的私人部署备份。独立材质、光影包内保留已下载的作者原始 ZIP 和说明，不进入 Git，也不作为项目公开开源发布物。
@@ -357,7 +419,7 @@ Lux3D 原始网格、本地涂装与蒙皮处理、Pro 原始交付和 Blender �
 
 `data/projectseele/nerv_dialogue/profiles.json` 的 253 句为重新编写的项目原创中文对白，人物写法参考 TV 系列官方剧情介绍；具体来源和取舍见 [R31 对白记录](DIALOGUE_AUDIO_R31.md)。没有复制原剧完整台词。人物发言只显示文字。
 
-18 段设施广播由 `tools/build_facility_audio_r31.py` 使用标准 Microsoft Xiaoxiao 神经语音生成，原有事件名保持兼容，新增 `pa_combat_r31.ogg`。没有模仿具体演员、使用克隆音色或截取原剧录音。文本、参数、时长和 SHA-256 记录在本机 `artifacts/dialogue_audio_r31/sources.json`，样音为 `facility_pa_sample.mp3`。角色对白、设施广播和公共交通提示使用独立触发途径；R30 的角色报告语音已停止调用。
+18 段设施广播由 `tools/build_facility_audio_r31.py` 使用标准 Microsoft Xiaoxiao 神经语音生成，原有事件名保持兼容，新增 `pa_combat_r31.ogg`。没有模仿具体演员、使用克隆音色或截取原剧录音。文本、参数、时长和 SHA-256 记录在本机 `artifacts/dialogue_audio_r31/sources.json`，样音为 `facility_pa_sample.mp3`。角色对白、设施广播和公共交通提示使用独立触发途径；R30 的角色报告语音已停止调用。（这 18 段普通话已被 R45／R66 日语版取代，见下文"R66 设施广播"。）
 
 
 ## R32 gameplay motion (2026-09-23)
@@ -567,6 +629,9 @@ GeoFront 倒挂城市的楼群布局，以及后续的湖面和螺旋路线，�
 - R64 起（V2，perf 的修正，主会话批准）：`shaders/program/gbuffers_entities.glsl`、`shaders/program/gbuffers_spidereyes.glsl` 在片元程序开头加一段远景深度测试（`tools/shader_dh_entity_depth_v2.py`，可单独运行，打印前后 SHA-256），实体比同一像素上的远景地形远 1 格以上就丢掉，远处建筑里的机体、发射井里的门不再隔着远景透出来。没有改别的文件，没有加入外来素材。
 - R64 起（竖井地面舱门，perf）：`shaders/block.properties` 里草方块那一条（`block.10132=grass_block:snowy=false`）末尾加上 `projectseele:nerv_ground_hatch`（`tools/shader_ground_hatch_material.py`，可单独运行）。舱门关着时那一层是这种盖板方块，顶面画的是草；光影包不认识的方块按默认材质渲染，贴地看会比周围草地暗一块。只改这一行。
 - 对 R63r 包的结果：源 sha256 `2d8fe9400ede85903ffe5eaba53caae7911f500b8ff2ff8976a9948c49e811a3`，输出 `c084ade40c989f261ce9e07cda791b290e98fc83d69b36e90d95bc4530188072`；两个着色器文件和 perf 实测用的包逐字节相同。
+- R66 起（GeoFront 洞内日照，2026-12-02）：`shaders/lib/lighting/mainLighting.glsl` 在天光阴影回退那段后面加一段（`tools/shader_cavern_sun_r66.py`，可单独运行）。洞内是固定正午，阴影图只覆盖约 147 格（光影设置 shadowDistance 160），里面的地面和湖面照着太阳；阴影图以外原包按天光的 8 次方回退，洞里没有天光，所以 147 格外全暗，玩家身边一圈亮、外面一圈暗。改后，镜头在洞内且洞内远景在用（模组自己的 uniform `seeleCavernOwnsDepth`）时，洞底以上、金字塔和转运大厅这两个室内区域以外的表面在阴影图以外也照太阳；阴影图以内不变。只改这一个文件。对 2026-11-26 装在主客户端的包：源 sha256 `1fab648ff847717fda9ee9672d1bd98a533c918eac9106b552cf01f242d513b5`，输出 `c76cc3d5b2fdf9c64616c9429f64039c515f47eed05b6e47e557cffb89b58ce6`。模组读当前光影包里有没有这段，有就把洞内远景的湖面换成日照下的颜色，没有就照旧。
+- R66 起（GeoFront 洞内水面，2026-12-07）：`shaders/lib/lighting/mainLighting.glsl` 在室内补光那段后面再加一段（`tools/shader_cavern_water_r66.py`，可单独运行）。洞内的水原来同时有三种光：阴影图以外照着太阳，灰白；从高处看，阴影图里的水落在洞顶的影子里，深蓝；金字塔室内区域的方框盖到旁边水池的那一块用室内光，也是深蓝，带一条直边。改后，镜头在洞内且洞内远景在用时，水面近处远处用同一种光（洞内的环境光加约三成太阳光）；水纹、水深的透明感和倒影不变，LCL、地表的水和水以外的表面不变。只改这一个文件。源 sha256 `ab95983a9d049180356d84153dd5ef53be9cc35ad0602e2bffc525b08bb64d77`，输出 `04083e8a959c98c5d78c4e09afaa850e4b859534a183e733f80741f6e1e5f75f`。模组读当前光影包里有没有这段，远处湖面按对应的光着色。
+- R66 起（地表远近衔接，2026-12-07）：`tools/shader_near_far_r66.py`（可单独运行）改五个文件。`mainLighting.glsl`：阴影图约 147 格以外原来没有影子，树林、街道、山坡在那里突然变亮；改后地表的远处查模组算好的影子图（`FarShadowR66.java`，每像素 4 格，镜头周围 4096 格），真区块和 DH 远景一样，树叶侧面的亮度也接上；旧模组没有这张图，就和以前一样没有远处的影子。`gbuffers_terrain.glsl`、`gbuffers_water.glsl`：真区块在视距最后一段渐隐进 DH，DH 还没画出来的地方不隐。`dh_terrain.glsl`：远处的灯和亮窗不再比近处白、亮。`shaders.properties`：登记影子图。洞内不变。影子图按地面高度 `assets/projectseele/city/far_heights_r66.bin.gz`（每值 4 格，范围 x −4096～6144、z −3072～4608）算，由 `tools/bake_far_heights_r66.py` 从我们自己的世界读出来（Xaero 地图、存档高度图、DH 远景、地形生成数据），没有外来素材；大面积改建筑或山以后要重烘。源 sha256 `04083e8a959c98c5d78c4e09afaa850e4b859534a183e733f80741f6e1e5f75f`，输出 `4584cdc077e2662c5ef13ca7123000213f16069bfd2a790e799c3869b5630b46`（压缩随 Python 版本变，内容不变）。
 
 ## R65 原创合成：EVA 脚步、关节负载、AT 力场、警报（2026-11-22）
 
@@ -574,7 +639,7 @@ GeoFront 倒挂城市的楼群布局，以及后续的湖面和螺旋路线，�
 
 - `eva_foot_concrete_r65_0..5`、`eva_foot_soil_r65_0..5`：EVA 落脚。低频冲击、脚和地面的低共振、混凝土碎裂或泥土砂石的颗粒声、装甲脚底的短促金属声、腿部作动器的微弱回落声和泄压声，最后加城市回响。替换 `eva_foot_*_r47_*`（混凝土那 6 个文件其实是 3 段，每段用了两次；尾音在 1.07 秒被硬切掉）。
 - `eva_joint_load_r65_0..3`：关节受力。作动器的低沉负载声、金属摩擦的吱嘎声和泄压声。替换 `eva_joint_load_r47_*`（三段 98% 相同）。
-- `eva_at_pressure_r65_0..3`、`eva_at_tear_r65_0..1`：AT 力场受击和破裂。受击是硬冲击加一圈非谐和的玻璃质共鸣，受压时音高略降并带闪烁；破裂是共鸣被向下扯断、碎成碎片，下面压着低沉的塌陷声。替换原来借用的沙袋击打声 `eva_contact_body_r36_*` 和 `eva_at_tear`。
+- `eva_at_tear_r65_0..1`：AT 力场破裂（同批的受击 `eva_at_pressure_r65_0..3` 已在 R66 删除，由 `at_deploy` / `at_heavy_hit` 取代）。破裂是共鸣被向下扯断、碎成碎片，下面压着低沉的塌陷声。替换原来借用的沙袋击打声 `eva_contact_body_r36_*` 和 `eva_at_tear`。
 - `facility_alarm_loop_r65`（循环警报）、`facility_siren_r65`（单次）：双转子防空警报经号角扬声器，加全城多处喇叭的迟到回声。循环版 8 秒两次升降，相位连续、回声按循环卷积，接缝无跳变；单次版是同一音色的一次升降，带自然收尾。替换 `facility_siren`（2.6 秒的号声衰减到 −55 dB 后循环，每 2.6 秒跳回满音量）。
 
 被替换的 23 个旧文件（`eva_contact_body_r36_0..5`、`eva_foot_concrete_r47_0..5`、`eva_foot_soil_r47_0..5`、`eva_joint_load_r47_0..2`、`eva_at_tear`、`facility_siren`）已从仓库删除，需要回退时从 git 历史取回并改回 `sounds.json`。改前改后的对照、频谱图和测量见交审说明。
@@ -604,3 +669,99 @@ R65 第二轮试玩（第 13 项，机库里使徒死后警报还在响）：`fa
 [小田急箱根官方船舶介绍](https://www.hakonenavi.jp/hakone-kankosen/queen/)
 
 芦之湖三台 K-Kazama 集光楼沿用上列 FBX。此次在湖中转向 180 度，尺寸扩大为上一版的 8/3，并依原三角面生成半格精度的原生碰撞与含水基座。镜面、外壳与支撑采用重新配制的白色和浅灰色。
+
+## R65 列车广播日语语音（Open JTalk，HTS Voice "Mei"，CC BY 3.0）
+
+`src/main/resources/assets/projectseele_rail/sounds/` 下 328 个 OGG（8.7 MB，单声道 Ogg Vorbis）是 R65 列车广播的日语语音：站名、终点、换乘和直通运行的句子片段，由提交 4f867238 加入，游戏里按 `phrases.tsv`、`stations.tsv` 拼接播放。
+
+- 来源：用 Open JTalk 离线合成，声库是 HTS Voice "Mei"（MMDAgent Project Team，名古屋工业大学，2009–2013），语速 1.03，合成后做了响度归一。没有采样录音、官方音轨或角色配音。
+- 许可：声库按 CC BY 3.0 发布，署名写在同目录的 `VOICE_CREDITS.txt`（随 jar 发布）。[MMDAgent](https://www.mmdagent.jp/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- 这不是 CC0，也不是本项目的数学合成；按 CC BY 的要求，发行说明里要保留上面的署名。
+- R65 的合成脚本没有进仓库；R66 起由 `tools/build_rail_voice_r66.py` 重新生成全部 328 段，见下节。
+
+## R66 列车广播（Microsoft Edge 在线 TTS：Nanami／Xiaoxiao／Jenny）
+
+R66 起列车播报的日语、中文、英文三段都是预先合成的语音片段，由 `tools/build_rail_voice_r66.py` 生成，游戏运行时不联网。
+
+- **声音**：都来自 Microsoft Edge 在线朗读服务的神经语音，经开源客户端 [edge-tts](https://github.com/rany2/edge-tts) 7.3.1 合成后存为本地 OGG。共享运行时里的 7.2.8 被服务拒绝，负责人同意后另下载了 7.3.1。
+  - 日语：`ja-JP-NanamiNeural`，与设施广播同一个声音。
+  - 中文：`zh-CN-XiaoxiaoNeural`。
+  - 英文：`en-US-JennyNeural`。
+  - 三个都是女声，语速和音高用默认值，响度统一 −18 LUFS。
+  - 声线资料见 [Microsoft Speech 语言支持](https://learn.microsoft.com/azure/ai-services/speech-service/language-support?tabs=tts)。没有采样录音、官方音轨、角色配音或模仿配音演员。
+- **日语片段**：`sounds/next`、`sounds/phrases`，共 332 段。片段 ID、`sounds.json` 事件名和 `phrases.tsv`/`stations.tsv` 第一列都沿用 R65，原来的 Open JTalk "Mei" 版已全部替换。
+- **中文、英文片段**：新增，在 `sounds/zh`、`sounds/en`，对照表是 `phrases_zh.tsv`、`phrases_en.tsv`。站名和线路名的中英文取自 MTR 数据。客户端把每句播报按日、中、英顺序拼接播放；某种语言拼不出来时（比如以后新增了站名），那一句仍由系统朗读器念。
+- **念法**：
+  - 线路按对外名称念（「東海道線」「东海道线」「Tokaido Line」），不念「東海道線 早川—小田原 西線」这种内部区段名。三张表都有第三列写这个名称，同一站换乘同一条线路的几个区段时只念一次。
+  - 修正了读音：日语的箱根山谷、元箱根港、箱根町港、小涌谷、井細田；英文的 Kowakudani，MTR 数据里拼成了 Kowakidani。
+  - 终点站报完后，三种语言各加一句提醒带好随身物品。
+  - 飞机、船、缆车、轻轨的"直通/开往"句子也有三语片段，句首用「この便は」「本航班」「This flight」等。
+- 每段的原文、念法、声音、时长和 SHA-256 写在本机 `artifacts/rebuild_r66/rail_voice/voice.json`。`--engine mei` 仍可离线生成日语 Mei 版。
+- R65 的 Mei 署名文件 `VOICE_CREDITS.txt` 已改为现在的来源说明。
+
+## R66 设施广播（Microsoft Edge 在线 TTS，Nanami）
+
+机库和发射设施的 18 段日语广播（`sounds/pa_*.ogg`，事件名不变）按 TV 版第 1 集的起动流程重写了原文：脐带桥收回、插入栓插入、栓体固定后注入 LCL、机库排出和注入冷却水、拘束具解除、移往射出口、发射，以及使徒接近时的"第一種戦闘配置"。原文是本项目自写的，没有照搬字幕或台词；中文、英文字幕跟着日语原文改。
+
+- 声音：Microsoft Edge 在线朗读服务的日语神经语音 `ja-JP-NanamiNeural`（语速 −4%、音高 −2 Hz，与 R45 相同），通过开源客户端 [edge-tts](https://github.com/rany2/edge-tts) 7.3.1 合成后存为本地 OGG，游戏运行时不联网。共享运行时里的 edge-tts 7.2.8 在 2026-11-29 被微软服务拒绝（403），负责人同意后另下载 7.3.1 到生成会话的临时目录使用。声线资料见 [Microsoft Speech 语言支持](https://learn.microsoft.com/azure/ai-services/speech-service/language-support?tabs=tts)。没有采样录音、官方音轨、角色配音或模仿配音演员。
+- 响度统一 −19 LUFS（BS.1770）、峰值 −3 dBFS。
+- 机库里播放的带混响版本 `sounds/hangar_pa_*_r46.ogg` 用 R47 的同一个机库房间响应（`tools/build_audio_r47.py` 的早期反射加种子 4705 的扩散尾）重新烘焙。
+- 服务端排队用的时长写回 `audio/facility_voice_r45.json` 和 `audio/hangar_pa_reverb_r46.json`。有几段比 R45 长约 1 秒（pa_lock、pa_transfer、pa_ready），发射机械不等广播，广播重叠时后一段会像以前一样被跳过。
+- 生成器 `tools/build_facility_voice_r66.py --voice nanami`（环境变量 `EDGE_TTS_PATH` 指向 7.3.1），只依赖 numpy 和 soundfile，不需要 ffmpeg；联网不可用时 `--voice mei` 可用离线 Open JTalk "Mei"（CC BY 3.0）生成同样 18 段。原文、声音、时长、响度和 SHA-256 写在 `audio/facility_voice_r45.json`。
+- 2026-12-04 盘点（负责人："所有语音一律日语，只改中文字幕"）：随 mod 发布的人声只有这 18 段设施广播及其 18 段机库混响版、R30 的 3 段任务短句（当日改为日语，见上文 R30 节）和列车广播。前两类全部是日语 Nanami；列车广播按负责人意见作为交通播报保持日、中、英三段不变。角色对白、作战通信只显示文字，没有配音。
+
+## R66 发射与 AT 力场音效（Codex 原创合成，负责人 2026-11-30 选定）
+
+八条音效由 Codex 用数学合成制作（发射试听页、"薰的 AT 力场受击 · 完整回弹"第五版），负责人试听后于 2026-11-30 选定，交接包 `R66_Launch_AT_Audio_Claude_20261130`（`manifest.json` 记录角色、原文件名、SHA-256 和响度）。不含任何录音、采样或官方音频；发射音按负责人要求不含钟、竖琴、马林巴类有音高的鸣响。文件原样入库，没有重新编码或剪辑（SHA-256 与交接清单一致，`LaunchAtAudioAssetsR66Test` 逐个核对）。全部为 48 kHz 单声道 Ogg Vorbis。电平只通过 `sounds.json` 的事件音量和衰减距离调整，次低频保持干声，没有加进 `VenueReverbR61` 的空间混响。
+
+| 事件 | 文件（`sounds/`） | 选定版本 | 时长 | 响度 | 音量 / 衰减距离 | SHA-256 |
+|---|---|---|---|---|---|---|
+| `launch_catapult` 竖井弹射 | `launch/launch_catapult_b.ogg` | B 井底蓄压 | 3.75 s | −17.05 LUFS，峰值 −6.32 dBTP | 1.0 / 192 | `9334a0b8b345aed6f27b772a96cafa858be71a3b226f8686828e482d19b5326e` |
+| `launch_hatch_slide` 路面双扇闸门 | `launch/launch_hatch_slide_c.ogg` | C 短轨粗滑 | 2.85 s | −19.15 LUFS，−7.14 dBTP | 0.85 / 128 | `662ae465d823efd365b996b5ecbea7dd28a1079c6521635bfa590cdbd3e85c3d` |
+| `launch_rail_extend` 双导轨伸出 | `launch/launch_rail_extend_c.ogg` | C 伸轨卡位 | 1.35 s | −18.54 LUFS，−4.24 dBTP | 0.8 / 112 | `d3eef3226d24157a2cb0287cdd3f81bb0c23dd6c317ff1ed571c7f30fdd88ee6` |
+| `launch_rush` 出井掠过 | `launch/launch_rush_b.ogg` | B 擦身而过 | 1.90 s | −18.65 LUFS，−8.35 dBTP | 0.85 / 128 | `40f811c3f6364f502e45cb123e3ca38fd2f717850dcfb7ddf3b97ae81ef60d8b` |
+| `launch_stop` 肩架急停 | `launch/launch_stop_b.ogg` | B 缓冲缸到底 | 2.50 s | −17.88 LUFS，−6.19 dBTP | 1.0 / 192 | `89f020ddc44924cb2235213f11471d7570899df35b4667ab7846beaa60453dd1` |
+| `launch_restraint_release` 肩部解锁 | `launch/launch_restraint_release_b.ogg` | B 主副锁扣 | 1.50 s | −18.68 LUFS，−7.02 dBTP | 0.75 / 64 | `dc42cdac6799e40b8b3b90ce05cd570efdea493ac2d729129b509c51b24dc4c7` |
+| `at_deploy` AT 力场展开 | `at/eva_at_pressure_v5_c.ogg` | C 余振稍长 | 0.93 s | 最大瞬时 −16.51 LUFS，−5.64 dBTP | 0.85 / 192 | `2185fc603d5b971d8609277e7e291f3b3cc551ee43538746336106dc251f0217` |
+| `at_heavy_hit` AT 力场重大受击 | `at/eva_at_pressure_v5_b.ogg` | B 紧凑 | 0.70 s | 最大瞬时 −16.51 LUFS，−5.64 dBTP | 0.85 / 192 | `c0dc044137b4f37821b61385f392232ecd5477ae24f248a73a28b38c665848c4` |
+
+- 发射音由 `world/LaunchAudioR66` 在机构实际动作的时刻各播一次；AT 两条只由 `world/AtFieldAudioR66` 播放，触发规则在 `combat/AtFieldCueRulesR66`。
+- 旧的 `eva_at_pressure` 事件和文件（`eva_at_pressure.ogg`、`eva_at_pressure_r65_0..3`）已于 R66 删除。
+
+## R66 朗基努斯之枪的持枪动作（Adobe Mixamo 动捕；重定向结果只在私有资源包）
+
+机体双手持朗基努斯之枪的站姿、行进、突刺和横扫改用真人动捕做底，替换 8 月手工摆的静态姿势。握法是长杆兵器的握法：右手近枪尾（离枪尾 5.5 格），左手在前约 17 格。
+
+- 来源：[Adobe Mixamo](https://www.mixamo.com/) 动作库，下表 5 段。按 Adobe 的 [Mixamo 常见问题](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)，动作可免费用于个人和商业项目，不得把原始动作文件单独再分发。本项目按更保守的做法处理：**原始 FBX 和重定向后的片段都不进仓库**，只放在私有资源包里。
+- 取得方式：制作时读的是负责人本机已有的整套 Mixamo 库（只读）；发布前由负责人用自己的 Adobe 账号从 mixamo.com 把下表 5 段重新下载一遍核对（Without Skin，FBX Binary，30 fps）。
+- 用法：`tools/motion3/mixamo_fbx_bake.py`（纯 Python 读二进制 FBX，逐帧算出关节世界位置，不需要 Blender）→ `tools/finale/lance_mocap.py`（把演员的躯干倾斜、扭转和四肢方向按 EVA 自己的骨长转到 EVA 骨架上；每帧另存枪所在的直线和演员两只手手背的朝向；演员的手肘位置会让 EVA 的上臂穿进胸口的帧，把手肘绕肩到腕的连线转开）→ 私有文件 `assets/projectseele/motion/eva_lance_hold_r66.json`。游戏里 `EvaBodyPose` 找到这个文件才启用（`EvaLanceHoldR66`），没有它时持枪和 R65 一样。
+- 库里没有持长矛行走的片段，行进、奔跑、后退用的是双手持大剑的步态，只取腿、骨盆和躯干，枪和双臂按站姿随胸口带着走。
+
+| 游戏里的片段 | Mixamo 动作名 | 库里的文件 | Mixamo 动作 ID |
+|---|---|---|---|
+| `lance_stance_r66` 站姿（取第 0 帧）、`lance_thrust_r66` 突刺 | Bayonet Stab（Advancing And Stabbing With Rifle Bayonet Or Spear） | `Bayonet_Stab.fbx` | `c9c6c767-b96c-11e4-a802-0aaa78deedf9` |
+| `lance_sweep_r66` 横扫 | Slash Advance（Slashing Forward With A Bayonet） | `Slash_Advance.fbx` | `c9c6c823-b96c-11e4-a802-0aaa78deedf9` |
+| `lance_walk_r66` 行进 | Great Sword Walk | `Great_Sword_Walk.fbx` | `c9cc7257-b96c-11e4-a802-0aaa78deedf9` |
+| `lance_run_r66` 奔跑 | Great Sword Run | `Great_Sword_Run_2.fbx` | `c9cce2a9-b96c-11e4-a802-0aaa78deedf9` |
+| `lance_back_r66` 后退 | Great Sword Walk（Great Sword Backward Walk） | `Great_Sword_Walk_2.fbx` | `c9cc73a7-b96c-11e4-a802-0aaa78deedf9` |
+
+## R66 萨基尔联合国军序章的飞机、炮台与 N² 地雷（原创程序模型）
+
+- `mesh/prologue_un_r66.json`：倾转旋翼炮艇（含旋翼）、战斗机、六联装导弹炮台（底座和发射箱）、双联高射炮（底座和炮塔）、N² 地雷，全部由 `tools/build_prologue_un_r66.py` 用方盒、棱柱和放样截面拼出，造型是本项目自己的设计（联合国灰配蓝色标识），不取自原作的模型、设定图或画面。
+- 序章里的火球、烟、蘑菇云、冲击波尘墙和凝结壳都是实时程序几何，烟雾贴图沿用原创的 `FinaleSmokeTextureR42` 密度贴图；音效见上表 `prologue_*`。
+
+## R66 第一指挥室指挥台（原创程序模型、贴图与音效）
+
+- 方块模型 `models/block/deck/*.json`（控制台、转角台、座椅、护栏、栏门、舱盖、后墙设备柜）和贴图 `textures/block/deck/*.png` 全部由 `tools/build_command_deck_r66.py` 生成：外形用方盒拼出，面板、按键、指示灯、小屏幕和标牌文字逐面绘制，标牌用的是脚本里自带的 5×7 点阵字。造型、面板排布和配色是本项目自己的设计，不取自原作的画面、设定图或别人的模型，不含任何官方标志。
+- 音效 `deck_key_r66.ogg`（按键）、`deck_guard_r66.ogg`（取消键护盖）、`deck_lever_r66.ogg`（兵装拨杆）由 `tools/gen_deck_sounds_r66.py` 以固定随机种子生成：只有带限白噪声加快速衰减，没有任何有音高的成分（不含钟、竖琴、马林巴类鸣响），不读取任何录音或官方音频。48 kHz 单声道 Ogg Vorbis。
+- 第三批的两名操作员三枝遥（通信、探测席）和久我慎（兵装管制席）是本项目自己的人物，名字、长相、发型和配饰都不取自原作任何角色。皮肤 `textures/entity/staff_saegusa.png`、`staff_kuga.png` 由 `tools/build_staff_skins_r66.py` 生成：头部逐像素绘制，身体是 `tools/build_staff_skins_r15.py` 的操作员制服。马尾、短发和单边耳麦是 `NervStaffAccessoryLayer` 里用方盒拼出的纯色模型。本机如果另有 `staff/skins.json` 给操作员换了皮肤，`NervStaffSkins` 在运行时把这两人的头部放到那套制服上，让他们和周围的操作员穿同一套；仓库里不含那套皮肤的任何像素。台词是本项目原创（`nerv_dialogue/profiles.json` 的 `saegusa`、`kuga`）。
+
+## R66 律子播报 MAGI 决议（原创台词，合成语音）
+
+- `magi_report_*.ogg` 共 10 条，由 `tools/build_magi_report_r66.py` 生成：台词是本项目原创，语音是 Microsoft Edge 在线 TTS 的 `ja-JP-NanamiNeural`（经 edge-tts 7.3.1，语速 +2%，音高 -14Hz，和设施广播区分开）。没有官方音轨、剧中台词或声优模仿。
+- 播放时机在 `world/MagiServerR66`，排队和让开设施广播在 `world/MagiReportR66`；中英文字幕是 `radio.projectseele.magi.*`。
+
+## R66 城市升降机组声（原创合成）
+
+- `city_lift_loop_r66.ogg`（机组运转，12 秒无缝循环）、`city_lift_unlock_r66.ogg`（大楼解锁）、`city_lift_lock_r66.ogg`（大楼落位）由 `tools/gen_city_lift_audio_r66.py` 以固定随机种子生成：只有带限噪声加包络，没有任何有音高的成分（不含钟、竖琴、马林巴类鸣响），不读取任何录音或官方音频。48 kHz 单声道 Ogg Vorbis。
+- 由 `client/CityLiftSoundR66` 按每栋楼的实际位移播放，上升和下降都有。

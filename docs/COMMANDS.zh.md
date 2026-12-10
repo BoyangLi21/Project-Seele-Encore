@@ -63,7 +63,7 @@
 | `/seele combat hitstop tiered\|flat` | 帧表核心下命中时的停顿：`tiered` 按招的轻重分档，`flat` 同 R63 |
 | `/seele combat flow on\|off` | 帧表核心下出招的时序和画法：`off` 同原来（客户端追服务器每刻发来的进度，命中时姿态整体定住）；`on` 打开下面除 `kick` 以外的七项。写进服务器的 `[eva_combat] flow` |
 | `/seele combat flow clock\|stop\|curve\|fade\|stand\|kick\|step\|body` | 单独开关其中一项：`clock` 客户端按自己的帧时间播招（起手不晚、任何帧率都匀）；`stop` 命中时改成短暂慢放、不丢动作，定格缩短为轻 1、中 2、重 3、终结 4 刻；`curve` 起手、判定、收招之间速度连续，收招不快过采集速度的 1.15 倍；`fade` 招接招时上一招继续走、几刻内淡入下一招（要先开 `clock`）；`stand` 靠近使徒时不摆守势，和平时一样站着（持刀也是站着拿刀），出招从站姿起、收回站姿，被迈步或闪避打断的招用 6 刻过渡到后面的动作（进出站姿和过渡要先开 `clock`）；`step` 踢腿是原来那一脚硬踹，重排了节奏并接上站姿：从站姿换脚（右脚向前、左脚向后），身体压过右脚向前送，左腿从身后带上来踹到头的高度，落在前方，右脚跟上回到站姿；支撑脚落地后不再滑动；目标远时换脚那一步向前带，最多约 15 格，起手按比例最多加 3 刻（7 → 10），取消和闪避窗口顺延；出招时离地的脚从原来踩的位置平滑离开；驾驶者自己的客户端按招式时钟提前一刻移动机体，身体和腿对得上（要先开 `curve` 和 `clock`）；`kick` 不在 `on` 里，要单独点名：把硬踹换成 R64 新做的正蹬（站姿起、提膝、蹬出、收膝、落回原地，支撑脚不动；和 `step` 一起时是先迈一步约 10 格再蹬），留作对照（要先开 `curve`）；`body` 徒手换成初号机自己的打法：轻键是扑击 → 膝撞 → 双拳砸（原来是刺拳 → 直拳 → 刺拳 → 双拳砸），跑动中按轻键是用肩膀冲撞；蹲着和趴着的出拳不变（要先开 `stand`、`curve`、`clock`、`step`） |
-| `/seele armament deploy\|recall [rifle\|sword\|shield]` | 升起或收回武器井；不写类型时操作 128 格内最近的一座。有备用武器楼的世界里，`rifle` 是离下令的人最近的一栋楼；城市正在升降时请求会记下，停稳后展开（见 `docs/ARMAMENT_TOWERS_R64.zh.md`） |
+| `/seele armament deploy\|recall [rifle\|sword]` | 升起或收回武器井（零号机的盾井 R66 起填平作直升机坪，盾只在屋岛山顶的盾架领取）；不写类型时操作 128 格内最近的一座。有备用武器楼的世界里，`rifle` 是离下令的人最近的一栋楼；城市正在升降时请求会记下，停稳后展开（见 `docs/ARMAMENT_TOWERS_R64.zh.md`） |
 | `/seele armament status` | 最近兵装升降站或备用武器楼的状态 |
 | `/seele city status` | 第三新东京市升降状态 |
 | `/seele city raise` | 楼群升回地表（原 `tokyo3 restore`） |
@@ -71,10 +71,14 @@
 | `/seele city recover` | 升降被中断（崩溃、断电）后停在故障状态时，从中断的那一步重做 |
 | `/seele lilith spear` | 终极教条里朗基努斯之枪现在的显示方式 |
 | `/seele lilith spear auto\|present\|removed` | `auto`（默认）按剧情：战役完成第 22 集"鸟天使"之前插在莉莉丝胸口，之后取走；`present`、`removed` 固定显示或取走，审查和自制地图用。写进莉莉丝实体的存档，要先到终极教条附近、区块已加载 |
+| `/seele cartrain status` | 车载列车（第 1 集，地面站 ↔ GeoFront 站）的路线文件、平台位置、状态和乘客数。路线文件是世界根目录的 `car_train_r66.json`，没有这个文件功能就关闭 |
+| `/seele cartrain go [surface\|geofront]` | 不带参数：等同按下平台所在站的按钮，5 秒警示后开往另一站；带站名：等同按下那一站的按钮（平台在那一站就出发，在另一站就开过来，同样先警示 5 秒）。运行中或警示中忽略 |
+| `/seele cartrain reset` | 抢救用：重读路线文件并发给所有客户端，已加载的平台把乘客原地放下后移除，在地面站重新放一台空闲平台 |
 | `/seele un reset <un0\|un1>` | UN 机体维护复位：回到库位，机体和插入栓复位；驾驶员在舱内时拒绝 |
 | `/seele un defense\|power` | 切换 UN 基地防御系统、防御能源网 |
 | `/seele admin server [status]` | 服务器、地图接入、驾驶舱画面和岗位概况 |
 | `/seele admin server audit` | 出击前的有界检查，不重建地图 |
+| `/seele admin alarm [status]\|on\|off` | 使徒警报的状态；手动拉响或解除警报（警报声、红屏、指挥室的警报灯和警报屏一起），检查指挥室用。手动警报一直保持到 `off`，不受使徒和作战任务影响；服务器配置 `ramiel.alarmEnabled = false` 时拉不响 |
 | `/seele admin transport status\|force_recover` | NERV 运输状态；强制回收卡住的运输任务 |
 | `/seele admin npc reset <all\|名字>` | 恢复已登记 NPC 的生命和岗位 |
 | `/seele admin transit status\|resume` | 地表列车状态；让空线路恢复发车 |

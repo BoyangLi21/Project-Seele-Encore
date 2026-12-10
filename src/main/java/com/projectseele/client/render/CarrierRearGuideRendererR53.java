@@ -61,10 +61,39 @@ final class CarrierRearGuideRendererR53
                 net.minecraft.util.Mth.lerp((double)partial,entity.yOld,entity.getY()),net.minecraft.util.Mth.lerp((double)partial,entity.zOld,entity.getZ()));
         for(var part:parts)
         {
+            if(mounting.shallowBay()&&part.name().contains("/lift_sleeve/"))
+            {
+                if(part.name().endsWith("/lift_sleeve/0"))drawJackHousingR66(hardware,part,dispatcher,poses,buffers,light);
+                continue;
+            }
             var mesh=MOVING.computeIfAbsent(hardware.fingerprint()+"/"+mounting.aboveFloor()+"/"+mounting.shallowBay()+"/"+CarrierMountProfileR53.BAY_RECEIVER_REVISION+"/"+part.name(),name->{var encoded=new JsonArray();for(double d:part.rgb())encoded.add(d);return RigidMachineryPartR44.triangles(encoded);});
             var p=part.frame().translation().subtract(dispatcher);
             poses.pushPose();poses.translate(p.x,p.y,p.z);poses.mulPose(part.frame().rotation());mesh.draw(poses,buffers,light);poses.popPose();
         }
+    }
+
+    /**
+     * At a street exit the mast slides through sleeves that reach fifty-eight blocks up its back, four strips four
+     * centimetres thick around each lift rod. Beside a Unit they were two thin black lines standing higher than the
+     * rack (the owner, 2026-12-01: there are still black lines on both sides of the rack). The strips are not drawn
+     * there; each rod gets a steel jack housing nine tenths of a block square, from the sleeve's foot to just over
+     * the stowed rod's head. Drawing only: the sleeves the mechanical checks use are unchanged.
+     */
+    private static void drawJackHousingR66(CarrierRearGuideR53.Hardware hardware,NervLegacyCarrierRideR52.Piece sleeve,Vec3 dispatcher,
+                                           PoseStack poses,MultiBufferSource buffers,int light)
+    {
+        String prefix=sleeve.name().substring(0,sleeve.name().indexOf("/lift_sleeve/"));
+        var mesh=MOVING.computeIfAbsent(hardware.fingerprint()+"/jack_housing_r66/"+prefix,name->
+        {
+            var rod=hardware.parts().stream().filter(p->p.name().equals(prefix+"/lift_rod")).findFirst().orElseThrow().mesh().bounds();
+            double foot=hardware.parts().stream().filter(p->p.name().startsWith(prefix+"/lift_sleeve/")).mapToDouble(p->p.mesh().bounds().minY).min().orElse(rod.minY);
+            double x=(rod.minX+rod.maxX)/2,z=(rod.minZ+rod.maxZ)/2;
+            var encoded=new JsonArray();
+            for(double d:HeavyGuideRailProfileR66.post(x-.45,foot,z-.45,x+.45,rod.maxY+CarrierRearGuideR53.STOW_LIFT+.4,z+.45,HeavyGuideRailProfileR66.FLANGE_RGB))encoded.add(d);
+            return RigidMachineryPartR44.triangles(encoded);
+        });
+        var p=sleeve.frame().translation().subtract(dispatcher);
+        poses.pushPose();poses.translate(p.x,p.y,p.z);poses.mulPose(sleeve.frame().rotation());mesh.draw(poses,buffers,light);poses.popPose();
     }
 
     private static Loaded load()
@@ -77,6 +106,11 @@ final class CarrierRearGuideRendererR53
             members.computeIfAbsent(key,k->new ArrayList<>()).add(piece);
             memberships.computeIfAbsent(key,k->new HashSet<>()).add(piece.leg());
         }
+        // R66: the upright rails are drawn as heavy rails (HeavyGuideRailProfileR66). A web is drawn from its
+        // own head, which may fall in the next cell; only references are kept, the section is built per upload.
+        var heads=new HashMap<String,CarrierRearGuideR53.Fixed>();
+        for(var piece:source.pieces())if(piece.name().startsWith("upright_rail/")&&piece.name().endsWith("/head"))
+            heads.put(piece.name().substring(0,piece.name().length()-"head".length()),piece);
         var cells=new ArrayList<Cell>();
         members.forEach((key,pieces)->
         {
@@ -86,7 +120,14 @@ final class CarrierRearGuideRendererR53
             var mesh=RigidMachineryPartR44.deferredR64(()->
             {
                 var builder=new RigidMachineryPartR44.Builder();
-                for(var piece:steel){var rgb=piece.steel().rgb();for(int i=0;i<rgb.length;i+=18)builder.triangleNormalizedR52(rgb,i,piece.steel().frame(),key.origin());}
+                for(var piece:steel)
+                {
+                    var heavy=heavyRailR66(piece,heads);
+                    boolean worldSpace=heavy!=null&&piece.name().endsWith("/web");
+                    var rgb=heavy==null?piece.steel().rgb():heavy;
+                    var frame=worldSpace?RigidTransform.identity():piece.steel().frame();
+                    for(int i=0;i<rgb.length;i+=18)builder.triangleNormalizedR52(rgb,i,frame,key.origin());
+                }
                 return builder;
             });
             var box=mesh.bounds();var centre=key.origin().add((box[0]+box[3])/2,(box[1]+box[4])/2,(box[2]+box[5])/2);
@@ -103,6 +144,22 @@ final class CarrierRearGuideRendererR53
         });
         return new Loaded(List.copyOf(cells),new NervStaticSpatialIndexR52<>(cells,c->c.bounds),source.legacySource());
     }
+
+    /** Heavy-rail triangles for an upright rail head (declared facets, light steel, in its own frame) or web
+     *  (web and back flange, world space); null keeps the declared piece as it is. */
+    private static double[] heavyRailR66(CarrierRearGuideR53.Fixed piece,Map<String,CarrierRearGuideR53.Fixed> heads)
+    {
+        String name=piece.name();
+        if(!name.startsWith("upright_rail/"))return null;
+        if(name.endsWith("/head"))return HeavyGuideRailProfileR66.recolour(piece.steel().rgb(),HeavyGuideRailProfileR66.HEAD_RGB);
+        if(!name.endsWith("/web"))return null;
+        var head=heads.get(name.substring(0,name.length()-"web".length()));
+        if(head==null)return null;
+        return HeavyGuideRailProfileR66.section(head.steel().rgb(),head.steel().frame(),piece.steel().rgb(),piece.steel().frame());
+    }
+
+    /** The rails sit in floodlit shafts: never darker than this block light, so they read as lit steel. */
+    private static final int RAIL_MIN_BLOCK_LIGHT_R66=11;
 
     static void drawFixed(RenderLevelStageEvent event,ClientLevel level)
     {
@@ -128,7 +185,9 @@ final class CarrierRearGuideRendererR53
             if(!cell.ready||!RigidMachineryGpuR44.cachedR52(cell.mesh)&&budget--<=0)continue;
             RigidMachineryGpuR44.stateLimitR52(cell.mesh,4);var poses=event.getPoseStack();var p=cell.key.origin().subtract(camera);
             poses.pushPose();poses.translate(p.x,p.y,p.z);
-            if(cell.mesh.drawWithProofR52(poses,TvFacilityMeshes.currentBuffers(),LevelRenderer.getLightColor(level,BlockPos.containing(cell.bounds.getCenter()))))drawn++;
+            int light=LevelRenderer.getLightColor(level,BlockPos.containing(cell.bounds.getCenter()));
+            light=LightTexture.pack(Math.max(LightTexture.block(light),RAIL_MIN_BLOCK_LIGHT_R66),LightTexture.sky(light));
+            if(cell.mesh.drawWithProofR52(poses,TvFacilityMeshes.currentBuffers(),light))drawn++;
             poses.popPose();
         }
         diagnostic=Map.of("status","LOADED","cells",loaded.cells().size(),"visible",visible,"drawn",drawn,"render_nanos",now);

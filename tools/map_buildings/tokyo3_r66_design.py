@@ -18,9 +18,13 @@ COPING = 'minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]'
 # persisted tower owns both moving houses, precisely as it owns its former office.
 PAIRED = {9, 15, 47, 60}
 LANDMARK = {37, 43}
-CIVIC = {3, 4, 8, 12, 17, 21, 26, 32, 33, 39, 48, 53, 54, 59, 63}
+# R66 option C: the twin towers either side of the pyramid axis (x -10 and x 70, z 300), mirrored about
+# x 30 and built to the same 117 storeys; 39 leaves the top of its taller frame empty.
+TWIN = {29, 39}
+TWIN_TOP = 117
+CIVIC = {3, 4, 8, 12, 17, 21, 26, 32, 33, 48, 53, 54, 59, 63}
 HOUSING = {0, 1, 5, 13, 24, 30, 31, 34, 36, 41, 50, 55, 61, 64, 68, 72, 73, 74, 76, 79, 81, 85, 87, 91, 92}
-OWNERS = sorted(PAIRED | LANDMARK | CIVIC | HOUSING)
+OWNERS = sorted(PAIRED | LANDMARK | TWIN | CIVIC | HOUSING)
 
 
 def section(owner, h, y, r):
@@ -31,6 +35,11 @@ def section(owner, h, y, r):
         first = (lambda x,z: -r+1 <= x <= -2 and -r+2 <= z <= r-1 and abs(z)+abs(x+6) <= r+1)
         second = (lambda x,z: 2 <= x <= r-1 and -r+1 <= z <= r-3 and abs(z)+abs(x-5) <= r)
         return [first] + ([second] if y <= h-9-(owner%3)*3 else [])
+    if owner in TWIN:
+        # Chamfered square with two setbacks and a slim crown; nothing above TWIN_TOP.
+        if y > TWIN_TOP: return []
+        w = r-6 if y > TWIN_TOP-6 else r-3 if y > TWIN_TOP*.82 else r-1 if y > TWIN_TOP*.58 else r
+        return [lambda x,z,w=w: abs(x)<=w and abs(z)<=w and abs(x)+abs(z)<=2*w-3]
     if owner in LANDMARK:
         # Pair facing Hakone: light vertical cores, dark slit, faceted shoulder, flat crown.
         off = int(y > h-7)
@@ -69,7 +78,13 @@ def model(owner, h, r, original):
             # backing one cell inside the glass gives actual window light at night.
             u = z if outside[0][0] else x
             corner = len(outside)>1
-            if owner in LANDMARK:
+            if owner in TWIN:
+                # Mirrored about the axis: the fins of 39 run from the other side.
+                k = u if owner == 29 else -u
+                band = y % 12 == 0 or y in (int(TWIN_TOP*.58), int(TWIN_TOP*.82))
+                state = WHITE if corner or y in (TWIN_TOP, TWIN_TOP-1) else STONE if band else FINS if k % 3 == 0 \
+                    else GLOW if y > TWIN_TOP-12 and y % 2 == 0 else BLUE if (y//4) % 2 else SMOKE
+            elif owner in LANDMARK:
                 state = FINS if corner or abs(u)==5 or abs(u)==6 else WHITE if y>=h-3 or y%12==0 else SMOKE if abs(u)<=1 else (GREY if y%4==0 else BLUE)
             elif owner in PAIRED:
                 state = WHITE if corner or y in (h,h-1) else STONE if y%5==0 else FINS if u%6==0 else GLASS

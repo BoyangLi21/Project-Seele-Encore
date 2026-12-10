@@ -89,6 +89,9 @@ public final class NervArmamentStationEntity extends Entity implements com.proje
     /** Of a tower: the run under way, and while stowed the end the city rests at (ArmamentTowerLogicR64.LOWERED, RAISED or NONE). */
     private static final EntityDataAccessor<Integer> DATA_TOWER_RUN_R64 =
             SynchedEntityData.defineId(NervArmamentStationEntity.class,EntityDataSerializers.INT);
+    /** Of an equipment well's station: the side its pod's door opens to, 0 south, 1 west, 2 north, 3 east. */
+    private static final EntityDataAccessor<Integer> DATA_DOOR_FACING_R66 =
+            SynchedEntityData.defineId(NervArmamentStationEntity.class,EntityDataSerializers.INT);
 
     private int phaseTicks;
     private float clientLift;
@@ -125,6 +128,7 @@ public final class NervArmamentStationEntity extends Entity implements com.proje
         this.entityData.define(DATA_PAYLOAD_R47,EvaUnit01Entity.WEAPON_RIFLE);
         this.entityData.define(DATA_TOWER_R64,new CompoundTag());
         this.entityData.define(DATA_TOWER_RUN_R64,0);
+        this.entityData.define(DATA_DOOR_FACING_R66,DOOR_NORTH_R66);
     }
 
     @Override
@@ -729,6 +733,10 @@ public final class NervArmamentStationEntity extends Entity implements com.proje
         return this.podTravelR47()*this.entityData.get(DATA_LIFT);
     }
     public int payloadR47(){return this.entityData.get(DATA_PAYLOAD_R47);}
+    public static final int DOOR_NORTH_R66=2;
+    /** The side the pod's door opens to, 0 south, 1 west, 2 north, 3 east; set from the well table on every pass. */
+    public int doorFacingR66(){return this.entityData.get(DATA_DOOR_FACING_R66)&3;}
+    public void setDoorFacingR66(int facing){if(this.doorFacingR66()!=(facing&3))this.entityData.set(DATA_DOOR_FACING_R66,facing&3);}
     public int rackHalfWidthR47(){return this.towerR64()>=0?com.projectseele.world.ArmamentTowerLogicR64.HALF-1:this.payloadR47()==7?14:4;}
     /** Full-size SMG depth is 12.952 m; its original 7 m interior is retired. */
     public int rackHalfDepthR54(){return this.towerR64()<0&&this.payloadR47()==EvaUnit01Entity.WEAPON_RIFLE?8:this.rackHalfWidthR47();}

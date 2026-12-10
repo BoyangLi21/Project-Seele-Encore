@@ -40,11 +40,26 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> EVA_ARMOR_IMPACT=register("eva_armor_impact");
     public static final RegistryObject<SoundEvent> EVA_KNIFE_CUT=register("eva_knife_cut");
     public static final RegistryObject<SoundEvent> EVA_CORE_BREAK=register("eva_core_break");
-    public static final RegistryObject<SoundEvent> EVA_AT_PRESSURE=register("eva_at_pressure");
+    /** R66, the first battle redone: Sachiel's forearm breaking, and a sixty-metre body hitting the ground. */
+    public static final RegistryObject<SoundEvent> FIRST_BATTLE_SNAP=registerFixed("first_battle_snap",256);
+    public static final RegistryObject<SoundEvent> FIRST_BATTLE_SLAM=registerFixed("first_battle_slam",256);
+    /** R66: Sachiel's self-destruction under the cross (played by the client where the finale packet puts it). */
+    public static final RegistryObject<SoundEvent> SACHIEL_CORE_SURGE=registerFixed("sachiel_core_surge",384);
+    public static final RegistryObject<SoundEvent> SACHIEL_CROSS_FINALE=registerFixed("sachiel_cross_finale",1280);
+    /** Played by nothing since R66: a field is heard only through AtFieldAudioR66 (AT_DEPLOY, AT_HEAVY_HIT). */
     public static final RegistryObject<SoundEvent> EVA_AT_TEAR=register("eva_at_tear");
     public static final RegistryObject<SoundEvent> EVA_BERSERK_ROAR=register("eva_berserk_roar");
     public static final RegistryObject<SoundEvent> EVA_ATTACK_ROAR=register("eva_attack_roar");
+    /** R66: Unit-01's last roar, after Sachiel's execution. */
+    public static final RegistryObject<SoundEvent> EVA_LAST_ROAR=register("eva_last_roar");
     public static final RegistryObject<SoundEvent> TRANSPORT_ENGINE=register("transport_engine");
+    /** R66 command bridge: a key going down, the cancel key's guard, the armament lever. */
+    public static final RegistryObject<SoundEvent> DECK_KEY=register("deck_key");
+    public static final RegistryObject<SoundEvent> DECK_GUARD=register("deck_guard");
+    public static final RegistryObject<SoundEvent> DECK_LEVER=register("deck_lever");
+    public static final RegistryObject<SoundEvent> CITY_LIFT_LOOP=register("city_lift_loop");
+    public static final RegistryObject<SoundEvent> CITY_LIFT_UNLOCK=register("city_lift_unlock");
+    public static final RegistryObject<SoundEvent> CITY_LIFT_LOCK=register("city_lift_lock");
     public static final RegistryObject<SoundEvent> PERSONNEL_DOOR_OPEN=register("personnel_door_open");
     public static final RegistryObject<SoundEvent> PERSONNEL_DOOR_CLOSE=register("personnel_door_close");
     public static final RegistryObject<SoundEvent> PRESSURE_DOOR_MOTION=register("pressure_door_motion");
@@ -58,6 +73,24 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> CANNON_SIGHT_LOCK=register("cannon_sight_lock");
     public static final RegistryObject<SoundEvent> CANNON_VENT=register("cannon_vent");
     public static final RegistryObject<SoundEvent> CANNON_FUSE=register("cannon_fuse");
+    // R66: the cannon's own charge (tools/build_cannon_charge_r66.py), no longer Ramiel's beam_charge. Same reach the
+    // cannon had on beam_charge, so who hears it does not change.
+    public static final RegistryObject<SoundEvent> CANNON_CHARGE=registerFixed("cannon_charge",384);
+    // R66: the Sachiel UN prologue's battle and N2 mine (tools/build_prologue_audio_r66.py). Variable range: the
+    // prologue client stretches the volume so a far directed camera still hears them.
+    public static final RegistryObject<SoundEvent> PROLOGUE_IMPACT_1=register("prologue_impact_1");
+    public static final RegistryObject<SoundEvent> PROLOGUE_IMPACT_2=register("prologue_impact_2");
+    public static final RegistryObject<SoundEvent> PROLOGUE_IMPACT_3=register("prologue_impact_3");
+    public static final RegistryObject<SoundEvent> PROLOGUE_CRAFT_EXPLOSION=register("prologue_craft_explosion");
+    public static final RegistryObject<SoundEvent> PROLOGUE_CRASH=register("prologue_crash");
+    public static final RegistryObject<SoundEvent> PROLOGUE_N2_BLAST=register("prologue_n2_blast");
+    public static final RegistryObject<SoundEvent> PROLOGUE_MISSILE_LAUNCH=register("prologue_missile_launch");
+    public static final RegistryObject<SoundEvent> PROLOGUE_GUN_BURST=register("prologue_gun_burst");
+    public static final RegistryObject<SoundEvent> PROLOGUE_JET_PASS=register("prologue_jet_pass");
+    public static final RegistryObject<SoundEvent> PROLOGUE_LIGHT_LANCE=register("prologue_light_lance");
+    // R66: the prologue actor's tread, and the blast's long rumble played with its roar when the shock front arrives.
+    public static final RegistryObject<SoundEvent> PROLOGUE_STEP=register("prologue_step");
+    public static final RegistryObject<SoundEvent> PROLOGUE_N2_RUMBLE=register("prologue_n2_rumble");
     public static final RegistryObject<SoundEvent> EVA_DRIVE_LOOP=register("eva_drive_loop");
     public static final RegistryObject<SoundEvent> EVA_RIFLE_FIRE=register("eva_rifle_fire");
     public static final RegistryObject<SoundEvent> SHAMSHEL_WHIP_CHARGE=register("shamshel_whip_charge");
@@ -67,6 +100,18 @@ public class ModSounds
     public static final RegistryObject<SoundEvent> STAFF_RADIO_ACK=register("staff_radio_ack");
     public static final RegistryObject<SoundEvent> LAUNCH_ELECTRIC_BURST_R53=registerFixed("launch_electric_burst_r53",192);
     public static final RegistryObject<SoundEvent> LAUNCH_RAIL_FRICTION_R53=registerFixed("launch_rail_friction_r53",128);
+    // R66, owner-selected 2026-11-30 (Codex original synthesis): the six surfacing cues (LaunchAudioR66) and the
+    // A.T. Field's deploy and heavy hit (AtFieldAudioR66), the only two field sounds. Level, reach and subtitle are
+    // set in sounds.json; the files are the masters, never re-encoded.
+    public static final java.util.Map<com.projectseele.world.LaunchAudioR66.Cue,RegistryObject<SoundEvent>> LAUNCH=launchCues();
+    private static java.util.Map<com.projectseele.world.LaunchAudioR66.Cue,RegistryObject<SoundEvent>> launchCues()
+    {
+        var result=new java.util.EnumMap<com.projectseele.world.LaunchAudioR66.Cue,RegistryObject<SoundEvent>>(com.projectseele.world.LaunchAudioR66.Cue.class);
+        for(var cue:com.projectseele.world.LaunchAudioR66.Cue.values())result.put(cue,registerFixed(cue.event,cue.reach));
+        return java.util.Collections.unmodifiableMap(result);
+    }
+    public static final RegistryObject<SoundEvent> AT_DEPLOY=registerFixed("at_deploy",com.projectseele.combat.AtFieldCueRulesR66.DEPLOY_REACH);
+    public static final RegistryObject<SoundEvent> AT_HEAVY_HIT=registerFixed("at_heavy_hit",com.projectseele.combat.AtFieldCueRulesR66.HIT_REACH);
 
     public static final java.util.Map<String,RegistryObject<SoundEvent>> FACILITY=facilitySounds();
     private static java.util.Map<String,RegistryObject<SoundEvent>> facilitySounds()
@@ -80,6 +125,16 @@ public class ModSounds
             {case "facility_hydraulic_charge_r48" -> 96;case "facility_hydraulic_launch","facility_catapult" -> 128;default -> 220;};
             result.put(name,registerFixed(name,range));
         }
+        return java.util.Collections.unmodifiableMap(result);
+    }
+
+    /** Ritsuko's reports of the MAGI vote (MagiReportR66), by line. */
+    public static final java.util.Map<String,RegistryObject<SoundEvent>> MAGI_REPORTS=magiReports();
+    private static java.util.Map<String,RegistryObject<SoundEvent>> magiReports()
+    {
+        var result=new java.util.LinkedHashMap<String,RegistryObject<SoundEvent>>();
+        for(String line:new String[]{"angel","launch_0","launch_1","launch_2","launch_no","shot","shot_wait","shot_no","city_down","city_up"})
+            result.put(line,registerFixed("magi_report_"+line,160));
         return java.util.Collections.unmodifiableMap(result);
     }
 

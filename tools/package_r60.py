@@ -25,7 +25,7 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = 'R65'
+VERSION = 'R66'
 NAME = 'EVANGELION_Encore_' + VERSION
 SHADER = 'SEELE_Local_Cavern_R53_Review_20261026.zip'
 SERVER_WORLD = 'SEELE_R53_WORLD'
@@ -81,6 +81,8 @@ uniform float inDry;
 # is there. The mod raises this uniform while the sections in view are still unmeshed.
 DH_FADE_ORIGINAL = 'color.a *= mix(smoothstep(far * 0.5, far * 0.7, lengthCylinder), 1.0, SeeleCavernWeight());'
 DH_FADE_REPLACEMENT = 'color.a *= mix(smoothstep(far * 0.5, far * 0.7, lengthCylinder), 1.0, max(SeeleCavernWeight(), seeleDhNearFill));'
+# The owner's own files: gendo_player.png would give every friend the commander's skin on their own player.
+OWNER_ONLY = {'config/projectseele-private-visuals-r46.json', 'projectseele-local-maps/gendo_player.png'}
 SERVER_LOD_AGE_MS = 86_400_000
 SHADER_PATCHES = (
     ('shaders/lib/uniforms.glsl', DRY_ORIGINAL, DRY_REPLACEMENT),
@@ -235,6 +237,20 @@ def distant_caches(world, seed, pack, work, geofront_lod=None, world_lods=None):
     return client, server, details
 
 
+FAR_VIEW_MARKER = 'far_view_xz.seele'  # com.projectseele.farview.FarViewMarker.NAME
+
+
+def small_client(pcl, folder, lod):
+    """The client payload with the GeoFront far view as XZ rows (tools/far_view_xz); the mod turns them back into LZ4."""
+    report = json.loads((folder / 'report.json').read_text('utf8'))
+    database, marker = folder / 'DistantHorizons.sqlite', folder / FAR_VIEW_MARKER
+    gate(database.is_file() and marker.is_file(), 'Not a finished far_view_xz folder: ' + str(folder))
+    gate(report['source_sha256'] == file_sha256(lod), 'The XZ far view was made from another database than --geofront-lod')
+    gate(report['xz_sha256'] == file_sha256(database), 'The XZ far view changed after it was verified')
+    entry = next(n for n, p in pcl.items() if p == lod and n.startswith('overrides/Distant_Horizons_server_data/'))
+    return pcl | {entry: database, entry.rsplit('/', 1)[0] + '/' + FAR_VIEW_MARKER: marker}
+
+
 def shader_payload(path):
     with zipfile.ZipFile(path) as source:
         patched = {}
@@ -255,6 +271,29 @@ def shader_payload(path):
         text = patched.get(cover.MEMBER, source.read(cover.MEMBER).decode('utf8'))
         if cover.patch_text(text) != text:
             patched[cover.MEMBER] = cover.patch_text(text)
+        # R66: past the shadow map the GeoFront cavity's floor and lake keep the noon sun (no ring around the player).
+        sun = tool_module('shader_cavern_sun_r66')
+        text = patched.get(sun.MEMBER, source.read(sun.MEMBER).decode('utf8'))
+        if sun.patch_text(text) != text:
+            patched[sun.MEMBER] = sun.patch_text(text)
+        # R66: the cavity's water has one light, near and far, so the lake is one blue (the owner, 12-07).
+        water = tool_module('shader_cavern_water_r66')
+        text = patched.get(water.MEMBER, source.read(water.MEMBER).decode('utf8'))
+        if water.patch_text(text) != text:
+            patched[water.MEMBER] = water.patch_text(text)
+        # R66: the far view's leaves take the brightness of the same trees as real chunks (the owner, 12-05).
+        leaves = tool_module('shader_far_leaves_r66')
+        text = patched.get(leaves.MEMBER, source.read(leaves.MEMBER).decode('utf8'))
+        if leaves.patch_text(text) != text:
+            patched[leaves.MEMBER] = leaves.patch_text(text)
+        # R66: LCL takes the water material in every PBR profile (the default one shaded block.32001 as ice).
+        lcl = tool_module('shader_lcl_water_r66')
+        text = patched.get(lcl.MATERIALS, source.read(lcl.MATERIALS).decode('utf8'))
+        if lcl.patch_materials(text) != text:
+            patched[lcl.MATERIALS] = lcl.patch_materials(text)
+        text = patched.get(lcl.WATER, source.read(lcl.WATER).decode('utf8'))
+        if lcl.patch_water(text, lcl.DENSITY) != text:
+            patched[lcl.WATER] = lcl.patch_water(text, lcl.DENSITY)
         # A suppressed DH pass leaves both last frame's depth textures allocated. Surface
         # lighting, water and entity programs must all see empty DH depth inside the dome.
         uniforms = 'shaders/lib/uniforms.glsl'
@@ -281,6 +320,9 @@ def shader_payload(path):
         if new not in text:
             gate(text.count(old) == 1, 'Missing volumetric sunlight pass')
             patched[composite] = text.replace(old, new)
+        # R66: the far terrain above ground has the near one's shadows, and real chunks fade into it (the owner, 12-07).
+        # It goes last: it needs the uniforms above.
+        patched |= tool_module('shader_near_far_r66').patch(lambda member: patched.get(member, source.read(member).decode('utf8')))
         if not patched:
             return path
         output = io.BytesIO()
@@ -321,7 +363,8 @@ def client_dh_config(text):
     # rebuilds sections near it and its private memory climbed about 1 GB a minute in the R65 render runs.
     # R65 second playtest (owner, perf's measurements 11-24): HIGH draws the database's 1- and 2-block levels out to
     # 563 and 1239 blocks instead of 384 and 768, at about the same frame rate; 8 threads refine a new view sooner.
-    return dh_config(text, {'numberOfThreads': '8', 'threadRunTimeRatio': '"1.0"', 'enableDistantGeneration': 'true',
+    # R66: no "DH is loading chunks" line over the picture and no chat warning about the render distance we set.
+    return dh_config(text, {'showGenerationProgress': '"DISABLED"', 'showHighVanillaRenderDistanceWarning': 'false', 'numberOfThreads': '8', 'threadRunTimeRatio': '"1.0"', 'enableDistantGeneration': 'true',
                             'distantGeneratorMode': '"PRE_EXISTING_ONLY"', 'horizontalQuality': '"HIGH"', **DH_COMPRESSION})
 
 
@@ -689,7 +732,7 @@ def build_inputs(a, work):
             client_mods[name] = dict(source=str(mod), bytes=mod.stat().st_size, sha256=digest, already_in_main_client=installed)
     for name in list(current):
         inactive_shader = name.startswith('shaderpacks/') and Path(name).name not in {SHADER, SHADER + '.txt'}
-        if inactive_shader or name == 'config/projectseele-private-visuals-r46.json':
+        if inactive_shader or name in OWNER_ONLY:
             del current[name]
     bundle = json.loads(current['projectseele-local-maps/combat_bundle_r44.json'].read_text('utf8'))
     missing = [n for n in bundle['files'] if 'projectseele-local-maps/' + n not in current]
@@ -802,7 +845,8 @@ def build_inputs(a, work):
         absent = sorted(name for name, value in payload.items() if isinstance(value, Path) and not value.is_file())
         gate(not absent, ('Payload file missing', absent[:10]))
     regions = sum(1 for n in minimap if n.endswith('.zip') and '/caves/' not in n)
-    return dict(world=world, template=template, bootstrap=bootstrap, server=server, pcl=pcl, lod=lod_details, dh_key=seed,
+    small = small_client(pcl, a.small_geofront_lod.resolve(), a.geofront_lod.resolve()) if a.small_geofront_lod else None
+    return dict(world=world, template=template, bootstrap=bootstrap, server=server, pcl=pcl, small=small, lod=lod_details, dh_key=seed,
                 dh_source=provenance, server_mods=sorted(server_mods), jar=jar, config=config, minimap_region_zips=regions,
                 client_mods=client_mods)
 
@@ -860,6 +904,8 @@ def main():
                                             'required with --pack, never written into the repository')
     p.add_argument('--xaero-map', type=Path, help='xaero/world-map/WORLD/projectseele$geofront written by a -Dprojectseele.xaeroBake=true run on a copy of --world')
     p.add_argument('--geofront-lod', type=Path, help='GeoFront DistantHorizons.sqlite from tools/rebake_r63.py (WORK/out/geofront_lod.sqlite)')
+    p.add_argument('--small-geofront-lod', type=Path,
+                   help='Folder tools/far_view_xz/FarViewXz.java packed from --geofront-lod: also write a small client pack with it')
     p.add_argument('--xaero-ring-source', type=Path,
                    help='World the outer ring was copied from as it is, with its minimap: such regions pass if every chunk equals it')
     p.add_argument('--xaero-ring-digests', type=Path,
@@ -881,6 +927,8 @@ def main():
     group.add_argument('--pack', action='store_true')
     group.add_argument('--check', type=Path, metavar='REPORT', help='Run every gate, write the report here, never pack')
     a = p.parse_args()
+    if a.small_geofront_lod and not a.geofront_lod:
+        p.error('--small-geofront-lod needs --geofront-lod')
     if a.check:
         global CHECK
         CHECK = []
@@ -916,6 +964,8 @@ def main():
             report['outputs'] = [
                 package(a.delivery / f'Project_SEELE_Encore_{VERSION}_{a.date}_Client_PCL.zip', d['pcl'], 9),
                 package(a.delivery / f'Project_SEELE_Encore_{VERSION}_{a.date}_Server.zip', d['server'], 3, d['template'], d['bootstrap'])]
+            if d['small']:
+                report['outputs'].append(package(a.delivery / f'Project_SEELE_Encore_{VERSION}_{a.date}_Client_PCL_Small.zip', d['small'], 9))
             report['pack_written'] = True
             (a.delivery / f'{VERSION}_{a.date}_receipt.json').write_bytes(json_bytes(report))
     print(VERSION + (' packed' if a.pack else ' inventory ready (nothing written)'), flush=True)

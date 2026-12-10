@@ -26,6 +26,7 @@ public final class NervStaffDialogue
         // Named characters use chat only. Facility PA is a separate sound circuit.
         player.sendSystemMessage(Component.literal("「").append(name).append("」 ").withStyle(ChatFormatting.AQUA)
                 .append(line.copy().withStyle(ChatFormatting.WHITE)));
+        PlugCommsR66.heard(player, line);
     }
     public static void reply(ServerPlayer player,NervStaffEntity npc,String line)
     {
@@ -70,26 +71,26 @@ public final class NervStaffDialogue
     public static boolean authorized(ServerPlayer player)
     {
         if(!player.isSpectator()&&com.projectseele.config.SeeleConfig.ALL_PLAYERS_AUTHORIZED.get())return true;
-        return carriesCard(player);
+        // R66: an operator still reaches NERV services (radio, recovery, sorties) without a card; only the gates ask everyone.
+        return player.createCommandSourceStack().hasPermission(2)||carriesCard(player);
     }
     /**
-     * The card lanes of nerv_staff_gate and the MTR barriers marked "pass": "nerv_card" check the card itself: an
-     * operator, or a NERV employee or Dogma card in the inventory or offhand. allPlayersAuthorized opens NERV's services
+     * The card lanes of nerv_staff_gate and the MTR barriers marked "pass": "nerv_card" check the card itself: a
+     * NERV employee or Dogma card in the inventory or offhand. allPlayersAuthorized opens NERV's services
      * to every player but not these gates (R65 owner: only the gates and the lifts ask for a card; the HQ card lifts
      * already take the swiped Dogma card in hand). Everything else keeps authorized().
      */
     public static boolean carriesCard(ServerPlayer player)
     {
-        return player.createCommandSourceStack().hasPermission(2)||java.util.stream.Stream.concat(player.getInventory().items.stream(),player.getInventory().offhand.stream()).anyMatch(s->s.is(ModItems.NERV_EMPLOYEE_CARD.get())||s.is(ModItems.TERMINAL_DOGMA_ACCESS_CARD.get()));
+        return java.util.stream.Stream.concat(player.getInventory().items.stream(),player.getInventory().offhand.stream()).anyMatch(s->s.is(ModItems.NERV_EMPLOYEE_CARD.get())||s.is(ModItems.TERMINAL_DOGMA_ACCESS_CARD.get()));
     }
     public static int converse(ServerPlayer player,NervStaffEntity npc,String text)
     {
         if(text.equals("TOPIC:chat"))
         {
-            var campaign=TvCampaignSavedData.get(player.serverLevel());
-            boolean busy=npc.busy()||!campaign.active.isEmpty()
-                    &&!Set.of("cancel","failure","combat_victory","episode_archived").contains(campaign.phase);
-            reply(player,npc,StaffDialogueCatalogR24.next(player,StaffDialogueCatalogR24.profile(npc),npc.staffRole(),busy?"chat_busy":"chat_idle"));
+            var scene=DialogueContextR66.of(player.serverLevel());
+            boolean busy=npc.busy()||scene.contains(DialogueContextR66.MISSION);
+            reply(player,npc,StaffDialogueCatalogR24.next(player,StaffDialogueCatalogR24.profile(npc),npc.staffRole(),busy?"chat_busy":"chat_idle",scene));
             return 1;
         }
         if(text.startsWith("ROUTE:"))
@@ -199,6 +200,15 @@ public final class NervStaffDialogue
             }
             default ->
             {
+                // R66 (owner 12-05): the talk topics (button or typed, "现在状态如何") answer from the live world in one
+                // reply. The synch lab's researchers keep their own measuring report, the UN crew their own directions.
+                if(intent.kind()==StaffIntentR24.Kind.TOPIC&&PhoneTopicsR66.TOPICS.contains(intent.subject())
+                        &&!(intent.subject().equals("directions")&&npc.staffRole().startsWith("un_"))
+                        &&!(intent.subject().equals("sync")&&Set.of("r47/experiment/researcher_0","r47/experiment/researcher_1").contains(npc.memberId())))
+                {
+                    var rows=PhoneTopicsR66.answer(intent.subject(),PhoneTopicsR66.observe(player,npc));
+                    if(!rows.isEmpty()){reply(player,npc,OperationText.encode(PhoneTopicsR66.render(rows)));return 1;}
+                }
                 if(intent.subject().equals("status"))
                 {
                     for(int v=0;v<3;v++)
@@ -244,7 +254,7 @@ public final class NervStaffDialogue
     public static String readinessHint(ServerLevel level,int variant,String operation)
     {
         var status=EvaLogisticsDirector.status(level,variant);
-        if(!status.loaded())return "还没收到机库的信号，请稍等。";
+        if(!status.loaded())return "机库那边还没有回应。请稍候，司令。";
         return switch(status.phase())
         {
             case "SERVICE_HOLD" -> "回库记录与现场不一致。请留在插入栓内，下达回收指令以完成机库整备。";
@@ -259,8 +269,9 @@ public final class NervStaffDialogue
     {
         if(!StaffAuthorityR25.allows(npc,op)||!authorized(player)||npc.busy())return 0;
         BlockPos control=NervOperationsConsole.staffControl(player.serverLevel(),op,variant);
-        if(control==null||!(player.serverLevel().getBlockState(control).getBlock() instanceof ButtonBlock)){reply(player,npc,"ops.projectseele.nerv.the_console_buttons_are_unavailable");return 0;}
-        BlockPos approach=approach(npc,control,op.startsWith("city_"));
+        var controlBlock=control==null?null:player.serverLevel().getBlockState(control).getBlock();boolean deck=controlBlock instanceof DeckConsoleBlockR66;
+        if(!deck&&!(controlBlock instanceof ButtonBlock)){reply(player,npc,"ops.projectseele.nerv.the_console_buttons_are_unavailable");return 0;}
+        BlockPos approach=deck?deckApproach(npc,control,op,variant):approach(npc,control,op.startsWith("city_"));
         if(approach==null){reply(player,npc,"ops.projectseele.nerv.something_is_blocking_the_console_i_can_t");return 0;}
         if(op.startsWith("city_"))
         {
@@ -269,6 +280,31 @@ public final class NervStaffDialogue
         }
         EvaLogisticsDirector.loadControlTarget(player.serverLevel(),variant);
         npc.begin(player.getUUID(),op,variant,control,approach);reply(player,npc,OperationText.format(op.equals("prepare") ? "ops.projectseele.nerv.prepare" : op.equals("launch") ? "ops.projectseele.nerv.launch" : "ops.projectseele.nerv.recover", OperationText.unit(variant)));return 1;
+    }
+    /**
+     * R66: where to stand to press a key of the rebuilt bridge: on the operator's side of the desk, the key within
+     * reach, and nothing but the bridge's own desks and seats between the eye and the key.
+     */
+    private static BlockPos deckApproach(NervStaffEntity npc,BlockPos console,String op,int variant)
+    {
+        var level=(ServerLevel)npc.level();var state=level.getBlockState(console);
+        if(!(state.getBlock() instanceof DeckConsoleBlockR66 block)||block.part()==null)return null;
+        var key=block.part().control(NervOperationsConsole.staffControlId(level,op,variant));if(key==null)return null;
+        Vec3 contact=block.keyPoint(state,console,key);
+        Vec3 inward=Vec3.atLowerCornerOf(state.getValue(DeckConsoleBlockR66.FACING).getOpposite().getNormal());
+        List<BlockPos> options=new ArrayList<>();
+        for(BlockPos p:BlockPos.betweenClosed(console.offset(-2,0,-2),console.offset(2,0,2)))
+        {
+            if(!level.hasChunkAt(p)||level.getBlockState(p.below()).getCollisionShape(level,p.below()).isEmpty())continue;
+            if(!level.noCollision(npc,new AABB(p.getX()+.2,p.getY()+.01,p.getZ()+.2,p.getX()+.8,p.getY()+1.8,p.getZ()+.8)))continue;
+            Vec3 eye=Vec3.atBottomCenterOf(p).add(0,1.5,0);
+            if(eye.distanceToSqr(contact)>6.25||eye.subtract(contact).dot(inward)<.3)continue;
+            var hit=level.clip(new net.minecraft.world.level.ClipContext(eye,contact,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,npc));
+            if(hit.getType()!=HitResult.Type.MISS&&!(level.getBlockState(hit.getBlockPos()).getBlock() instanceof DeckPartBlockR66))continue;
+            options.add(p.immutable());
+        }
+        options.sort(Comparator.<BlockPos>comparingDouble(p->Vec3.atBottomCenterOf(p).distanceToSqr(contact.x,p.getY(),contact.z)).thenComparingDouble(p->npc.distanceToSqr(Vec3.atBottomCenterOf(p))));
+        for(var p:options){var path=npc.getNavigation().createPath(p,0);if(path!=null&&path.canReach())return p;}return null;
     }
     private static BlockPos approach(NervStaffEntity npc,BlockPos button,boolean city)
     {
@@ -322,13 +358,15 @@ public final class NervStaffDialogue
         if(!city&&!StaffCommandBookR24.validateAutomatic(npc))return;
         if(!npc.beginPressGesture(control))return;
         var state=level.getBlockState(control);
-        if(!(state.getBlock() instanceof ButtonBlock)||state.getValue(ButtonBlock.POWERED))
+        // R66: on the rebuilt bridge the order's key is one of several on a console block.
+        var deckKey=state.getBlock() instanceof DeckConsoleBlockR66 console&&console.part()!=null?console.part().control(NervOperationsConsole.staffControlId(level,operation,variant)):null;
+        if(deckKey!=null?state.getValue(DeckConsoleBlockR66.PRESSED)!=0:!(state.getBlock() instanceof ButtonBlock)||state.getValue(ButtonBlock.POWERED))
         {StaffCommandBookR24.failed(npc,"按键状态已变化，操作未执行。");npc.finishTask();return;}
         npc.pressing();
         // Physical depression and the existing authoritative console dispatcher are
         // separate in the original player interaction hook. Invoke each exactly once.
-        state.use(level,player,InteractionHand.MAIN_HAND,new BlockHitResult(Vec3.atCenterOf(control),net.minecraft.core.Direction.UP,control,false));
-        boolean handled=NervOperationsConsole.handleStaffUse(player,control);
+        if(deckKey==null)state.use(level,player,InteractionHand.MAIN_HAND,new BlockHitResult(Vec3.atCenterOf(control),net.minecraft.core.Direction.UP,control,false));
+        boolean handled=deckKey!=null?((DeckConsoleBlockR66)state.getBlock()).press(level,control,state,deckKey,player,true):NervOperationsConsole.handleStaffUse(player,control);
         if(city)
         {
             var result=handled?NervOperationsConsole.lastOutcome(level,player,control):null;

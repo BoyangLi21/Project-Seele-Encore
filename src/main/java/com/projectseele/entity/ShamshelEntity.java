@@ -38,6 +38,9 @@ public class ShamshelEntity extends Monster implements Angel, SiegeAnchorAware, 
     private static final EntityDataAccessor<org.joml.Vector3f> ARMOR_AIM_R52=SynchedEntityData.defineId(ShamshelEntity.class,EntityDataSerializers.VECTOR3);
     private final EvaPoseSignalClock sweepClock=new EvaPoseSignalClock();
     private final Set<UUID> hitVictims=new HashSet<>();
+    /** R66 phase F: the whip's contact radius, and how far from the body a whip can reach (four segments of about 12). */
+    private static final double WHIP_RADIUS=.7,WHIP_REACH=100;
+    private final AngelCableCutsR66 cableCuts=new AngelCableCutsR66("Shamshel");
     @Override public float getAtField(){return entityData.get(FIELD);}
     public boolean isSweeping(){return entityData.get(SWEEP)>=0;}
     public int sweepSide(){return entityData.get(SIDE);}
@@ -158,7 +161,20 @@ public class ShamshelEntity extends Monster implements Angel, SiegeAnchorAware, 
         int age=entityData.get(SWEEP)+1;entityData.set(SWEEP,age);setDeltaMovement(getDeltaMovement().scale(.6));
         setYRot(sweepYaw());yBodyRot=yHeadRot=getYRot();
         if(age==ShamshelWhipMotion.contactStart(sweepMode()))playSound(com.projectseele.registry.ModSounds.SHAMSHEL_WHIP_CRACK.get(),1.6F,sweepMode()==1?1.15F:.92F);
-        if(sweepMode()!=ShamshelWhipMotion.GROUND&&age>=ShamshelWhipMotion.contactStart(sweepMode())&&age<=ShamshelWhipMotion.contactEnd(sweepMode()))
+        boolean whipLive=age>=ShamshelWhipMotion.contactStart(sweepMode())&&age<=ShamshelWhipMotion.contactEnd(sweepMode());
+        // R66 phase F: the live whip cuts a plugged cable it sweeps across, in every mode, the plate sweep included.
+        ServerLevel cableLevel=whipLive&&level() instanceof ServerLevel server&&AngelCableCutsR66.armed(server,getBoundingBox().inflate(WHIP_REACH))?server:null;
+        if(cableLevel!=null&&sweepMode()==ShamshelWhipMotion.GROUND)
+        {
+            for(int sample=0;sample<=4;sample++)
+            {
+                var points=ShamshelWhipMotion.points(this,age-1+sample/4F,1);
+                var previous=ShamshelWhipMotion.points(this,age-1.25F+sample/4F,1);
+                for(int i=1;i<points.size();i++)
+                    cableCuts.attack(sweepChoice).swept(cableLevel,"ground whip",previous.get(i-1),previous.get(i),points.get(i-1),points.get(i),WHIP_RADIUS);
+            }
+        }
+        if(sweepMode()!=ShamshelWhipMotion.GROUND&&whipLive)
         {
             // Sample the same rendered chain through time. The old invisible
             // thirteen-block damage box also hit behind walls and through EVA.
@@ -175,6 +191,7 @@ public class ShamshelEntity extends Monster implements Angel, SiegeAnchorAware, 
                     Vec3 from=points.get(i-1),to=points.get(i);
                     var wall=level().clip(new net.minecraft.world.level.ClipContext(from,to,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,this));
                     Vec3 end=wall.getLocation();
+                    if(cableLevel!=null)cableCuts.attack(sweepChoice).swept(cableLevel,"whip",previous.get(i-1),previous.get(i),from,end,WHIP_RADIUS);
                     for(var victim:victims)
                     {
                         if(hitVictims.contains(victim.getUUID()))continue;
@@ -242,7 +259,7 @@ public class ShamshelEntity extends Monster implements Angel, SiegeAnchorAware, 
                 CombatFoleyR36.fieldBroken(this,fieldBefore,this.getAtField());
                 if (this.level() instanceof ServerLevel server)
                 {
-                    AtFieldFX.ripple(server, this.getBoundingBox().getCenter(), eva.getForward());
+                    AtFieldFX.ripple(server, this, this.getBoundingBox().getCenter(), eva.getForward());
                 }
                 return true;
             }
@@ -264,5 +281,16 @@ public class ShamshelEntity extends Monster implements Angel, SiegeAnchorAware, 
             cancelSweepR31();setTarget(null);setDeltaMovement(Vec3.ZERO);
             CrossExplosionFX.spawn(server, this.position(), 1.25F);
         }
+    }
+    /** R66: a giant standing dry is not read cell by cell for fluids each tick (FluidSectionPresenceR53.dry). */
+    @Override
+    protected boolean updateInWaterStateAndDoFluidPushing()
+    {
+        if(com.projectseele.physics.FluidSectionPresenceR53.dry(this.level(),this.getBoundingBox()))
+        {
+            this.fluidHeight.clear();this.forgeFluidTypeHeight.clear();this.wasTouchingWater=false;
+            return false;
+        }
+        return super.updateInWaterStateAndDoFluidPushing();
     }
 }

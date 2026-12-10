@@ -33,13 +33,22 @@ public final class FirstBattleDirector
     private static final TicketType<ChunkPos> TICKET=TicketType.create("first_battle_r10",Comparator.comparingLong(ChunkPos::toLong),80);
     private static final Map<ServerLevel,Set<ChunkPos>> TICKETS=new WeakHashMap<>();
     public static boolean tryStart(SachielEntity angel,EvaUnit01Entity eva,boolean review)
+    {return tryStart(angel,eva,review,false);}
+    /**
+     * last: Sachiel's self-destruct is about to go off (R66; the owner, 2026-12-02: the execution did not come
+     * again). The scene is then laid where the Unit fits nearest Sachiel even if buildings stand in its lane
+     * (LAST_CLUTTER), or where the Unit stands: the finale with buildings in it, rather than none. Everything else
+     * is asked as always. Each refusal is logged (R66FINALE, at most once in two seconds for an Angel).
+     */
+    public static boolean tryStart(SachielEntity angel,EvaUnit01Entity eva,boolean review,boolean last)
     {
-        if(!review&&(EvaBerserkMotionR34.introduction(eva)||EvaBerserkMotionR34.striking(eva)&&EvaBerserkMotionR34.phase(eva,0)<.72F))return false;
-        if(!review&&(com.projectseele.entity.EvaCombatR31.active(eva)
-                ||com.projectseele.entity.CombatFeelR31.restrained(eva)||com.projectseele.entity.CombatFeelR31.restrained(angel)))return false;
-        if(!(angel.level() instanceof ServerLevel level)||eva.level()!=level||!angel.isAlive()||!eva.isAlive()||!FirstBattleClip.ready())return false;
+        if(!review&&(EvaBerserkMotionR34.introduction(eva)||EvaBerserkMotionR34.striking(eva)&&EvaBerserkMotionR34.phase(eva,0)<.72F))return refused(angel,last,"berserk");
+        if(!review&&com.projectseele.entity.EvaCombatR31.active(eva))return refused(angel,last,"unit in an aerial blow");
+        if(!review&&(com.projectseele.entity.CombatFeelR31.restrained(eva)||com.projectseele.entity.CombatFeelR31.restrained(angel)))return refused(angel,last,"staggered");
+        if(!(angel.level() instanceof ServerLevel level)||eva.level()!=level||!angel.isAlive()||!eva.isAlive())return false;
+        if(!FirstBattleClip.ready())return refused(angel,last,"clip not loaded");
         if(level.getEntity(eva.getUUID())!=eva||level.getEntity(angel.getUUID())!=angel)return false;
-        if(com.projectseele.physics.CombatBodyDynamics.active(eva)||com.projectseele.physics.CombatBodyDynamics.active(angel))return false;
+        if(com.projectseele.physics.CombatBodyDynamics.active(eva)||com.projectseele.physics.CombatBodyDynamics.active(angel))return refused(angel,last,"a body is falling");
         var occupant=eva.getPilotEntity();ServerPlayer pilot=occupant instanceof ServerPlayer p?p:null;
         if(occupant instanceof com.projectseele.entity.TrainingPilotEntity)
         {
@@ -47,9 +56,12 @@ public final class FirstBattleDirector
             var sortie=campaign.sorties.get(1);
             if(sortie!=null&&sortie.npc&&campaign.active.equals("sachiel"))pilot=level.getServer().getPlayerList().getPlayer(sortie.commander);
         }
-        if(pilot==null||eva.getUnitVariant()!=EvaUnit01Entity.UNIT_01||eva.isExperimentalUnit()||eva.isNervLogisticsLocked()||eva.isLaunchSequenceActive()||eva.isCrucified()||!eva.isPoweredOn())return false;
-        if(eva.isPilotProne()||eva.isPilotCrouching()||eva.getWeapon()==EvaUnit01Entity.WEAPON_N2||angel.hasUsedFirstBattle())return false;
-        FirstBattleSavedData data=FirstBattleSavedData.get(level);if(data.active!=null)return false;
+        if(pilot==null||eva.getUnitVariant()!=EvaUnit01Entity.UNIT_01||eva.isExperimentalUnit())return false;
+        if(eva.isNervLogisticsLocked()||eva.isLaunchSequenceActive()||eva.isCrucified())return refused(angel,last,"unit held");
+        if(!eva.isPoweredOn())return refused(angel,last,"unit not powered");
+        if(eva.isPilotProne()||eva.isPilotCrouching())return refused(angel,last,"unit prone or crouching");
+        if(eva.getWeapon()==EvaUnit01Entity.WEAPON_N2||angel.hasUsedFirstBattle())return false;
+        FirstBattleSavedData data=FirstBattleSavedData.get(level);if(data.active!=null)return refused(angel,last,"another finale on record");
         // Every Sachiel fight that meets the conditions below ends this way, not only a pilot's first: Enter skips
         // the scene for a pilot who has seen it. (completedPilots still records who has finished it.)
         Vec3 delta=angel.position().subtract(eva.position());double distance=delta.horizontalDistance();
@@ -62,22 +74,31 @@ public final class FirstBattleDirector
             // where it fits on a line through Sachiel (sceneOrigin). The Unit is put there on the scene's first
             // frame, as the scene's own camera cuts in; Sachiel is carried from where it stands, as before. A Unit
             // far off, high up or falling is not taken, and the search is made at most once a second for an Angel.
-            if(distance>STAGE_REACH||Math.abs(delta.y)>STAGE_RISE||Math.abs(eva.getY()-eva.yo)>.5)return false;
+            if(distance>STAGE_REACH||Math.abs(delta.y)>STAGE_RISE)
+                return refused(angel,last,String.format(Locale.ROOT,"unit too far (%.0f blocks off, %.0f over or under)",distance,delta.y));
+            if(!last&&Math.abs(eva.getY()-eva.yo)>.5)return refused(angel,last,"unit falling or climbing");
             long now=level.getGameTime();Long tried=STAGED.get(angel);
-            if(tried!=null&&now-tried<20)return false;
+            if(!last&&tried!=null&&now-tried<20)return false;
             STAGED.put(angel,now);
             Vec3 staged=sceneOrigin(eva,angel,FLOOR_STEP);
             // The raised city's streets are seldom clear even so: then the scene may overlap the street's furniture
             // under the knees (STREET_CLUTTER), where the Unit stands or on a line through Sachiel.
             if(staged==null&&stableSupport(eva)&&distance>=14&&distance<=46&&Math.abs(delta.y)<=4&&spaceReady(level,eva,spec,STREET_CLUTTER))staged=eva.position();
             if(staged==null)staged=sceneOrigin(eva,angel,STREET_CLUTTER);
-            if(staged==null)return false;
+            if(staged==null&&last)
+            {
+                staged=sceneOrigin(eva,angel,LAST_CLUTTER);
+                if(staged==null&&distance>=14&&Math.abs(delta.y)<=STAGE_RISE)staged=eva.position();
+                if(staged!=null)ProjectSeele.LOGGER.info("R66FINALE laid among buildings at {} (no clear lane near Sachiel)",staged);
+            }
+            if(staged==null)return refused(angel,last,String.format(Locale.ROOT,"no room for the scene (%.0f blocks off)",distance));
             spec=sceneAt(eva,angel,staged);
         }
         var record=new FirstBattleSavedData.Encounter();record.eva=eva.getUUID();record.angel=angel.getUUID();record.pilot=pilot.getUUID();record.npcPilot=occupant instanceof com.projectseele.entity.TrainingPilotEntity?occupant.getUUID():null;record.spec=spec;record.originalField=angel.getAtField();record.originalHealth=angel.getHealth();data.active=record;data.setDirty();
         eva.beginFirstBattle(spec,angel.getId());angel.beginFirstBattle(spec,eva.getId());
         tickets(level,record);pilot.displayClientMessage(Component.translatable("message.projectseele.first_battle.autonomous"),true);
         com.projectseele.world.NervStaffDialogue.say(pilot,"赤木律子 · 指挥通信","ops.projectseele.first.autonomous_radio");
+        com.projectseele.world.PlugCommsR66.event(eva,"finale_start");
         sound(level,FirstBattleClip.point(spec,true,"eye_blocks",0),ModSounds.EVA_BERSERK_ROAR.get(),2.3F);
         ProjectSeele.LOGGER.info("R10 FIRST BATTLE START hero={} angel={} pilot={} health={}",record.eva,record.angel,record.pilot,record.originalHealth);return true;
     }
@@ -142,6 +163,8 @@ public final class FirstBattleDirector
     {
         for(float t=1.2F;t<FirstBattleClip.RETURN_TICK/20F;t+=1)
         {
+            // a far shot is not what the scene is placed by: the client pulls it in before what stands in its way
+            if(FirstBattleClip.cameraFree(t))continue;
             var shot=FirstBattleClip.camera(spec,t);
             var hit=level.clip(new net.minecraft.world.level.ClipContext(shot.target(),shot.position(),net.minecraft.world.level.ClipContext.Block.COLLIDER,
                     net.minecraft.world.level.ClipContext.Fluid.NONE,eva));
@@ -174,6 +197,20 @@ public final class FirstBattleDirector
     }
     /** How far off (blocks, flat) and how far over or under Sachiel a Unit may be for the scene to be laid elsewhere. */
     private static final double STAGE_REACH=60,STAGE_RISE=24;
+    /** What the scene may overlap when it is laid as Sachiel's self-destruct comes (tryStart's last): anything. */
+    private static final double LAST_CLUTTER=80;
+    /** When a refusal was last logged for an Angel (game time). */
+    private static final Map<SachielEntity,Long> REFUSED=new WeakHashMap<>();
+    private static boolean refused(SachielEntity angel,boolean last,String why)
+    {
+        long now=angel.level().getGameTime();Long told=REFUSED.get(angel);
+        if(last||told==null||now-told>=40)
+        {
+            REFUSED.put(angel,now);
+            ProjectSeele.LOGGER.info("R66FINALE {}refused: {} (Sachiel health {}/{})",last?"last chance ":"",why,Math.round(angel.getHealth()),Math.round(angel.getMaxHealth()));
+        }
+        return false;
+    }
     /** When the scene was last searched for an Angel (game time). */
     private static final Map<SachielEntity,Long> STAGED=new WeakHashMap<>();
     /**
@@ -246,7 +283,7 @@ public final class FirstBattleDirector
         return eva.getPilotEntity() instanceof com.projectseele.entity.TrainingPilotEntity pilot&&pilot.getUUID().equals(record.npcPilot);
     }
     /** The scene's moments (seconds) whose bodies spaceReady measures. */
-    private static final float[] SPACE_TIMES={0,5,9.2F,10.7F,11.7F,15,19.4F,23};
+    private static final float[] SPACE_TIMES={0,5,5.9F,8.2F,8.85F,10.05F,15,19.4F,24.4F};
     /** Whether the scene's bodies have free air, from step over the scene's floor (FLOOR_STEP or STREET_CLUTTER) up. */
     private static boolean spaceReady(ServerLevel level,EvaUnit01Entity eva,FirstBattleSignals.Spec spec,double step)
     {
@@ -335,24 +372,55 @@ public final class FirstBattleDirector
                 Vec3 field=FirstBattleClip.world(record.spec,new Vec3(0,40,21));
                 if(record.age==FirstBattleClip.eventTick(19)||record.age==FirstBattleClip.eventTick(122)||record.age==FirstBattleClip.eventTick(410)||record.age==FirstBattleClip.eventTick(428))
                     sound(level,FirstBattleClip.point(record.spec,true,record.age==FirstBattleClip.eventTick(19)||record.age==FirstBattleClip.eventTick(410)?"foot_l_blocks":"foot_r_blocks",seconds),ModSounds.EVA_FOOT_CONCRETE.get(),1.5F);
-                if(record.age==FirstBattleClip.eventTick(28)||record.age==FirstBattleClip.eventTick(53)||record.age==FirstBattleClip.eventTick(75))sound(level,field,ModSounds.EVA_AT_PRESSURE.get(),1.3F);
+                // R66 (AtFieldCueRulesR66, owner 2026-11-30): the hands driven into Sachiel's field and prying it open
+                // (beats 28, 53, 75) count as heavy attacks: the first meets the field as it deploys, the next two hit it.
+                for(int beat:new int[]{28,53,75})if(angel!=null&&record.age==FirstBattleClip.eventTick(beat))
+                    com.projectseele.world.AtFieldAudioR66.heavyContact(angel,new com.projectseele.combat.AtFieldCueRulesR66.Attack(
+                            eva.getUUID(),com.projectseele.combat.AtFieldCueRulesR66.Heavy.FIRST_BATTLE_PRY,beat),field,beat!=28);
                 if(record.age==FirstBattleClip.eventTick(99))sound(level,field,ModSounds.EVA_AT_TEAR.get(),1.8F);
+                if(record.age==FirstBattleClip.eventTick(53))com.projectseele.world.PlugCommsR66.event(eva,"finale_pry");
                 // Field rupture is a tear/contact cue. The cross belongs only
                 // to Sachiel's final self-destruction, not this earlier hit.
-                if(record.age==FirstBattleClip.eventTick(160)){Vec3 p=FirstBattleClip.point(record.spec,false,"hand_r_blocks",seconds);sound(level,p,ModSounds.EVA_ARMOR_IMPACT.get(),1.5F);chips(level,p,true);}
-                if(record.age==FirstBattleClip.eventTick(184)){Vec3 p=FirstBattleClip.point(record.spec,true,"foot_l_blocks",seconds);sound(level,p,ModSounds.EVA_IMPACT.get(),1.8F);chips(level,p,false);}
-                if(record.age==FirstBattleClip.landingTick())sound(level,eva.position(),ModSounds.EVA_LAND.get(),2.1F);
-                if(record.age==FirstBattleClip.eventTick(208)&&FirstBattleClip.hasCurve(false,"waist_blocks")){Vec3 p=FirstBattleClip.point(record.spec,false,"waist_blocks",seconds);sound(level,p,ModSounds.EVA_IMPACT.get(),2.0F);chips(level,p,false);}
-                if(record.age==FirstBattleClip.eventTick(307)||record.age==FirstBattleClip.eventTick(267)||record.age==FirstBattleClip.eventTick(295)){Vec3 p=FirstBattleClip.poundCore(record.spec,seconds);sound(level,p,record.age==FirstBattleClip.eventTick(307)?ModSounds.EVA_ARMOR_IMPACT.get():ModSounds.EVA_IMPACT.get(),1.6F);chips(level,p,true);}
-                if(record.age==FirstBattleClip.eventTick(255)||record.age==FirstBattleClip.eventTick(283)||record.age==FirstBattleClip.eventTick(321))
+                // R66 (owner 2026-12-04, the execution redone): the blows hang on the clip's own beats.
+                if(record.age==FirstBattleClip.beatTick("step_l"))sound(level,FirstBattleClip.point(record.spec,true,"foot_l_blocks",seconds),ModSounds.EVA_FOOT_CONCRETE.get(),1.5F);
+                // Sachiel's claw comes down into Unit-01's hands (the left one in the R66 clip, the right in R59's)
+                if(record.age==FirstBattleClip.beatTick("catch"))
                 {
-                    Vec3 p=FirstBattleClip.poundCore(record.spec,seconds);sound(level,p,record.age==FirstBattleClip.eventTick(321)?ModSounds.EVA_CORE_BREAK.get():ModSounds.EVA_IMPACT.get(),1.8F);chips(level,p,record.age==FirstBattleClip.eventTick(321));
-                    if(angel!=null)angel.setHealth(Math.max(1,record.originalHealth*(record.age==FirstBattleClip.eventTick(255)?.6F:record.age==FirstBattleClip.eventTick(283)?.25F:.05F)));
+                    Vec3 p=FirstBattleClip.point(record.spec,false,FirstBattleClip.beat("snap")<0?"hand_r_blocks":"hand_l_blocks",seconds);
+                    sound(level,p,ModSounds.EVA_ARMOR_IMPACT.get(),1.9F);sound(level,p,ModSounds.FIRST_BATTLE_SLAM.get(),1.6F);chips(level,p,true);
+                    chips(level,FirstBattleClip.point(record.spec,true,"foot_r_blocks",seconds),false);
                 }
-                if(record.age==FirstBattleClip.eventTick(354))sound(level,FirstBattleClip.point(record.spec,false,"core_blocks",seconds),ModSounds.EVA_AT_PRESSURE.get(),1.6F);
+                // the arm it holds breaks at the elbow
+                if(record.age==FirstBattleClip.beatTick("snap")){Vec3 p=FirstBattleClip.point(record.spec,false,FirstBattleClip.hasCurve(false,"elbow_l_blocks")?"elbow_l_blocks":"hand_l_blocks",seconds);sound(level,p,ModSounds.FIRST_BATTLE_SNAP.get(),2.2F);chips(level,p,true);}
+                if(record.age==FirstBattleClip.beatTick("snap"))com.projectseele.world.PlugCommsR66.event(eva,"finale_snap");
+                if(record.age==FirstBattleClip.beatTick("kick")){Vec3 p=FirstBattleClip.point(record.spec,true,"foot_l_blocks",seconds);sound(level,p,ModSounds.EVA_IMPACT.get(),2.0F);chips(level,p,false);}
+                if(record.age==FirstBattleClip.landingTick())sound(level,eva.position(),ModSounds.EVA_LAND.get(),2.1F);
+                // Sachiel's back hits the ground
+                if(record.age==FirstBattleClip.beatTick("slam")&&FirstBattleClip.hasCurve(false,"waist_blocks"))
+                {
+                    Vec3 p=FirstBattleClip.point(record.spec,false,"waist_blocks",seconds);sound(level,p,ModSounds.FIRST_BATTLE_SLAM.get(),2.4F);sound(level,p,ModSounds.EVA_IMPACT.get(),2.0F);chips(level,p,false);
+                    if(FirstBattleClip.hasCurve(false,"eye_blocks"))chips(level,FirstBattleClip.point(record.spec,false,"eye_blocks",seconds),false);
+                }
+                float[] blows=FirstBattleClip.blows();
+                for(int i=0;i<blows.length;i++)if(record.age==Math.round(blows[i]*20))
+                {
+                    boolean last=i==blows.length-1;Vec3 p=FirstBattleClip.poundCore(record.spec,seconds);
+                    sound(level,p,last?ModSounds.EVA_CORE_BREAK.get():i%2==0?ModSounds.EVA_IMPACT.get():ModSounds.EVA_ARMOR_IMPACT.get(),last?2.2F:1.8F);
+                    if(i==0||last)sound(level,p,ModSounds.FIRST_BATTLE_SLAM.get(),last?2.2F:1.8F);
+                    chips(level,p,last||i%2==1);
+                    // What the Angel has left after each blow. Only what is shown: the execution always ends in its
+                    // self-destruction. (R59: 60 %, 25 % and 5 % after the second, fourth and sixth of six blows.)
+                    if(angel!=null)angel.setHealth(Math.max(1,record.originalHealth*(last?.05F:1-.75F*(i+1)/blows.length)));
+                }
+                // R66: beat 354 (the core in Sachiel's embrace before it destroys itself) met no field with an attack; silent.
+                // What is heard in the embrace is the Angel itself: three seconds of it building to the blast.
+                if(record.age==FirstBattleClip.beatTick("wrap"))sound(level,FirstBattleClip.poundCore(record.spec,seconds),ModSounds.SACHIEL_CORE_SURGE.get(),2.0F);
                 if(record.age>=FirstBattleClip.DEATH_TICK&&!record.deathResolved)finishAngel(level,data,eva,angel,pilot);
+                // Owner 2026-12-07: up again before the cross, Unit-01 roars once more (a skipped scene is past it).
+                if(record.age==FirstBattleClip.beatTick("last_roar"))sound(level,FirstBattleClip.point(record.spec,true,"eye_blocks",seconds),ModSounds.EVA_LAST_ROAR.get(),2.6F);
                 if(record.age>=FirstBattleClip.DURATION_TICKS)
                 {
+                    com.projectseele.world.PlugCommsR66.event(eva,"finale_after");
                     TvCampaignDirector.firstBattleComplete(level,data.missionOwner==null?record.pilot:data.missionOwner,record.angel);
                     eva.completeFirstBattle();if(angel!=null)angel.endFirstBattle();
                     publishControlReturn(level,eva,pilot);if(angel!=null)publishState(level,angel,pilot);
@@ -372,6 +440,7 @@ public final class FirstBattleDirector
         // Every player in the dimension sees the finale, not only those near the battle.
         com.projectseele.network.SeeleNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.DIMENSION.with(level::dimension),finale);
         if(angel!=null)angel.finishFirstBattle(eva,pilot);
+        com.projectseele.world.PlugCommsR66.event(eva,"finale_end");
         ProjectSeele.LOGGER.info("R10 FIRST BATTLE DEATH ONCE angel={} pilot={} age={}",record.angel,record.pilot,record.age);
     }
     private static void publishState(ServerLevel level,Entity actor,ServerPlayer pilot)

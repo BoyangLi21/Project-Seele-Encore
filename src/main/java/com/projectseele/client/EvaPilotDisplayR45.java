@@ -38,32 +38,53 @@ public final class EvaPilotDisplayR45
         int panel = Math.min(132, width / 2 - margin * 2);
         float hull = Mth.clamp(eva.getHealth() / Math.max(1, eva.getMaxHealth()), 0, 1);
         boolean stopped = EvaShutdownR30.disabled(eva) || !eva.isPoweredOn();
-        boolean external = eva.isUmbilicalConnected();
-        int ticks = Math.max(0, eva.getPowerTicks()), seconds = ticks / 20;
-        boolean low = !external && seconds <= 60;
+        boolean external = eva.isUmbilicalConnected(), rack = eva.isCarrierPowerConnected();
+        byte cable = eva.umbilicalStateR66();
+        int ticks = Math.max(0, eva.getPowerTicks());
+        // R66: the time the battery lasts at the last three seconds' drain, so it drops as the pilot goes all out.
+        // Between ticks it runs on by the partial tick, except while the drain is frozen (Dogma climb, lance draw).
+        float charge = Mth.clamp(ticks / (float) Math.max(1, eva.getPowerCapacityTicks()), 0, 1);
+        float left = Math.max(0, eva.powerSecondsLeft() - (ticks > 0 && eva.umbilicalR66().drainPerTick() >= .5F ? partial / 20F : 0));
+        int seconds = (int) left;
+        boolean low = !external && left <= 60;
         int powerColour = stopped || low ? RED : external ? GREEN : AMBER;
 
-        // Power: the five minutes the original counts down once the cable is gone, to the hundredth of a second.
+        // Power: the time the original counts down once the cable is gone, to the hundredth of a second.
         // At the top of the view, in the middle: the corners are the minimap's and other mods'.
         // The cannon's scope writes its range at the top of the view, in the middle: the countdown stands aside for it.
+        // A fourth row under the gauge: the cable paid out while plugged, the nearest free socket while not.
         float sight = com.projectseele.client.cockpit.PlugCannonSightR64.down();
         int px = ClientForgeEvents.isCannonScopeActive(eva) || sight > 0 ? width - margin - 104 : (width - 104) / 2, py = Math.max(4, margin - 4);
-        window(g, px, py, 104, 40, powerColour);
-        line(g, font, stopped ? I18n.get("hud.projectseele.cockpit.offline") : external ? I18n.get("hud.projectseele.cockpit.external") : I18n.get("hud.projectseele.cockpit.internal"), px + 5, py + 4, 96, powerColour);
+        boolean fourth = !stopped && !rack;
+        window(g, px, py, 104, fourth ? 50 : 40, powerColour);
+        String state = stopped ? I18n.get("hud.projectseele.cockpit.offline") : external ? I18n.get("hud.projectseele.cockpit.external")
+                : cable == com.projectseele.entity.UmbilicalRulesR66.CUT ? I18n.get("hud.projectseele.cockpit.cut")
+                : cable == com.projectseele.entity.UmbilicalRulesR66.PURGED ? I18n.get("hud.projectseele.cockpit.purged")
+                : I18n.get("hud.projectseele.cockpit.internal");
+        line(g, font, state, px + 5, py + 4, 96, powerColour);
         if (stopped) figures(g, px + 6, py + 15, -1, -1, -1, RED);
         else if (external)
         {
-            line(g, font, I18n.get("hud.projectseele.cockpit.umbilical"), px + 5, py + 16, 96, WHITE);
-            gauge(g, px + 5, py + 31, 94, 1, GREEN);
+            // The real charge, as the third-person HUD shows it, not a full gauge.
+            line(g, font, charge < .995F ? I18n.get("hud.projectseele.cockpit.charging", Math.round(charge * 100))
+                    : I18n.get("hud.projectseele.cockpit.umbilical"), px + 5, py + 16, 96, WHITE);
+            gauge(g, px + 5, py + 31, 94, charge, GREEN);
+            if (fourth)
+            {
+                float used = eva.umbilicalR66().cableUsed();
+                int colour = used >= 1 ? RED : used >= com.projectseele.entity.UmbilicalRulesR66.WARN ? AMBER : MUTED;
+                line(g, font, I18n.get("hud.projectseele.cockpit.cable", Math.round(used * 100)), px + 5, py + 38, 50, colour);
+                gauge(g, px + 56, py + 41, 43, used, colour);
+            }
         }
         else
         {
             // The last ten seconds blink, as an alarm does.
-            boolean lit = seconds > 10 || (System.currentTimeMillis() / 250 & 1) == 0;
-            float within = Mth.clamp(1 - partial, 0, 1);
-            int hundredths = ticks <= 0 ? 0 : Mth.clamp(ticks % 20 * 5 - 5 + Math.round(within * 5), 0, 99);
+            boolean lit = seconds > 10 || (net.minecraft.Util.getMillis() / 250 & 1) == 0;
+            int hundredths = ticks <= 0 ? 0 : Mth.clamp((int) ((left - seconds) * 100), 0, 99);
             figures(g, px + 6, py + 15, seconds / 60, seconds % 60, hundredths, lit ? powerColour : 0x40F16B51);
-            gauge(g, px + 5, py + 31, 94, Mth.clamp(ticks / (float) Math.max(1, eva.getPowerCapacityTicks()), 0, 1), powerColour);
+            gauge(g, px + 5, py + 31, 94, charge, powerColour);
+            line(g, font, socketHint(eva), px + 5, py + 38, 96, eva.umbilicalR66().nearestSocketHint() == null ? MUTED : WHITE);
         }
 
         // The unit: which one, how well the pilot is synchronised with it, what is left of the body and the field.
@@ -72,7 +93,7 @@ public final class EvaPilotDisplayR45
         // R64: with the cannon's sight down over the pilot's face the wall's side windows are behind its shell.
         if (sight > com.projectseele.client.cockpit.PlugCannonSightR64.COVERING)
         {
-            alerts(g, font, eva, partial, width, height, py + 18, hull, stopped);
+            alerts(g, font, eva, partial, width, height, py + (fourth ? 28 : 18), hull, stopped);
             return;
         }
         window(g, margin, ly, panel, 50, AMBER);
@@ -97,7 +118,18 @@ public final class EvaPilotDisplayR45
         // What is said to the pilot has its own window in the corner above (PilotChatPanelR64).
         com.projectseele.client.cockpit.PlugCannonSightR64.serviceBelow(font, g, eva, rx + 5, ry - 33);
 
-        alerts(g, font, eva, partial, width, height, py + 18, hull, stopped);
+        alerts(g, font, eva, partial, width, height, py + (fourth ? 28 : 18), hull, stopped);
+    }
+
+    /** R66: the nearest free socket the server names while unplugged: an arrow from the pilot's view and its distance. */
+    private static String socketHint(EvaUnit01Entity eva)
+    {
+        var socket = eva.umbilicalR66().nearestSocketHint();
+        var viewer = net.minecraft.client.Minecraft.getInstance().player;
+        if (socket == null || viewer == null) return I18n.get("hud.projectseele.cockpit.no_socket");
+        int bearing = com.projectseele.entity.UmbilicalRulesR66.bearing(eva.getX(), eva.getZ(), socket.getX() + .5, socket.getZ() + .5);
+        return I18n.get("hud.projectseele.cockpit.socket", com.projectseele.entity.UmbilicalRulesR66.arrow(bearing, viewer.getYRot()),
+                Mth.floor(Math.sqrt(eva.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(socket)))));
     }
 
     /** A window on the wall: a faint pane, a bright edge at its left and a notch at its top. */
@@ -204,16 +236,24 @@ public final class EvaPilotDisplayR45
         float hull = Mth.clamp(eva.getHealth() / Math.max(1, eva.getMaxHealth()), 0, 1);
         boolean stopped = EvaShutdownR30.disabled(eva) || !eva.isPoweredOn();
         boolean external = eva.isUmbilicalConnected();
-        int seconds = Math.max(0, eva.getPowerTicks() / 20);
+        // R66: time left at the current drain, the cable's state, and the cable paid out or the nearest socket.
+        int seconds = (int) eva.powerSecondsLeft();
         int powerColour = stopped || !external && seconds <= 60 ? RED : external ? GREEN : AMBER;
+        byte cable = eva.umbilicalStateR66();
 
         // TV 08 activation and TV 09 communications use the surrounding
         // optical field. These compact telemetry tiles are a game adaptation,
         // not a claim that the TV camera carried a fixed aircraft HUD.
         tile(g, left, margin, 108, 29, powerColour);
-        line(g, font, stopped ? I18n.get("hud.projectseele.cockpit.offline_alt") : external ? I18n.get("hud.projectseele.cockpit.external_alt") : I18n.get("hud.projectseele.cockpit.internal_alt"),
+        line(g, font, stopped ? I18n.get("hud.projectseele.cockpit.offline_alt") : external ? I18n.get("hud.projectseele.cockpit.external_alt")
+                : cable == com.projectseele.entity.UmbilicalRulesR66.CUT ? I18n.get("hud.projectseele.cockpit.cut_alt")
+                : cable == com.projectseele.entity.UmbilicalRulesR66.PURGED ? I18n.get("hud.projectseele.cockpit.purged_alt")
+                : I18n.get("hud.projectseele.cockpit.internal_alt"),
                 left + 5, margin + 4, 98, powerColour);
-        String power = stopped ? "--:--" : external ? I18n.get("hud.projectseele.cockpit.connected") : String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
+        String power = stopped ? "--:--" : external
+                ? eva.isCarrierPowerConnected() ? I18n.get("hud.projectseele.cockpit.connected")
+                        : I18n.get("hud.projectseele.cockpit.connected") + "  " + I18n.get("hud.projectseele.cockpit.cable", Math.round(eva.umbilicalR66().cableUsed() * 100))
+                : String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60) + "  " + socketHint(eva);
         line(g, font, power, left + 5, margin + 16, 98, WHITE);
 
         tile(g, left, bottom, panel, 29, AMBER);

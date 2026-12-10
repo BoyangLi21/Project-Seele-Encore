@@ -5,7 +5,7 @@ layout(location=2) in vec4 sizeOwner;
 layout(location=3) in vec4 pigment;
 uniform mat4 pose,projection;
 uniform vec3 eye;
-uniform float retraction[100],nativeRange,daylight,power[8];
+uniform float retraction[100],nativeRange,daylight,power[8],windows[100];
 flat out vec3 tint;
 out float surveyY, viewDistance;
 const vec2 uv[6]=vec2[](vec2(0,0),vec2(1,0),vec2(1,1),vec2(0,0),vec2(1,1),vec2(0,1));
@@ -28,6 +28,6 @@ void main(){
     float shade=side==4?1.:side==1?.76:side==0?.90:side==2?.84:.70;
     vec3 day=pigment.rgb*(.70+.30*shade);
     vec3 night=pigment.rgb*vec3(.15,.19,.29)*shade;
-    night=mix(night,vec3(.96,.79,.49),pigment.w*power[int(sizeOwner.w)]*.89);
+    night=mix(night,vec3(.96,.79,.49),pigment.w*power[int(sizeOwner.w)]*windows[int(sizeOwner.z)]*.89);
     tint=mix(night,day,smoothstep(.02,.90,daylight));
 }

@@ -42,14 +42,19 @@ public final class CombatFoleyR36
     {play(actor,point,ModSounds.SACHIEL_SWING.get(),volume,pitch);}
     /** Plays once, when an Angel's field pool first reaches empty. */
     public static void fieldBroken(LivingEntity actor,float before,float after)
-    {if(before>0&&after<=0)play(actor,actor.getBoundingBox().getCenter(),ModSounds.EVA_AT_TEAR.get(),3F,1);}
+    {if(before>0&&after<=0){play(actor,actor.getBoundingBox().getCenter(),ModSounds.EVA_AT_TEAR.get(),3F,1);com.projectseele.world.CombatVoiceR66.fieldBroken(actor);}}
     /** A self-destruct countdown, on the charge sound stretched to its length. */
     public static void selfDestructWarning(LivingEntity actor,int ticks)
     {play(actor,actor.getBoundingBox().getCenter(),ModSounds.BEAM_CHARGE.get(),3F,net.minecraft.util.Mth.clamp(52F/ticks,.5F,2F));}
-    public static void impact(LivingEntity actor,LivingEntity target,Vec3 point,boolean field,boolean heavy)
+    /**
+     * A blow's contact. fieldCue: a field took this heavy blow and AtFieldAudioR66 sounds it, so the blow adds
+     * nothing (R66: a field is heard only there; an ordinary blow on a field keeps its contact sound).
+     */
+    public static void impact(LivingEntity actor,LivingEntity target,Vec3 point,boolean fieldCue,boolean heavy)
     {
-        var sound=field?ModSounds.EVA_AT_PRESSURE.get():heavy?ModSounds.EVA_IMPACT_HEAVY.get():target instanceof EvaUnit01Entity?ModSounds.EVA_ARMOR_IMPACT.get():ModSounds.EVA_IMPACT.get();
-        play(actor,point,sound,field?1.7F:heavy?4.4F:3.2F,1);
+        if(fieldCue)return;
+        var sound=heavy?ModSounds.EVA_IMPACT_HEAVY.get():target instanceof EvaUnit01Entity?ModSounds.EVA_ARMOR_IMPACT.get():ModSounds.EVA_IMPACT.get();
+        play(actor,point,sound,heavy?4.4F:3.2F,1);
     }
     private CombatFoleyR36(){}
 }

@@ -19,6 +19,9 @@ public final class StationDepartureBoardRenderer implements BlockEntityRenderer<
     public StationDepartureBoardRenderer(BlockEntityRendererProvider.Context context) { font=context.getFont(); }
     @Override public void render(StationDepartureBoardBlockEntity board,float partial,PoseStack poses,MultiBufferSource buffers,int light,int overlay)
     {
+        // A shader pack draws every board again into its shadow map. Where no sky light reaches the board the sun
+        // does not light it, and its letters have nothing to cast a shadow on.
+        if(net.minecraft.client.renderer.LightTexture.sky(light)==0&&ShaderShadowPassR44.active())return;
         if(board.routeMap()&&board.rows().stream().anyMatch(s->s.startsWith("│")||s.startsWith("●")))
         {
             routeMapFace(board,poses,buffers,false);routeMapFace(board,poses,buffers,true);return;

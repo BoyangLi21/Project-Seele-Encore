@@ -64,7 +64,7 @@ public final class EvaEquipmentResourcesR45
     private static synchronized Asset asset(String name,String part)
     {
         return ASSETS.computeIfAbsent(name,key->{
-            try(var stream=EvaEquipmentResourcesR45.class.getResourceAsStream("/assets/projectseele/"+key))
+            try(var stream=com.projectseele.mesh.MeshAssets.classpathStream(EvaEquipmentResourcesR45.class,"/assets/projectseele/"+key))
             {
                 if(stream==null)return new Asset(false,"ABSENT");
                 byte[] bytes=stream.readAllBytes();

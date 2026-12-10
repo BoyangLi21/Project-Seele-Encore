@@ -17,6 +17,9 @@ public final class TvYashimaSavedDataR50 extends SavedData
     public boolean fireControlLocked;
     public static TvYashimaSavedDataR50 get(ServerLevel level)
     {return level.getDataStorage().computeIfAbsent(TvYashimaSavedDataR50::load,TvYashimaSavedDataR50::new,"projectseele_tv_yashima_r50");}
+    /** The level's record without creating one where there is none. */
+    public static TvYashimaSavedDataR50 peek(ServerLevel level)
+    {return level.getDataStorage().get(TvYashimaSavedDataR50::load,"projectseele_tv_yashima_r50");}
     private static TvYashimaSavedDataR50 load(CompoundTag tag)
     {
         var state = new TvYashimaSavedDataR50();

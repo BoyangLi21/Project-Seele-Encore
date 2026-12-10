@@ -1,22 +1,22 @@
 package com.projectseele.client;
 
 import com.projectseele.ProjectSeele;
-import com.mojang.math.Axis;
 import com.projectseele.entity.EvaUnit01Entity;
 import com.projectseele.entity.EvaScale;
 import com.projectseele.entity.EntryPlugCarrierEntity;
+import com.projectseele.entity.LilithEntity;
+import com.projectseele.entity.LilithSpearR66;
 import com.projectseele.entity.NervArmamentStationEntity;
 import com.projectseele.network.SeeleNetwork;
 import com.projectseele.network.ServerboundEntryPlugPacket;
 import com.projectseele.network.ServerboundCommandSeatPosePacket;
 import com.projectseele.network.ServerboundEvaControlPacket;
-import com.projectseele.network.ServerboundUltramanTogglePacket;
+import com.projectseele.network.ServerboundLilithSpearR66;
 import com.projectseele.world.EntryPlugKinematics;
 import com.projectseele.world.EvaPilotResolver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -35,7 +35,6 @@ import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.event.entity.EntityEvent;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.world.InteractionHand;
 import com.projectseele.client.render.GendoPoseArmLayer;
@@ -81,8 +80,11 @@ public final class ClientForgeEvents
     private static int damageFlashTicks;
     private static float lastEvaHealth = -1.0F;
     private static boolean wasPiloting;
+    /** R66: ticks the umbilical key has been held; a short press plugs in, a hold jettisons. */
+    private static int umbilicalHeldTicks;
     /** Forge may report the same use press once for each hand. */
     private static int lastEntryPlugRequestTick = Integer.MIN_VALUE;
+    private static int lastLilithSpearRequestTick = Integer.MIN_VALUE;
 
     private ClientForgeEvents() {}
 
@@ -164,7 +166,6 @@ public final class ClientForgeEvents
                 chargeHeld = false;
                 rifleAimHeld = false;
                 clearJumpRequest();
-                UltramanClientState.clear();
             }
             return;
         }
@@ -273,6 +274,20 @@ public final class ClientForgeEvents
         }
         while (Keybinds.EJECT_CANCEL.consumeClick()) com.projectseele.client.cockpit.PlugEjectConfirmR64.cancelled();
         com.projectseele.client.cockpit.PlugEjectConfirmR64.tick(ejectSeat);
+        // R66 umbilical: a tap plugs into the nearest free socket in reach; held for 0.4 s it jettisons the cable,
+        // so a tap never drops it by accident.
+        while (Keybinds.UMBILICAL.consumeClick()) { }
+        if (eva != null && minecraft.screen == null && Keybinds.UMBILICAL.isDown())
+        {
+            if (++umbilicalHeldTicks == com.projectseele.entity.UmbilicalRulesR66.HOLD_TICKS)
+                SeeleNetwork.CHANNEL.sendToServer(new ServerboundEvaControlPacket(ServerboundEvaControlPacket.ACTION_UMBILICAL_R66, 1));
+        }
+        else
+        {
+            if (eva != null && umbilicalHeldTicks > 0 && umbilicalHeldTicks < com.projectseele.entity.UmbilicalRulesR66.HOLD_TICKS)
+                SeeleNetwork.CHANNEL.sendToServer(new ServerboundEvaControlPacket(ServerboundEvaControlPacket.ACTION_UMBILICAL_R66, 0));
+            umbilicalHeldTicks = 0;
+        }
         while (Keybinds.TOGGLE_PRONE.consumeClick())
         {
             if (eva != null)
@@ -292,15 +307,6 @@ public final class ClientForgeEvents
                         new ServerboundCommandSeatPosePacket());
             }
         }
-        while (Keybinds.ULTRAMAN_TRANSFORM.consumeClick())
-        {
-            if (eva == null && !player.isPassenger())
-            {
-                SeeleNetwork.CHANNEL.sendToServer(
-                        new ServerboundUltramanTogglePacket());
-            }
-        }
-        UltramanClientState.tick(minecraft.level);
 
         if (eva != null && minecraft.screen == null)
         {
@@ -580,6 +586,22 @@ public final class ClientForgeEvents
                                 new ServerboundEntryPlugPacket(entryTarget.getId()));
                     }
                 }
+                else
+                {
+                    LilithEntity lilith = findLilithSpear(player);
+                    if (lilith != null)
+                    {
+                        // The shaft hangs above the observation gallery, out of vanilla
+                        // reach; the server repeats the ray before the spear is drawn.
+                        event.setCanceled(true);
+                        if (lastLilithSpearRequestTick != player.tickCount)
+                        {
+                            lastLilithSpearRequestTick = player.tickCount;
+                            SeeleNetwork.CHANNEL.sendToServer(
+                                    new ServerboundLilithSpearR66(lilith.getId()));
+                        }
+                    }
+                }
             }
             return;
         }
@@ -601,7 +623,8 @@ public final class ClientForgeEvents
                     == null ? null : NervArmamentStationEntity.nearest(
                             Minecraft.getInstance().level, eva.position(),
                             NervArmamentStationEntity.EVA_PICKUP_RANGE, true);
-            if (station != null)
+            if (station != null || Minecraft.getInstance().level != null
+                    && LilithEntity.spearNearEva(Minecraft.getInstance().level, eva) != null)
             {
                 send(ServerboundEvaControlPacket.ACTION_TAKE_ARMAMENT);
             }
@@ -616,24 +639,6 @@ public final class ClientForgeEvents
     public static void onRenderHand(RenderHandEvent event)
     {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player != null
-                && minecraft.options.getCameraType().isFirstPerson()
-                && UltramanClientState.hayataPose(minecraft.player))
-        {
-            if (event.getHand() == InteractionHand.OFF_HAND)
-            {
-                event.setCanceled(true);
-                return;
-            }
-            // Lift the real held Beta Capsule into Hayata's overhead line in
-            // first person; third person uses the synchronized arm pose.
-            event.getPoseStack().translate(0.36D, -0.18D, -0.58D);
-            event.getPoseStack().mulPose(
-                    Axis.XP.rotationDegrees(-68.0F));
-            event.getPoseStack().mulPose(
-                    Axis.ZP.rotationDegrees(-18.0F));
-            return;
-        }
         if (minecraft.player != null
                 && minecraft.options.getCameraType().isFirstPerson()
                 && CommanderPoseClient.isActive(minecraft.player))
@@ -761,6 +766,27 @@ public final class ClientForgeEvents
         jumpRepeatArmed = false;
     }
 
+    /** Lilith's shown spear under the crosshair, nearer than whatever vanilla picked. */
+    private static LilithEntity findLilithSpear(LocalPlayer player)
+    {
+        HitResult picked = Minecraft.getInstance().hitResult;
+        double reach = picked == null || picked.getType() == HitResult.Type.MISS
+                ? LilithSpearR66.PLAYER_REACH
+                : Math.min(LilithSpearR66.PLAYER_REACH, picked.getLocation().distanceTo(player.getEyePosition()));
+        LilithEntity found = null;
+        for (LilithEntity lilith : player.level().getEntitiesOfClass(LilithEntity.class,
+                player.getBoundingBox().inflate(LilithSpearR66.SEARCH_RADIUS)))
+        {
+            double distance = lilith.spearHitDistance(player, reach, 0.0D);
+            if (distance >= 0)
+            {
+                reach = distance;
+                found = lilith;
+            }
+        }
+        return found;
+    }
+
     private static Entity findEntryPlugTarget(LocalPlayer player)
     {
         double interactionRange = EvaScale.ENTRY_PLUG_INTERACTION_RANGE;
@@ -851,12 +877,6 @@ public final class ClientForgeEvents
             event.setCanceled(true);
             return;
         }
-        if (event.getEntity() instanceof AbstractClientPlayer clientPlayer
-                && UltramanClientState.hidePlayer(clientPlayer))
-        {
-            event.setCanceled(true);
-            return;
-        }
         if (CommanderPoseClient.isActive(event.getEntity()))
         {
             PlayerModel<?> model = event.getRenderer().getModel();
@@ -901,22 +921,6 @@ public final class ClientForgeEvents
             event.getPoseStack().popPose();
             COMMANDER_ARM_VISIBILITY.remove();
         }
-    }
-
-    @SubscribeEvent
-    public static void onClientPlayerSize(EntityEvent.Size event)
-    {
-        if (!(event.getEntity() instanceof AbstractClientPlayer player))
-        {
-            return;
-        }
-        float scale = UltramanClientState.scale(player, 0.0F);
-        if (scale <= 1.001F)
-        {
-            return;
-        }
-        event.setNewSize(event.getNewSize().scale(scale));
-        event.setNewEyeHeight(event.getNewEyeHeight() * scale);
     }
 
     @SubscribeEvent

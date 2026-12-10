@@ -22,6 +22,7 @@ public final class RailAnnouncementsR65
     private static String remaining = "";
     private static int graceTicks;
     private static java.lang.reflect.Method translation;
+    private static boolean formatFailed;
 
     public static String format(Object key, Object latin, int count, String[] args, Object vehicle)
     {
@@ -36,7 +37,12 @@ public final class RailAnnouncementsR65
                     "insertTranslation", key.getClass(), latin.getClass(), int.class, String[].class);
             return (String)translation.invoke(null, key, latin, count, args);
         }
-        catch (ReflectiveOperationException ex) { throw new IllegalStateException("MTR vehicle sentence", ex); }
+        catch (ReflectiveOperationException | RuntimeException ex)
+        {
+            // A newer MTR changed these members: speak the bare names rather than fail inside MTR's simulation loop.
+            if (!formatFailed) { formatFailed = true; ProjectSeele.LOGGER.warn("MTR vehicle sentence left unformatted: {}", ex.toString()); }
+            return String.join(" ", args);
+        }
     }
 
     private static boolean endsAt(Object vehicle, String stop) throws ReflectiveOperationException

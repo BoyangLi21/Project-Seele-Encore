@@ -42,7 +42,7 @@ public final class PilotRadioR28
         if(eva==null&&pilot.getPersistentData().getString("SeelePilotRouteR30").equals("hold"))return "route_blocked";
         if (eva == null) return switch (pilot.getTrainingStage())
         {
-            case TrainingPilotEntity.STAGE_WALKING -> pilot.getPersistentData().getString("SeelePilotRouteR30").equals("return") ? "disembark" : "boarding";
+            case TrainingPilotEntity.STAGE_WALKING -> walkingBack(pilot) ? "disembark" : "boarding";
             case TrainingPilotEntity.STAGE_IN_PLUG -> "plug";
             default -> "standby";
         };
@@ -51,6 +51,19 @@ public final class PilotRadioR28
         if (PilotReturnR39.controls(eva) && EvaLogisticsDirector.status((ServerLevel) pilot.level(),pilot.getAssignedVariant()).phase().equals("DEPLOYED")) return "returning";
         var phase = EvaLogisticsDirector.status((ServerLevel) pilot.level(), pilot.getAssignedVariant()).phase();
         return phaseTopic(phase, eva.isLaunchSequenceActive());
+    }
+
+    /**
+     * R66: in a world on the original R52 routes the walk is the "R52OriginalPilotOperation" (board, return or
+     * standby); "SeelePilotRouteR30" keeps the "board" it was given at boarding, so a pilot walking back from the
+     * hangar was heard saying a boarding line.
+     */
+    static boolean walkingBack(TrainingPilotEntity pilot)
+    {
+        var tag = pilot.getPersistentData();
+        String original = tag.getString("R52OriginalPilotOperation");
+        if (!original.isEmpty()) return !original.equals("board");
+        return tag.getString("SeelePilotRouteR30").equals("return");
     }
 
     public static String phaseTopic(String phase, boolean launching)
@@ -71,8 +84,9 @@ public final class PilotRadioR28
     {
         String topic = topic(pilot);
         if (topic.equals("silent")) return "……";
-        return rotate ? StaffDialogueCatalogR24.next(player, profile(pilot.getAssignedVariant()), "technician", topic)
-                : StaffDialogueCatalogR24.line(profile(pilot.getAssignedVariant()), "technician", topic, player.tickCount / 600);
+        var scene = DialogueContextR66.of((ServerLevel) pilot.level());
+        return rotate ? StaffDialogueCatalogR24.next(player, profile(pilot.getAssignedVariant()), "technician", topic, scene)
+                : StaffDialogueCatalogR24.line(profile(pilot.getAssignedVariant()), "technician", topic, scene, player.tickCount / 600);
     }
 
     /** Explicit short conversation; observers never alter pilot or airframe state. */
@@ -86,7 +100,8 @@ public final class PilotRadioR28
             case "return", "returning", "disembark" -> "chat_return";
             default -> "chat_busy";
         };
-        return StaffDialogueCatalogR24.next(player,profile(pilot.getAssignedVariant()),"technician",topic);
+        return StaffDialogueCatalogR24.next(player,profile(pilot.getAssignedVariant()),"technician",topic,
+                DialogueContextR66.of((ServerLevel)pilot.level()));
     }
 
     public static void tick(TrainingPilotEntity pilot)
@@ -96,25 +111,27 @@ public final class PilotRadioR28
         var voice = VOICES.computeIfAbsent(pilot, key -> new Voice());
         String topic = topic(pilot);
         var eva = occupiedUnit(pilot);
-        boolean low = topic.equals("field") && eva != null && !eva.isUmbilicalConnected() && eva.getPowerTicks() < 1200;
+        boolean low = topic.equals("field") && eva != null && !eva.isUmbilicalConnected() && eva.powerSecondsLeft() < 60;
         boolean hit = eva != null && voice.health >= 0 && eva.getHealth() < voice.health - .1F;
         voice.health = eva == null ? -1 : eva.getHealth();
         // Never replay an old phase report after a cooldown or over the directed scene.
         if (topic.equals("silent")) { voice.pending = ""; voice.topic = topic; return; }
         if (!topic.equals(voice.topic))
         {
-            boolean initialIdle = voice.topic.isEmpty() && topic.equals("standby");
+            // R66: standby lines answer a call ("是要我做什么吗"); reaching the standby room is already said by "disembark".
+            boolean idle = topic.equals("standby");
             voice.topic = topic;
-            voice.pending = initialIdle ? "" : topic;
+            voice.pending = idle ? "" : topic;
             voice.expires = now + 160;
             voice.next = Math.min(voice.next, voice.lastSpoken + 120);
         }
-        if (hit || low && !voice.low)
+        // R66: a unit someone is listening to gets its hit and power reactions from CombatVoiceR66, at turning points only.
+        if ((hit || low && !voice.low) && !CombatVoiceR66.covers(eva))
         { voice.pending = hit ? "hit" : "low_power"; voice.expires = now + 160; voice.next = Math.min(voice.next, voice.lastSpoken + 120); }
         voice.low = low;
         if (now < voice.next) return;
         if (now > voice.expires) voice.pending = "";
-        if (voice.pending.isEmpty() && eva != null && topic.equals("field")) voice.pending = "field";
+        if (voice.pending.isEmpty() && eva != null && topic.equals("field") && !CombatVoiceR66.inCombat(eva)) voice.pending = "field";
         if (voice.pending.isEmpty()) return;
         var campaign = TvCampaignSavedData.get(level);
         var assignment=campaign.sorties.get(pilot.getAssignedVariant());

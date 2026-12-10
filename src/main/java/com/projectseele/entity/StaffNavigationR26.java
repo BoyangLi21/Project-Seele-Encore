@@ -11,6 +11,8 @@ import net.minecraft.world.level.pathfinder.*;
 /** Staff routes go around furniture, including the otherwise walkable seat top. */
 public final class StaffNavigationR26 extends GroundPathNavigation
 {
+    /** R66: while set, the only cells a path may use (StaffConsoleDirectorR66's walks; real orders run without it). */
+    public java.util.function.Predicate<BlockPos> allowed;
     public StaffNavigationR26(Mob mob, Level level) { super(mob,level); }
     private static boolean furniture(BlockGetter level, BlockPos pos)
     {
@@ -25,6 +27,7 @@ public final class StaffNavigationR26 extends GroundPathNavigation
             {
                 BlockPos pos=new BlockPos(x,y,z);
                 if(furniture(level,pos)||furniture(level,pos.below()))return BlockPathTypes.BLOCKED;
+                if(allowed!=null&&!allowed.test(pos))return BlockPathTypes.BLOCKED;
                 return super.getBlockPathType(level,x,y,z);
             }
         };

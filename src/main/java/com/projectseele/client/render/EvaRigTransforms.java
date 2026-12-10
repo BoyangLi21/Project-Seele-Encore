@@ -65,6 +65,51 @@ final class EvaRigTransforms
         boolean anatomical=lower.getChildBones().stream().anyMatch(b->b.getName().equals("r30_elbow_socket_"+side));
         return solveChain(upper,lower,wrist,hand,elbow(lower,side),target,handRotation,pole,root,anatomical);
     }
+    private static final boolean WRIST_DIAG_R66=Boolean.getBoolean("projectseele.wristDiagR66");
+    /**
+     * Keeps a hand's turn within what a forearm and a wrist do, after its arm has been solved and posed: about the
+     * forearm's length (the line from the elbow's hinge to the wrist) at most twistMost degrees either way, bent
+     * off that line at most bendMost; past either the hand is turned back to the limit, the direction of its bend
+     * kept. Of the turn about the forearm that is kept, the forearm itself takes forearmShare and the wrist the
+     * rest, as a forearm turns along its length; the elbow's centre and the wrist's place stay where they are.
+     * Near a half turn about the forearm there is no telling which way round the hand was asked to go, so there the
+     * twist kept falls away to none (from 150 degrees), and it cannot swap sides from one frame to the next.
+     */
+    static void limitWrist(GeoBone lower,GeoBone hand,Vector3f centre,float twistMost,float forearmShare,float bendMost,Matrix4f root,String label)
+    {
+        var elbow=parent(lower,root).transformPosition(new Vector3f(centre));
+        var axis=point(hand,pivot(hand),root).sub(elbow);
+        if(axis.lengthSquared()<1e-8F)return;
+        axis.normalize();
+        var fore=rotation(new Matrix4f(root).mul(model(lower)));var held=rotation(new Matrix4f(root).mul(model(hand)));
+        // The hand's turn from the forearm's, and the forearm's length, both in the forearm's own frame.
+        var rel=new Quaternionf(fore).invert().mul(held);
+        var along=new Quaternionf(fore).invert().transform(new Vector3f(axis));
+        float d=rel.x*along.x+rel.y*along.y+rel.z*along.z;
+        var twist=new Quaternionf(along.x*d,along.y*d,along.z*d,rel.w);
+        if(twist.lengthSquared()<1e-12F)twist.identity();else twist.normalize();
+        var swing=new Quaternionf(rel).mul(new Quaternionf(twist).invert());
+        if(swing.w<0)swing.set(-swing.x,-swing.y,-swing.z,-swing.w);
+        float turned=2*(float)Math.atan2(along.x*twist.x+along.y*twist.y+along.z*twist.z,twist.w);
+        if(turned>Math.PI)turned-=(float)(2*Math.PI);
+        if(turned<-Math.PI)turned+=(float)(2*Math.PI);
+        float bent=2*(float)Math.acos(Math.min(1F,swing.w));
+        float tMost=(float)Math.toRadians(twistMost),bMost=(float)Math.toRadians(bendMost);
+        float sure=Math.min(1,Math.max(0,((float)Math.PI-Math.abs(turned))/(float)Math.toRadians(30)));sure=sure*sure*(3-2*sure);
+        float keptTurn=Math.max(-tMost,Math.min(tMost,turned))*sure,keptBend=Math.min(bent,bMost);
+        if(WRIST_DIAG_R66)com.projectseele.ProjectSeele.LOGGER.info("R66WRIST {} asked twist {} bend {} kept twist {} bend {}",label,
+                Math.round(Math.toDegrees(turned)),Math.round(Math.toDegrees(bent)),Math.round(Math.toDegrees(keptTurn)),Math.round(Math.toDegrees(keptBend)));
+        if(Math.abs(keptTurn-turned)<1e-4F&&keptBend>=bent-1e-4F&&forearmShare<=0)return;
+        var keptSwing=bent<1e-5F?new Quaternionf():new Quaternionf().slerp(swing,keptBend/bent);
+        var kept=new Quaternionf(fore).mul(keptSwing).mul(new Quaternionf().rotationAxis(keptTurn,along.x,along.y,along.z)).normalize();
+        if(forearmShare>0)
+        {
+            var rolled=new Quaternionf(fore).mul(new Quaternionf().rotationAxis(keptTurn*forearmShare,along.x,along.y,along.z)).normalize();
+            rotate(lower,rotation(parent(lower,root)).invert().mul(rolled));
+            hinge(lower,centre);
+        }
+        rotate(hand,rotation(parent(hand,root)).invert().mul(kept));
+    }
     static double solveLeg(GeoBone upper,GeoBone lower,GeoBone ankle,GeoBone foot,Vector3f target,Quaternionf rotation,Vector3f pole,Matrix4f root)
     {
         return solveChain(upper,lower,ankle,foot,knee(lower),target,rotation,pole,root);

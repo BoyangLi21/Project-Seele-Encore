@@ -26,32 +26,39 @@ public final class StaffDialogueCatalogR24
             protected void apply(Map<ResourceLocation, JsonElement> resources, ResourceManager manager, ProfilerFiller profiler)
             {
                 Map<String, Map<String, List<String>>> result = new LinkedHashMap<>();
-                resources.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry ->
-                {
-                    JsonObject root = entry.getValue().getAsJsonObject();
-                    for (var person : root.getAsJsonObject("profiles").entrySet())
-                    {
-                        if (!person.getKey().matches("[a-z0-9_]{1,40}")) throw new IllegalArgumentException("Invalid dialogue profile");
-                        Map<String, List<String>> topics = new LinkedHashMap<>();
-                        for (var topic : person.getValue().getAsJsonObject().entrySet())
-                        {
-                            List<String> lines = new ArrayList<>();
-                            for (var line : topic.getValue().getAsJsonArray())
-                            {
-                                String value = line.getAsString();
-                                if (value.length() > 240 || value.contains("\u00a7")) throw new IllegalArgumentException("Invalid dialogue line");
-                                lines.add(value);
-                            }
-                            if (lines.isEmpty() || lines.size() > 16) throw new IllegalArgumentException("Invalid dialogue variants");
-                            topics.put(topic.getKey(), List.copyOf(lines));
-                        }
-                        result.put(person.getKey(), Map.copyOf(topics));
-                    }
-                });
+                resources.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                        .forEach(entry -> addProfiles(entry.getValue().getAsJsonObject(), result));
                 profiles = Map.copyOf(result);
                 ProjectSeele.LOGGER.info("R24 staff dialogue profiles loaded: {}", profiles.size());
             }
         });
+    }
+
+    /**
+     * One file of data/projectseele/nerv_dialogue. Only files with a "profiles" table are staff dialogue: the R66
+     * combat_voice.json shares the folder (CombatVoiceR66 reads it itself), and a datapack may add files of its own.
+     */
+    static void addProfiles(JsonObject root, Map<String, Map<String, List<String>>> result)
+    {
+        if (!root.has("profiles") || !root.get("profiles").isJsonObject()) return;
+        for (var person : root.getAsJsonObject("profiles").entrySet())
+        {
+            if (!person.getKey().matches("[a-z0-9_]{1,40}")) throw new IllegalArgumentException("Invalid dialogue profile");
+            Map<String, List<String>> topics = new LinkedHashMap<>();
+            for (var topic : person.getValue().getAsJsonObject().entrySet())
+            {
+                List<String> lines = new ArrayList<>();
+                for (var line : topic.getValue().getAsJsonArray())
+                {
+                    String value = line.getAsString();
+                    if (value.length() > 240 || value.contains("\u00a7")) throw new IllegalArgumentException("Invalid dialogue line");
+                    lines.add(value);
+                }
+                if (lines.isEmpty() || lines.size() > 16) throw new IllegalArgumentException("Invalid dialogue variants");
+                topics.put(topic.getKey(), List.copyOf(lines));
+            }
+            result.put(person.getKey(), Map.copyOf(topics));
+        }
     }
 
     public static String line(String skin, String role, String topic, int variation)
@@ -62,6 +69,37 @@ public final class StaffDialogueCatalogR24
             if (lines != null && !lines.isEmpty()) return lines.get(Math.floorMod(variation, lines.size()));
         }
         return "dialogue.projectseele.fallback";
+    }
+
+    /**
+     * R66 (owner 12-05): a topic's plain lines plus every "topic@context" list whose context holds now. A line that
+     * belongs to one scene of the series (a ramen order, a dinner, a beer after work) sits only in its context's list,
+     * so it is never said anywhere else. Contexts come from {@link DialogueContextR66}.
+     */
+    static List<String> pool(Map<String, Map<String, List<String>>> source, String skin, String role, String topic, Set<String> contexts)
+    {
+        for (String key : List.of(skin, role, "technician"))
+        {
+            var topics = source.getOrDefault(key, Map.of());
+            List<String> lines = new ArrayList<>(topics.getOrDefault(topic, List.of()));
+            for (String context : new TreeSet<>(contexts)) lines.addAll(topics.getOrDefault(topic + "@" + context, List.of()));
+            if (!lines.isEmpty()) return lines;
+        }
+        return List.of();
+    }
+
+    public static String line(String skin, String role, String topic, Set<String> contexts, int variation)
+    {
+        var lines = pool(profiles, skin, role, topic, contexts);
+        return lines.isEmpty() ? "dialogue.projectseele.fallback" : lines.get(Math.floorMod(variation, lines.size()));
+    }
+
+    public static String next(net.minecraft.server.level.ServerPlayer player, String skin, String role, String topic, Set<String> contexts)
+    {
+        String key = "SeeleDialogueR28_" + skin + "_" + topic;
+        int index = player.getPersistentData().getInt(key);
+        player.getPersistentData().putInt(key, index == Integer.MAX_VALUE ? 0 : index + 1);
+        return line(skin, role, topic, contexts, index);
     }
 
     /** Data packs may supply either a translation key or their own literal prose. */

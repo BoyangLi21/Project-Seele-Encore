@@ -22,8 +22,12 @@ final class EvaChargingPlugLayerR48 extends GeoRenderLayer<EvaUnit01Entity>
     @Override public void renderForBone(PoseStack poses,EvaUnit01Entity entity,GeoBone bone,RenderType type,
                                         MultiBufferSource buffers,VertexConsumer ignored,float partial,int light,int overlay)
     {
+        // On the launch and recovery rack the carrier powers the Unit itself (isCarrierPowerConnected), and its back
+        // plate stands where the plug would be: a quarter of the plug was inside the retract spine and a sixth inside
+        // the body (R66, measured with fr_plugrack). The carrier's own lead runs from that plate to its reel; the
+        // plug is drawn once the Unit is off the rack on an umbilical of its own.
         if(!bone.getName().equals("torso_upper")||bone.isHidden()||!entity.isUmbilicalConnected()
-                ||!EvaPowerPortsR48.usesSuppliedMesh(entity))return;
+                ||entity.isCarrierPowerConnected()||!EvaPowerPortsR48.usesSuppliedMesh(entity))return;
         LocalTriangleMeshLayer.renderRigidAttachment(poses,buffers,MESH[entity.getUnitVariant()],TEXTURE,
                 "torso_upper",light,overlay);
     }

@@ -383,7 +383,7 @@ public final class EntryPlugCarrierEntity extends PathfinderMob
     {
         if(!this.level().isClientSide||!this.hasCanonicalPose()||!this.isLockedToEva())return null;
         var unit=this.getLinkedEva();
-        return unit!=null&&(EvaMechanicalFrameR52.active(unit)||EvaAirTransportR31.active(unit)||EvaShutdownR30.displayed(unit))?EntryPlugKinematics.lockedTransform(unit,Mth.clamp(partial,0,1)):null;
+        return unit!=null&&(EvaMechanicalFrameR52.active(unit)||EvaAirTransportR31.active(unit)||EvaShutdownR30.displayed(unit)||EvaBerserkMotionR34.silent(unit))?EntryPlugKinematics.lockedTransform(unit,Mth.clamp(partial,0,1)):null;
     }
 
     /** Camera marker inside the sealed capsule, never on its exterior AABB. */
@@ -1678,6 +1678,14 @@ public final class EntryPlugCarrierEntity extends PathfinderMob
     }
 
     @Override
+    public void remove(RemovalReason reason)
+    {
+        // R66: an original NERV plug killed or discarded is written down for the maintenance reset to re-create.
+        if(!this.level().isClientSide)com.projectseele.world.DestroyedOriginalsR66.removed(this,reason);
+        super.remove(reason);
+    }
+
+    @Override
     public boolean hasExactlyOnePlayerPassenger()
     {
         // Vanilla uses this predicate for chunk saving, RootVehicle saving and
@@ -1941,7 +1949,7 @@ public final class EntryPlugCarrierEntity extends PathfinderMob
         if(!this.hasCanonicalPose()||!poseChanged&&!hard)return;
         RigidTransform pose=this.getCanonicalTransform();
         RigidTransform rotation=new RigidTransform(Vec3.ZERO,pose.qx(),pose.qy(),pose.qz(),pose.qw());
-        long now=System.nanoTime();
+        long now=net.minecraft.Util.getNanos();
         if(hard||!this.clientPoseInitialized)
         {
             this.clientPreviousPosePosition=this.clientCurrentPosePosition=pose.translation();

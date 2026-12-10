@@ -52,7 +52,7 @@ public final class TvCageCollisionR44
     {
         if (attempted) return available;
         attempted = true;
-        try (var stream = TvCageCollisionR44.class.getResourceAsStream("/assets/projectseele/mesh/tv_shoulder_shells_r44.json"))
+        try (var stream = com.projectseele.mesh.MeshAssets.classpathStream(TvCageCollisionR44.class, "/assets/projectseele/mesh/tv_shoulder_shells_r44.json"))
         {
             if (stream == null) throw new IllegalStateException("Cage mesh missing");
             try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8))

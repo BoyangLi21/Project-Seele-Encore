@@ -13,7 +13,7 @@ import net.minecraft.util.Mth;
  * R65 (owner, 2026-11-22): the alarm follows the listener's place. Two loops of one length start together: the dry
  * facility horn, which VenueReverbR61 gives the hangar's, cavern's, shaft's or room's reverb, and the open-city take
  * with far horns echoing across Tokyo-3. Each tick moves the mix toward the city take under open sky and toward the
- * dry one indoors, over about a second.
+ * dry one indoors, over about a second. In the two command rooms it plays at half volume (owner, 2026-12-07).
  */
 public class AlarmSoundInstance extends AbstractTickableSoundInstance
 {
@@ -22,6 +22,7 @@ public class AlarmSoundInstance extends AbstractTickableSoundInstance
     private static final float FADE_PER_TICK = 0.05F;
     private final boolean city;
     private float open;
+    private float room;
 
     public AlarmSoundInstance(boolean city)
     {
@@ -35,6 +36,7 @@ public class AlarmSoundInstance extends AbstractTickableSoundInstance
         this.y = 0.0D;
         this.z = 0.0D;
         this.open = VenueReverbR61.outdoors() ? 1F : 0F;
+        this.room = VenueReverbR61.alarmLevel();
         this.volume = gain();
     }
 
@@ -42,7 +44,7 @@ public class AlarmSoundInstance extends AbstractTickableSoundInstance
     private float gain()
     {
         float angle = this.open * (float) (Math.PI / 2);
-        return VOLUME * (this.city ? Mth.sin(angle) : Mth.cos(angle));
+        return VOLUME * this.room * (this.city ? Mth.sin(angle) : Mth.cos(angle));
     }
 
     /** The take that is silent where the alarm starts must still start, in step with the other. */
@@ -57,6 +59,7 @@ public class AlarmSoundInstance extends AbstractTickableSoundInstance
     {
         float target = VenueReverbR61.outdoors() ? 1F : 0F;
         this.open += Mth.clamp(target - this.open, -FADE_PER_TICK, FADE_PER_TICK);
+        this.room += Mth.clamp(VenueReverbR61.alarmLevel() - this.room, -FADE_PER_TICK, FADE_PER_TICK);
         this.volume = gain();
     }
 }

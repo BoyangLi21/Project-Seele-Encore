@@ -90,13 +90,14 @@ public final class TvEncounterRulesR45
         boolean needsSupport=chapter.equals("ramiel")?unit==2:unit!=site.primaryUnit();
         return needsSupport&&!site.supportReady()?"这台机体的支援阵地尚未开放，请先保持现有编成。":"";
     }
+    /** The site's own readiness only: a site's cityInterlock no longer holds the fight (owner, 2026-12-04). */
     public static String obstruction(ServerLevel l,TvCampaignSavedData d)
     {
-        if(!handles(d.active))return CityBattlefieldR29.obstruction(l);
+        if(!handles(d.active))return "";
         var site=TvEncounterSitesR45.site(l,d.active).orElse(null);
         if(site==null)return TvEncounterSitesR45.startBlocker(l,d.active);
         if(d.active.equals("ramiel")&&d.sorties.containsKey(2)&&!site.supportReady())return "二号机支援阵地仍在整备中。";
-        return site.cityInterlock()?CityBattlefieldR29.obstruction(l):"";
+        return "";
     }
     public static Vec3 unitApproach(ServerLevel l,TvCampaignSavedData d,int unit)
     {

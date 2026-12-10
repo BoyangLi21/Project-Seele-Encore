@@ -38,7 +38,8 @@ public final class YashimaCannonRendererR52 extends EntityRenderer<YashimaCannon
     private static boolean scopedByLocalOperatorR55(YashimaCannonEntityR52 gun)
     {
         var minecraft=net.minecraft.client.Minecraft.getInstance();var camera=minecraft.getCameraEntity();
-        if(camera==null||!minecraft.options.getCameraType().isFirstPerson()||ShaderShadowPassR44.active())return false;
+        if(camera==null||!minecraft.options.getCameraType().isFirstPerson()||ShaderShadowPassR44.active()
+                ||com.projectseele.client.cinema.CinemaDirector.shotCameraActive())return false;
         var eva=com.projectseele.world.EvaPilotResolver.controlTarget(camera);
         if(eva==null||!eva.fixedCannonOperatingR52()||eva.fixedCannonBodyR52()!=gun)return false;
         // R64: the plug's own sight magnifies only once its housing is down, and stays down a few seconds after a

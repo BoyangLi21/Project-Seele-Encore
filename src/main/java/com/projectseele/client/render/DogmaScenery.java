@@ -36,6 +36,10 @@ public final class DogmaScenery
 {
     private static final ResourceLocation MODEL = new ResourceLocation(ProjectSeele.MODID, "geofront/survey_sculptures.bin.gz");
     private static final ResourceLocation WHITE = new ResourceLocation("minecraft", "textures/block/white_concrete.png");
+    private static final float OUTDOOR_ALBEDO = .75F;
+    /** Inside one texel of the 16 px swatch, also of a 32 or 64 px pack's, so the planar UVs below sample one colour. */
+    private static final float SWATCH_TEXEL = 34.5F / 64F;
+    private static final float SWATCH_SPREAD = 1F / 32768F;
     private static final List<Piece> PIECES = new ArrayList<>();
     private static boolean attempted;
     private static boolean shaderLighting;
@@ -103,10 +107,12 @@ public final class DogmaScenery
                     colours[v] = input.readInt();
                 }
                 boolean outdoor = y > 0;
-                BufferBuilder builder = new BufferBuilder((outdoor ? 36 : 16) * indices);
+                // BufferBuilder(int) allocates six bytes for each unit of its argument (1.20.1): given the byte
+                // count it took six times the mesh, 113.6 MiB of native memory for 18.9 MiB of vertices on each load.
+                BufferBuilder builder = new BufferBuilder(((outdoor ? 36 : 16) * indices + 5) / 6);
                 builder.begin(VertexFormat.Mode.TRIANGLES, outdoor ? DefaultVertexFormat.NEW_ENTITY : DefaultVertexFormat.POSITION_COLOR);
                 int[] triangle = new int[3];
-                Vector3f a = new Vector3f(), b = new Vector3f();
+                Vector3f a = new Vector3f(), b = new Vector3f(), along = new Vector3f(), across = new Vector3f();
                 for (int n = 0; n < indices; n += 3)
                 {
                     for (int k = 0; k < 3; k++) {
@@ -121,13 +127,23 @@ public final class DogmaScenery
                     if (a.lengthSquared() > 1e-12F) a.normalize(); else a.set(0,1,0);
                     // The original vertex colours included a fixed daylight term. Recover the swatch
                     // before the native entity shader applies the current sun, weather, lightmap and fog.
-                    float baked = .54F + .4F * Math.max(0F,(.48F*a.x+.76F*a.y-.44F*a.z)/.9998F) + .1F*Math.max(0F,a.y);
+                    // OUTDOOR_ALBEDO then takes the near-white swatch down to a light grey, as white concrete is.
+                    float baked = (.54F + .4F * Math.max(0F,(.48F*a.x+.76F*a.y-.44F*a.z)/.9998F) + .1F*Math.max(0F,a.y)) / OUTDOOR_ALBEDO;
+                    // Oculus extends this buffer with the pack's tangent, worked out from the UVs. With one UV on every
+                    // vertex there was none, the pack's labPBR normal mapping lost the face's direction, and every face took
+                    // the full sun: the collectors blew out white by day and glowed at night (owner, 12-03 and 12-05).
+                    // A UV laid flat in each triangle's plane gives it a tangent there.
+                    along.set(Math.abs(a.y) < .9F ? 0F : 1F, Math.abs(a.y) < .9F ? 1F : 0F, 0F).cross(a).normalize();
+                    across.set(a).cross(along);
                     for (int v : triangle) {
                         int c = colours[v/3];
                         int red = c >> 16 & 255, green = c >> 8 & 255, blue = c & 255;
                         var vertex = builder.vertex(positions[v],positions[v+1],positions[v+2]);
                         if (outdoor) vertex.color(Math.min(255,Math.round(red/baked)), Math.min(255,Math.round(green/baked)),
-                                Math.min(255,Math.round(blue/baked)),255).uv(.5F,.5F).overlayCoords(OverlayTexture.NO_OVERLAY)
+                                Math.min(255,Math.round(blue/baked)),255)
+                                .uv(SWATCH_TEXEL + SWATCH_SPREAD * (along.x*positions[v] + along.y*positions[v+1] + along.z*positions[v+2]),
+                                        SWATCH_TEXEL + SWATCH_SPREAD * (across.x*positions[v] + across.y*positions[v+1] + across.z*positions[v+2]))
+                                .overlayCoords(OverlayTexture.NO_OVERLAY)
                                 .uv2(LightTexture.pack(0,15)).normal(a.x,a.y,a.z).endVertex();
                         else vertex.color(lut[red],lut[green],lut[blue],255).endVertex();
                     }
@@ -178,7 +194,10 @@ public final class DogmaScenery
         try {
             for (Piece piece : PIECES)
             {
-                if ((piece.y > 0) != outdoor || piece.bounds.distanceToSqr(camera) > 1024.0 * 1024.0
+                // Distant Horizons no longer draws the collectors' collision cells (DhSurveyCollisionR66Mixin), so past
+                // this range nothing stands in for them: keep the 200-block towers to the far shores of the map.
+                double reach = outdoor ? 2048.0 : 1024.0;
+                if ((piece.y > 0) != outdoor || piece.bounds.distanceToSqr(camera) > reach * reach
                         || !event.getFrustum().isVisible(piece.bounds)) continue;
                 if (!started) {
                     if (outdoor) borrowed = RamielTerrainDepthR64.beginScenery(event.getProjectionMatrix());

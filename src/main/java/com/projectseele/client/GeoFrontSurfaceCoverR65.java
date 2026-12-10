@@ -43,6 +43,23 @@ final class GeoFrontSurfaceCoverR65
     private static long motionSampleAt = -1, handoffUntil;
     private static float sampleX, sampleY, sampleZ;
     private static WeakReference<ClientLevel> sampleLevel = new WeakReference<>(null);
+    // Columns of the native view the real chunks do not draw yet: the cover stands in there too (R66, 12-04).
+    private static final int READY_SIDE = 128, READY_EVERY_FRAMES = 4, READY_SETTLED_EVERY_FRAMES = 20;
+    private static final float READY_MOVED = 16;
+    private static final ByteBuffer READY = BufferUtils.createByteBuffer(READY_SIDE * READY_SIDE);
+    private static int readyTexture, readyFrame;
+    private static float readyEyeX, readyEyeZ;
+    private static boolean readyAll = true, readyUnavailable;
+    private static WeakReference<ClientLevel> readyLevel = new WeakReference<>(null);
+    private static java.lang.invoke.MethodHandle sodium, sectionReady;
+    // R66 (12-05): a prologue ordered right after a join cuts to a stage whose chunks the server sends seconds later,
+    // and the cover waited for the eye's chunk to take its tints: the first shot showed the sky's colour. Before that
+    // chunk is here the cover is read with the city biome's own tints; once it is here, with the eye's, if they differ.
+    private static final boolean EARLY = !"false".equals(System.getProperty("projectseele.coverEarlyR66"));
+    private static final ResourceLocation CITY_BIOME = new ResourceLocation(ProjectSeele.MODID, "geofront_surface");
+    private static int[] tints;
+    private static boolean provisional;
+    private static CompletableFuture<Survey> retinting;
 
     private record Survey(int x, int z, int width, int height, int step, int floor, ByteBuffer data) {}
 
@@ -55,26 +72,59 @@ final class GeoFrontSurfaceCoverR65
             {
                 var file = mc.getResourceManager().getResource(RESOURCE);
                 if (file.isEmpty()) { disabled = true; return false; }
-                int foliage = BiomeColors.getAverageFoliageColor(mc.level, eye), grass = BiomeColors.getAverageGrassColor(mc.level, eye);
-                int water = BiomeColors.getAverageWaterColor(mc.level, eye);
+                // the cover's tints are the eye's own, taken once its chunk is here (the game answers for an absent
+                // chunk with the plains' colours, as on the first frame after a lift or a teleport)
+                int[] wanted = eyeTints(mc, eye);
+                provisional = wanted == null;
+                if (wanted == null && (!EARLY || (wanted = cityTints(mc, eye)) == null)) return false;
                 AreaMapLayer atlas = AreaMapAtlas.surface();
-                var hangars = AreaMapAtlas.byId("un_hangars");
                 groundAtlas = atlas;
-                loading = CompletableFuture.supplyAsync(() -> {
-                    try (var input = new DataInputStream(new BufferedInputStream(new GZIPInputStream(file.get().open()))))
-                    {
-                        return read(input, foliage, grass, water, atlas, hangars == null ? null : hangars.bounds());
-                    }
-                    catch (IOException e) { throw new java.io.UncheckedIOException(e); }
-                }, net.minecraft.Util.backgroundExecutor());
+                loading = load(file.get(), wanted, atlas);
             }
             if (!loading.isDone()) return false;
             try { survey = loading.join(); }
             catch (RuntimeException e) { disable(e); return false; }
             loading = null;
         }
+        else if (provisional)
+        {
+            int[] actual = eyeTints(mc, eye);
+            if (actual != null)
+            {
+                provisional = false;
+                var file = mc.getResourceManager().getResource(RESOURCE);
+                if (!java.util.Arrays.equals(actual, tints) && file.isPresent()) retinting = load(file.get(), actual, groundAtlas);
+            }
+        }
         return eye.getX() >= survey.x - RANGE && eye.getX() < survey.x + survey.width * survey.step + RANGE
                 && eye.getZ() >= survey.z - RANGE && eye.getZ() < survey.z + survey.height * survey.step + RANGE;
+    }
+
+    /** Foliage, grass and water round the eye, or null while its chunk is not here. */
+    private static int[] eyeTints(Minecraft mc, BlockPos eye)
+    {
+        if (!mc.level.getChunkSource().hasChunk(eye.getX() >> 4, eye.getZ() >> 4)) return null;
+        return new int[]{BiomeColors.getAverageFoliageColor(mc.level, eye), BiomeColors.getAverageGrassColor(mc.level, eye),
+                BiomeColors.getAverageWaterColor(mc.level, eye)};
+    }
+
+    private static int[] cityTints(Minecraft mc, BlockPos eye)
+    {
+        var biome = mc.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME).get(CITY_BIOME);
+        return biome == null ? null : new int[]{biome.getFoliageColor(), biome.getGrassColor(eye.getX(), eye.getZ()), biome.getWaterColor()};
+    }
+
+    private static CompletableFuture<Survey> load(net.minecraft.server.packs.resources.Resource file, int[] wanted, AreaMapLayer atlas)
+    {
+        tints = wanted;
+        var hangars = AreaMapAtlas.byId("un_hangars");
+        return CompletableFuture.supplyAsync(() -> {
+            try (var input = new DataInputStream(new BufferedInputStream(new GZIPInputStream(file.open()))))
+            {
+                return read(input, wanted[0], wanted[1], wanted[2], atlas, hangars == null ? null : hangars.bounds());
+            }
+            catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+        }, net.minecraft.Util.backgroundExecutor());
     }
 
     private static Survey read(DataInputStream in, int foliage, int grass, int water,
@@ -248,9 +298,114 @@ final class GeoFrontSurfaceCoverR65
         return now < handoffUntil ? mc.options.getEffectiveRenderDistance() * 16F : 0F;
     }
 
+    /**
+     * Marks, a column of chunks a texel (the column's coordinates wrapped to the texture's side), where the real chunks
+     * draw the ground: the chunk is here and its sections from the lowest to the highest surface block of five
+     * columns of blocks are built. The owner, 12-04: after a teleport the ground in front stayed sky for many
+     * seconds. Until then the cover left the whole native range to the real chunks and to Distant Horizons; on
+     * arrival neither is there yet (rig, city arrival: real chunks 15-27 s, Distant Horizons 8-19 s), and the hole was
+     * the sky's colour out to the cover's inner edge.
+     */
+    private static boolean refreshReady(float[] camera)
+    {
+        if (readyUnavailable) return false;
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) return false;
+        boolean first = readyTexture == 0 || readyLevel.get() != level;
+        float movedX = camera[0] - readyEyeX, movedZ = camera[2] - readyEyeZ;
+        boolean moved = movedX * movedX + movedZ * movedZ > READY_MOVED * READY_MOVED;
+        // 0.55 ms a look (rig, render distance 18): every fourth frame while columns are missing, every twentieth
+        // once all are drawn, and at once when the eye has moved a chunk (a teleport, a lift, fast travel)
+        if (!first && !moved && ++readyFrame % (readyAll ? READY_SETTLED_EVERY_FRAMES : READY_EVERY_FRAMES) != 0) return true;
+        try
+        {
+            if (sectionReady == null)
+            {
+                Class<?> type = Class.forName("me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer");
+                var lookup = java.lang.invoke.MethodHandles.publicLookup();
+                sodium = lookup.findStatic(type, "instanceNullable", java.lang.invoke.MethodType.methodType(type));
+                sectionReady = lookup.findVirtual(type, "isSectionReady",
+                        java.lang.invoke.MethodType.methodType(boolean.class, int.class, int.class, int.class));
+            }
+            Object renderer = sodium.invoke();
+            if (renderer == null) return false;
+            // the fragment shader asks only inside NativeRange - 32 blocks: two chunks short of the render distance,
+            // and one more for the columns that edge cuts through
+            int radius = Math.max(1, mc.options.getEffectiveRenderDistance() - 1);
+            int centreX = (int)Math.floor(camera[0]) >> 4, centreZ = (int)Math.floor(camera[2]) >> 4;
+            int lowest = level.getMinBuildHeight();
+            boolean all = true;
+            for (int dz = -radius; dz <= radius; dz++)
+                for (int dx = -radius; dx <= radius; dx++)
+                {
+                    int cx = centreX + dx, cz = centreZ + dz;
+                    var chunk = level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.ChunkStatus.FULL, false);
+                    boolean ready = chunk != null;
+                    if (ready)
+                    {
+                        int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+                        for (int i = 0; i < 5; i++)
+                        {
+                            int top = chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,
+                                    i == 1 ? 2 : i == 2 ? 13 : 8, i == 3 ? 2 : i == 4 ? 13 : 8);
+                            low = Math.min(low, top);
+                            high = Math.max(high, top);
+                        }
+                        if (high > lowest)
+                            for (int cy = Math.max(low, lowest) >> 4; ready && cy <= high >> 4; cy++)
+                                ready = (boolean)sectionReady.invoke(renderer, cx, cy, cz);
+                    }
+                    if (dx * dx + dz * dz <= radius * radius) all &= ready;
+                    READY.put((cz & READY_SIDE - 1) * READY_SIDE + (cx & READY_SIDE - 1), ready ? (byte)-1 : 0);
+                }
+            readyAll = all;
+            readyEyeX = camera[0];
+            readyEyeZ = camera[2];
+        }
+        catch (Throwable problem)
+        {
+            readyUnavailable = true;
+            ProjectSeele.LOGGER.warn("GeoFront surface cover: the real chunks' sections cannot be asked for, the cover keeps out of the native range", problem);
+            return false;
+        }
+        glActiveTexture(GL_TEXTURE4);
+        int previous = glGetInteger(GL_TEXTURE_BINDING_2D);
+        if (readyTexture == 0)
+        {
+            readyTexture = glGenTextures();
+            glBindTexture(GL_TEXTURE_2D, readyTexture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        }
+        else glBindTexture(GL_TEXTURE_2D, readyTexture);
+        int alignment = glGetInteger(GL_UNPACK_ALIGNMENT), rowLength = glGetInteger(GL_UNPACK_ROW_LENGTH);
+        int skipPixels = glGetInteger(GL_UNPACK_SKIP_PIXELS), skipRows = glGetInteger(GL_UNPACK_SKIP_ROWS);
+        int unpackBuffer = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, READY_SIDE, READY_SIDE, 0, GL_RED, GL_UNSIGNED_BYTE, READY);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, rowLength);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, skipPixels);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, skipRows);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+        glBindTexture(GL_TEXTURE_2D, previous);
+        readyLevel = new WeakReference<>(level);
+        return true;
+    }
+
     static void draw(Matrix4f view, Matrix4f projection, Matrix4f sceneProjection, float[] camera, float[] fog,
                      int sceneDepth, RamielTerrainDepthR64.DepthSample dh) throws IOException
     {
+        boolean ready = refreshReady(camera);
+        glActiveTexture(GL_TEXTURE4);
+        int previousReady = glGetInteger(GL_TEXTURE_BINDING_2D), previousReadySampler = glGetInteger(GL_SAMPLER_BINDING);
         glActiveTexture(GL_TEXTURE3);
         int previousMap = glGetInteger(GL_TEXTURE_BINDING_2D), previousMapSampler = glGetInteger(GL_SAMPLER_BINDING);
         glActiveTexture(GL_TEXTURE2);
@@ -266,6 +421,7 @@ final class GeoFrontSurfaceCoverR65
             }
             glActiveTexture(GL_TEXTURE2);
             if (program == 0) upload();
+            else if (retinting != null && retinting.isDone()) retint();
             glUseProgram(program);
             glBindVertexArray(vao);
             glBindTexture(GL_TEXTURE_2D, texture);
@@ -281,6 +437,12 @@ final class GeoFrontSurfaceCoverR65
             glUniform2f(glGetUniformLocation(program, "SceneZ"), sceneProjection.m22(), sceneProjection.m32());
             glUniform1f(glGetUniformLocation(program, "HandoffRange"), handoffRange(camera));
             glUniform1f(glGetUniformLocation(program, "NativeRange"), Minecraft.getInstance().options.getEffectiveRenderDistance() * 16F);
+            // 1: some column of the native view is not drawn by the real chunks yet, and Ready says which
+            glUniform1i(glGetUniformLocation(program, "Streaming"), ready && !readyAll ? 1 : 0);
+            glActiveTexture(GL_TEXTURE4);
+            glBindSampler(4, 0);
+            glBindTexture(GL_TEXTURE_2D, ready ? readyTexture : 0);
+            glActiveTexture(GL_TEXTURE0);
             Matrix4f clip = new Matrix4f(projection).mul(view);
             glUniformMatrix4fv(glGetUniformLocation(program, "Clip"), false, clip.get(MATRIX));
             glUniform3f(glGetUniformLocation(program, "Eye"), camera[0], camera[1], camera[2]);
@@ -301,6 +463,9 @@ final class GeoFrontSurfaceCoverR65
         }
         finally
         {
+            glActiveTexture(GL_TEXTURE4);
+            glBindTexture(GL_TEXTURE_2D, previousReady);
+            glBindSampler(4, previousReadySampler);
             glActiveTexture(GL_TEXTURE3);
             glBindTexture(GL_TEXTURE_2D, previousMap);
             glBindSampler(3, previousMapSampler);
@@ -341,12 +506,37 @@ final class GeoFrontSurfaceCoverR65
         glUniform1i(glGetUniformLocation(program, "DhDepth"), 1);
         glUniform1i(glGetUniformLocation(program, "Survey"), 2);
         glUniform1i(glGetUniformLocation(program, "GroundMap"), 3);
+        glUniform1i(glGetUniformLocation(program, "Ready"), 4);
         if (groundAtlas != null) {
             var b = groundAtlas.bounds();
             glUniform4f(glGetUniformLocation(program, "MapBounds"), b.minX(), b.minZ(), b.width(), b.depth());
         }
         glUniform4i(glGetUniformLocation(program, "Grid"), survey.x, survey.z, survey.step, survey.floor);
-        ProjectSeele.LOGGER.info("GeoFront surface cover R65 ready: {} x {}, {} blocks per sample", survey.width, survey.height, survey.step);
+        ProjectSeele.LOGGER.info("GeoFront surface cover R65 ready: {} x {}, {} blocks per sample{}", survey.width, survey.height, survey.step,
+                provisional ? ", the city's tints until the eye's chunk is here" : "");
+    }
+
+    /** The survey read again with the eye's own tints, into the same texture (texture unit 2 is active). */
+    private static void retint()
+    {
+        Survey next;
+        try { next = retinting.join(); }
+        catch (RuntimeException e) { retinting = null; ProjectSeele.LOGGER.warn("GeoFront surface cover kept the city's tints", e); return; }
+        retinting = null;
+        int unpackBuffer = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING), rowLength = glGetInteger(GL_UNPACK_ROW_LENGTH);
+        int skipPixels = glGetInteger(GL_UNPACK_SKIP_PIXELS), skipRows = glGetInteger(GL_UNPACK_SKIP_ROWS);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, next.width, next.height, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, next.data);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, rowLength);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, skipPixels);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, skipRows);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+        MemoryUtil.memFree(next.data);
+        ProjectSeele.LOGGER.info("GeoFront surface cover R65 retinted with the eye's own biome");
     }
 
     private GeoFrontSurfaceCoverR65() {}

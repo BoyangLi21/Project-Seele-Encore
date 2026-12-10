@@ -20,6 +20,8 @@ public final class TvCampaignSavedData extends SavedData
     public long generationR43;
     public int rayPreloadCursorR45,missingTicksR45;
     public boolean targetDeathConfirmedR45;
+    /** R66: the Sachiel chapter's UN prologue has played in this world (it plays once). */
+    public boolean sachielPrologueSeenR66;
     public String encounterSiteR45="";
     public String encounterLayoutR45="";
     public String episodeStateR45="",episodeChapterR45="";
@@ -72,7 +74,7 @@ public final class TvCampaignSavedData extends SavedData
         data.active = tag.getString("Active"); data.phase = tag.getString("Phase"); data.notice = tag.getString("Notice");
         data.generationR43=tag.getLong("GenerationR43");
         data.rayPreloadCursorR45=Math.max(0,tag.getInt("RayPreloadCursorR45"));
-        data.encounterSiteR45=tag.getString("EncounterSiteR45");data.encounterLayoutR45=tag.getString("EncounterLayoutR45");data.targetDeathConfirmedR45=tag.getBoolean("TargetDeathConfirmedR45");
+        data.encounterSiteR45=tag.getString("EncounterSiteR45");data.encounterLayoutR45=tag.getString("EncounterLayoutR45");data.targetDeathConfirmedR45=tag.getBoolean("TargetDeathConfirmedR45");data.sachielPrologueSeenR66=tag.getBoolean("SachielPrologueSeenR66");
         data.episodeStateR45=tag.getString("EpisodeStateR45");data.episodeChapterR45=tag.getString("EpisodeChapterR45");
         data.episodeGenerationR45=tag.getLong("EpisodeGenerationR45");data.equipmentReturnedR45=tag.getBoolean("EquipmentReturnedR45");
         for(var raw:tag.getList("CombatVictoriesR45",Tag.TAG_STRING))data.combatVictoriesR45.add(raw.getAsString());
@@ -103,7 +105,7 @@ public final class TvCampaignSavedData extends SavedData
         tag.putString("LastSortieChapter", lastSortieChapter);
         tag.putInt("Chapter", chapter); tag.putString("Active", active); tag.putString("Phase", phase); tag.putString("Notice", notice);
         tag.putLong("GenerationR43",generationR43);
-        tag.putBoolean("TargetDeathConfirmedR45",targetDeathConfirmedR45);tag.putInt("RayPreloadCursorR45",rayPreloadCursorR45);tag.putString("EncounterSiteR45",encounterSiteR45);tag.putString("EncounterLayoutR45",encounterLayoutR45);
+        tag.putBoolean("TargetDeathConfirmedR45",targetDeathConfirmedR45);tag.putBoolean("SachielPrologueSeenR66",sachielPrologueSeenR66);tag.putInt("RayPreloadCursorR45",rayPreloadCursorR45);tag.putString("EncounterSiteR45",encounterSiteR45);tag.putString("EncounterLayoutR45",encounterLayoutR45);
         tag.putString("EpisodeStateR45",episodeStateR45);tag.putString("EpisodeChapterR45",episodeChapterR45);tag.putLong("EpisodeGenerationR45",episodeGenerationR45);tag.putBoolean("EquipmentReturnedR45",equipmentReturnedR45);
         var victories=new ListTag();combatVictoriesR45.forEach(id->victories.add(StringTag.valueOf(id)));tag.put("CombatVictoriesR45",victories);
         var recoveries=new ListTag();recoveryR45.forEach((unit,receipt)->{var row=new CompoundTag();row.putInt("Unit",unit);row.putUUID("Eva",receipt.eva);row.putUUID("Pilot",receipt.pilot);row.putLong("Generation",receipt.generation);recoveries.add(row);});tag.put("OriginalRecoveryR45",recoveries);

@@ -27,6 +27,8 @@ public final class CockpitMeshR64
         public float leftTrigger, rightTrigger;
         /** How far the cockpit is turned up into the view (the pilot looking down at it), and its sway. */
         public float pitch, swayX, swayY, roll;
+        /** R66: how far the plug is turned against the view (radians, + to the left): the body lagging the look. */
+        public float yaw;
         /** LCL: the surface's height against the eye (blocks; under -1.2 there is none), and how much of it shows, 0..1. */
         public float lclLevel = -9, lclAlpha;
         /** Bubbles in the LCL, 0..1 of the most. */
@@ -74,7 +76,7 @@ public final class CockpitMeshR64
         light = .30F + .70F * s.light;
         // The pilot's head turns down a share of the way the view does: looking at the ground brings the yokes
         // and knees up into the view, looking at the sky leaves it clear. The sway is the seat under the pilot.
-        frame.identity().translate(s.swayX, s.swayY - s.drop, 0).rotateZ(s.roll).rotateX(s.pitch);
+        frame.identity().translate(s.swayX, s.swayY - s.drop, 0).rotateZ(s.roll).rotateX(s.pitch).rotateY(s.yaw);
         int u = Math.max(0, Math.min(3, s.unit));
         if (s.parts)
         {
@@ -90,7 +92,7 @@ public final class CockpitMeshR64
         if (s.lclAlpha > 0 && s.lclLevel > -1.2F)
         {
             // The liquid is level in the plug whether or not the hands have sunk out of the picture.
-            frame.identity().translate(s.swayX, s.swayY, 0).rotateZ(s.roll).rotateX(s.pitch);
+            frame.identity().translate(s.swayX, s.swayY, 0).rotateZ(s.roll).rotateX(s.pitch).rotateY(s.yaw);
             if (s.bubbles > 0) bubbles(s);
             surface(s);
         }

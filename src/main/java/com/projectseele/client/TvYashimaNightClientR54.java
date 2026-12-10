@@ -42,12 +42,17 @@ public final class TvYashimaNightClientR54
         return powered && night(level);
     }
 
-    public static boolean surfaceNight(Level level)
+    /** The mission's night sky (the night or its restore waves) is on in this world, wherever the camera is (client thread). */
+    public static boolean missionSky(Level level)
     {
         var minecraft = Minecraft.getInstance();
         return minecraft.isSameThread() && (night || CityLightWavesR65.restoring(minecraft.level)) && level != null && level == minecraft.level
-                && bound.get() == level && level.dimension().equals(FacilitySchemaV2.DIMENSION)
-                && minecraft.gameRenderer.getMainCamera().getPosition().y >= -128;
+                && bound.get() == level && level.dimension().equals(FacilitySchemaV2.DIMENSION);
+    }
+
+    public static boolean surfaceNight(Level level)
+    {
+        return missionSky(level) && Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().y >= -128;
     }
 
     public static boolean surfaceNight(DimensionType type)

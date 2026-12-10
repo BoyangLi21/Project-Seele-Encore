@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.projectseele.ProjectSeele;
 import com.projectseele.entity.NervSlidingDoorEntity;
+import com.projectseele.entity.NervStaffEntity;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -21,6 +22,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.storage.LevelResource;
@@ -32,6 +34,8 @@ public final class CommandRoomSlidingDoorDirector
 {
     public static final String MARKER =
             ".projectseele_command_sliding_doors_r01.json";
+    /** The commander's door opens by itself and needs no button: no input contract holds it (owner, 2026-12-07). */
+    private static final int AUTOMATIC = 18;
     private static final Map<MinecraftServer, CachedConfig> CONFIG =
             new WeakHashMap<>();
     private static final Map<ServerLevel, Set<Integer>> OWNERSHIP_FAULTS = new WeakHashMap<>();
@@ -93,7 +97,9 @@ public final class CommandRoomSlidingDoorDirector
             {
                 door.requestRedstoneOpen();
             }
-            if(door!=null&&spec.id()==18&&!level.getEntitiesOfClass(ServerPlayer.class,spec.apertureBounds().inflate(2.2,.15,2.2),p->!p.isSpectator()).isEmpty())
+            if (door != null && spec.id() == AUTOMATIC && !level.getEntitiesOfClass(LivingEntity.class, spec.apertureBounds().inflate(2.2, .15, 2.2),
+                    who -> who instanceof ServerPlayer player ? !player.isSpectator() : who instanceof NervStaffEntity && who.isAlive()
+                            && who.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4).isEmpty())
                 door.requestRedstoneOpen();
         }
     }
@@ -160,7 +166,7 @@ public final class CommandRoomSlidingDoorDirector
 
     private static boolean declaredInputsReady(ServerLevel level,DoorSpec spec)
     {
-        if(!NervRouteRuntimeR52.claimed(level))return true;
+        if (spec.id() == AUTOMATIC || !NervRouteRuntimeR52.claimed(level)) return true;
         var current=config(level);
         return current.buttons().entrySet().stream().filter(entry->entry.getValue()==spec.id())
                 .allMatch(entry->fixedInputReady(level,entry.getKey()));

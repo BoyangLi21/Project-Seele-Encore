@@ -19,7 +19,42 @@ public final class SeeleNetwork
     // 81 adds the Yashima gunnery told to the shooter's sight (ClientboundCannonServiceR64).
     // 82 adds the street-pass list (ClientboundStreetPassR64): an older client would collide where the server does not.
     // 84 removes the grab's synchronized data from the Unit (its approach points and facing).
-    private static final String PROTOCOL_VERSION = "84";
+    // 85: the shaft climb's grip flag joined the Unit's own synchronized data (R66), and every helper's data after
+    // it moved up by one id. A peer still on 84 without it would read each of those as its neighbour.
+    // 86 adds the extended right-click on Lilith's spear (ServerboundLilithSpearR66).
+    // 87: two fields of the Unit's synchronized data for the lance being drawn out of Lilith (when it began, and
+    // which Lilith); as with 85, every helper's data after them moved up.
+    // 88 adds the car train route (ClientboundCarTrainRouteR66), which an 87 peer has no packet for.
+    // 89: the umbilical's five synchronized fields became a state, two sockets, the cable gauge and the drain (R66),
+    // and the plug key's control action (29). A peer on 88 would read the new fields as the old ones.
+    // 90: no packet changes, but Lilith's spear is 68 blocks (LilithSpearR66) and the draw stands down the ramp: a
+    // peer on 89 would click, stand and draw the lance where the 100-block spear was.
+    // 91 adds the Sachiel UN prologue (ClientboundSachielPrologueR66, ServerboundSachielPrologueSkipR66).
+    // 92 adds the command room's battle map and broadcast camera (ClientboundBattleMapR66), and a fourth video
+    // channel (the broadcast) on the frame packets, which a 91 peer drops.
+    // 93 adds the umbilical cable's path (ClientboundUmbilicalTrailR66), which a 92 peer has no packet for.
+    // 94 adds when a launch will stop at a street exit (ClientboundLaunchSurfacingR66), which a 93 peer has no
+    // packet for.
+    // 95: the Sachiel prologue's start packet carries the route's two legs (the Odawara valley rebuild), which a 94
+    // peer would read as the old straight approach.
+    // 96: no packet changes, but the prologue's timeline moved (a longer blast, leg B on the east boulevard) and the
+    // client now walks the actor: a 95 peer would draw the blast, the cut and the walk at the wrong ticks and places.
+    // 97 adds a synchronized flag on Sachiel: its arms drawn in for the street march (SachielSqueezeR66).
+    // 98: no packet changes, but that flag now means arms let down for a face-first walk where it meant a sideways
+    // edge: a 97 peer would draw the arms turned about their length while the Angel walks forward.
+    // 99 adds the prologue viewer's "first shot whole" (ServerboundSachielPrologueReadyR66), and the start packet's
+    // elapsed may be -1: the show waits on its first frame while the stage's chunks reach the viewers. A 98 peer has
+    // no packet for the one and would run the clock from -1 on the other.
+    // 100 adds the cockpit's launch board (ClientboundLaunchBoardR66), which a 99 peer has no packet for.
+    // 101 adds the airliners held during a mission (ClientboundFlightHoldR66), which a 100 peer has no packet for.
+    // 102 removes the Ultraman transform's two packets, so every later packet id moves down by two.
+    // 103 adds the command room's launch-track screen (ClientboundLaunchTrackR66: the board, each Unit's route, the
+    // routes), which a 102 peer has no packet for.
+    // 107 adds a synchronized door side on an equipment well's station (NervArmamentStationEntity), which a 106 peer
+    // has no entity data slot for.
+    // 108 adds the Comfort 17 / ward furnishing blocks and fixture kinds (residential_fixture, steel_cot, lab_cot, ...):
+    // a 107 peer computes different block state ids, so every later block would show up as something else.
+    private static final String PROTOCOL_VERSION = "108";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
@@ -140,18 +175,6 @@ public final class SeeleNetwork
                 .decoder(ClientboundCommandSeatPosePacket::new)
                 .consumerMainThread(ClientboundCommandSeatPosePacket::handle)
                 .add();
-        CHANNEL.messageBuilder(ServerboundUltramanTogglePacket.class, id++,
-                        NetworkDirection.PLAY_TO_SERVER)
-                .encoder(ServerboundUltramanTogglePacket::encode)
-                .decoder(ServerboundUltramanTogglePacket::new)
-                .consumerMainThread(ServerboundUltramanTogglePacket::handle)
-                .add();
-        CHANNEL.messageBuilder(ClientboundUltramanStatePacket.class, id++,
-                        NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(ClientboundUltramanStatePacket::encode)
-                .decoder(ClientboundUltramanStatePacket::new)
-                .consumerMainThread(ClientboundUltramanStatePacket::handle)
-                .add();
         CHANNEL.messageBuilder(ClientboundStaffConversationPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ClientboundStaffConversationPacket::encode).decoder(ClientboundStaffConversationPacket::new)
                 .consumerMainThread(ClientboundStaffConversationPacket::handle).add();
@@ -197,6 +220,42 @@ public final class SeeleNetwork
         CHANNEL.messageBuilder(ClientboundCityLightsR65.class,id++,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ClientboundCityLightsR65::encode).decoder(ClientboundCityLightsR65::new)
                 .consumerMainThread(ClientboundCityLightsR65::handle).add();
+        CHANNEL.messageBuilder(ServerboundLilithSpearR66.class,id++,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ServerboundLilithSpearR66::encode).decoder(ServerboundLilithSpearR66::new)
+                .consumerMainThread(ServerboundLilithSpearR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundCarTrainRouteR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundCarTrainRouteR66::encode).decoder(ClientboundCarTrainRouteR66::new)
+                .consumerMainThread(ClientboundCarTrainRouteR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundSachielPrologueR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundSachielPrologueR66::encode).decoder(ClientboundSachielPrologueR66::new)
+                .consumerMainThread(ClientboundSachielPrologueR66::handle).add();
+        CHANNEL.messageBuilder(ServerboundSachielPrologueSkipR66.class,id++,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ServerboundSachielPrologueSkipR66::encode).decoder(ServerboundSachielPrologueSkipR66::new)
+                .consumerMainThread(ServerboundSachielPrologueSkipR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundBattleMapR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundBattleMapR66::encode).decoder(ClientboundBattleMapR66::new)
+                .consumerMainThread(ClientboundBattleMapR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundUmbilicalTrailR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundUmbilicalTrailR66::encode).decoder(ClientboundUmbilicalTrailR66::new)
+                .consumerMainThread(ClientboundUmbilicalTrailR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundLaunchSurfacingR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundLaunchSurfacingR66::encode).decoder(ClientboundLaunchSurfacingR66::new)
+                .consumerMainThread(ClientboundLaunchSurfacingR66::handle).add();
+        CHANNEL.messageBuilder(ServerboundSachielPrologueReadyR66.class,id++,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ServerboundSachielPrologueReadyR66::encode).decoder(ServerboundSachielPrologueReadyR66::new)
+                .consumerMainThread(ServerboundSachielPrologueReadyR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundLaunchBoardR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundLaunchBoardR66::encode).decoder(ClientboundLaunchBoardR66::new)
+                .consumerMainThread(ClientboundLaunchBoardR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundFlightHoldR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundFlightHoldR66::encode).decoder(ClientboundFlightHoldR66::new)
+                .consumerMainThread(ClientboundFlightHoldR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundLaunchTrackR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundLaunchTrackR66::encode).decoder(ClientboundLaunchTrackR66::new)
+                .consumerMainThread(ClientboundLaunchTrackR66::handle).add();
+        CHANNEL.messageBuilder(ClientboundMagiR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClientboundMagiR66::encode).decoder(ClientboundMagiR66::new)
+                .consumerMainThread(ClientboundMagiR66::handle).add();
         com.projectseele.world.DeadSeaReadingR45.installBridge((player,challenge)->CHANNEL.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),new ClientboundDeadSeaReadChallengeR45(
                         challenge.nonce(),challenge.revision(),challenge.pages())));

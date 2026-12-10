@@ -53,6 +53,13 @@ public final class VenueReverbR61Test
         float[] street = rays(kind -> kind >= 99 ? RANGE : kind == 10 ? 30 : RANGE);
         check(VenueReverbR61.Venue.OPEN, VenueReverbR61.classify(false, true, street, RANGE), "walled street");
 
+        // In a command room the echo is the hall's wherever one stands; elsewhere it is what the probe says.
+        for (var probed : VenueReverbR61.Venue.values())
+        {
+            check(VenueReverbR61.Venue.HANGAR, VenueReverbR61.listenerVenue(probed, true), "command room probed as " + probed);
+            check(probed, VenueReverbR61.listenerVenue(probed, false), "elsewhere probed as " + probed);
+        }
+
         // R64: a hangar bay's PA is at least the hangar wherever the listener stands; only the cavern is bigger.
         for (var listener : VenueReverbR61.Venue.values())
             check(listener == VenueReverbR61.Venue.CAVERN ? VenueReverbR61.Venue.CAVERN : VenueReverbR61.Venue.HANGAR,

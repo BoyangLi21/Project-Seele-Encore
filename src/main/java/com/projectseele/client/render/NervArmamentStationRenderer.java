@@ -59,6 +59,8 @@ public final class NervArmamentStationRenderer
             return;
         }
         poses.pushPose();
+        // The pod is modelled with its door to the north; a well's table may turn it to another side.
+        poses.mulPose(Axis.YP.rotationDegrees(90.0F * (NervArmamentStationEntity.DOOR_NORTH_R66 - station.doorFacingR66())));
         renderSurfaceFrame(poses, buffers, packedLight,station.rackHalfWidthR47(),station.rackHalfDepthR54());
         renderHatch(poses, buffers, packedLight,
                 station.getHatchProgress(partialTick),station.rackHalfWidthR47(),station.rackHalfDepthR54(),station.payloadR47()==7);

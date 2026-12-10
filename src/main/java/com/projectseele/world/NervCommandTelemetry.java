@@ -394,10 +394,16 @@ public final class NervCommandTelemetry
                     String.format(Locale.ROOT, "%+.0f", feed.getZ() - origin.getZ()),
                     stanceName(feed))
                     .withStyle(ChatFormatting.WHITE));
-            result.append(Component.translatable("ops.projectseele.telemetry_report.power_s_s_s",
-                    feed.isUmbilicalConnected() ? Component.translatable("ops.projectseele.telemetry.umbilical") : Component.translatable("ops.projectseele.telemetry.internal"),
-                    String.format(Locale.ROOT, "%04d", feed.getPowerTicks()),
-                    String.format(Locale.ROOT, "%04d", feed.getPowerCapacityTicks()))
+            // R66: time left at the unit's current drain, not raw battery ticks.
+            int left = (int) feed.powerSecondsLeft();
+            String state = feed.isUmbilicalConnected() ? "ops.projectseele.telemetry.umbilical"
+                    : feed.umbilicalStateR66() == com.projectseele.entity.UmbilicalRulesR66.CUT ? "ops.projectseele.telemetry.cut"
+                    : feed.umbilicalStateR66() == com.projectseele.entity.UmbilicalRulesR66.PURGED ? "ops.projectseele.telemetry.purged"
+                    : "ops.projectseele.telemetry.internal";
+            result.append(Component.translatable("ops.projectseele.telemetry_report.power_time_r66",
+                    Component.translatable(state),
+                    String.format(Locale.ROOT, "%d:%02d", left / 60, left % 60),
+                    String.format(Locale.ROOT, "%.1f", feed.umbilicalR66().drainPerTick()))
                     .withStyle(feed.isPowerDepleted()
                             ? ChatFormatting.RED : feed.isUmbilicalConnected()
                                 ? ChatFormatting.GREEN : ChatFormatting.GOLD));

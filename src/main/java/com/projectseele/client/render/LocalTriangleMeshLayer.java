@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.ArrayList;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -18,6 +17,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.projectseele.ProjectSeele;
 import com.projectseele.entity.EvaUnit01Entity;
+import com.projectseele.mesh.MeshAssets;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -25,7 +25,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.OutlineBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -39,7 +38,7 @@ import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
  * Optional local-only triangle geometry driven by a GeckoLib bone hierarchy.
  * The public jar contains the loader but no third-party mesh or texture.
  */
-public final class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRenderLayer<T>
+public class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRenderLayer<T>
 {
 
     private static final Map<ResourceLocation, MeshData> CACHE = new HashMap<>();
@@ -97,6 +96,8 @@ public final class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRe
     {
         if(!this.fullBright&&bone.getName().equals("root")&&animatable instanceof net.minecraft.world.entity.Entity entity)
             FirstBattlePoseRenderer.remember(entity,bone);
+        // R66: the first bone of a body. Whatever of its skin has to be done again is done now, side by side.
+        if(bone.getParent()==null&&SkinWorkersR66.available())skinAhead(animatable,bone,partialTick);
         if (bone.isHidden() || !this.partVisibility.test(animatable, bone))
         {
             return;
@@ -188,6 +189,64 @@ public final class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRe
         float z = (values[index + 2] + part.pivotZ()) / 16.0F;
         MeshVertexWriter.emitTinted(buffer,pose,normal,x,y,z,values[index+3],values[index+4],
                 packedLight,packedOverlay,-values[index+5],values[index+6],values[index+7],part.red(),part.green(),part.blue());
+    }
+
+    /** -Dprojectseele.skinCheckR66=true: every part skinned side by side is skinned again alone and compared. */
+    private static final boolean SKIN_CHECK=Boolean.getBoolean("projectseele.skinCheckR66");
+    private static long skinChecked,skinDiffered;
+
+    /** A part whose skin this frame's pose has changed: see {@link #skinAhead}. */
+    private static final class SkinJob
+    {
+        final MeshPart part;final GeoBone bone;final JointSkin skin;final PosedMeshCacheR52 cache;boolean done;
+        SkinJob(MeshPart part,GeoBone bone,JointSkin skin,PosedMeshCacheR52 cache){this.part=part;this.bone=bone;this.skin=skin;this.cache=cache;}
+    }
+
+    /**
+     * R66: skins every part of this body that its pose has changed, before the first of them is drawn, shared out
+     * over SkinWorkersR66. The parts are found as the bones will be walked (a hidden bone's part is not drawn, and
+     * not skinned here), and each is then found done when its bone comes up. A bone turned after this (a later
+     * writer in the same pass) is seen by its part's own cache, which skins that part again as it always did.
+     */
+    private void skinAhead(T animatable,GeoBone root,float partialTick)
+    {
+        MeshData mesh=getMesh(this.meshSelector.apply(animatable));
+        if(mesh==null||mesh.joints().isEmpty())return;
+        var jobs=new java.util.ArrayList<SkinJob>();
+        gatherSkins(animatable,mesh,root,partialTick,jobs);
+        if(jobs.size()<2)return;
+        Runnable[] tasks=new Runnable[jobs.size()];
+        for(int i=0;i<tasks.length;i++)
+        {
+            SkinJob job=jobs.get(i);
+            tasks[i]=()->job.done=skinVertices(mesh,job.part,job.bone,job.cache.commonAncestor())==job.skin.scratch();
+        }
+        SkinWorkersR66.run(tasks);
+        if(SKIN_CHECK)for(SkinJob job:jobs)if(job.done)
+        {
+            // Review: the same part once more on this thread alone; the two results are the same numbers or a part was shared.
+            float[] shared=job.skin.scratch().clone();
+            skinVertices(mesh,job.part,job.bone,job.cache.commonAncestor());
+            skinChecked++;
+            if(!java.util.Arrays.equals(shared,job.skin.scratch()))skinDiffered++;
+            if(skinChecked%20000==0||skinDiffered==1)com.projectseele.ProjectSeele.LOGGER.info("R66SKINCHECK parts {} differing {}",skinChecked,skinDiffered);
+        }
+        for(SkinJob job:jobs)if(job.done)job.cache.remember(job.skin);
+    }
+
+    private void gatherSkins(T animatable,MeshData mesh,GeoBone bone,float partialTick,java.util.List<SkinJob> jobs)
+    {
+        if(!bone.isHidden()&&this.partVisibility.test(animatable,bone))
+        {
+            MeshPart part=mesh.parts().get(bone.getName());
+            JointSkin skin=part==null?null:mesh.joints().get(bone.getName());
+            if(skin!=null)
+            {
+                PosedMeshCacheR52 cache=prepareSkin(animatable,bone,skin,partialTick);
+                if(!cache.sampled(skin))jobs.add(new SkinJob(part,bone,skin,cache));
+            }
+        }
+        if(!bone.isHidingChildren())for(GeoBone child:bone.getChildBones())gatherSkins(animatable,mesh,child,partialTick,jobs);
     }
 
     private static PosedMeshCacheR52 prepareSkin(Object owner,GeoBone bone,JointSkin skin,float partial)
@@ -388,6 +447,43 @@ public final class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRe
         return true;
     }
 
+    /**
+     * {@link #renderStandalone} for glass: the same origin, drawn translucent with the given alpha (each triangle as a
+     * quad with its last corner twice, since the translucent entity type takes quads).
+     */
+    public static boolean renderStandaloneTranslucent(PoseStack poseStack, MultiBufferSource bufferSource,
+                                                      ResourceLocation meshResource, ResourceLocation textureResource,
+                                                      int packedLight, int packedOverlay, float alpha)
+    {
+        MeshData mesh = getMesh(meshResource);
+        if (mesh == null) return false;
+        VertexConsumer target = bufferSource.getBuffer(RenderType.entityTranslucent(textureResource));
+        Matrix4f pose = poseStack.last().pose();
+        Matrix3f normal = poseStack.last().normal();
+        int stride = mesh.stride();
+        for (MeshPart part : mesh.parts().values())
+        {
+            float[] values = part.vertices();
+            for (int index = 0; index + stride * 3 <= values.length; index += stride * 3)
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    int i = index + Math.min(corner, 2) * stride;
+                    float x = -(values[i] + part.pivotX() - mesh.centreX()) / 16.0F;
+                    float y = (values[i + 1] + part.pivotY() - mesh.minimumY()) / 16.0F;
+                    float z = (values[i + 2] + part.pivotZ() - mesh.centreZ()) / 16.0F;
+                    float px = pose.m00() * x + pose.m10() * y + pose.m20() * z + pose.m30();
+                    float py = pose.m01() * x + pose.m11() * y + pose.m21() * z + pose.m31();
+                    float pz = pose.m02() * x + pose.m12() * y + pose.m22() * z + pose.m32();
+                    float nx = -values[i + 5], ny = values[i + 6], nz = values[i + 7];
+                    target.vertex(px, py, pz, 1, 1, 1, alpha, values[i + 3], values[i + 4], packedOverlay, packedLight,
+                            normal.m00() * nx + normal.m10() * ny + normal.m20() * nz,
+                            normal.m01() * nx + normal.m11() * ny + normal.m21() * nz,
+                            normal.m02() * nx + normal.m12() * ny + normal.m22() * nz);
+                }
+        }
+        return true;
+    }
+
     static net.minecraft.world.phys.AABB standaloneBounds(ResourceLocation resource)
     {
         MeshData mesh = getMesh(resource);
@@ -450,14 +546,14 @@ public final class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRe
     private static MeshData read(ResourceManager resourceManager,
                                  ResourceLocation meshLocation)
     {
-        Optional<Resource> resource = resourceManager.getResource(meshLocation);
+        var resource = MeshAssets.select(resourceManager, meshLocation);
         if (resource.isEmpty())
         {
             return null;
         }
-        try (var stream = resource.get().open())
+        try (var stream = resource.get().resource().open())
         {
-            var document = LocalMeshJsonR53.read(stream);
+            var document = resource.get().binary() ? LocalMeshJsonR53.readBinary(stream) : LocalMeshJsonR53.read(stream);
             JsonObject root = document.metadata();
             int stride = root.get("stride").getAsInt();
             if (stride != 8)

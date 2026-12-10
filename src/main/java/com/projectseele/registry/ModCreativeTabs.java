@@ -26,6 +26,7 @@ public class ModCreativeTabs
                         output.accept(ModItems.EVA_UNIT02_SPAWN_EGG.get());
                         output.accept(ModItems.MASS_PRODUCTION_EVA_SPAWN_EGG.get());
                         if (com.projectseele.item.Nerv16BoxItem.available()) output.accept(ModItems.NERV_16_BOX.get());
+                        if (ModEntities.MISATO_CAR_R66 != null) output.accept(ModItems.MISATO_ALPINE.get());
                         output.accept(ModItems.UMBILICAL_PYLON.get());
                         output.accept(ModItems.EVA_PROGRESSIVE_KNIFE.get());
                         output.accept(ModItems.EVA_PALLET_RIFLE.get());
@@ -33,7 +34,6 @@ public class ModCreativeTabs
                         output.accept(ModItems.EVA_N2_DEVICE.get());
                         output.accept(ModItems.POSITRON_RIFLE.get());
                         output.accept(ModItems.LANCE_OF_LONGINUS.get());
-                        output.accept(ModItems.BETA_CAPSULE.get());
                         output.accept(ModItems.SACHIEL_SPAWN_EGG.get());
                         output.accept(ModItems.RAMIEL_SPAWN_EGG.get());
                         output.accept(ModItems.ISRAFEL_SPAWN_EGG.get());
@@ -41,6 +41,7 @@ public class ModCreativeTabs
                         output.accept(ModItems.NERV_BEACON.get());
                         output.accept(ModItems.SEELE_SCENARIO.get());
                         output.accept(ModItems.NERV_CONSTRUCTION_KIT.get());
+                        for (var item : ModDeckBlocks.ITEMS.getEntries()) output.accept(item.get());
                     })
                     .build());
 }

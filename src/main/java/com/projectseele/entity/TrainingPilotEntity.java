@@ -120,6 +120,14 @@ public final class TrainingPilotEntity extends PathfinderMob
     }
 
     @Override
+    public void remove(RemovalReason reason)
+    {
+        // R66: an original pilot killed or discarded is written down for the maintenance reset to bring back.
+        if(!this.level().isClientSide)com.projectseele.world.DestroyedOriginalsR66.removed(this,reason);
+        super.remove(reason);
+    }
+
+    @Override
     public boolean causeFallDamage(float distance, float multiplier,
                                    DamageSource source)
     {

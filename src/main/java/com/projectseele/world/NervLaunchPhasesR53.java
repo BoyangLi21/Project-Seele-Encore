@@ -29,10 +29,17 @@ public final class NervLaunchPhasesR53
         Stage stage=Stage.valueOf(tag.getString("Stage"));boolean bank=stage==Stage.PRELAUNCH||stage==Stage.DESCENT;
         if(route.recovery()!=(stage==Stage.DESCENT||stage==Stage.RETURN_TRANSFER)||at<0||at>total||bank&&at>ready+1e-6||!bank&&at<ready-1e-6)throw new IllegalStateException("Actual distance is outside its persisted motion phase");
         boolean transfer=stage==Stage.PRELAUNCH||stage==Stage.RETURN_TRANSFER;
-        var speed=transfer?route.motionProfile().prelaunch():route.motionProfile().launch();
+        var speed=transfer?route.motionProfile().prelaunch():stage==Stage.ASCENT?ascentSpeed(route):route.motionProfile().launch();
         // Restore the established transfer speed for new and saved jobs.
         if(transfer)speed=new NervRouteDirectoryR52.SpeedProfile(speed.cruiseMps()*4,speed.accelerationMps2()*16,speed.decelerationMps2()*16);
         return new Run(stage,bank?ready:total,speed);
+    }
+    /** The ascent's own speeds (R66): the route's launch profile braking harder at the top, so the Unit
+     *  leaves the shaft near full speed and stops short. Door timing (NervAssemblyOwnerR52.shaftPlan) uses the same. */
+    public static NervRouteDirectoryR52.SpeedProfile ascentSpeed(NervRouteDirectoryR52.Route route)
+    {
+        var launch=route.motionProfile().launch();
+        return new NervRouteDirectoryR52.SpeedProfile(launch.cruiseMps(),launch.accelerationMps2(),LaunchSurfacingTimelineR66.ascentDeceleration(launch.decelerationMps2()));
     }
     public static double transferCruiseMps(NervRouteDirectoryR52.Route route)
     {return route.motionProfile().prelaunch().cruiseMps()*4;}
