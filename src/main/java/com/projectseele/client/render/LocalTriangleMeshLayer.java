@@ -455,9 +455,17 @@ public class LocalTriangleMeshLayer<T extends GeoAnimatable> extends GeoRenderLa
                                                       ResourceLocation meshResource, ResourceLocation textureResource,
                                                       int packedLight, int packedOverlay, float alpha)
     {
+        return renderStandaloneTranslucent(poseStack, bufferSource, RenderType.entityTranslucent(textureResource),
+                meshResource, packedLight, packedOverlay, alpha);
+    }
+
+    /** {@link #renderStandaloneTranslucent} with the caller's translucent type (QUADS, NEW_ENTITY format). */
+    public static boolean renderStandaloneTranslucent(PoseStack poseStack, MultiBufferSource bufferSource, RenderType type,
+                                                      ResourceLocation meshResource, int packedLight, int packedOverlay, float alpha)
+    {
         MeshData mesh = getMesh(meshResource);
         if (mesh == null) return false;
-        VertexConsumer target = bufferSource.getBuffer(RenderType.entityTranslucent(textureResource));
+        VertexConsumer target = bufferSource.getBuffer(type);
         Matrix4f pose = poseStack.last().pose();
         Matrix3f normal = poseStack.last().normal();
         int stride = mesh.stride();

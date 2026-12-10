@@ -18,6 +18,8 @@ public abstract class ClinicalRestCameraMixin {
     @Shadow protected abstract void setPosition(double x, double y, double z);
     @Unique private ClinicalRestEntity projectseele$rest;
     @Unique private float projectseele$entryYaw, projectseele$entryPitch;
+    /** Test rig only: "yaw,pitch" to look with on lying down, for a side view of the patient in third person. */
+    @Unique private static final String projectseele$RIG_LOOK = System.getProperty("projectseele.wardRigLook");
 
     @Inject(method = "setup", at = @At("TAIL"))
     private void projectseele$pillowView(BlockGetter level, Entity subject, boolean detached, boolean mirrored,
@@ -37,6 +39,11 @@ public abstract class ClinicalRestCameraMixin {
             projectseele$entryPitch = patient.getXRot();
             patient.setYRot(bed.headward().getOpposite().toYRot());
             patient.setXRot(-67.5F);
+            if (projectseele$RIG_LOOK != null) {
+                String[] look = projectseele$RIG_LOOK.split(",");
+                patient.setYRot(Float.parseFloat(look[0]));
+                patient.setXRot(Float.parseFloat(look[1]));
+            }
             patient.yRotO = patient.getYRot();
             patient.xRotO = patient.getXRot();
         }

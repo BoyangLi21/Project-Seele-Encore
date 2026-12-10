@@ -18,9 +18,18 @@ public final class AlpineRiderPoseR66
 {
     /** Hip joint above the feet once the vehicle's rotations are applied: 12/16 of the model times PlayerRenderer's 0.9375. */
     private static final float HIP = 0.7031F;
-    /** Degrees; -Dprojectseele.alpineLean overrides it for the test rig. */
-    public static final float LEAN_DEG = Float.parseFloat(System.getProperty("projectseele.alpineLean", "30"));
+    /**
+     * Owner 12-10 (second report): the head still came through the roof, and the rig shots show it too. Measured from the
+     * meshes in the car frame: the seat point is 0.15 below the car origin, the roof lining over the head 1.49-1.52, the
+     * outer roof 1.54, the side windows 1.01-1.41, the cushion 0.57 and the footwell floor 0.26. At 30 degrees and full size
+     * the head top reached 1.66. Now 40 degrees, the rider drawn 0.12 lower and at 0.95 size: head top 1.38 (1.44 looking up
+     * about 27 degrees), the head fills the side windows, the thighs stay above the floor (0.29). Superb Warfare places the
+     * rider; these act on the picture only. -Dprojectseele.alpineLean / alpineDrop / alpineScale override them for the rig.
+     */
+    public static final float LEAN_DEG = Float.parseFloat(System.getProperty("projectseele.alpineLean", "40"));
     private static final float LEAN = LEAN_DEG * Mth.DEG_TO_RAD;
+    private static final float DROP = Float.parseFloat(System.getProperty("projectseele.alpineDrop", "0.12"));
+    private static final float SCALE = Float.parseFloat(System.getProperty("projectseele.alpineScale", "0.95"));
     /**
      * First-person eye drop while driving. At the seated eye height the windscreen header sat level with the eye, so the
      * roof hid everything above the horizon (the far view, the GeoFront); 0.12 lower the opening is about -10 to +23
@@ -42,6 +51,8 @@ public final class AlpineRiderPoseR66
     public static void lean(LivingEntity rider, PoseStack pose)
     {
         if (!riding(rider)) return;
+        pose.translate(0, -DROP, 0);
+        pose.scale(SCALE, SCALE, SCALE);
         pose.translate(0, HIP, 0);
         pose.mulPose(Axis.XP.rotation(LEAN));
         pose.translate(0, -HIP, 0);
@@ -49,8 +60,12 @@ public final class AlpineRiderPoseR66
         {
             lastDebug = System.currentTimeMillis();
             Entity car = rider.getVehicle();
-            ProjectSeele.LOGGER.info("ALPINE_POSE rider {} feet-car {} lean {} car xRot {}", rider.getName().getString(),
-                    String.format("%.3f", rider.getY() - car.getY()), LEAN_DEG, String.format("%.2f", car.getXRot()));
+            double feet = rider.getY() - car.getY() - DROP;
+            // Head top with the head held upright: hip, trunk to the neck, then the 8 px head and its 0.5 px hat (x 0.9375/16).
+            double head = feet + SCALE * (HIP + HIP * Math.cos(LEAN) + 0.4980);
+            ProjectSeele.LOGGER.info("ALPINE_POSE rider {} feet-car {} drawn feet {} head top {} lean {} scale {} car xRot {}",
+                    rider.getName().getString(), String.format("%.3f", rider.getY() - car.getY()), String.format("%.3f", feet),
+                    String.format("%.3f", head), LEAN_DEG, SCALE, String.format("%.2f", car.getXRot()));
         }
     }
 

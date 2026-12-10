@@ -86,7 +86,7 @@ public final class MisatoCarRendererR66 extends EntityRenderer<Entity>
             // shader pack the far passes compare against depth, and translucent glass in front of the camera breaks that either
             // way, so the glass is left out while this car's rider looks through it in first person.
             if (!lookingOutFromInside(car))
-                LocalTriangleMeshLayer.renderStandaloneTranslucent(poses, buffers, GLASS, TEXTURE, light, OverlayTexture.NO_OVERLAY, GLASS_ALPHA);
+                LocalTriangleMeshLayer.renderStandaloneTranslucent(poses, buffers, GlassType.GLASS, GLASS, light, OverlayTexture.NO_OVERLAY, GLASS_ALPHA);
             poses.popPose();
             float left = 1.5F * Mth.lerp(partial, (float) leftWheelO.invoke(car), (float) leftWheel.invoke(car));
             float right = 1.5F * Mth.lerp(partial, (float) rightWheelO.invoke(car), (float) rightWheel.invoke(car));
@@ -103,6 +103,28 @@ public final class MisatoCarRendererR66 extends EntityRenderer<Entity>
             ProjectSeele.LOGGER.error("Misato's car: Superb Warfare's vehicle state could not be read", error);
         }
         super.render(car, entityYaw, partial, poses, buffers, light);
+    }
+
+    /**
+     * Owner 12-10: through the windows the driver was not there. The glass wrote depth, so whenever it reached the screen
+     * before the driver (draw order differs between worlds and under the shader pack's buffering) it hid him. The glass
+     * now only tints: entity translucent without depth writes.
+     */
+    private static final class GlassType extends net.minecraft.client.renderer.RenderType
+    {
+        static final net.minecraft.client.renderer.RenderType GLASS = create("entity_translucent",
+                com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 256, true, true,
+                CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
+                        .setTextureState(new TextureStateShard(TEXTURE, false, false))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY).setCullState(NO_CULL)
+                        .setLightmapState(LIGHTMAP).setOverlayState(OVERLAY)
+                        .setWriteMaskState(COLOR_WRITE).createCompositeState(true));
+
+        private GlassType()
+        {
+            super("projectseele_alpine_glass", com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY,
+                    com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 256, true, true, () -> {}, () -> {});
+        }
     }
 
     /** The wheel mesh is the left front wheel; a right wheel is the same wheel turned round its hub. */

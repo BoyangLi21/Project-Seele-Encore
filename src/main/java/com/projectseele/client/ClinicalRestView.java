@@ -16,6 +16,49 @@ import net.minecraftforge.fml.common.Mod;
 public final class ClinicalRestView {
     private ClinicalRestView() {}
 
+    /*
+     * Owner 12-10: lying on the ward bed the head sank into the pillow. Two causes, measured against ward_room_art.py's bed
+     * (blanket top 0.719, pillow 0.770-0.796 over the head): HumanoidModel turns the head by the look pitch as if the body
+     * stood, so the -67.5 degree pillow look tipped the head 67.5 degrees back into pillow and mattress; and the body's
+     * centre line lay on the rest entity, 0.759, which put the jacket's back at 0.627 and the hair at 0.495. Now the body
+     * is drawn 0.092 higher (back on the blanket), the head lies face up in line with the body (turning only sideways) and
+     * sits 3.25 px forward of the neck, as a pillow props it: the hair at 0.78. The first-person eye stays where it was.
+     */
+    public static final float LIFT = 0.092F;
+    private static final float HEAD_RAISE = 3.25F;
+    private static final float HEAD_TURN = 30 * net.minecraft.util.Mth.DEG_TO_RAD;
+
+    private static boolean lying(net.minecraft.world.entity.LivingEntity patient) {
+        return patient.getVehicle() instanceof ClinicalRestEntity && patient.hasPose(net.minecraft.world.entity.Pose.SLEEPING);
+    }
+
+    /** Called just before LivingEntityRenderer.setupRotations. */
+    public static void lift(net.minecraft.world.entity.LivingEntity patient, com.mojang.blaze3d.vertex.PoseStack pose) {
+        if (lying(patient)) pose.translate(0, LIFT, 0);
+    }
+
+    /**
+     * After PlayerModel.setupAnim, for every player drawn. The model is shared, so a head moved for a patient is put back
+     * for the next player. Returns whether the player lies on a ward bed.
+     */
+    public static boolean head(net.minecraft.client.model.PlayerModel<?> model, net.minecraft.world.entity.LivingEntity patient) {
+        if (!lying(patient)) {
+            if (model.head.z == -HEAD_RAISE) {
+                model.head.z = 0;
+                model.hat.copyFrom(model.head);
+            }
+            return false;
+        }
+        var foot = ((ClinicalRestEntity) patient.getVehicle()).headward().getOpposite();
+        float turn = net.minecraft.util.Mth.wrapDegrees(patient.getViewYRot(Minecraft.getInstance().getFrameTime()) - foot.toYRot());
+        model.head.xRot = 0;
+        model.head.yRot = net.minecraft.util.Mth.clamp(turn * net.minecraft.util.Mth.DEG_TO_RAD, -HEAD_TURN, HEAD_TURN);
+        model.head.zRot = 0;
+        model.head.z = -HEAD_RAISE;
+        model.hat.copyFrom(model.head);
+        return true;
+    }
+
     private static boolean atPillow() {
         var client = Minecraft.getInstance();
         return client.options.getCameraType().isFirstPerson() && client.getCameraEntity() == client.player

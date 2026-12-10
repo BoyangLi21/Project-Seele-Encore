@@ -21,6 +21,8 @@ public abstract class PlayerModelGendoPoseMixin
             float limbSwing, float limbSwingAmount, float ageInTicks,
             float netHeadYaw, float headPitch, CallbackInfo callback)
     {
+        if (com.projectseele.client.ClinicalRestView.head((PlayerModel<?>)(Object)this, entity))
+            return;
         if (com.projectseele.client.AlpineRiderPoseR66.riding(entity))
         {
             com.projectseele.client.AlpineRiderPoseR66.limbs((PlayerModel<?>)(Object)this);
