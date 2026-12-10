@@ -31,6 +31,15 @@ public final class AlpineRiderPoseR66
     private static final float DROP = Float.parseFloat(System.getProperty("projectseele.alpineDrop", "0.12"));
     private static final float SCALE = Float.parseFloat(System.getProperty("projectseele.alpineScale", "0.95"));
     /**
+     * Owner 12-10 (third report): from outside the driver sat in the back, seen through the quarter window behind the B
+     * pillar. Superb Warfare's seat point (0.20 behind the car origin) lies at the foot of the backrest, and the 40 degree
+     * recline about the hip carried the head another 0.43 back, to 0.63 behind the origin, between the front and rear seats.
+     * The picture now moves 0.55 forward: the hip sits on the cushion 0.35 ahead of the origin, the head (0.08 behind) is in
+     * the door window in front of the headrest, the hands reach the wheel (0.43-0.57 ahead). The first-person eye stays on
+     * the seat point. -Dprojectseele.alpineForward overrides it for the rig.
+     */
+    private static final float FORWARD = Float.parseFloat(System.getProperty("projectseele.alpineForward", "0.55"));
+    /**
      * First-person eye drop while driving. At the seated eye height the windscreen header sat level with the eye, so the
      * roof hid everything above the horizon (the far view, the GeoFront); 0.12 lower the opening is about -10 to +23
      * degrees. -Dprojectseele.alpineEyeDrop overrides it for the test rig.
@@ -51,7 +60,7 @@ public final class AlpineRiderPoseR66
     public static void lean(LivingEntity rider, PoseStack pose)
     {
         if (!riding(rider)) return;
-        pose.translate(0, -DROP, 0);
+        pose.translate(0, -DROP, -FORWARD);
         pose.scale(SCALE, SCALE, SCALE);
         pose.translate(0, HIP, 0);
         pose.mulPose(Axis.XP.rotation(LEAN));
@@ -63,8 +72,12 @@ public final class AlpineRiderPoseR66
             double feet = rider.getY() - car.getY() - DROP;
             // Head top with the head held upright: hip, trunk to the neck, then the 8 px head and its 0.5 px hat (x 0.9375/16).
             double head = feet + SCALE * (HIP + HIP * Math.cos(LEAN) + 0.4980);
-            ProjectSeele.LOGGER.info("ALPINE_POSE rider {} feet-car {} drawn feet {} head top {} lean {} scale {} car xRot {}",
-                    rider.getName().getString(), String.format("%.3f", rider.getY() - car.getY()), String.format("%.3f", feet),
+            // Seat point along the car's heading (+ ahead of the car origin) and to its left.
+            double yaw = car.getYRot() * Mth.DEG_TO_RAD, dx = rider.getX() - car.getX(), dz = rider.getZ() - car.getZ();
+            double ahead = -Math.sin(yaw) * dx + Math.cos(yaw) * dz, left = Math.cos(yaw) * dx + Math.sin(yaw) * dz;
+            ProjectSeele.LOGGER.info("ALPINE_POSE rider {} feet-car {} seat ahead {} left {} drawn feet {} hip ahead {} head top {} lean {} scale {} car xRot {}",
+                    rider.getName().getString(), String.format("%.3f", rider.getY() - car.getY()), String.format("%.3f", ahead),
+                    String.format("%.3f", left), String.format("%.3f", feet), String.format("%.3f", ahead + FORWARD),
                     String.format("%.3f", head), LEAN_DEG, SCALE, String.format("%.2f", car.getXRot()));
         }
     }

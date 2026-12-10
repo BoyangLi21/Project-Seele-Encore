@@ -25,7 +25,15 @@ public final class ClinicalRestView {
      * sits 3.25 px forward of the neck, as a pillow props it: the hair at 0.78. The first-person eye stays where it was.
      */
     public static final float LIFT = 0.092F;
-    private static final float HEAD_RAISE = 3.25F;
+    /*
+     * Owner 12-10 (second report): the head pressed against the headboard. Minecraft lays a sleeper with the feet 1.52 from
+     * the rest entity toward the foot, so the 1.875 long body reached 0.005 past the head block's edge (the hat 0.034) and
+     * into the headboard panel (its face 0.06 in from the edge). The body now lies 0.14 further toward the foot: hat 0.106 in,
+     * a 0.045 gap to the panel, the head centred on the pillow (0.09-0.50), the soles 0.05 short of the footboard rail. The
+     * head also sinks a little into the pillow: raised 2.5 px instead of 3.25, hair at 0.734 in a pillow 0.68-0.80.
+     */
+    private static final float FOOTWARD = 0.14F;
+    private static final float HEAD_RAISE = 2.5F;
     private static final float HEAD_TURN = 30 * net.minecraft.util.Mth.DEG_TO_RAD;
 
     private static boolean lying(net.minecraft.world.entity.LivingEntity patient) {
@@ -34,7 +42,9 @@ public final class ClinicalRestView {
 
     /** Called just before LivingEntityRenderer.setupRotations. */
     public static void lift(net.minecraft.world.entity.LivingEntity patient, com.mojang.blaze3d.vertex.PoseStack pose) {
-        if (lying(patient)) pose.translate(0, LIFT, 0);
+        if (!lying(patient)) return;
+        var foot = ((ClinicalRestEntity) patient.getVehicle()).headward().getOpposite();
+        pose.translate(foot.getStepX() * FOOTWARD, LIFT, foot.getStepZ() * FOOTWARD);
     }
 
     /**
