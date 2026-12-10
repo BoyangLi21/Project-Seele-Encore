@@ -6,6 +6,7 @@
   "refmap": "projectseele.refmap.json",
   "minVersion": "0.8",
   "mixins": [
+    "ClinicalRestOrientationMixin",
     "SynchedEntityDataReadMixin",
     "EntityFluidScanMixin",
     "WalkNodeEvaluatorBlockCacheMixin",
@@ -90,6 +91,7 @@
     "client.LclWaterResourceReloadR47Mixin",
     "client.MeshBinaryResourceMixin",
     "client.CameraMixin",
+    "client.ClinicalRestCameraMixin",
     "client.AbstractClientPlayerSkinMixin",
     "client.MinecraftRenderTargetMixin",
     "client.TimerPrecisionMixin",

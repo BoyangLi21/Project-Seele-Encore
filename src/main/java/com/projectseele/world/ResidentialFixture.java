@@ -32,7 +32,7 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
         WASHSTAND, TUB, WC, DESK, WARDROBE, FUTON_HEAD, FUTON_FOOT, CARTONS, CLUTTER, SHOES,
         WARD_BEDRAIL, WARD_STOOL, WARD_LAMP, WARD_OUTLETS, GLASSES, MEDICINE, REI_CHAIR, CURTAIN,
         REI_RAIL, BED_LAMP, BANDAGES, HANGER, TERRACE_EDGE, REI_PILLOW, REI_DUVET, WARD_PILLOW, WARD_DUVET,
-        KITCHEN_TILES, HOOD, FLOOR_CUSHIONS, CLOSET_RAIL, VANITY, VANITY_CHAIR, FLAT_LAMP, WARD_SERVICE, VISITOR_SEAT, UTENSILS, DINING_VINYL, LOUNGE_CARPET, SLAB_FLOOR, WARD_LINING, DRESSER, LAB_BANDAGES;
+        KITCHEN_TILES, HOOD, FLOOR_CUSHIONS, CLOSET_RAIL, VANITY, VANITY_CHAIR, FLAT_LAMP, WARD_SERVICE, VISITOR_SEAT, UTENSILS, DINING_VINYL, LOUNGE_CARPET, SLAB_FLOOR, WARD_LINING, DRESSER, LAB_BANDAGES, WARD_CORNER, WARD_DIFFUSER, WARD_LIGHT_WALL, WARD_COVE, WARD_PANEL, WARD_PANEL_SEAM, WARD_PANEL_CROSS, WARD_LOCKER, WARD_JUG_TABLE;
         public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
     }
 
@@ -60,7 +60,12 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
             case BALCONY -> box(0,0,3.6,16,12.6,8.4);
             case SLIDER -> Shapes.or(box(0,0,6,1.2,16,8), box(14.8,0,6,16,16,8), box(0,15,6,16,16,8));
             case PAPER_SCREEN -> box(0,0,6.4,16,16,8);
-            case WARD_LINING -> box(0,0,14,16,16,16);
+            case WARD_PANEL, WARD_PANEL_SEAM, WARD_PANEL_CROSS -> Shapes.block();
+            case WARD_DIFFUSER -> box(0,12,0,16,16,16);
+            case WARD_LOCKER -> box(1,0,3,15,29,15);
+            case WARD_JUG_TABLE -> box(2,0,2,14,12.5,14);
+            case WARD_LIGHT_WALL, WARD_COVE, WARD_LINING -> box(0,0,14,16,16,16);
+            case WARD_CORNER -> Shapes.or(box(0,0,14,16,16,16), box(14,0,0,16,16,14));
             case CURTAIN -> box(0,0,9.4,16,16,12);
             case BED_LAMP, HANGER, REI_PILLOW -> box(4,11,4,13,16,14);
             case REI_DUVET, WARD_PILLOW, WARD_DUVET -> Shapes.empty();
@@ -92,6 +97,12 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
         VoxelShape shape=shapes[s.getValue(KIND).ordinal()][Direction.NORTH.get2DDataValue()];
         return shape==Shapes.block() ? Shapes.block() : Shapes.empty();
     }
+    public static boolean isChair(BlockState state) {
+        return state.getBlock() instanceof ResidentialFixture && switch (state.getValue(KIND)) {
+            case DINING_CHAIR, VANITY_CHAIR, REI_CHAIR, WARD_STOOL, VISITOR_SEAT -> true;
+            default -> false;
+        };
+    }
     @Override public InteractionResult use(BlockState s, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         Kind k=s.getValue(KIND);
         if (k==Kind.HOB || k==Kind.REI_HOB) {
@@ -101,8 +112,7 @@ public final class ResidentialFixture extends HorizontalDirectionalBlock {
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }
         }
-        if (k==Kind.DINING_CHAIR || k==Kind.WARD_STOOL || k==Kind.REI_CHAIR || k==Kind.VISITOR_SEAT || k==Kind.VANITY_CHAIR)
-            return NervOfficeChairBlock.sit(level,pos,player,s.getValue(FACING),-.15);
+        if (isChair(s)) return NervOfficeChairBlock.sit(level, pos, player, s.getValue(FACING), 0.035);
         return InteractionResult.PASS;
     }
 }

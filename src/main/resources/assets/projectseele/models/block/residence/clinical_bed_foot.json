@@ -5,6 +5,6 @@
   "shade_quads": true,
   "flip_v": false,
   "textures": {
-    "particle": "projectseele:block/residence_atlas"
+    "particle": "projectseele:block/ward102_materials"
   }
 }

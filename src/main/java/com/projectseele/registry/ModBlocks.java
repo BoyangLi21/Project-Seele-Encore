@@ -222,11 +222,22 @@ public final class ModBlocks
                             // bay and stalled the render thread; the cages have floodlights.
                             .noLootTable()));
 
+    public static final RegistryObject<Block> C17_ENTRY_DOOR = BLOCKS.register("c17_entry_door",
+            () -> new com.projectseele.world.CityPersonnelDoorR44(BlockBehaviour.Properties.copy(Blocks.BIRCH_DOOR).noOcclusion()));
+    public static final RegistryObject<Block> C17_GLASS_DOOR = BLOCKS.register("c17_glass_door",
+            () -> new com.projectseele.world.CityPersonnelDoorR44(BlockBehaviour.Properties.copy(Blocks.GLASS).noOcclusion()));
+    public static final RegistryObject<Block> COMFORT17_STRUCTURE = BLOCKS.register("comfort17_structure",
+            () -> new com.projectseele.world.Comfort17StructureBlock(BlockBehaviour.Properties.copy(Blocks.SMOOTH_QUARTZ)
+                    .dynamicShape().noOcclusion().noLootTable()));
+
     public static final RegistryObject<Block> RESIDENTIAL_FIXTURE = BLOCKS.register("residential_fixture",
             () -> new com.projectseele.world.ResidentialFixture(BlockBehaviour.Properties.copy(Blocks.WHITE_CONCRETE)
-                    .dynamicShape().lightLevel(s -> s.getValue(com.projectseele.world.ResidentialFixture.KIND)
-                            == com.projectseele.world.ResidentialFixture.Kind.WARD_LAMP ? 13 :
-                            s.getValue(com.projectseele.world.ResidentialFixture.KIND) == com.projectseele.world.ResidentialFixture.Kind.FLAT_LAMP ? 11 : 0)));
+                    .dynamicShape().lightLevel(s -> switch (s.getValue(com.projectseele.world.ResidentialFixture.KIND)) {
+                        case WARD_LAMP -> 13;
+                        case FLAT_LAMP, WARD_DIFFUSER -> 11;
+                        case WARD_LIGHT_WALL -> 7;
+                        default -> 0;
+                    })));
 
     public static final RegistryObject<Block> RESIDENTIAL_FUTON = BLOCKS.register("residential_futon",
             () -> new com.projectseele.world.ResidentialFuton(BlockBehaviour.Properties.copy(Blocks.WHITE_BED), 2.5, 0.5, 15.5, 16));

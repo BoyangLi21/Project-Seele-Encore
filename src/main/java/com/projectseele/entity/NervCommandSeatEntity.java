@@ -20,7 +20,7 @@ import net.minecraftforge.network.NetworkHooks;
  * separate means art revisions can change the chair silhouette without
  * turning the command room into a collection of movable vehicles.</p>
  */
-public final class NervCommandSeatEntity extends Entity
+public class NervCommandSeatEntity extends Entity
 {
     public NervCommandSeatEntity(
             EntityType<? extends NervCommandSeatEntity> type, Level level)
@@ -61,10 +61,15 @@ public final class NervCommandSeatEntity extends Entity
         {
             var pos=net.minecraft.core.BlockPos.of(this.getPersistentData().getLong("OfficeChair"));
             var chair=this.level().getBlockState(pos);
-            // R66: the command bridge's low seats (DeckFittingsR66.Seat) seat a player the way an office chair does.
-            boolean valid=chair.getBlock() instanceof com.projectseele.world.NervOfficeChairBlock||chair.getBlock() instanceof com.projectseele.world.DeckFittingsR66.Seat
-                    ||chair.getBlock() instanceof com.projectseele.world.PeriodFixtureBlock&&chair.getValue(com.projectseele.world.PeriodFixtureBlock.KIND)==com.projectseele.world.PeriodFixtureBlock.Kind.CAFE_STOOL;
-            if(!this.isVehicle()||!valid)this.discard();
+            boolean valid = chair.getBlock() instanceof com.projectseele.world.NervOfficeChairBlock
+                    || chair.getBlock() instanceof com.projectseele.world.DeckFittingsR66.Seat
+                    || com.projectseele.world.ResidentialFixture.isChair(chair)
+                    || (chair.getBlock() instanceof com.projectseele.world.PeriodFixtureBlock
+                    && chair.getValue(com.projectseele.world.PeriodFixtureBlock.KIND) == com.projectseele.world.PeriodFixtureBlock.Kind.CAFE_STOOL);
+            if (!isVehicle() || !valid) {
+                ejectPassengers();
+                discard();
+            }
         }
     }
 
@@ -97,17 +102,33 @@ public final class NervCommandSeatEntity extends Entity
         if(this.getTags().contains("seele_office_seat"))
         {
             var p=net.minecraft.core.BlockPos.of(this.getPersistentData().getLong("OfficeChair"));
-            for(int turn:new int[]{0,90,-90,180})
-            {
-                Vec3 candidate=Vec3.atBottomCenterOf(p).add(Vec3.directionFromRotation(0,this.getYRot()+turn).scale(1.35));
-                if(this.level().noCollision(passenger,passenger.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(candidate))
-                        &&!this.level().getBlockState(net.minecraft.core.BlockPos.containing(candidate.add(0,-.1,0))).getCollisionShape(this.level(),net.minecraft.core.BlockPos.containing(candidate.add(0,-.1,0))).isEmpty())return candidate;
+            var facing = net.minecraft.core.Direction.fromYRot(getYRot());
+            var side = facing.getClockWise();
+            var sideSteps = new int[][]{{1,0},{0,1},{0,-1},{-1,0},{1,1},{1,-1},{-1,1},{-1,-1}};
+            Vec3 raised = null;
+            for (var step : sideSteps) {
+                var cell = p.relative(facing,step[0]).relative(side,step[1]);
+                var spot = supportedStand(passenger, cell, p.getY());
+                if (spot == null) continue;
+                if (spot.y <= p.getY()+0.20) return spot;
+                if (raised == null || spot.y < raised.y) raised = spot;
             }
-            return Vec3.atBottomCenterOf(p).add(0,1.25,0);
+            if (raised != null) return raised;
+            var aboveSeat = supportedStand(passenger, p, p.getY());
+            if (aboveSeat != null) return aboveSeat;
+            return Vec3.atBottomCenterOf(p).add(0, 1.20, 0);
         }
         // Every authored chair faces north. Two blocks south clears its
         // physical backrest before placing the player on the supported aisle.
         return this.position().add(0.0D, 0.08D, 2.25D);
+    }
+
+    private Vec3 supportedStand(LivingEntity rider, net.minecraft.core.BlockPos cell, int floorY) {
+        var feet = net.minecraft.world.entity.vehicle.DismountHelper.findSafeDismountLocation(
+                rider.getType(), level(), cell, false);
+        if (feet == null || feet.y < floorY - 0.01 || feet.y > floorY + 1.20) return null;
+        var body = rider.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(feet);
+        return level().noCollision(rider, body) ? feet : null;
     }
 
     @Override

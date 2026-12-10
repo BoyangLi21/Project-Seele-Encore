@@ -1295,6 +1295,150 @@
     "facing=west,kind=lab_bandages": {
       "model": "projectseele:block/residence/lab_bandages",
       "y": 270
+    },
+    "facing=north,kind=ward_corner": {
+      "model": "projectseele:block/residence/ward_corner",
+      "y": 0
+    },
+    "facing=east,kind=ward_corner": {
+      "model": "projectseele:block/residence/ward_corner",
+      "y": 90
+    },
+    "facing=south,kind=ward_corner": {
+      "model": "projectseele:block/residence/ward_corner",
+      "y": 180
+    },
+    "facing=west,kind=ward_corner": {
+      "model": "projectseele:block/residence/ward_corner",
+      "y": 270
+    },
+    "facing=north,kind=ward_diffuser": {
+      "model": "projectseele:block/residence/ward_diffuser",
+      "y": 0
+    },
+    "facing=east,kind=ward_diffuser": {
+      "model": "projectseele:block/residence/ward_diffuser",
+      "y": 90
+    },
+    "facing=south,kind=ward_diffuser": {
+      "model": "projectseele:block/residence/ward_diffuser",
+      "y": 180
+    },
+    "facing=west,kind=ward_diffuser": {
+      "model": "projectseele:block/residence/ward_diffuser",
+      "y": 270
+    },
+    "facing=north,kind=ward_light_wall": {
+      "model": "projectseele:block/residence/ward_light_wall",
+      "y": 0
+    },
+    "facing=east,kind=ward_light_wall": {
+      "model": "projectseele:block/residence/ward_light_wall",
+      "y": 90
+    },
+    "facing=south,kind=ward_light_wall": {
+      "model": "projectseele:block/residence/ward_light_wall",
+      "y": 180
+    },
+    "facing=west,kind=ward_light_wall": {
+      "model": "projectseele:block/residence/ward_light_wall",
+      "y": 270
+    },
+    "facing=north,kind=ward_cove": {
+      "model": "projectseele:block/residence/ward_cove",
+      "y": 0
+    },
+    "facing=east,kind=ward_cove": {
+      "model": "projectseele:block/residence/ward_cove",
+      "y": 90
+    },
+    "facing=south,kind=ward_cove": {
+      "model": "projectseele:block/residence/ward_cove",
+      "y": 180
+    },
+    "facing=west,kind=ward_cove": {
+      "model": "projectseele:block/residence/ward_cove",
+      "y": 270
+    },
+    "facing=north,kind=ward_panel": {
+      "model": "projectseele:block/residence/ward_panel",
+      "y": 0
+    },
+    "facing=east,kind=ward_panel": {
+      "model": "projectseele:block/residence/ward_panel",
+      "y": 90
+    },
+    "facing=south,kind=ward_panel": {
+      "model": "projectseele:block/residence/ward_panel",
+      "y": 180
+    },
+    "facing=west,kind=ward_panel": {
+      "model": "projectseele:block/residence/ward_panel",
+      "y": 270
+    },
+    "facing=north,kind=ward_panel_seam": {
+      "model": "projectseele:block/residence/ward_panel_seam",
+      "y": 0
+    },
+    "facing=east,kind=ward_panel_seam": {
+      "model": "projectseele:block/residence/ward_panel_seam",
+      "y": 90
+    },
+    "facing=south,kind=ward_panel_seam": {
+      "model": "projectseele:block/residence/ward_panel_seam",
+      "y": 180
+    },
+    "facing=west,kind=ward_panel_seam": {
+      "model": "projectseele:block/residence/ward_panel_seam",
+      "y": 270
+    },
+    "facing=north,kind=ward_panel_cross": {
+      "model": "projectseele:block/residence/ward_panel_cross",
+      "y": 0
+    },
+    "facing=east,kind=ward_panel_cross": {
+      "model": "projectseele:block/residence/ward_panel_cross",
+      "y": 90
+    },
+    "facing=south,kind=ward_panel_cross": {
+      "model": "projectseele:block/residence/ward_panel_cross",
+      "y": 180
+    },
+    "facing=west,kind=ward_panel_cross": {
+      "model": "projectseele:block/residence/ward_panel_cross",
+      "y": 270
+    },
+    "facing=north,kind=ward_locker": {
+      "model": "projectseele:block/residence/ward_locker",
+      "y": 0
+    },
+    "facing=east,kind=ward_locker": {
+      "model": "projectseele:block/residence/ward_locker",
+      "y": 90
+    },
+    "facing=south,kind=ward_locker": {
+      "model": "projectseele:block/residence/ward_locker",
+      "y": 180
+    },
+    "facing=west,kind=ward_locker": {
+      "model": "projectseele:block/residence/ward_locker",
+      "y": 270
+    },
+    "facing=north,kind=ward_jug_table": {
+      "model": "projectseele:block/residence/ward_jug_table",
+      "y": 0
+    },
+    "facing=east,kind=ward_jug_table": {
+      "model": "projectseele:block/residence/ward_jug_table",
+      "y": 90
+    },
+    "facing=south,kind=ward_jug_table": {
+      "model": "projectseele:block/residence/ward_jug_table",
+      "y": 180
+    },
+    "facing=west,kind=ward_jug_table": {
+      "model": "projectseele:block/residence/ward_jug_table",
+      "y": 270
     }
   }
 }

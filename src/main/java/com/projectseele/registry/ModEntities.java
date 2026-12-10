@@ -132,6 +132,11 @@ public class ModEntities
                             .setShouldReceiveVelocityUpdates(false)
                             .build("nerv_lift_cabin"));
 
+    public static final RegistryObject<EntityType<com.projectseele.entity.ClinicalRestEntity>> CLINICAL_REST =
+            ENTITY_TYPES.register("clinical_rest", () -> EntityType.Builder.of(com.projectseele.entity.ClinicalRestEntity::new, MobCategory.MISC)
+                    .sized(0.32F, 0.20F).clientTrackingRange(12).updateInterval(20)
+                    .setShouldReceiveVelocityUpdates(false).build("clinical_rest"));
+
     public static final RegistryObject<EntityType<NervCommandSeatEntity>>
             NERV_COMMAND_SEAT = ENTITY_TYPES.register(
                     "nerv_command_seat",

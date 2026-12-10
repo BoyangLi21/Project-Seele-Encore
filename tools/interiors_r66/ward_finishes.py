@@ -18,6 +18,18 @@ def export(assets):
         Image.fromarray(np.uint8(np.clip(values,0,255))).save(out/(key+'.png'),optimize=True)
         texture='projectseele:block/'+key
         (models/(kind+'.json')).write_text(json.dumps({'parent':'minecraft:block/cube_all','textures':{'all':texture}},indent=2)+'\n','ascii')
+    # Use the same white plaster on thin partitions as on the room walls.
+    faces={key:{"texture":"#wall"} for key in ("down","up","north","south","west","east")}
+    for kind,parts in (("ward_lining",[([0,0,14],[16,16,16])]),
+                       ("ward_corner",[([0,0,14],[16,16,16]),([14,0,0],[16,16,14])])):
+        desc={"textures":{"particle":"#wall","wall":"projectseele:block/residence_ward_wall"},
+              "elements":[{"from":a,"to":b,"faces":faces} for a,b in parts]}
+        (models/(kind+".json")).write_text(json.dumps(desc,indent=2)+"\n","ascii")
+    fixture_states=assets/'blockstates/residential_fixture.json'
+    definitions=json.loads(fixture_states.read_text('utf8'))
+    for i,face in enumerate(('north','east','south','west')):
+        definitions['variants'][f'facing={face},kind=ward_corner']={'model':'projectseele:block/residence/ward_corner','y':i*90}
+    fixture_states.write_text(json.dumps(definitions,indent=2)+'\n','ascii')
     # Saves containing an earlier ward finish receive the same white plaster.
     for kind in ('ward_diag0','ward_diag1','ward_diag2','ward_shade','ward_sun'):
         (models/(kind+'.json')).write_text(json.dumps({'parent':'projectseele:block/residence/ward_wall'},indent=2)+'\n','ascii')
