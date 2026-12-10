@@ -54,7 +54,7 @@ public final class SeeleNetwork
     // has no entity data slot for.
     // 108 adds the Comfort 17 / ward furnishing blocks and fixture kinds (residential_fixture, steel_cot, lab_cot, ...):
     // a 107 peer computes different block state ids, so every later block would show up as something else.
-    private static final String PROTOCOL_VERSION = "109";
+    private static final String PROTOCOL_VERSION = "110";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ProjectSeele.MODID, "main"),
@@ -256,6 +256,9 @@ public final class SeeleNetwork
         CHANNEL.messageBuilder(ClientboundMagiR66.class,id++,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ClientboundMagiR66::encode).decoder(ClientboundMagiR66::new)
                 .consumerMainThread(ClientboundMagiR66::handle).add();
+        CHANNEL.messageBuilder(ServerboundLiftFloorSelectR66.class,id++,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ServerboundLiftFloorSelectR66::encode).decoder(ServerboundLiftFloorSelectR66::new)
+                .consumerMainThread(ServerboundLiftFloorSelectR66::handle).add();
         com.projectseele.world.DeadSeaReadingR45.installBridge((player,challenge)->CHANNEL.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),new ClientboundDeadSeaReadChallengeR45(
                         challenge.nonce(),challenge.revision(),challenge.pages())));
