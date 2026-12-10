@@ -1,6 +1,6 @@
 """Render the exterior approval model outside Minecraft.
 
-blender -b -P preview_comfort17.py -- <output-dir> [--draft] [--views front,court,night,gallery,door,from_home,home,rear,entrance,profile,north]
+blender -b -P preview_comfort17.py -- <output-dir> [--draft] [--views front,court,night,gallery,door,from_home,bath,from_kitchen,home,rear,entrance,profile,north]
 """
 
 import argparse
@@ -12,7 +12,23 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from comfort17_layout import CORNER_DOOR, DOOR_X, HEIGHTS, MISATO_FLOOR, TOP_FLOOR, SPANS, floor_z
+from comfort17_layout import (
+    COURT_X,
+    COURT_N,
+    DOOR_N,
+    SIDE_AXIS,
+    LONG_GALLERY_Y,
+    EAST,
+    BATH_WALL,
+    BATH_SLIDE,
+    HEIGHTS,
+    MISATO_FLOOR,
+    TOP_FLOOR,
+    SPANS,
+    floor_z,
+    glazing_line,
+    mirror,
+)
 from comfort17_mesh import (
     Geometry,
     finishes,
@@ -132,11 +148,22 @@ def set_time(scene, night):
     sun.color = (0.60, 0.75, 1) if night else (1, 0.90, 0.81)
     for mat, power in [
         ("marker", 5.5 if night else 0.24),
-        ("fluorescent", 5.2 if night else 1.2),
         ("entry light", 6.0 if night else 1.8),
     ]:
         shader = bpy.data.materials[mat].node_tree.nodes.get("Principled BSDF")
         shader.inputs["Emission Strength"].default_value = power
+    for lamp in bpy.data.lights:
+        if lamp.name.startswith("East gallery tube"):
+            lamp.energy = 27 if night else 38
+            lamp.color = (0.12, 0.68, 0.98) if night else (0.79, 0.91, 1)
+        elif lamp.name.startswith("Eleventh-floor soffit light"):
+            lamp.energy = 12 if night else 46
+            lamp.color = (0.20, 0.63, 0.86) if night else (0.80, 0.92, 1)
+        elif lamp.name.startswith("Lift landing"):
+            lamp.color = (0.19, 0.54, 0.81) if night else (0.61, 0.76, 0.88)
+    tube = bpy.data.materials["fluorescent"].node_tree.nodes.get("Principled BSDF")
+    tube.inputs["Emission Color"].default_value = (0.18, 0.66, 1, 1) if night else (0.91, 0.94, 0.86, 1)
+    tube.inputs["Emission Strength"].default_value = 2.7 if night else 1.2
     for mat in ("curtain", "curtain shade"):
         shader = bpy.data.materials[mat].node_tree.nodes.get("Principled BSDF")
         shader.inputs["Emission Strength"].default_value = 0.024 if night else 0.12
@@ -144,17 +171,24 @@ def set_time(scene, night):
 
 def key_entry_pose(scene, lamp):
     leaf = bpy.data.objects["Katsuragi | hinged entry leaf"]
-    pivot = Vector((DOOR_X + 0.035, CORNER_DOOR - 0.563, floor_z(MISATO_FLOOR)))
+    pivot = Vector((SIDE_AXIS - 0.579, DOOR_N + 0.059, floor_z(MISATO_FLOOR)))
+    bath = bpy.data.objects["Katsuragi | bath sliding door"]
     leaf.data.transform(Matrix.Translation(-pivot))
     leaf.location = pivot
-    for frame, angle, power, label in ((1, 0, 0, "11-A-2 closed"), (25, -84, 240, "11-A-2 open")):
+    for frame, angle, power, travel, label in (
+        (1, 0, 0, 0, "Doors closed"),
+        (25, 86, 455, 0, "11-A-2 front door open"),
+        (50, 0, 0, BATH_SLIDE, "Bath opens into the dining kitchen"),
+    ):
+        bath.location.x = -travel
+        bath.keyframe_insert(data_path="location", index=0, frame=frame)
         leaf.rotation_euler.z = math.radians(angle)
         leaf.keyframe_insert(data_path="rotation_euler", index=2, frame=frame)
         lamp.data.energy = power
         lamp.data.keyframe_insert(data_path="energy", frame=frame)
         scene.timeline_markers.new(label, frame=frame)
     scene.frame_start = 1
-    scene.frame_end = 25
+    scene.frame_end = 50
     scene.frame_set(1)
 
 
@@ -163,7 +197,9 @@ def main():
     parser.add_argument("destination", type=Path)
     parser.add_argument("--draft", action="store_true")
     parser.add_argument(
-        "--views", default="front,court,night,gallery,door,from_home,home,rear,entrance,profile,north"
+        "--views",
+        help="Comma-separated camera names. An empty value exports only the model.",
+        default="front,court,night,gallery,door,from_home,bath,from_kitchen,home,rear,entrance,profile,north",
     )
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     out = args.destination.resolve()
@@ -195,15 +231,31 @@ def main():
     fixture("Entrance downlight", (1, -0.3, 2.84), 90, (1, 0.85, 0.68), 2.6)
     fixture("Public foyer light", (1, -6.0, 3.70), 310, (1, 0.87, 0.72), 5.0)
     entry_z = floor_z(MISATO_FLOOR)
-    for y in (CORNER_DOOR, -36 - CORNER_DOOR):
+    for y in (LONG_GALLERY_Y, mirror(LONG_GALLERY_Y)):
         for x in (-11.6, -5.8, 0, 5.8, 11.6):
             fixture("Eleventh-floor soffit light", (x, y, entry_z + 3.015), 46, (0.80, 0.92, 1), 1.25)
     entry_lamp = fixture(
         "Katsuragi entry interior",
-        (16.48, CORNER_DOOR - 0.12, entry_z + 3.55),
+        (SIDE_AXIS - 0.06, DOOR_N + 0.70, entry_z + 3.35),
         240,
         (1, 0.85, 0.67),
         1.6,
+    )
+    for y in (-16.72, DOOR_N - 1.28, mirror(-16.72), mirror(DOOR_N - 1.28)):
+        fixture("East gallery tube", (SIDE_AXIS, y, entry_z + 3.018), 38, (0.42, 0.76, 1), 1.30)
+    fixture("Lift landing", (17.59, -18, entry_z + 2.76), 20, (0.61, 0.76, 0.88), 0.75)
+    glass_y = glazing_line(MISATO_FLOOR)
+
+    def room(s, depth, eye_height):
+        return (EAST - s, glass_y - depth, entry_z + eye_height)
+
+    fixture("Dining fluorescent", room(3.24, 5.72, 3.50), 180, (1, 0.90, 0.75), 1.8)
+    fixture("Counter light", room(1.27, 5.45, 2.82), 68, (1, 0.92, 0.78), 1.6)
+    fixture("Bath ceiling light", room(4.02, 9.05, 2.60), 52, (0.89, 0.97, 1), 1.0)
+    entry_lamp.rotation_euler = (
+        (Vector((SIDE_AXIS + 0.25, DOOR_N + 1.32, entry_z + 1.02)) - entry_lamp.location)
+        .to_track_quat("-Z", "Y")
+        .to_euler()
     )
     key_entry_pose(scene, entry_lamp)
     cameras = {
@@ -213,18 +265,30 @@ def main():
         "court": make_camera("02 Through-roof courtyard overview", (44, 33, 114), (0, -18, 22.7), 37),
         "night": make_camera("03 Evening street elevation", (-32, 86, 13.4), (0, -7, 20.8), 43),
         "gallery": make_camera(
-            "04 Eleventh-floor internal gallery", (6.6, -12.75, 35.86), (12.38, -18.37, 35.60), 20
+            "04 Inside the widened court", (-1.8, -20.1, 38.22), (13.5, -13.17, 35.25), 26
         ),
         "door": make_camera(
-            "05 Corridor approaching the open front door",
-            (2.25, CORNER_DOOR + 0.09, entry_z + 1.56),
-            (DOOR_X, CORNER_DOOR, entry_z + 1.54),
-            28,
+            "05 Approach north along the east gallery",
+            (SIDE_AXIS - 0.16, mirror(DOOR_N) + 0.39, entry_z + 0.43),
+            (SIDE_AXIS, DOOR_N, entry_z + 3.63),
+            30,
         ),
         "from_home": make_camera(
-            "11 Looking out of the genkan along the whole gallery",
-            (DOOR_X + 0.92, CORNER_DOOR - 0.035, entry_z + 1.56),
-            (-DOOR_X, CORNER_DOOR + 0.012, entry_z + 1.49),
+            "11 From the open genkan looking south",
+            (SIDE_AXIS - 0.04, DOOR_N + 0.78, entry_z + 1.54),
+            (SIDE_AXIS + 0.02, mirror(DOOR_N), entry_z + 1.46),
+            24,
+        ),
+        "bath": make_camera(
+            "12 From the bathroom into the dining kitchen",
+            room(4.02, BATH_WALL + 0.63, 1.54),
+            room(2.50, 5.37, 1.22),
+            23,
+        ),
+        "from_kitchen": make_camera(
+            "13 From the dining kitchen into the bath",
+            room(2.08, 4.62, 1.56),
+            room(4.06, 8.71, 1.24),
             25,
         ),
         "home": make_camera(
@@ -244,13 +308,13 @@ def main():
     scene["Total dwellings"] = (TOP_FLOOR - 1) * 2 * len(SPANS)
     scene["Balconies"] = "Five per outer face over six equal modules: 1 + 1 + 2 + 1 + 1."
     scene["Courtyard"] = (
-        "Open to the sky down to the ground floor; 24.4 x 8.4 m. Both wings open to the same four-sided gallery."
+        f"Sky opening {2 * COURT_X:.1f} x {COURT_N - mirror(COURT_N):.1f} m down to the ground floor, with a continuous four-sided gallery."
     )
     scene["Apartment 11-A-2"] = (
-        "North wing, east corner, middle of three inclined levels. The entry is on the end wall, directly in line with the northern long gallery."
+        "North-east flat on the middle terrace. Approach the south-facing door up the east gallery, with the courtyard on your left. The corner and adjoining flats share one flush wall. The bath opens directly into the dining kitchen."
     )
     scene["Preview"] = (
-        "Approval model. Two eye-level corridor views show the hinged entry open. Street frontage is north. Public entrance at x=1."
+        "Approval model. Frame 1: doors closed. Frame 25: the entrance swings inward. Frame 50: the bathroom door slides open to the dining kitchen."
     )
     set_time(scene, False)
     scene.camera = cameras["front"]
@@ -266,17 +330,22 @@ def main():
                     space.overlay.show_overlays = False
                     space.shading.color_type = "MATERIAL"
         bpy.ops.wm.save_as_mainfile(filepath=str(out / "Comfort17.blend"), compress=True)
-    for name in args.views.split(","):
+    for name in filter(None, args.views.split(",")):
         scene.camera = cameras[name]
         drawing = name in ("profile", "north")
         for collection in ("Context", "Site"):
             bpy.data.collections[collection].hide_render = drawing
         set_time(scene, name in ("night", "door"))
-        scene.frame_set(25 if name in ("door", "from_home") else 1)
+        pose = 25 if name in ("door", "from_home") else 50 if name in ("bath", "from_kitchen") else 1
+        scene.frame_set(pose)
         scene.render.film_transparent = drawing
         scene.render.image_settings.color_mode = "RGBA" if drawing else "RGB"
         scene.render.resolution_x, scene.render.resolution_y = (
-            (1310, 1130) if name == "profile" else (1600, 1050)
+            (1310, 1130)
+            if name == "profile"
+            else (1440, 1080)
+            if name in ("door", "from_home")
+            else (1600, 1050)
         )
         scene.render.resolution_percentage = 47 if args.draft else 100
         scene.render.filepath = str(out / (name + ".png"))

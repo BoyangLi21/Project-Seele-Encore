@@ -13,11 +13,17 @@ from comfort17_layout import (
     COURT_X,
     DOOR_N,
     DOOR_X,
-    CORNER_DOOR,
-    INNER,
+    SIDE_AXIS,
+    LONG_GALLERY_Y,
+    PARTY_CORNER_X,
+    BATH_WALL,
+    BATH_WEST,
+    BATH_OPENING,
+    flat_outline,
     SPANS,
-    JOG_DEPTH,
-    LONG_DOORS,
+    SHINJI_BACK,
+    partition_jog,
+    ENTRY_CENTERS,
     MISATO_UNIT,
     MISATO_FLOOR,
     MISATO_WALLS,
@@ -90,16 +96,15 @@ def sheet(destination):
     k = MISATO_FLOOR
     e = front(k)
     face = glazing_line(k)
-    jog = max(face - JOG_DEPTH, DOOR_N + 0.85)
-    rear = MID + 1.105
+    jog = partition_jog(k)
     txt(58, 56, "Comfort 17", 42, INK, True)
     txt(334, 58, "十一层住宅平面", 32, INK)
     txt(60, 113, "12 层  /  首层公共门厅  /  2 至 12 层各 10 户  /  第 10、11、12 层前后退台", 20, GRAY)
     ln(58, 149, 1662, 149, "#bac1b5")
     txt(62, 191, "住宅、回廊与天井", 24, INK, True)
-    txt(62, 226, "前后各六个等宽开间，中间两开间连为一户。", 17, GRAY)
+    txt(62, 226, "天井向东、西各拓宽 2.2 格，虚线标出上一版的天井边界。", 17, GRAY)
     txt(1048, 191, "美里家  ·  11-A-2", 25, INK, True)
-    txt(1048, 226, "街面朝向 Tokyo-3，门口与北侧长廊在同一直线上。", 17, GRAY)
+    txt(1048, 226, "门墙与北侧回廊齐平，沿东廊向北进门。浴室开向餐厨。", 17, GRAY)
     ln(1012, 178, 1012, 945, "#cbd0c3")
 
     scale = 18.7
@@ -113,19 +118,8 @@ def sheet(destination):
         real = mirror if south else (lambda y: y)
         y = lambda v: Y(real(v))
         for i, (a, b) in enumerate(SPANS):
-            aa, bb = INNER[i : i + 2]
-            back = rear if i in (0, 4) else DOOR_N
             home = not south and i == MISATO_UNIT
-            shape = [
-                (a, face),
-                (b, face),
-                (b, jog),
-                (bb, jog),
-                (bb, back),
-                (aa, back),
-                (aa, jog),
-                (a, jog),
-            ]
+            shape = flat_outline(k, i)
             poly([(X(u), y(v)) for u, v in shape], BLUSH if home else FLOOR, INK, 1.5)
             rect(X(a), y(e), X(b), y(face), "#d9ac97" if home else TERRACE, INK, 1.45)
             ln(X(a + 0.63), y(face), X(b - 0.64), y(face), GLASS, 2.8)
@@ -135,27 +129,38 @@ def sheet(destination):
             if home:
                 txt(X(px), y(jog) - 4, "11-A-2", 13, SALMON, False, "mm")
             txt(X(px), y((e + face) * 0.5), "双开间长阳台" if i == 2 else "阳台", 13, GRAY, False, "mm")
-        for x in LONG_DOORS:
+        for x in ENTRY_CENTERS[1:-1]:
             ln(X(x - 0.59), y(DOOR_N), X(x + 0.59), y(DOOR_N), "#b59a75", 3)
             tip(X(x), y(DOOR_N), 0, 1 if south else -1, "#7a8578", 8)
         for sign in (-1, 1):
-            x = sign * DOOR_X
-            yy = y(CORNER_DOOR)
+            x = sign * SIDE_AXIS
             tone = SALMON if sign == 1 and not south else "#7a8578"
-            ln(X(x), y(CORNER_DOOR - 0.59), X(x), y(CORNER_DOOR + 0.59), tone, 3)
-            tip(X(x), yy, sign, 0, tone, 12)
+            ln(X(x - 0.58), y(DOOR_N), X(x + 0.58), y(DOOR_N), tone, 3)
+            tip(X(x), y(DOOR_N), 0, 1 if south else -1, tone, 14)
     rect(X(-COURT_X), Y(COURT_N), X(COURT_X), Y(mirror(COURT_N)), PAPER, INK, 2.1)
+    for old_edge in (-12.2, 12.2):
+        top = Y(COURT_N) + 3
+        while top < Y(mirror(COURT_N)) - 3:
+            ln(X(old_edge), top, X(old_edge), min(top + 5, Y(mirror(COURT_N)) - 3), "#b6b9ac", 1.1)
+            top += 11
     txt(X(0), Y(MID) - 15, "露天天井", 24, INK, True, "mm")
-    txt(X(0), Y(MID) + 20, "24.4 × 8.4 格    通至首层", 16, GRAY, False, "mm")
-    yy = Y(CORNER_DOOR)
-    for dash in range(0, 52, 2):
-        u = -12.2 + dash * 0.50
-        ln(X(u), yy, X(min(u + 0.59, DOOR_X - 0.10)), yy, "#b77a62", 1.3)
-    for u in (-7.4, 6.7, DOOR_X - 0.23):
-        tip(X(u), yy, 1, 0, SALMON, 14)
-    rect(X(0) - 60, yy - 11, X(0) + 60, yy + 11, STONE)
-    txt(X(0), yy, "长廊直通入户门", 14, SALMON, True, "mm")
-    txt(X(0), Y(mirror((DOOR_N + COURT_N) / 2)), "回廊", 15, GRAY, False, "mm")
+    txt(
+        X(0),
+        Y(MID) + 20,
+        f"{2 * COURT_X:.1f} × {COURT_N - mirror(COURT_N):.1f} 格　通至首层",
+        16,
+        GRAY,
+        False,
+        "mm",
+    )
+    plane_x = X(SIDE_AXIS)
+    for dot in range(9):
+        yy = Y(DOOR_N) - 3 + (dot + 1) * 15
+        ln(plane_x, yy, plane_x, yy + 8, "#b2735c", 1.7)
+    for yy in (Y(DOOR_N) + 10, Y(MID) + 4):
+        tip(plane_x, yy, 0, -1, SALMON, 15)
+    txt(X(0), Y(LONG_GALLERY_Y), "北侧回廊", 15, GRAY, False, "mm")
+    txt(X(0), Y(mirror(LONG_GALLERY_Y)), "南侧回廊", 15, GRAY, False, "mm")
     for a, b, label in ((-22.72, -17.98, "楼梯"), (18.10, 20.63, "电梯")):
         rect(X(a), Y(MID + 1.35), X(b), Y(MID - 1.35), "#c8d4cc", LINE, 1)
         txt(X((a + b) / 2), Y(MID), label, 13, GRAY, False, "mm")
@@ -166,15 +171,19 @@ def sheet(destination):
     tx = lambda s: 1510 - s * factor
     ty = lambda v: 408 + v * factor
     outer = -(e - 0.40 - face)
-    back = face - rear
-    corner = face - CORNER_DOOR
-    inner = EAST - DOOR_X
-    outline = [(0, 0), (8, 0), (8, face - jog), (inner, face - jog), (inner, back), (0, back)]
-    poly([(tx(s), ty(v)) for s, v in outline], FLOOR, INK, 2.5)
+    corner = face - DOOR_N
+    outline = flat_outline(k, MISATO_UNIT)
+    poly([(tx(EAST - x), ty(face - v)) for x, v in outline], FLOOR, INK, 2.5)
     rect(tx(0), ty(outer), tx(8), ty(0), TERRACE, INK, 2.3)
     rect(tx(0.10), ty(0.12), tx(2.58), ty(4.09), "#e0e4ce")
-    rect(tx(3.03), ty(8.29), tx(6.58), ty(11.75), WATER)
-    rect(tx(7.80), ty(corner - 0.70), tx(inner - 0.07), ty(corner + 0.93), "#e6decb")
+    rect(tx(2.78), ty(BATH_WALL + 0.07), tx(BATH_WEST - 0.06), ty(11.81), WATER)
+    rect(
+        tx(EAST - DOOR_X + 0.055),
+        ty(SHINJI_BACK + 0.072),
+        tx(EAST - PARTY_CORNER_X - 0.074),
+        ty(corner - 0.066),
+        "#e6decb",
+    )
     for name, s, v, a, b in MISATO_FITTINGS:
         fill = "#e2d8c3"
         stroke = "#b8a789"
@@ -185,8 +194,10 @@ def sheet(destination):
             fill = "#faf5e9"
             stroke = "#bcb7a7"
         rect(tx(s), ty(v), tx(a), ty(b), fill, stroke, 0.8)
-        if name in ("futon", "bed"):
+        if name == "futon":
             rect(tx(s + 0.12), ty(v + 0.13), tx(a - 0.12), ty(v + 0.50), "#fffaf3", stroke, 0.6)
+        elif name == "bed":
+            rect(tx(s + 0.10), ty(v + 0.12), tx(s + 0.47), ty(b - 0.12), "#fffaf3", stroke, 0.6)
         if name == "dining_table":
             for xx in (s + 0.42, a - 0.42):
                 for vv in (v - 0.25, b + 0.25):
@@ -202,6 +213,10 @@ def sheet(destination):
         for a, b in panels(lo, hi, openings):
             line_in_room(axis, at, a, b, INK, 1.9)
         for a, b in openings:
+            if axis == "d" and at == BATH_WALL and (a, b) == BATH_OPENING:
+                line_in_room(axis, at, a, b, GLASS, 2.4)
+                ln(tx(b + 0.08), ty(at + 0.09), tx(b + (b - a)), ty(at + 0.09), GLASS, 2)
+                continue
             line_in_room(axis, at, a, b, "#b29d7e", 1)
             if axis == "s":
                 ln(tx(at), ty(a), tx(at - 0.42), ty(b - 0.17), "#ac967a", 0.85)
@@ -227,24 +242,28 @@ def sheet(destination):
     )
     label(1.28, 2.63, "美里卧室")
     label(4.00, 3.4, "客厅")
-    label(6.78, 2.82, "明日香房间")
-    label(7.63, 6.29, "真嗣房间")
-    label(3.08, 5.60, "餐厨")
-    label(5.64, 7.78, "Pen Pen", 10)
-    label(5.55, 9.00, "浴室")
-    label(5.37, 10.15, "洗面")
-    label(5.52, 11.28, "厕所")
+    label(6.65, 2.71, "明日香房间")
+    label(7.50, 4.68, "真嗣房间")
+    label(2.91, 5.46, "餐厨", 15)
+    label(5.50, 7.76, "Pen Pen", 10)
+    label(3.82, 9.31, "浴室")
+    label(4.64, 10.33, "洗面")
+    label(4.73, 11.39, "厕所")
     label(1.45, 10.95, "储物间")
-    label(8.49, corner + 0.19, "玄关")
-    ln(tx(inner), ty(corner - 0.59), tx(inner), ty(corner + 0.59), SALMON, 3.5)
-    tip(tx(inner) + 8, ty(corner), 1, 0, SALMON, 38)
-    txt(tx(inner) - 36, ty(corner) - 15, "入户", 13, SALMON, True, "mm")
+    label(8.42, corner - 0.70, "玄关")
+    entry_s = EAST - SIDE_AXIS
+    ln(tx(entry_s - 0.58), ty(corner), tx(entry_s + 0.58), ty(corner), SALMON, 3.2)
+    tip(tx(entry_s), ty(corner) - 2, 0, -1, SALMON, 39)
+    txt(tx(entry_s), ty(corner) + 54, "东侧回廊", 13, SALMON, False, "mm")
+    bath_s = sum(BATH_OPENING) / 2
+    tip(tx(bath_s), ty(BATH_WALL) - 23, 0, -1, GLASS, 47)
+    txt(1528, ty(BATH_WALL) - 12, "浴室推拉门", 13, GRAY)
     txt(1528, ty(outer * 0.50), "阳台", 13, GRAY)
     txt(1528, ty(1.7), "东侧山墙", 13, GRAY)
     ln(58, 973, 1662, 973, "#bac1b5")
     txt(60, 1006, "每侧住宅的开间数", 16, GRAY)
     txt(211, 1006, "1 + 1 + 2 + 1 + 1", 17, INK, True)
-    txt(1037, 1006, "从玄关开门可以望到长廊另一端，天井在走廊一侧。", 16, GRAY)
+    txt(1037, 1006, "朱红箭头为入户方向，青色箭头为走出浴室的方向。", 16, GRAY)
     destination.parent.mkdir(parents=True, exist_ok=True)
     im.resize((width, height), Image.Resampling.LANCZOS).save(destination)
 

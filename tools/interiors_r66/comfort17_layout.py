@@ -3,7 +3,7 @@
 WEST, EAST, SOUTH = -24.0, 24.0, -36.0
 MID = SOUTH / 2
 MODULE = 8.0
-# Six modules, five dwellings on each outer face; no wall at the middle of the double unit.
+# Six modules, five dwellings on each outer face. The double unit shares one balcony.
 EDGES = (-24.0, -16.0, -8.0, 8.0, 16.0, 24.0)
 SPANS = tuple(zip(EDGES[:-1], EDGES[1:]))
 PIERS = (-24.0, -8.0, 8.0, 24.0)
@@ -12,13 +12,15 @@ FIRST_RESIDENTIAL, FIRST_TERRACE, TOP_FLOOR = 2, 10, 12
 MISATO_FLOOR, MISATO_UNIT = 11, 4
 BREAK, ROOF = sum(HEIGHTS[: FIRST_TERRACE - 1]), sum(HEIGHTS)
 RETREAT, DECK = 2.0, 2.85
-COURT_X, COURT_N = 12.2, -13.8
+COURT_X, COURT_N = 14.4, -13.8
 GALLERY = 2.40
 DOOR_X, DOOR_N = COURT_X + GALLERY, COURT_N + GALLERY
-# End doors face one another along the centreline of the clear, roofed long gallery.
-CORNER_DOOR = (COURT_N + DOOR_N) / 2
-LONG_DOORS = (-9.8, 0.0, 9.8)
-INNER = (-24.0, -DOOR_X, -7.4, 7.4, DOOR_X, 24.0)
+PARTY_CORNER_X = 14.6
+SIDE_AXIS = (COURT_X + DOOR_X) / 2
+LONG_GALLERY_Y = (COURT_N + DOOR_N) / 2
+# All five doorways sit on one wall. The two end doors face the side galleries head-on.
+ENTRY_CENTERS = (-SIDE_AXIS, -9.8, 0.0, 9.8, SIDE_AXIS)
+INNER = (WEST, -PARTY_CORNER_X, -7.4, 7.4, PARTY_CORNER_X, EAST)
 JOG_DEPTH = 4.07
 LOBBY_X = 1.0
 
@@ -48,40 +50,70 @@ def panels(start, end, openings):
         yield start, end
 
 
+def partition_jog(k):
+    return max(glazing_line(k) - JOG_DEPTH, DOOR_N + 0.85)
+
+
+def flat_outline(k, unit):
+    """Private floor on the north wing, in plan order; mirror for the south wing."""
+    face = glazing_line(k)
+    jog = partition_jog(k)
+    back = MID + 1.105 if unit in (0, len(SPANS) - 1) else DOOR_N
+
+    def boundary(at, inside, faces_side_gallery):
+        points = [(at, face), (at, jog)]
+        if inside != at:
+            points.append((inside, jog))
+        if faces_side_gallery:
+            outer = DOOR_X if inside > 0 else -DOOR_X
+            points.extend([(inside, DOOR_N), (outer, DOOR_N), (outer, back)])
+        else:
+            points.append((inside, back))
+        return points
+
+    left, right = SPANS[unit]
+    lo, hi = INNER[unit : unit + 2]
+    return boundary(left, lo, unit == len(SPANS) - 1) + list(reversed(boundary(right, hi, unit == 0)))
+
+
 # s runs west from the east end wall, d goes inward from the north balcony glass.
-# The terminal entry aligns with the long gallery. The washroom leads into the bath.
+# The entry landing has room for an inward-opening leaf and a turn into the dining kitchen.
+SHINJI_BACK = 5.02
+BATH_WALL = 8.24
+BATH_OPENING = (3.30, 4.48)
+BATH_SLIDE = BATH_OPENING[1] - BATH_OPENING[0] + 0.045
+BATH_WEST = 5.82
 MISATO_WALLS = (
     ("s", 2.65, 0, 4.16, ((2.24, 3.36),)),
     ("d", 4.16, 0, 2.65, ()),
-    ("s", 5.48, 0, 4.16, ((2.30, 3.46),)),
-    ("d", 4.16, 5.48, 9.40, ()),
-    ("s", 6.18, 4.16, 6.94, ((5.56, 6.57),)),
-    ("d", 6.94, 6.18, 9.40, ()),
-    ("s", 2.98, 8.24, 11.80, ()),
-    ("d", 8.24, 2.98, 6.65, ()),
-    ("s", 6.65, 8.24, 11.80, ((9.70, 10.51), (10.86, 11.67))),
-    ("d", 9.60, 2.98, 6.65, ((3.62, 4.55),)),
-    ("d", 10.65, 2.98, 6.65, ()),
-    ("d", 11.80, 2.98, 6.65, ()),
-    ("d", 9.68, 0, 2.98, ((0.64, 1.76),)),
-    ("s", 2.98, 11.80, 12.12, ()),
+    ("s", 5.48, 0, 3.12, ((1.44, 2.60),)),
+    ("d", 3.12, 5.28, 8.00, ()),
+    ("s", 5.28, 3.12, SHINJI_BACK, ()),
+    ("d", SHINJI_BACK, 5.28, 9.40, ((6.02, 7.03),)),
+    ("s", 2.72, BATH_WALL, 12.03, ()),
+    ("d", BATH_WALL, 2.72, BATH_WEST, (BATH_OPENING,)),
+    ("s", BATH_WEST, BATH_WALL, 11.89, ((9.94, 10.79), (10.99, 11.84))),
+    ("d", 9.82, 2.72, BATH_WEST, ()),
+    ("d", 10.89, 2.72, BATH_WEST, ()),
+    ("d", 11.89, 2.72, BATH_WEST, ()),
+    ("d", 9.68, 0, 2.72, ((0.60, 1.75),)),
 )
 MISATO_FITTINGS = (
     ("futon", 0.25, 0.45, 1.53, 2.70),
     ("vanity", 0.22, 3.02, 1.34, 3.92),
-    ("futon", 6.20, 0.52, 7.52, 2.65),
-    ("desk", 6.13, 3.34, 7.69, 4.00),
-    ("bed", 7.49, 4.44, 8.78, 6.68),
-    ("wardrobe", 6.42, 4.34, 7.08, 5.27),
+    ("futon", 5.63, 0.35, 6.86, 2.46),
+    ("desk", 6.94, 2.26, 7.80, 2.98),
+    ("bed", 5.52, 3.25, 7.76, 4.40),
+    ("wardrobe", 8.42, 4.18, 9.18, 4.84),
     ("low_table", 3.42, 1.61, 4.85, 2.53),
     ("tv", 4.85, 0.26, 5.36, 0.97),
     ("sink", 0.16, 4.50, 0.84, 6.90),
     ("counter", 0.84, 4.50, 2.24, 5.12),
     ("fridge", 0.13, 7.00, 0.89, 7.89),
-    ("dining_table", 2.49, 6.24, 4.21, 7.11),
-    ("penpen", 5.35, 7.38, 6.10, 8.17),
-    ("tub", 3.18, 8.40, 4.99, 9.39),
-    ("washstand", 3.18, 9.79, 4.09, 10.51),
-    ("wc", 3.29, 10.86, 3.89, 11.59),
-    ("shoes", 8.93, 8.59, 9.29, 9.68),
+    ("dining_table", 2.31, 5.83, 4.24, 6.74),
+    ("penpen", 5.13, 7.33, 5.87, 8.13),
+    ("tub", 4.62, 8.41, 5.65, 9.70),
+    ("washstand", 2.91, 9.96, 3.86, 10.68),
+    ("wc", 3.03, 11.01, 3.71, 11.73),
+    ("shoes", 9.07, 5.14, 9.32, 6.37),
 )

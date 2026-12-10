@@ -28,14 +28,21 @@ from comfort17_layout import (
     COURT_N,
     DOOR_X,
     DOOR_N,
-    CORNER_DOOR,
-    LONG_DOORS,
+    LONG_GALLERY_Y,
+    PARTY_CORNER_X,
+    SIDE_AXIS,
+    BATH_OPENING,
+    BATH_WALL,
+    BATH_WEST,
+    ENTRY_CENTERS,
+    SHINJI_BACK,
     INNER,
-    JOG_DEPTH,
+    partition_jog,
     LOBBY_X,
     MISATO_WALLS,
     MISATO_FITTINGS,
     floor_z,
+    flat_outline,
     front,
     glazing_line,
     panels,
@@ -718,9 +725,7 @@ def walls_and_doors(g):
         h = floor_z(k)
         H = HEIGHTS[k - 1]
         face = glazing_line(k)
-        jog = face - JOG_DEPTH
-        # Partition jog is clamped at the upper floors to retain a clear entrance vestibule.
-        jog = max(jog, DOOR_N + 0.85)
+        jog = partition_jog(k)
         g.group = f"Flats | {k:02d} party walls"
         for x, inner in zip(EDGES[1:-1], INNER[1:-1]):
             b("cream", x - 0.075, jog, h + 0.035, x + 0.075, face + 0.02, h + H - 0.12)
@@ -733,31 +738,47 @@ def walls_and_doors(g):
                 jog + 0.07,
                 h + H - 0.12,
             )
-            b("cream", inner - 0.075, DOOR_N, h + 0.035, inner + 0.075, jog + 0.07, h + H - 0.12)
+            b("cream", inner - 0.075, DOOR_N + 0.08, h + 0.035, inner + 0.075, jog + 0.07, h + H - 0.12)
+        # The entire courtyard-facing wall is on this one line, including both end flats.
+        # A northbound walker reaches the east end door with the courtyard on the left.
+        openings = [(x - 0.64, x + 0.64) for x in ENTRY_CENTERS]
         g.group = f"Gallery | {k:02d} door walls"
-        for a, z in panels(-DOOR_X, DOOR_X, [(x - 0.64, x + 0.64) for x in LONG_DOORS]):
-            b("gallery wall", a, DOOR_N - 0.080, h + 0.035, z, DOOR_N + 0.080, h + H - 0.12)
-        for i, x in enumerate(LONG_DOORS, 1):
+        for a, z in panels(-DOOR_X, DOOR_X, openings):
+            b("gallery wall", a, DOOR_N - 0.08, h + 0.035, z, DOOR_N + 0.08, h + H - 0.12)
+        for i, center in enumerate(ENTRY_CENTERS):
             g.group = f"Gallery | {k:02d} door walls"
-            b("gallery wall", x - 0.64, DOOR_N - 0.080, h + 2.49, x + 0.64, DOOR_N + 0.080, h + H - 0.12)
-            door(g, k, i, x, DOOR_N, "south")
-        for x, axis, i in ((-DOOR_X, "east", 0), (DOOR_X, "west", 4)):
-            g.group = f"Gallery | {k:02d} door walls"
-            for a, z in panels(MID + 1.15, DOOR_N, [(CORNER_DOOR - 0.64, CORNER_DOOR + 0.64)]):
-                b("gallery wall", x - 0.080, a, h + 0.035, x + 0.080, z, h + H - 0.12)
             b(
                 "gallery wall",
-                x - 0.080,
-                CORNER_DOOR - 0.64,
+                center - 0.64,
+                DOOR_N - 0.08,
                 h + 2.49,
-                x + 0.080,
-                CORNER_DOOR + 0.64,
+                center + 0.64,
+                DOOR_N + 0.08,
                 h + H - 0.12,
             )
-            door(g, k, i, x, CORNER_DOOR, axis)
+            door(g, k, i, center, DOOR_N)
+        for sign in (-1, 1):
+            outer = sign * DOOR_X
             g.group = f"Gallery | {k:02d} door walls"
-            a, z = sorted((x, WEST if x < 0 else EAST))
+            b(
+                "gallery wall",
+                outer - 0.08,
+                MID + 1.07,
+                h + 0.035,
+                outer + 0.08,
+                DOOR_N - 0.08,
+                h + H - 0.12,
+            )
+            a, z = sorted((outer, WEST if sign < 0 else EAST))
             b("gallery wall", a, MID + 1.06, h + 0.035, z, MID + 1.16, h + H - 0.12)
+            # Flush inspection panels and a continuous dark skirting on the outer side of the passage.
+            g.group = f"Gallery | {k:02d} service panels"
+            x, X = sorted((outer - sign * 0.102, outer - sign * 0.084))
+            b("anodized", x, MID + 1.17, h + 0.042, X, DOOR_N - 0.08, h + 0.176)
+            for yc in (MID + 2.0, MID + 3.03):
+                b("gallery rim", x, yc - 0.41, h + 0.22, X, yc + 0.41, h + 1.36)
+                a, z = sorted((outer - sign * 0.117, outer - sign * 0.101))
+                b("gallery wall", a, yc - 0.38, h + 0.241, z, yc + 0.38, h + 1.33)
         # Shallow flush access cupboards share the colour of the inner walls.
         g.group = f"Gallery | {k:02d} common fittings"
         for x in (-4.4, 4.4):
@@ -773,44 +794,62 @@ def walls_and_doors(g):
             b(
                 "aluminium",
                 x - 0.128,
-                CORNER_DOOR - 0.66,
+                LONG_GALLERY_Y - 0.66,
                 soffit - 0.050,
                 x + 0.128,
-                CORNER_DOOR + 0.66,
+                LONG_GALLERY_Y + 0.66,
                 soffit,
             )
             for dx in (-0.059, 0.059):
                 b(
                     "fluorescent",
                     x + dx - 0.031,
-                    CORNER_DOOR - 0.61,
+                    LONG_GALLERY_Y - 0.61,
                     soffit - 0.068,
                     x + dx + 0.031,
-                    CORNER_DOOR + 0.61,
+                    LONG_GALLERY_Y + 0.61,
                     soffit - 0.048,
                 )
-        for x in (-DOOR_X + 1.15, DOOR_X - 1.15):
-            b("fluorescent", x - 0.11, MID + 0.88, soffit - 0.03, x + 0.11, MID + 1.90, soffit)
+        for x in (-SIDE_AXIS, SIDE_AXIS):
+            for yc in (MID + 1.28, DOOR_N - 1.28):
+                b("aluminium", x - 0.67, yc - 0.117, soffit - 0.042, x + 0.67, yc + 0.117, soffit)
+                for offset in (-0.051, 0.051):
+                    b(
+                        "fluorescent",
+                        x - 0.62,
+                        yc + offset - 0.028,
+                        soffit - 0.057,
+                        x + 0.62,
+                        yc + offset + 0.028,
+                        soffit - 0.040,
+                    )
+            # The reveal follows the courtyard edge around the turn, above the solid parapet.
+            rim = x + (SIDE_AXIS - COURT_X - 0.105) * (1 if x < 0 else -1)
+            b(
+                "gallery cap",
+                rim - 0.058,
+                MID,
+                soffit - 0.10,
+                rim + 0.058,
+                COURT_N + 0.045,
+                soffit + 0.012,
+            )
 
 
-def door(g, k, i, x, y, normal):
+def door(g, k, i, x, y):
     h = floor_z(k)
     g.group = f"Entry | {k:02d} flat {i + 1}"
 
     def part(mat, u, U, n, N, z, Z):
-        if normal == "south":
-            g.box(mat, x + u, y - N, h + z, x + U, y - n, h + Z)
-        elif normal == "east":
-            g.box(mat, x + n, y + u, h + z, x + N, y + U, h + Z)
-        else:
-            g.box(mat, x - N, y - U, h + z, x - n, y - u, h + Z)
+        g.box(mat, x + u, y - N, h + z, x + U, y - n, h + Z)
 
     # The apartment door is inset in a continuous pale frame, with a flush call panel.
     entry_group = g.group
     is_katsuragi = not g.south and k == MISATO_FLOOR and i == MISATO_UNIT
     if is_katsuragi:
         g.group = "Katsuragi | hinged entry leaf"
-    part("gallery door", -0.579, 0.579, -0.059, -0.009, 0.051, 2.425)
+    sill = 0.105 if is_katsuragi else 0.051
+    part("gallery door", -0.579, 0.579, -0.059, -0.009, sill, 2.425)
     g.group = entry_group
     for a, z in ((-0.64, -0.579), (0.579, 0.64)):
         part("gallery rim", a, z, -0.075, 0.028, 0.045, 2.49)
@@ -818,8 +857,12 @@ def door(g, k, i, x, y, normal):
     part("bronze trim", -0.64, 0.64, -0.07, 0.014, 0.039, 0.06)
     if is_katsuragi:
         g.group = "Katsuragi | hinged entry leaf"
-    part("brass", -0.476, -0.432, 0.001, 0.046, 1.0, 1.15)
-    part("aluminium", -0.465, -0.31, 0.046, 0.074, 1.06, 1.09)
+    if is_katsuragi:
+        part("brass", 0.432, 0.476, 0.001, 0.046, 1.0, 1.15)
+        part("aluminium", 0.31, 0.465, 0.046, 0.074, 1.06, 1.09)
+    else:
+        part("brass", -0.476, -0.432, 0.001, 0.046, 1.0, 1.15)
+        part("aluminium", -0.465, -0.31, 0.046, 0.074, 1.06, 1.09)
     part("brass", -0.012, 0.012, -0.007, 0.014, 1.58, 1.603)
     g.group = entry_group
     part("nameplate", -0.205, 0.205, 0.081, 0.101, 2.57, 2.634)
@@ -853,6 +896,14 @@ def courtyard(g):
 
 
 def light_finishes(g):
+    g.finish("bath tile", "cddbd6", 0.40)
+    glass = g.finish("frosted bath glass", "d2dfd9", 0.48)
+    glass.node_tree.nodes.get("Principled BSDF").inputs["Transmission Weight"].default_value = 0.16
+    g.finish("kitchen doors", "ded3ad", 0.55)
+    g.finish("tile grout", "bac0b0", 0.70)
+    g.finish("carton", "b69e71", 0.84)
+    g.finish("packing tape", "d8c291", 0.54)
+    g.finish("table lacquer", "52463a", 0.34)
     for name, colour, power in [
         ("marker", "ef392e", 0.22),
         ("fluorescent", "f2f4ed", 1.4),
@@ -1080,14 +1131,49 @@ def misato_interior(g):
             wall("foyer oak", axis, at, lo, hi, 0.01, 0.085, 0.058)
         for lo, hi in opening:
             wall("cream", axis, at, lo, hi, 2.22, height, 0.052)
+            if axis == "d" and at == BATH_WALL and (lo, hi) == BATH_OPENING:
+                # The leaf runs along the bath side of the partition. Its far jamb leaves space for the tub.
+                for jamb in (lo, hi - 0.035):
+                    box("aluminium", jamb, at - 0.061, 0.012, jamb + 0.035, at + 0.062, 2.226)
+                box("aluminium", lo, at - 0.061, 2.18, hi, at + 0.064, 2.232)
+                box("aluminium", lo, at - 0.066, 0.007, hi, at + 0.110, 0.025)
+                continue
             wall("door panel", axis, at, lo + 0.016, hi - 0.016, 0.011, 2.205, 0.032)
             wall("brass", axis, at, hi - 0.17, hi - 0.095, 0.97, 1.03, 0.046)
-    entry_depth = y - CORNER_DOOR
-    box("balcony paving", 7.80, entry_depth - 0.70, 0.002, 9.34, entry_depth + 0.93, 0.026)
-    box("foyer oak", 7.73, entry_depth - 0.70, 0.012, 7.80, entry_depth + 0.93, 0.066)
-    for s, S in ((0.11, 2.56), (5.57, 7.91)):
-        box("sage", s, 0.13, 0.012, S, 4.07, 0.042)
-        for d in (1.46, 2.79):
+    outline = flat_outline(MISATO_FLOOR, MISATO_UNIT)
+    verts = [(x, yy, h - 0.012) for x, yy in outline]
+    g.piece(verts, [tuple(range(len(verts)))], "foyer oak")
+    entry_depth = y - DOOR_N
+    edge = EAST - DOOR_X
+    box(
+        "balcony paving",
+        edge + 0.055,
+        SHINJI_BACK + 0.072,
+        0.002,
+        EAST - PARTY_CORNER_X - 0.074,
+        entry_depth - 0.066,
+        0.026,
+    )
+    box("foyer oak", edge - 0.025, SHINJI_BACK + 0.072, 0.008, edge + 0.055, entry_depth - 0.066, 0.066)
+    box("bath tile", 2.78, BATH_WALL + 0.062, 0.002, BATH_WEST - 0.06, 9.76, 0.018)
+    for s in (3.14, 3.64, 4.14, 4.64, 5.14, 5.64):
+        box("stone joint", s, BATH_WALL + 0.075, 0.018, s + 0.009, 9.75, 0.021)
+    for depth in (8.62, 9.12, 9.62):
+        box("stone joint", 2.79, depth, 0.018, BATH_WEST - 0.07, depth + 0.009, 0.021)
+    g.group = "Katsuragi | bath sliding door"
+    left, right = BATH_OPENING
+    track = BATH_WALL + 0.081
+    for a in (left + 0.01, right - 0.052):
+        box("aluminium", a, track - 0.021, 0.032, a + 0.042, track + 0.021, 2.175)
+    for bottom, top in ((0.034, 0.11), (0.93, 0.96), (2.126, 2.176)):
+        box("aluminium", left + 0.049, track - 0.021, bottom, right - 0.048, track + 0.021, top)
+    for bottom, top in ((0.105, 0.934), (0.957, 2.128)):
+        box("frosted bath glass", left + 0.05, track - 0.011, bottom, right - 0.05, track + 0.011, top)
+    box("anodized", left + 0.075, track + 0.012, 0.92, left + 0.12, track + 0.027, 1.10)
+    g.group = "Katsuragi | apartment chambers"
+    for s, S, depth in ((0.11, 2.56, 4.07), (5.57, 7.91, 3.04)):
+        box("sage", s, 0.13, 0.012, S, depth, 0.042)
+        for d in (depth / 3, 2 * depth / 3):
             box("umber", s, d, 0.043, S, d + 0.023, 0.047)
     for name, s, d, S, D in MISATO_FITTINGS:
         g.group = "Katsuragi | " + name
@@ -1099,16 +1185,12 @@ def misato_interior(g):
                         box("foyer oak", a, b, 0, a + 0.08, b + 0.08, base)
                 box("foyer oak", s, d, base - 0.08, S, D, base + 0.025)
             box("linen", s + 0.022, d + 0.018, base, S - 0.022, D - 0.018, base + 0.12)
-            box(
-                "pale mint" if name == "futon" else "indigo",
-                s + 0.018,
-                d + 0.58,
-                base + 0.10,
-                S - 0.02,
-                D - 0.02,
-                base + 0.19,
-            )
-            box("linen", s + 0.13, d + 0.085, base + 0.11, S - 0.13, d + 0.42, base + 0.23)
+            if name == "bed":
+                box("indigo", s + 0.56, d + 0.02, base + 0.10, S - 0.02, D - 0.02, base + 0.19)
+                box("linen", s + 0.09, d + 0.12, base + 0.11, s + 0.46, D - 0.12, base + 0.23)
+            else:
+                box("pale mint", s + 0.018, d + 0.58, base + 0.10, S - 0.02, D - 0.02, base + 0.19)
+                box("linen", s + 0.13, d + 0.085, base + 0.11, S - 0.13, d + 0.42, base + 0.23)
         elif name in ("low_table", "dining_table", "vanity", "desk"):
             top = 0.39 if name == "low_table" else 0.76
             for a in (s + 0.035, S - 0.09):
@@ -1152,6 +1234,97 @@ def misato_interior(g):
             box("charcoal", s + 0.01, d + 0.05, 0.43, S - 0.02, D - 0.06, 1.04)
             box("glass teal", s + 0.024, D - 0.068, 0.54, S - 0.034, D - 0.052, 0.95)
 
+    def at(s, depth, z):
+        return EAST - s, y - depth, h + z
+
+    def disk(mat, s, depth, z, height, radius, top=None):
+        g.rod(mat, at(s, depth, z), at(s, depth, z + height), radius, top, 24)
+
+    # Stainless worktop, cream cabinetry and open crockery shelves on the two runs of the L.
+    g.group = "Katsuragi | system kitchen"
+    box("porcelain", 0.142, 4.24, 0.84, 2.26, 4.51, 0.887)
+    box("kitchen doors", 0.18, 4.21, 1.57, 2.38, 4.55, 2.54)
+    for s in (0.20, 0.74, 1.28, 1.82):
+        box("cream", s, 4.553, 1.60, s + 0.52, 4.574, 2.50)
+        disk("umber", s + 0.44, 4.585, 1.64, 0.045, 0.022)
+    box("tile grout", 0.105, 4.25, 0.88, 0.139, 6.94, 1.57)
+    for row in range(4):
+        for col in range(16):
+            depth = 4.27 + col * 0.166
+            box(
+                "bath tile", 0.139, depth, 0.899 + row * 0.165, 0.149, depth + 0.158, 1.057 + row * 0.165
+            )
+    for depth in (4.60, 5.17, 5.74, 6.31):
+        box("kitchen doors", 0.846, depth, 0.105, 0.864, depth + 0.53, 0.78)
+        box("anodized", 0.865, depth + 0.12, 0.68, 0.886, depth + 0.30, 0.705)
+    # Burner pair is at the end of the counter opposite the sink.
+    for depth in (6.10, 6.55):
+        disk("charcoal", 0.49, depth, 0.87, 0.022, 0.145)
+        disk("anodized", 0.49, depth, 0.892, 0.022, 0.083)
+    box("aluminium", 0.145, 5.93, 1.78, 0.76, 6.84, 1.875)
+    box("porcelain", 0.16, 6.08, 1.87, 0.56, 6.69, 2.58)
+    for z in (1.35, 1.65):
+        box("cream", 0.18, 4.23, z, 1.46, 4.60, z + 0.046)
+        for j in range(4):
+            disk("porcelain", 0.72, 4.425, z + 0.05 + j * 0.023, 0.024, 0.122 + 0.004 * j)
+    g.rod("aluminium", at(0.40, 4.73, 0.88), at(0.40, 4.73, 1.13), 0.022)
+    g.rod("aluminium", at(0.40, 4.73, 1.12), at(0.54, 4.78, 1.12), 0.020)
+    for z in (0.37, 1.35):
+        box("aluminium", 0.907, 7.10, z, 0.942, 7.30, z + 0.024)
+    box("porcelain", 0.20, 7.09, 1.68, 0.83, 7.80, 2.08)
+    box("glass teal", 0.829, 7.18, 1.74, 0.842, 7.68, 2.005)
+    disk("porcelain", 1.83, 4.79, 0.866, 0.19, 0.145, 0.165)
+    disk("linen", 1.83, 4.79, 1.056, 0.042, 0.165, 0.11)
+
+    g.group = "Katsuragi | tableware"
+    for s, depth in ((2.76, 6.03), (3.89, 6.46)):
+        disk("porcelain", s, depth, 0.824, 0.019, 0.165)
+        disk("porcelain", s, depth, 0.843, 0.067, 0.086, 0.118)
+        for dx in (0, 0.026):
+            g.rod(
+                "umber",
+                at(s - 0.17 + dx, depth + 0.15, 0.839),
+                at(s + 0.09 + dx, depth + 0.22, 0.839),
+                0.008,
+                sides=8,
+            )
+    box("table lacquer", 3.13, 6.18, 0.824, 3.49, 6.39, 0.854)
+    disk("umber", 3.25, 6.28, 0.854, 0.132, 0.042, 0.036)
+    disk("charcoal", 3.25, 6.28, 0.986, 0.037, 0.036)
+    disk("porcelain", 3.39, 6.29, 0.855, 0.082, 0.033)
+    disk("porcelain", 2.67, 6.46, 0.825, 0.094, 0.042, 0.051)
+    g.group = "Katsuragi | bath fittings"
+    for s in (4.84, 5.20):
+        g.rod("aluminium", at(s, 9.75, 0.66), at(s, 9.65, 0.66), 0.029)
+    g.rod("aluminium", at(5.03, 9.716, 0.84), at(5.03, 9.54, 0.79), 0.026)
+    g.rod("rail", at(5.44, 9.744, 1.10), at(5.44, 9.744, 1.83), 0.019)
+    g.rod("aluminium", at(5.44, 9.744, 1.80), at(5.44, 9.57, 1.77), 0.047, 0.066)
+    for length in (0.0, 0.26):
+        box("aluminium", 2.812, 9.14 + length, 1.14, 2.842, 9.18 + length, 1.20)
+    g.rod("rail", at(2.827, 9.15, 1.165), at(2.827, 9.43, 1.165), 0.014)
+    box("linen", 2.832, 9.18, 0.94, 2.851, 9.40, 1.18)
+    g.group = "Katsuragi | dining light"
+    disk("aluminium", 3.24, 5.72, 3.52, 0.045, 0.33)
+    disk("entry light", 3.24, 5.72, 3.46, 0.06, 0.30, 0.327)
+    # Three moving-day boxes against the left jamb leave the approach and the threshold clear.
+    g.group = "Katsuragi | cartons"
+    for j, (dx, dy, width, depth) in enumerate(
+        ((0, 0, 0.39, 0.28), (0.012, 0.012, 0.36, 0.26), (0.04, 0.018, 0.31, 0.24))
+    ):
+        x = SIDE_AXIS - 0.96 + dx
+        yy = DOOR_N - 0.397 + dy
+        z = h - 0.015 + j * 0.27
+        g.box("carton", x, yy, z, x + width, yy + depth, z + 0.265)
+        g.box(
+            "packing tape",
+            x + width * 0.42,
+            yy - 0.002,
+            z + 0.11,
+            x + width * 0.58,
+            yy + depth + 0.002,
+            z + 0.268,
+        )
+
 
 def entrance_lettering(g):
     from mathutils import Matrix
@@ -1191,10 +1364,10 @@ def entrance_lettering(g):
     sign(
         "Apartment 11-A-2",
         "11-A-2  葛城",
-        (DOOR_X - 0.105, CORNER_DOOR, floor_z(MISATO_FLOOR) + 2.604),
-        (-1, 0, 0),
+        (SIDE_AXIS, DOOR_N - 0.105, floor_z(MISATO_FLOOR) + 2.604),
+        (0, -1, 0),
         0.048,
         "umber",
     )
-    if font and font.users == 0:
+    if font:
         bpy.data.fonts.remove(font)
