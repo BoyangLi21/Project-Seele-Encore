@@ -24,7 +24,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Full floor list for Moving Elevators groups taller than the 7-row display.
+ * Full floor list for Moving Elevators groups taller than the display can list.
  * The client opens the list instead of the native display; the selection
  * comes back as one native onDisplayPress from the same display.
  */
@@ -34,6 +34,19 @@ public final class LiftFloorPanelR66
     private static final double REACH = 6.0D;
 
     private LiftFloorPanelR66() {}
+
+    /**
+     * Rows the native display lists at once: the current floor plus BUTTON_COUNT
+     * either side on one tile (7), BUTTON_COUNT_BIG on two stacked tiles (15).
+     * Either tile of a stacked pair reports the pair's category.
+     */
+    public static int nativeRows(DisplayBlockEntity display)
+    {
+        int category = display.getDisplayCategory();
+        int buttons = category == 2 || category == 3
+                ? DisplayBlock.BUTTON_COUNT_BIG : DisplayBlock.BUTTON_COUNT;
+        return 2 * buttons + 1;
+    }
 
     /** The display's input row, or null when the native display should handle the click. */
     public static ElevatorInputBlockEntity listedInput(
@@ -60,7 +73,7 @@ public final class LiftFloorPanelR66
             return null;
         }
         ElevatorGroup group = input.getGroup();
-        return group != null && group.getFloorCount() > DisplayBlock.BUTTON_COUNT_BIG
+        return group != null && group.getFloorCount() > nativeRows(display)
                 ? input : null;
     }
 
@@ -102,7 +115,7 @@ public final class LiftFloorPanelR66
             return;
         }
         ElevatorGroup group = input.getGroup();
-        if (group == null || group.getFloorCount() <= DisplayBlock.BUTTON_COUNT_BIG)
+        if (group == null || group.getFloorCount() <= nativeRows(display))
         {
             return;
         }

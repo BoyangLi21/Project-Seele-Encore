@@ -80,7 +80,12 @@ def prepare(p):
                 p.box(x, base, z, x, base + 3, z, m("white_concrete"))
     for door in floors[0]["cabin_doors"]:
         p.put(*door["pos"], CABIN)
-    for dy, kind, eid in ((1, "button_block", "button_tile"), (2, "display_block", "display_tile")):
+    # Two stacked displays form the native 15-row selector, so all twelve stops show at once.
+    for dy, kind, eid in (
+        (1, "button_block", "button_tile"),
+        (2, "display_block", "display_tile"),
+        (3, "display_block", "display_tile"),
+    ):
         spot = (CX + 2, base + dy, CZ)
         p.put(*spot, "movingelevators:" + kind)
         p.tags[spot] = {

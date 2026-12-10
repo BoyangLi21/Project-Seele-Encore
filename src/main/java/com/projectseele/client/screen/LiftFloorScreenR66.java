@@ -28,7 +28,7 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Every floor of a Moving Elevators group, for groups the native display cuts to 7 rows. */
+/** Every floor of a Moving Elevators group, for groups longer than the native display lists. */
 @Mod.EventBusSubscriber(modid = ProjectSeele.MODID, value = Dist.CLIENT)
 public final class LiftFloorScreenR66 extends Screen
 {
