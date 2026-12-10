@@ -84,6 +84,22 @@ public final class FarTowersR66Test
         check(!FarTowersR66.pastNative(0, 0, 200, -10, 220, 10, 288), "Native blocks whole: no shell");
         check(FarTowersR66.pastNative(500, 500, 180, 180, 200, 200, 288) && FarTowersR66.pastNative(-60, 0, 180, -10, 200, 10, 288), "From any side");
 
+        // 12-10 coarse DH columns: a section's detail level is its low 7 bits, its columns 2^(detail-6) blocks across.
+        check(FarTowersR66.columnWidth(6) == 1 && FarTowersR66.columnWidth(7) == 2 && FarTowersR66.columnWidth(10) == 16,
+                "Detail 6 is one block a column, each level above doubles it");
+        check(FarTowersR66.columnWidth((-12L << 40) | (7L << 8) | 9) == 8, "The section's place does not change the width");
+        check(FarTowersR66.columnWidth(3) == 1 && FarTowersR66.columnWidth(60) == FarTowersR66.WIDEST, "Clamped both ways");
+        // Tower 0's footprint: x -299..-281, z 211..229. Its west edge column at detail 1 starts at -300 and holds -299.
+        check(FarTowersR66.touches(-300, 220, 2, -299, 211, -281, 229), "A two-block column whose corner is west of the tower still holds its edge");
+        check(!FarTowersR66.touches(-302, 220, 2, -299, 211, -281, 229), "The column before it does not");
+        check(FarTowersR66.touches(-290, 208, 4, -299, 211, -281, 229), "Nor only along x: the north edge too");
+        check(FarTowersR66.touches(-284, 220, 4, -299, 211, -281, 229) && !FarTowersR66.touches(-280, 220, 4, -299, 211, -281, 229),
+                "On the east edge the column starting inside counts, the next one is street");
+        check(!FarTowersR66.touches(-320, 220, 16, -299, 211, -281, 229) && FarTowersR66.touches(-320, 192, 32, -299, 211, -281, 229),
+                "A wide column counts once it reaches the footprint");
+        check(FarTowersR66.touches(-299, 211, 1, -299, 211, -281, 229) && !FarTowersR66.touches(-300, 211, 1, -299, 211, -281, 229),
+                "One-block columns are the footprint itself, as before");
+
         // CityShellsDhR66 (12-03): each surveyed face is a slab one block deep behind it, set back from the face.
         double[] east = CityShellsDhR66.slab(0, 10, 2, 3, 4, 5, .06);
         check(near(east, 9, 3, 2, 9.94, 8, 6), "An east face's slab lies west of its plane: " + java.util.Arrays.toString(east));

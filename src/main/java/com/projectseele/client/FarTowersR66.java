@@ -105,5 +105,24 @@ final class FarTowersR66
         return x * x + z * z >= reach * reach;
     }
 
+    /** No DH column stands for more blocks across than this (data detail 12); farther columns cannot reach the city. */
+    static final int WIDEST = 4096;
+
+    /**
+     * The blocks across one column of a Distant Horizons 2.3.4 section (DhSectionPos: detail level in the low 7 bits;
+     * a section holds 64 columns a side, so its data detail is the section's detail less 6).
+     */
+    static int columnWidth(long sectionPos)
+    {
+        int detail = (int) (sectionPos & 0x7F) - 6;
+        return detail <= 0 ? 1 : 1 << Math.min(detail, 12);
+    }
+
+    /** A column of {@code width} blocks from (x, z) covers part of the box (min..max inclusive). */
+    static boolean touches(int x, int z, int width, int minX, int minZ, int maxX, int maxZ)
+    {
+        return x <= maxX && x + width > minX && z <= maxZ && z + width > minZ;
+    }
+
     private FarTowersR66() {}
 }

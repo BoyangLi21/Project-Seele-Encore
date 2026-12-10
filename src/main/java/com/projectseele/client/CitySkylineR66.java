@@ -26,6 +26,9 @@ public final class CitySkylineR66 {
     private static final short[] columnOwner=new short[WIDTH*HEIGHT], columnTop=new short[WIDTH*HEIGHT];
     private static final byte[] seen=new byte[WIDTH*HEIGHT];
     private static final int[][] tallColumns=new int[COUNT][];
+    /** Each tower's footprint (min x, min z, max x, max z, inclusive) and the surveyed top cut out of DH above it. */
+    private static final int[][] footprints=new int[COUNT][];
+    private static int cityMinX=Integer.MAX_VALUE, cityMinZ=Integer.MAX_VALUE, cityMaxX=Integer.MIN_VALUE, cityMaxZ=Integer.MIN_VALUE;
     /** Towers DH draws itself; read on DH's threads. Until the first decision every tower is cut out (as before). */
     private static volatile boolean[] dhDraws=new boolean[COUNT];
     private static final long[] dhSince=new long[COUNT];
@@ -107,6 +110,9 @@ public final class CitySkylineR66 {
                     if(columnTop[k]-FarTowersR66.STREET>=FarTowersR66.TALL)tall.add(k);
                 }
                 tallColumns[i]=tall.stream().mapToInt(Integer::intValue).toArray();
+                footprints[i]=new int[]{s[0]+s[4],s[2]+s[6],s[0]+s[5],s[2]+s[7],s[1]+roof};
+                cityMinX=Math.min(cityMinX,s[0]+s[4]);cityMinZ=Math.min(cityMinZ,s[2]+s[6]);
+                cityMaxX=Math.max(cityMaxX,s[0]+s[5]);cityMaxZ=Math.max(cityMaxZ,s[2]+s[7]);
             }
             if(in.read()!=-1 || instances>1000000)throw new IOException("Invalid skyline survey length");
         }
@@ -250,15 +256,31 @@ public final class CitySkylineR66 {
     public static LongArrayList surveyColumn(Object dhLevel,Object idMap,int x,int z,LongArrayList original) {
         ClientLevel world=bound;
         if(world==null || original==null) return original;
-        if(x<MIN_X || z<MIN_Z || x>=MIN_X+WIDTH || z>=MIN_Z+HEIGHT)
-            return FarLidsR66.near(x,z) && dimensionMatches(dhLevel,world)?FarLidsR66.cover(idMap,x,z,original,world.getMinBuildHeight()):original;
-        int k=(z-MIN_Z)*WIDTH+x-MIN_X, top=columnRoof[k];
-        if(top==0 || !dimensionMatches(dhLevel,world))return original;
+        boolean inGrid=x>=MIN_X && z>=MIN_Z && x<MIN_X+WIDTH && z<MIN_Z+HEIGHT;
+        int k=inGrid?(z-MIN_Z)*WIDTH+x-MIN_X:-1;
+        // Owner 12-10: rows of white bars over the lowered city in the far view, gone up close. Past DH's nearest ring
+        // a column stands for width x width blocks from (x, z), merged keeping any block over air, so a column whose
+        // corner lay just west or north of a footprint still held that tower's facade at full height. Every tower a
+        // column touches counts now, not only the one under its corner.
+        int width=x<=cityMaxX && z<=cityMaxZ && x>cityMinX-FarTowersR66.WIDEST && z>cityMinZ-FarTowersR66.WIDEST?columnWidth(idMap):1;
+        boolean tower=width==1?k>=0 && columnRoof[k]!=0:touchesTower(x,z,width);
+        if(!tower)
+            return !inGrid && FarLidsR66.near(x,z) && dimensionMatches(dhLevel,world)?FarLidsR66.cover(idMap,x,z,original,world.getMinBuildHeight()):original;
+        if(!dimensionMatches(dhLevel,world))return original;
         int min=world.getMinBuildHeight();
-        if(columnTop[k]-FarTowersR66.STREET>=FarTowersR66.TALL)
+        if(k>=0 && columnTop[k]-FarTowersR66.STREET>=FarTowersR66.TALL)
             seen[k]=FarTowersR66.observe(FarTowersR66.solidTop(original,world.getMaxBuildHeight()-min),columnTop[k]-min);
-        int owner=columnOwner[k]-1;
-        if(owner>=0 && dhDraws[owner]){lastUncut[owner]=net.minecraft.Util.getMillis();return original;}
+        boolean[] dh=dhDraws;long now=net.minecraft.Util.getMillis();int top=0;
+        if(width==1){
+            int owner=columnOwner[k]-1;
+            if(owner>=0 && dh[owner]){lastUncut[owner]=now;return original;}
+            top=columnRoof[k];
+        } else for(int i=0;i<COUNT;i++){
+            int[] f=footprints[i];
+            if(f==null || !FarTowersR66.touches(x,z,width,f[0],f[1],f[2],f[3]))continue;
+            if(dh[i])lastUncut[i]=now; else top=Math.max(top,f[4]);
+        }
+        if(top==0)return original;
         int low=FarTowersR66.STREET-min, high=top-min;
         LongArrayList visible=null;
         // DH 2.3.4 FullDataPointUtil: [ID:32 | height:12 | relative bottom:12 | light:8].
@@ -272,6 +294,27 @@ public final class CitySkylineR66 {
         if(visible==null)return original;
         if(REVIEW)filtered++;
         return visible;
+    }
+    private static boolean touchesTower(int x,int z,int width){
+        if(!FarTowersR66.touches(x,z,width,cityMinX,cityMinZ,cityMaxX,cityMaxZ))return false;
+        for(int[] f:footprints)if(f!=null && FarTowersR66.touches(x,z,width,f[0],f[1],f[2],f[3]))return true;
+        return false;
+    }
+    private static volatile Class<?> idMapType;
+    private static volatile java.lang.reflect.Method idMapPos;
+    private static boolean widthUnreadable;
+    /** How many blocks across the DH column being meshed stands for, from its id map's section (FullDataPointIdMap.getPos). */
+    private static int columnWidth(Object idMap){
+        if(idMap==null || widthUnreadable)return 1;
+        try{
+            java.lang.reflect.Method pos=idMapPos;
+            if(pos==null || idMapType!=idMap.getClass()){pos=idMap.getClass().getMethod("getPos");idMapPos=pos;idMapType=idMap.getClass();}
+            return FarTowersR66.columnWidth(((Number)pos.invoke(idMap)).longValue());
+        }catch(ReflectiveOperationException | RuntimeException failure){
+            widthUnreadable=true;
+            ProjectSeele.LOGGER.warn("Tokyo-3 far towers R66: cannot read the detail of Distant Horizons' columns; coarse columns keep the tower edges",failure);
+            return 1;
+        }
     }
     private static long segment(long p,int bottom,int height){return (p & 0xff000000ffffffffL)|((long)height<<32)|((long)bottom<<44);}
     private static volatile Object lastDh,lastWorld;
